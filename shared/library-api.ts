@@ -146,7 +146,8 @@ export const PLUGIN_USABLE_STATES = ['ok', 'update-available'] as const
 
 /**
  * Optional capabilities a plugin build can advertise in `features[]`.
- * API level 1.0 implies all of these; later additions are appended here.
+ * API level 1.0 implies all of these up to `usage-visual-portfolio`; later
+ * additions are appended here and may be absent from older builds.
  */
 export const PLUGIN_FEATURES = [
   'collection',
@@ -161,6 +162,8 @@ export const PLUGIN_FEATURES = [
   'folder-colors',
   'maintenance',
   'usage-visual-portfolio',
+  /** `facets` returns `controls` (D67) */
+  'facets-controls',
 ] as const
 export type PluginFeature = (typeof PLUGIN_FEATURES)[number]
 
@@ -619,8 +622,30 @@ export interface Facets {
   folder: FacetCounts
   /** months of the folder alone, newest first, only months with items */
   months: MonthCount[]
+  /**
+   * D67: counts for the filter controls. Absent from plugins without the
+   * `facets-controls` feature; the client then falls back to `folder` and `months`.
+   */
+  controls?: FacetControls
   indexComplete: boolean
   usageComplete: boolean
+}
+
+/**
+ * Faceted counts (D67): each dimension is counted with the folder, `q` and
+ * every other active filter applied, but not its own filter.
+ */
+export interface FacetControls {
+  /** without the `type` filter */
+  types: TypeCounts
+  /** without the `alt` filter */
+  missingAlt: number
+  /** without the `month` filter; newest first, only months with items */
+  months: MonthCount[]
+  /** without the `size` filter: items strictly larger than each threshold */
+  sizes: Record<SizeFilter, number>
+  /** without the `orient` filter */
+  orients: Record<Orientation, number>
 }
 
 // ---------------------------------------------------------------------------

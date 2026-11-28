@@ -303,12 +303,21 @@ export const MonthCountSchema = z.object({
   count: z.number().int().positive(),
 })
 
+export const FacetControlsSchema = z.object({
+  types: TypeCountsSchema,
+  missingAlt: count,
+  months: z.array(MonthCountSchema),
+  sizes: z.object({ gt1: count, gt5: count }),
+  orients: z.object({ landscape: count, portrait: count, square: count }),
+})
+
 export const FacetsSchema = z.object({
   rev,
   query: CollectionQuerySchema,
   view: FacetCountsSchema,
   folder: FacetCountsSchema,
   months: z.array(MonthCountSchema),
+  controls: FacetControlsSchema.optional(),
   indexComplete: z.boolean(),
   usageComplete: z.boolean(),
 })
@@ -1020,6 +1029,7 @@ export type SchemaDriftChecks = [
   Check<Same<typeof TypeCountsSchema, Api.TypeCounts>>,
   Check<Same<typeof FacetCountsSchema, Api.FacetCounts>>,
   Check<Same<typeof MonthCountSchema, Api.MonthCount>>,
+  Check<Same<typeof FacetControlsSchema, Api.FacetControls>>,
   Check<Same<typeof FacetsSchema, Api.Facets>>,
   Check<Same<typeof LibraryItemTileSchema, Api.LibraryItemTile>>,
   Check<Same<typeof ExifInfoSchema, Api.ExifInfo>>,
