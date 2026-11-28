@@ -52,7 +52,7 @@ D19–D30 were recorded at Checkpoint 4 (M0). These add to D1–D11 in the [synt
 | D50 | **The inspector starts collapsed below 1200 px,** including an iPad in landscape, as the spec says; the user's choice to open it is remembered (M2 review) |
 | D51 | **Replace keeps every old sub-size set** (no cap; deleted with the item), and **the usage index keeps tracking `[gallery id=N]`** (M2 review) |
 | D52 | **In detail mode the info panel follows the item on stage.** With 0 or 1 items selected, stepping moves the selection with it; with several selected, the selection is kept and the panel shows the current item (batch editing is a grid-mode feature). Amends inspector.md §1 "the same in grid and detail mode" (M2 feel review) |
-| D53 | **No focus-only movement by keyboard:** arrows always move focus and select; `X` toggles, Shift+arrows extend. Drop "focus moves without changing the selection while you hold a modifier" from interaction-spec §1 (M3 review) |
+| D53 | ~~No focus-only movement by keyboard~~ **Superseded by D68** (M3 feel review) |
 | D54 | **In detail mode the More menu's Move / Edit image / Delete act on the item on stage only;** bulk actions stay in grid mode's selection bar (M3 review) |
 | D55 | **A deep link to an item hidden by the filters shows "Not in this view"** with no stepping; filters are never changed behind the user's back (M3 review) |
 | D56 | **At the end of an alt-text pass, Enter steps back to the nearest earlier item still missing alt text** instead of only nudging (M3 review) |
@@ -66,6 +66,10 @@ D19–D30 were recorded at Checkpoint 4 (M0). These add to D1–D11 in the [synt
 | D64 | **The "just changed" flash doesn't play for the user's own saves;** it is for uploads finishing and changes made elsewhere (M3 review) |
 | D65 | **Retrying a failed upload by keyboard is the upload tray's job;** Enter on a tile always opens detail (M3 review) |
 | D66 | **Video playback stays e2e-tested through audio;** the video player UI itself is tested (M3 review) |
+| D67 | **Faceted filter counts:** each count (type chips, Missing alt, months, size, orientation) applies every other active filter but not its own; the summary stays the exact view. Needs a plugin `/facets` change (API minor bump, optional feature so older plugins fall back to folder counts) and the server, contract, shared types and mock fake (M3 feel review) |
+| D68 | **Arrows move focus only; click or `X` selects.** Plain click selects only that item, Cmd/Ctrl-click and `X` toggle, Shift+click and Shift+arrows extend from the anchor. With nothing selected, the inspector and the "current item" commands act on the focused item; Esc clears the selection, and the inspector then still shows the focused item. Supersedes D53 and restores interaction-spec §1's focus-only movement. In detail mode, stepping moves focus to the stage item; D52's "selection moves with the stage at 0 or 1 selected" becomes "focus moves with the stage", and a single selection follows it (M3 feel review) |
+| D69 | **Filmstrip clicks match the grid:** plain click jumps there and selects only that item, Cmd/Ctrl-click toggles, Shift-click selects the range from the anchor (M3 feel review) |
+| D70 | **On FileBird Lite, folders show in FileBird's manual order only** (drag to reorder); A–Z sorting stays Pro-only, reaffirming D3/D23 (M3 feel review) |
 
 The plan ends with a `final-reviewer` step that addresses the findings worth acting on (M5).
 
@@ -99,7 +103,7 @@ documents:
 - the prototype as the behavioural reference. It is **not** code to port, except a few pure algorithms
   listed below.
 
-The binding decisions are D1–D11 plus D1c and D12–D66 (§0). The app becomes **one UI**: the
+The binding decisions are D1–D11 plus D1c and D12–D70 (§0). The app becomes **one UI**: the
 media manager. It needs the companion plugin, and without it the user sees the onboarding screen.
 
 **Architecture in one paragraph:**
