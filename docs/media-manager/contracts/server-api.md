@@ -494,6 +494,7 @@ interface Facets {
   view: FacetCounts      // exactly the collection for this query: filter-bar summary, inspector summary
   folder: FacetCounts    // the folder alone, no other filter: type chips, missing-alt chip, alt coverage
   months: MonthCount[]   // the folder alone, newest first, only months with items: "+ Filter → Uploaded"
+  controls?: FacetControls // D67 faceted counts for the filter controls; absent without the `facets-controls` feature
   indexComplete: boolean
   usageComplete: boolean // false: `unused` may be too high
 }
@@ -522,6 +523,11 @@ Example (`facetsAll`; `facetsUncategorizedMissingAlt` shows a filtered view):
 }
 ```
 
+- **`controls` (D67):** each dimension is counted with the folder, `q` and every *other* active filter,
+  but not its own: `types` without `type`, `missingAlt` without `alt`, `months` without `month`,
+  `sizes` (`gt1`, `gt5`: items strictly larger) without `size`, `orients` without `orient`. The type
+  chips, Missing alt chip and "+ Filter" menu show these. Without the feature (an older plugin) the
+  client falls back to `folder` and `months`. With `folder=trash`, `controls` describes the Trash.
 - With `folder=trash`, `view` and `folder` both describe the Trash, and `months` is empty.
 - Alt coverage = `folder.types.image - folder.missingAlt` of `folder.types.image`.
 - `editable` = `total` for users with `edit_others_posts`, else the user's own items.

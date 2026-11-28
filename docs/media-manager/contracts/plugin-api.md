@@ -431,7 +431,9 @@ Counts for the same query. **Owner:** P1 (the `unused` count asks P2's usage pro
 (Fixture `facetsUncategorizedMissingAlt`.)
 
 - `view` = exactly the `/collection` rows for this query. `folder` and `months` = the same `folder`, no
-  other filter. With `folder=trash`: `view` and `folder` both describe the Trash; `months` is `[]`.
+  other filter.
+- `controls` (feature `facets-controls`, D67): faceted counts, each dimension with every other filter
+  applied but not its own (server-api.md §7.4). The p95 ≤ 300 ms budget at 50k covers the whole response. With `folder=trash`: `view` and `folder` both describe the Trash; `months` is `[]`.
 - `editable` = `total` when the user has `edit_others_posts`; otherwise the items whose `post_author` is
   the user.
 - `unused` = items with no row in `wpu_usage`. `usageComplete` = `index.usage.state` is `ready`.
