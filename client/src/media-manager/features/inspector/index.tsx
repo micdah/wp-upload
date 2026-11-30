@@ -17,6 +17,7 @@ import { type QueryClient, useQueryClient } from '@tanstack/react-query'
 import { lazy, type ReactNode, Suspense, useEffect } from 'react'
 import type { MediaKind } from '../../../../../shared/library-api'
 import {
+  currentItemTargets,
   getCurrentCollection,
   useInspectorTargets,
   useItem,
@@ -33,13 +34,11 @@ import {
   coreStore,
   isInspectorOpen,
   onSessionReset,
-  selectionRules,
   useCore,
 } from '../../core/state'
 import type { InspectorTab } from '../../core/state/store'
 import { CropIcon, InfoIcon, UsageIcon } from '../../core/ui/icons'
 import { noSelectProps } from '../../core/ui/noSelect'
-import { urlStore } from '../../core/url/useUrlState'
 import { bridgeStore, resetInspectorSession, useBridge } from './bridge'
 
 export {
@@ -205,14 +204,9 @@ function RailTab({
 // The `A` command (inspector.focus-alt)
 // ---------------------------------------------------------------------------
 
-/** What the panel shows: in detail mode the item on stage (D52). */
+/** What the panel shows: in detail mode the item on stage (D52, D73). */
 function currentTargets(): number[] {
-  const order = getCurrentCollection()?.ids ?? []
-  return selectionRules.inspectorTargetIds(
-    coreStore.getState(),
-    order,
-    urlStore().get().item,
-  )
+  return currentItemTargets()
 }
 
 /** The kind from the collection rows, or from the item the panel shows. */

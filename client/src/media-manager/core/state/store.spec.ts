@@ -134,6 +134,23 @@ describe('core store', () => {
   })
 })
 
+describe('the second Esc (D71)', () => {
+  it('remembers the item it unfocused until something is focused again', () => {
+    const core = createCoreStore({ storage: null })
+    core.getState().selectOnly(7)
+    core.getState().escapeSelection()
+    expect(core.getState()).toMatchObject({ focus: 7, focusBeforeEscape: null })
+    core.getState().escapeSelection()
+    expect(core.getState()).toMatchObject({ focus: null, focusBeforeEscape: 7 })
+    core.getState().setFocus(8)
+    expect(core.getState().focusBeforeEscape).toBeNull()
+    core.getState().escapeSelection()
+    expect(core.getState().focusBeforeEscape).toBe(8)
+    core.getState().resetSelection()
+    expect(core.getState().focusBeforeEscape).toBeNull()
+  })
+})
+
 describe('URL ↔ core sync', () => {
   function setup() {
     const env = createMemoryHistory('https://example.com/?view=library')
@@ -164,22 +181,22 @@ describe('URL ↔ core sync', () => {
     expect(core.getState().selection.size).toBe(1)
   })
 
-  it('a deep link focuses and selects its item (D52)', () => {
+  it('a deep link focuses its item without selecting it (D68)', () => {
     const env = createMemoryHistory('https://example.com/?view=library&item=42')
     const core = createCoreStore({ storage: null })
     installCoreSync(createUrlStore(env), core)
     expect(core.getState().focus).toBe(42)
-    expect([...core.getState().selection]).toEqual([42])
+    expect(core.getState().selection.size).toBe(0)
   })
 
-  it('stepping moves a single selection along; leaving keeps it (D52)', () => {
+  it('stepping moves the focus, never the selection; leaving selects the stage item (D68, D73)', () => {
     const { env, url, core } = setup()
     core.getState().selectOnly(3)
     url.openItem(3)
     url.openItem(4)
     url.openItem(5)
-    expect(core.getState()).toMatchObject({ anchor: 5, focus: 5 })
-    expect([...core.getState().selection]).toEqual([5])
+    expect(core.getState()).toMatchObject({ anchor: 3, focus: 5 })
+    expect([...core.getState().selection]).toEqual([3])
     env.go(-1)
     env.flush()
     expect(url.get().item).toBeNull()
@@ -187,12 +204,31 @@ describe('URL ↔ core sync', () => {
     expect(core.getState().focus).toBe(5)
   })
 
-  it('stepping keeps a selection of two or more, moving only the focus (D52)', () => {
+  it('leaving detail with nothing selected selects the stage item, if it is in view (D73)', () => {
+    const env = createMemoryHistory('https://example.com/?view=library')
+    const url = createUrlStore(env)
+    const core = createCoreStore({ storage: null })
+    let shown = new Set([4])
+    installCoreSync(url, core, { inView: (id) => shown.has(id) })
+    url.openItem(4)
+    url.closeItem()
+    expect([...core.getState().selection]).toEqual([4])
+    core.getState().clearSelection()
+    shown = new Set()
+    url.openItem(4)
+    url.closeItem()
+    expect(core.getState().selection.size).toBe(0)
+  })
+
+  it('stepping keeps a selection of two or more, also when leaving (D68, D73)', () => {
     const { url, core } = setup()
     core.getState().selectAll([1, 2, 3])
     core.getState().setFocus(3)
     url.openItem(3)
     url.openItem(4)
+    expect([...core.getState().selection]).toEqual([1, 2, 3])
+    expect(core.getState().focus).toBe(4)
+    url.closeItem()
     expect([...core.getState().selection]).toEqual([1, 2, 3])
     expect(core.getState().focus).toBe(4)
   })

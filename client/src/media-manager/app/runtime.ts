@@ -195,10 +195,12 @@ export function registerCoreCommands(): void {
   const store = () => coreStore.getState()
   const url = () => urlStore()
 
+  // Esc in the grid (D68): the selection first, then the focused item, so
+  // the inspector falls back to the folder summary.
   implementCommand('selection.clear', {
     run: () => {
       const hadSelection = store().selection.size > 0
-      store().clearSelection()
+      store().escapeSelection()
       if (hadSelection) {
         announceSelection()
       }
@@ -407,7 +409,9 @@ export function installRuntime(): () => void {
     getMode: () => (urlStore().get().item === null ? 'grid' : 'detail'),
   })
   const uninstallSelectionGuard = installSelectionGuard()
-  const uninstallSync = installCoreSync(urlStore(), coreStore)
+  const uninstallSync = installCoreSync(urlStore(), coreStore, {
+    inView: (id) => getCurrentCollection()?.rows.has(id) ?? false,
+  })
   const uninstallConnectivity = installConnectivityMirror()
   // Keep detail's position current, so an item that leaves the view while
   // shown still steps from its place.

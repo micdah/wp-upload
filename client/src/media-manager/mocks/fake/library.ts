@@ -80,7 +80,13 @@ import {
   itemErrorToResponse,
 } from './errors.ts'
 import { type JobOutcome, JobRegistry } from './jobs.ts'
-import { facetCounts, monthCounts, runQuery, searchText } from './query.ts'
+import {
+  facetControls,
+  facetCounts,
+  monthCounts,
+  runQuery,
+  searchText,
+} from './query.ts'
 import type {
   FakeDataset,
   FakeFolder,
@@ -409,6 +415,11 @@ export class FakeLibrary {
       view: facetCounts(view, editable),
       folder: facetCounts(folderOnly, editable),
       months: query.folder === 'trash' ? [] : monthCounts(folderOnly),
+      ...(this.config.features.includes('facets-controls') && {
+        controls: facetControls(this.itemMap.values(), query, {
+          textOf: (item) => this.textOf(item),
+        }),
+      }),
       indexComplete: !this.config.indexing,
       usageComplete: !this.config.indexing,
     }

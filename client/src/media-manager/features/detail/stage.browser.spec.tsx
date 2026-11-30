@@ -15,6 +15,7 @@ import { commandAvailability } from '../../core/commands/registry'
 import { coreStore } from '../../core/state'
 import { failOnReactWarnings } from '../../test/consoleErrors'
 import { cleanupLibrary, renderLibrary } from '../../test/renderLibrary'
+import { nearestZoom } from './gestures'
 import {
   detailRegion,
   findStageMedia,
@@ -347,6 +348,156 @@ describe('zoom and pan', () => {
     // The live transform is gone; the level renders it now.
     const slot = (await findStageMedia()).parentElement as HTMLElement
     expect(slot.style.transform).toBe('')
+  })
+})
+
+describe('pinch claims the gesture from the page (M3 feel review)', () => {
+  /** WebKit's GestureEvent, as Safari sends it (Chromium has none). */
+  function gesture(
+    target: Element,
+    type: 'gesturestart' | 'gesturechange' | 'gestureend',
+    scale: number,
+    at: { x: number; y: number },
+  ): Event {
+    const event = new UIEvent(type, { bubbles: true, cancelable: true })
+    Object.defineProperties(event, {
+      scale: { value: scale },
+      clientX: { value: at.x },
+      clientY: { value: at.y },
+    })
+    target.dispatchEvent(event)
+    return event
+  }
+
+  function ctrlWheel(target: Element, deltaY: number, at = { x: 0, y: 0 }) {
+    const event = new WheelEvent('wheel', {
+      bubbles: true,
+      cancelable: true,
+      ctrlKey: true,
+      deltaY,
+      clientX: at.x,
+      clientY: at.y,
+    })
+    target.dispatchEvent(event)
+    return event
+  }
+
+  /** An image on stage, its centre, and the scale Fit shows it at. */
+  async function openImage() {
+    const opened = await openKind('image')
+    const media = await findStageMedia()
+    const box = media.getBoundingClientRect()
+    const width = opened.mock.library.item(opened.id)?.width ?? box.width
+    return {
+      ...opened,
+      media,
+      centre: { x: box.left + box.width / 2, y: box.top + box.height / 2 },
+      fit: box.width / width,
+    }
+  }
+
+  function slotOf(media: HTMLElement): HTMLElement {
+    return media.parentElement as HTMLElement
+  }
+
+  it('cancels Safari’s gesture events and zooms the stage with their scale', async () => {
+    const { media, centre, fit } = await openImage()
+    expect(gesture(media, 'gesturestart', 1, centre).defaultPrevented).toBe(
+      true,
+    )
+    expect(gesture(media, 'gesturechange', 3, centre).defaultPrevented).toBe(
+      true,
+    )
+    // Live while pinching.
+    expect(slotOf(media).style.transform).toBe('scale(3)')
+    expect(gesture(media, 'gestureend', 3, centre).defaultPrevented).toBe(true)
+    await waitFor(() =>
+      expect(coreStore.getState().zoom).toBe(nearestZoom(fit * 3, fit)),
+    )
+    expect(coreStore.getState().zoom).not.toBe('fit')
+    expect(slotOf(await findStageMedia()).style.transform).toBe('')
+  })
+
+  it('with touch pointers too, Safari’s scale drives the pinch', async () => {
+    const { media, centre, fit } = await openImage()
+    pointer(media, 'pointerdown', { id: 1, x: centre.x - 20, y: centre.y })
+    pointer(media, 'pointerdown', { id: 2, x: centre.x + 20, y: centre.y })
+    gesture(media, 'gesturestart', 1, centre)
+    // The fingers' own distance (×20) no longer counts once Safari's
+    // gesture events are there.
+    pointer(media, 'pointermove', { id: 1, x: centre.x - 400, y: centre.y })
+    pointer(media, 'pointermove', { id: 2, x: centre.x + 400, y: centre.y })
+    gesture(media, 'gesturechange', 1.6, centre)
+    expect(slotOf(media).style.transform).toBe('scale(1.6)')
+    pointer(media, 'pointerup', { id: 2, x: centre.x + 400, y: centre.y })
+    pointer(media, 'pointerup', { id: 1, x: centre.x - 400, y: centre.y })
+    gesture(media, 'gestureend', 1.6, centre)
+    await waitFor(() =>
+      expect(coreStore.getState().zoom).toBe(nearestZoom(fit * 1.6, fit)),
+    )
+  })
+
+  it('two-finger touchmoves are cancelled over a picture, one finger’s aren’t', async () => {
+    const { media, centre } = await openImage()
+    const touch = (identifier: number, dx: number) =>
+      new Touch({
+        identifier,
+        target: media,
+        clientX: centre.x + dx,
+        clientY: centre.y,
+      })
+    const two = new TouchEvent('touchmove', {
+      bubbles: true,
+      cancelable: true,
+      touches: [touch(1, -30), touch(2, 30)],
+    })
+    media.dispatchEvent(two)
+    expect(two.defaultPrevented).toBe(true)
+    const one = new TouchEvent('touchmove', {
+      bubbles: true,
+      cancelable: true,
+      touches: [touch(1, -30)],
+    })
+    media.dispatchEvent(one)
+    expect(one.defaultPrevented).toBe(false)
+  })
+
+  it('ctrl+wheel (a trackpad pinch) zooms the stage, not the page', async () => {
+    const { media, centre, fit } = await openImage()
+    // A plain wheel is left alone.
+    const plain = new WheelEvent('wheel', {
+      bubbles: true,
+      cancelable: true,
+      deltaY: -40,
+    })
+    media.dispatchEvent(plain)
+    expect(plain.defaultPrevented).toBe(false)
+    // A pinch outwards: many small negative deltas.
+    for (let step = 0; step < 10; step += 1) {
+      expect(ctrlWheel(media, -10, centre).defaultPrevented).toBe(true)
+    }
+    const live = Number(
+      /scale\(([\d.]+)\)/.exec(slotOf(media).style.transform)?.[1],
+    )
+    expect(live).toBeCloseTo(Math.E, 2)
+    // It settles once the events stop.
+    await waitFor(() =>
+      expect(coreStore.getState().zoom).toBe(nearestZoom(fit * Math.E, fit)),
+    )
+    expect(coreStore.getState().zoom).not.toBe('fit')
+    expect(slotOf(await findStageMedia()).style.transform).toBe('')
+  })
+
+  it('leaves the page’s zoom alone where nothing zooms (a PDF)', async () => {
+    const { detail } = await openKind('document', { mime: 'application/pdf' })
+    const stage = stageScroller()
+    const box = stage.getBoundingClientRect()
+    const centre = { x: box.left + box.width / 2, y: box.top + box.height / 2 }
+    expect(gesture(stage, 'gesturestart', 1, centre).defaultPrevented).toBe(
+      false,
+    )
+    expect(ctrlWheel(stage, -50, centre).defaultPrevented).toBe(false)
+    expect(zoomButton(detail).getAttribute('aria-disabled')).toBe('true')
   })
 })
 

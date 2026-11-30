@@ -146,8 +146,9 @@ export const PLUGIN_USABLE_STATES = ['ok', 'update-available'] as const
 
 /**
  * Optional capabilities a plugin build can advertise in `features[]`.
- * API level 1.0 implies all of these up to `usage-visual-portfolio`; later
- * additions are appended here and may be absent from older builds.
+ * API level 1.0 implies all of these up to `usage-visual-portfolio`, 1.1 adds
+ * `facets-controls`; later additions are appended here and may be absent from
+ * older builds.
  */
 export const PLUGIN_FEATURES = [
   'collection',

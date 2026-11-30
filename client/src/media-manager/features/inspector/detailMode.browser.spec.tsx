@@ -83,8 +83,8 @@ async function expectInspectorShows(
   })
 }
 
-describe('the inspector in detail mode (D52)', () => {
-  it('follows ←/→ with one item selected, and leaving keeps the selection', async () => {
+describe('the inspector in detail mode (D52, D68)', () => {
+  it('follows ←/→ with one item selected; leaving selects the stage item (D68, D73)', async () => {
     const user = userEvent.setup()
     const library = await renderLibrary()
     const ids = tileIds()
@@ -97,8 +97,8 @@ describe('the inspector in detail mode (D52)', () => {
     await user.keyboard('{ArrowRight}')
     expect(library.search()).toContain(`item=${fourth}`)
     await expectInspectorShows(library, fourth)
-    // Lightroom-style: selection and focus moved along.
-    expect(selectedIds()).toEqual([fourth])
+    // D68: the focus moved, the selection didn't.
+    expect(selectedIds()).toEqual([second])
     expect(coreStore.getState().focus).toBe(fourth)
 
     await user.keyboard('{Escape}')
@@ -106,6 +106,7 @@ describe('the inspector in detail mode (D52)', () => {
     await waitFor(() =>
       expect(screen.queryByRole('region', { name: 'Detail' })).toBeNull(),
     )
+    // D73: leaving with one selected selects the item that was on stage.
     expect(selectedIds()).toEqual([fourth])
     await expectInspectorShows(library, fourth)
   })
@@ -126,7 +127,7 @@ describe('the inspector in detail mode (D52)', () => {
     })
     const detail = await screen.findByRole('region', { name: 'Detail' })
     await expectInspectorShows(library, third)
-    expect(selectedIds()).toEqual([third])
+    expect(selectedIds()).toEqual([])
 
     const next = within(detail).getByRole('button', { name: 'Next item' })
     await user.click(next)
@@ -137,7 +138,24 @@ describe('the inspector in detail mode (D52)', () => {
       within(detail).getByRole('button', { name: 'Previous item' }),
     )
     await expectInspectorShows(library, fourth)
+    expect(selectedIds()).toEqual([])
+    expect(coreStore.getState().focus).toBe(fourth)
+
+    // Leaving selects the stage item (D73); in the grid one Esc clears the
+    // selection (the inspector stays on the focused item), the next the
+    // focus, and the folder summary shows.
+    await user.keyboard('{Escape}')
+    act(() => library.history.flush())
+    await waitFor(() =>
+      expect(screen.queryByRole('region', { name: 'Detail' })).toBeNull(),
+    )
     expect(selectedIds()).toEqual([fourth])
+    await user.keyboard('{Escape}')
+    expect(selectedIds()).toEqual([])
+    await expectInspectorShows(library, fourth)
+    await user.keyboard('{Escape}')
+    expect(coreStore.getState().focus).toBeNull()
+    expect(await within(panel()).findByText(/^Nothing selected/)).toBeTruthy()
   })
 
   it('keeps a multi-selection, but shows the current item, not the batch', async () => {
@@ -217,5 +235,29 @@ describe('the inspector in detail mode (D52)', () => {
     expect(patched).toEqual([first])
     await expectInspectorShows(library, second)
     expect(library.mock.library.item(second)?.alt).toBe(secondAlt)
+  })
+})
+
+describe('the focused item with nothing selected (D68, D72)', () => {
+  it('Cmd-clicking the last selected tile off leaves the inspector on it, with a quiet ring', async () => {
+    const user = userEvent.setup()
+    const library = await renderLibrary()
+    const [first, second] = tileIds() as [number, number]
+    await user.click(tileOf(first))
+    await user.keyboard('{Meta>}')
+    await user.click(tileOf(second))
+    await user.click(tileOf(second))
+    await user.click(tileOf(first))
+    await user.keyboard('{/Meta}')
+    expect(selectedIds()).toEqual([])
+    expect(coreStore.getState().focus).toBe(first)
+    await expectInspectorShows(library, first)
+    // The keyboard goes to the inspector: the tile keeps its quiet ring.
+    await user.click(within(panel()).getByLabelText('Title'))
+    expect(tileOf(first).hasAttribute('data-focused')).toBe(true)
+    expect(tileOf(second).hasAttribute('data-focused')).toBe(false)
+    const ring = getComputedStyle(tileOf(first), '::after').boxShadow
+    expect(ring).not.toBe('none')
+    expect(ring).toContain('inset')
   })
 })

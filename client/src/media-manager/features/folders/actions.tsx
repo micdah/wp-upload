@@ -10,7 +10,10 @@
 import type { QueryClient } from '@tanstack/react-query'
 import type { FolderRef, ItemFailure } from '../../../../../shared/library-api'
 import { centerApi } from '../../core/collection/centerApi'
-import { getCurrentCollection } from '../../core/collection/hooks'
+import {
+  currentItemTargets,
+  getCurrentCollection,
+} from '../../core/collection/hooks'
 import { runCommand } from '../../core/commands/registry'
 import { errorKind, isLibraryError } from '../../core/data/errors'
 import {
@@ -25,7 +28,6 @@ import {
 import { cachedItem } from '../../core/data/items'
 import { can, type PermAction } from '../../core/perms'
 import { coreStore, isCompactViewport } from '../../core/state'
-import { targetIds } from '../../core/state/selection'
 import { announce, plural } from '../../core/ui/announce'
 import { confirm } from '../../core/ui/confirm'
 import { toast } from '../../core/ui/toast'
@@ -782,22 +784,17 @@ export async function moveItemsTo(
   }
 }
 
-/** The ids M and Delete act on: the selection, or the focused item. */
+/** The ids M and Delete act on (D73: the stage item in detail mode). */
 export function currentTargets(): number[] {
-  const order = getCurrentCollection()?.ids ?? []
-  const core = coreStore.getState()
-  return targetIds(
-    { selection: core.selection, anchor: core.anchor, focus: core.focus },
-    order,
-  )
+  return currentItemTargets()
 }
 
-/** `M` on media: the Move to… dialog for the targets. */
-export function moveTargetsToFolder(): void {
+/** `M` on media: the Move to… dialog for the targets, or for `only`. */
+export function moveTargetsToFolder(only?: readonly number[]): void {
   if (!guardFolderChange('move-to-folder')) {
     return
   }
-  const ids = currentTargets()
+  const ids = only ? [...only] : currentTargets()
   if (ids.length === 0) {
     toast({ message: MESSAGES.selectFirst, tone: 'info' })
     return
@@ -805,13 +802,18 @@ export function moveTargetsToFolder(): void {
   openMoveRequest({ kind: 'items', ids })
 }
 
-/** `Delete` inside a folder: the targets go to Uncategorized, with Undo. */
-export async function removeTargetsFromFolder(): Promise<void> {
+/**
+ * `Delete` inside a folder: the targets (or `only`) go to Uncategorized,
+ * with Undo.
+ */
+export async function removeTargetsFromFolder(
+  only?: readonly number[],
+): Promise<void> {
   const viewed = urlStore().get().folder
   if (typeof viewed !== 'number' || viewed === ROOT_ID) {
     return
   }
-  const ids = currentTargets()
+  const ids = only ? [...only] : currentTargets()
   if (ids.length === 0) {
     announce(MESSAGES.deleteWhat)
     return
@@ -959,6 +961,28 @@ export async function setFolderColor(
   } catch (error) {
     toastFolderError(error, 'change the colour')
   }
+}
+
+/**
+ * Esc in the tree (D62): keyboard focus goes back to the centre and nothing
+ * else changes, so the next Esc reaches the grid (D68's order) or detail.
+ * With no focused item, the grid scroller takes focus, so no tile does.
+ */
+export function returnFocusToCenter(): void {
+  if (urlStore().get().item !== null) {
+    document
+      .querySelector<HTMLElement>('[data-mm-detail]')
+      ?.focus({ preventScroll: true })
+    return
+  }
+  const focus = coreStore.getState().focus
+  if (focus !== null) {
+    centerApi.focusTile(focus)
+    return
+  }
+  document
+    .querySelector<HTMLElement>('[data-mm-grid-scroll]')
+    ?.focus({ preventScroll: true })
 }
 
 // ---- Menus and the Move dialog ------------------------------------------------------------------

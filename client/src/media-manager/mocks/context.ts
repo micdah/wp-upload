@@ -107,7 +107,7 @@ export function createMockContext(
     imageSizes: siteInfo.imageSizes,
     imageEditor: siteInfo.imageEditor,
     indexing: settings.indexing,
-    features: pluginFixture?.features ?? [],
+    features: pluginFeatures(pluginFixture?.features ?? [], settings),
     urls: {
       mediaBase: environment.mediaBase,
       images: settings.images,
@@ -152,7 +152,24 @@ export function isOffline(context: MockContext): boolean {
 
 /** The plugin status the scenario reports. */
 export function pluginStatus(context: MockContext): PluginStatus | null {
-  return bootstrapByPluginState[context.settings.plugin].plugin
+  const plugin = bootstrapByPluginState[context.settings.plugin].plugin
+  return (
+    plugin && {
+      ...plugin,
+      features: pluginFeatures(plugin.features, context.settings),
+    }
+  )
+}
+
+/** The fixture's features; `no-facets-controls` plays a plugin from before D67. */
+function pluginFeatures(
+  fixture: readonly string[],
+  settings: MockSettings,
+): string[] {
+  if (settings.facetsControls !== false) {
+    return [...fixture]
+  }
+  return fixture.filter((feature) => feature !== 'facets-controls')
 }
 
 /** `GET bootstrap` for the current scenario and library state. */

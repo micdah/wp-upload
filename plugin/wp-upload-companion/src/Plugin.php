@@ -36,6 +36,7 @@ final class Plugin {
 		'folder-colors',
 		'maintenance',
 		'usage-visual-portfolio',
+		'facets-controls',
 	);
 
 	public const OPTION_INSTALLED_VERSION = 'wpu_installed_version';

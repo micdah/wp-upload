@@ -5,7 +5,8 @@
 //   keeping the point at the centre as the level changes; drag to pan with
 //   the grab cursor; a trackpad pans natively. Zoom resets to Fit when you
 //   step or leave (core sync);
-// - touch: swipe to step and pinch to zoom (useStageGestures);
+// - touch: swipe to step and pinch to zoom, and a trackpad pinch zooms too
+//   (useStageGestures);
 // - the end-of-collection nudge (D34), and a short slide-in after a swipe.
 //
 // Structure: a frame (holds the step buttons, never scrolls) around the

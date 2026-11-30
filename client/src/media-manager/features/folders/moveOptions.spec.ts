@@ -191,14 +191,16 @@ describe('buildMoveOptions with a query', () => {
     expect(summary(options)).toEqual(['Logos@0', 'Blog@0', '+LOG@0'])
   })
 
-  it('keeps the root option when its label matches', () => {
-    expect(summary(build({ query: 'uncat' }))).toEqual([
-      'Uncategorized@0',
-      '+uncat@0',
-    ])
+  it('hides the root option while searching, even when its label matches (D59)', () => {
+    expect(summary(build({ query: 'uncat' }))).toEqual(['+uncat@0'])
     expect(
-      build({ subject: { kind: 'folder', folderId: 2 }, query: 'top' })[0],
-    ).toMatchObject({ kind: 'root', label: 'Top level' })
+      build({ subject: { kind: 'folder', folderId: 2 }, query: 'top' }).map(
+        (option) => option.kind,
+      ),
+    ).toEqual(['create'])
+    expect(build({ query: 'o' }).some((option) => option.kind === 'root')).toBe(
+      false,
+    )
   })
 
   it('offers Create with the cleaned name when no folder has that exact name', () => {
@@ -233,7 +235,6 @@ describe('buildMoveOptions with a query', () => {
       query: 'o',
     })
     expect(options.map((option) => option.label)).toEqual([
-      'Top level',
       'Logos',
       'Icons',
       'o',

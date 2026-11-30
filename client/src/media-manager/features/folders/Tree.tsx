@@ -55,6 +55,7 @@ import {
   type MediaDragData,
   setMediaDropTarget,
 } from '../../core/dnd'
+import { topKeyLayer } from '../../core/keymap/layers'
 import {
   ChevronRightIcon,
   DeleteIcon,
@@ -554,6 +555,19 @@ export function Tree({
       case 'ContextMenu':
         actions.openContextMenu(ref, 'row')
         break
+      case 'Escape': {
+        const { menu, colorPicker } = folderUiStore.getState()
+        if (menu !== null || colorPicker !== null) {
+          folderUiStore.setState({ menu: null, colorPicker: null })
+        } else if (topKeyLayer() !== null) {
+          // The drawer below 900 px (or another Esc layer) closes first,
+          // giving focus back to its opener.
+          handled = false
+        } else {
+          actions.returnFocusToCenter()
+        }
+        break
+      }
       default:
         handled = false
     }

@@ -7,6 +7,7 @@ import {
   ALT_FILTERS,
   type CollectionQuery,
   DEFAULT_SORT,
+  type FacetControls,
   type FacetCounts,
   FOLDER_PARAM_PATTERN,
   IMAGE_LIKE_KINDS,
@@ -16,8 +17,10 @@ import {
   type MonthCount,
   ORIENTATION_RATIO,
   ORIENTATIONS,
+  type Orientation,
   SIZE_FILTER_BYTES,
   SIZE_FILTERS,
+  type SizeFilter,
   SORT_KEYS,
   type SortKey,
   TYPE_FILTER_KINDS,
@@ -168,7 +171,7 @@ export function monthOf(ms: number): string {
   return month
 }
 
-function orientationOf(item: FakeItem): string | null {
+export function orientationOf(item: FakeItem): Orientation | null {
   if (item.width === 0 || item.height === 0) {
     return null
   }
@@ -202,44 +205,56 @@ export interface MatchContext {
   textOf: (item: FakeItem) => string
 }
 
+/** The query's filters, each checked on its own (D67 counts skip one). */
+const FILTERS = ['type', 'alt', 'size', 'orient', 'month', 'q'] as const
+type Filter = (typeof FILTERS)[number]
+
+function isMissingAlt(item: FakeItem): boolean {
+  return isImageLike(item.kind) && item.alt.trim() === ''
+}
+
+function largerThan(item: FakeItem, size: SizeFilter): boolean {
+  return item.filesize !== null && item.filesize > SIZE_FILTER_BYTES[size]
+}
+
+/** Does the item pass this one filter (true when the filter is off)? */
+function passes(
+  filter: Filter,
+  item: FakeItem,
+  query: CollectionQuery,
+  context: MatchContext,
+): boolean {
+  switch (filter) {
+    case 'type':
+      return query.type === null || typeOf(item.kind) === query.type
+    case 'alt':
+      return query.alt !== 'missing' || isMissingAlt(item)
+    case 'size':
+      return query.size === null || largerThan(item, query.size)
+    case 'orient':
+      return query.orient === null || orientationOf(item) === query.orient
+    case 'month':
+      return query.month === null || monthOf(item.uploadedAt) === query.month
+    case 'q': {
+      if (query.q === null) {
+        return true
+      }
+      const text = context.textOf(item)
+      return query.q
+        .toLowerCase()
+        .split(' ')
+        .every((term) => text.includes(term))
+    }
+  }
+}
+
 /** Does the item pass every filter of the query (folder excluded)? */
 export function matchesFilters(
   item: FakeItem,
   query: CollectionQuery,
   context: MatchContext,
 ): boolean {
-  if (query.type !== null && typeOf(item.kind) !== query.type) {
-    return false
-  }
-  if (
-    query.alt === 'missing' &&
-    !(isImageLike(item.kind) && item.alt.trim() === '')
-  ) {
-    return false
-  }
-  if (query.size !== null) {
-    if (
-      item.filesize === null ||
-      item.filesize <= SIZE_FILTER_BYTES[query.size]
-    ) {
-      return false
-    }
-  }
-  if (query.orient !== null && orientationOf(item) !== query.orient) {
-    return false
-  }
-  if (query.month !== null && monthOf(item.uploadedAt) !== query.month) {
-    return false
-  }
-  if (query.q !== null) {
-    const text = context.textOf(item)
-    for (const term of query.q.toLowerCase().split(' ')) {
-      if (!text.includes(term)) {
-        return false
-      }
-    }
-  }
-  return true
+  return FILTERS.every((filter) => passes(filter, item, query, context))
 }
 
 /** Does the item belong to the folder part of the query? */
@@ -362,7 +377,7 @@ export function facetCounts(
   for (const item of items) {
     counts.bytes += item.filesize ?? 0
     counts.types[typeOf(item.kind)]++
-    if (isImageLike(item.kind) && item.alt.trim() === '') {
+    if (isMissingAlt(item)) {
       counts.missingAlt++
     }
     if (item.usage.length === 0) {
@@ -385,4 +400,70 @@ export function monthCounts(items: readonly FakeItem[]): MonthCount[] {
   return [...counts.entries()]
     .sort(([a], [b]) => (a < b ? 1 : a > b ? -1 : 0))
     .map(([month, count]) => ({ month, count }))
+}
+
+/**
+ * D67 `controls` in one pass: an item counts for a dimension when it is in
+ * the folder and passes every filter except that dimension's own.
+ */
+export function facetControls(
+  items: Iterable<FakeItem>,
+  query: CollectionQuery,
+  context: MatchContext,
+): FacetControls {
+  const controls: FacetControls = {
+    types: { image: 0, video: 0, audio: 0, document: 0 },
+    missingAlt: 0,
+    months: [],
+    sizes: { gt1: 0, gt5: 0 },
+    orients: { landscape: 0, portrait: 0, square: 0 },
+  }
+  const active = FILTERS.filter((filter) => query[filter] !== null)
+  const monthItems: FakeItem[] = []
+  // The large library runs this on the page's main thread: keep it lean.
+  for (const item of items) {
+    if (!inFolder(item, query.folder)) {
+      continue
+    }
+    let failed: Filter | null = null
+    let failures = 0
+    for (const filter of active) {
+      if (!passes(filter, item, query, context)) {
+        failed = filter
+        failures++
+        if (failures > 1) {
+          break
+        }
+      }
+    }
+    if (failures > 1 || failed === 'q') {
+      continue
+    }
+    // Passing all: every dimension; failing one: only that one's.
+    if (failed === null || failed === 'type') {
+      controls.types[typeOf(item.kind)]++
+    }
+    if ((failed === null || failed === 'alt') && isMissingAlt(item)) {
+      controls.missingAlt++
+    }
+    if (failed === null || failed === 'month') {
+      monthItems.push(item)
+    }
+    if (failed === null || failed === 'size') {
+      for (const size of SIZE_FILTERS) {
+        if (largerThan(item, size)) {
+          controls.sizes[size]++
+        }
+      }
+    }
+    if (failed === null || failed === 'orient') {
+      const orientation = orientationOf(item)
+      if (orientation !== null) {
+        controls.orients[orientation]++
+      }
+    }
+  }
+  // The Trash has no month list, like the top-level `months` (plugin-api).
+  controls.months = query.folder === 'trash' ? [] : monthCounts(monthItems)
+  return controls
 }

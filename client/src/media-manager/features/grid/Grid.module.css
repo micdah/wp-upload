@@ -250,6 +250,20 @@
   border-radius: var(--radius-tile-selected);
 }
 
+/* The focused item while the keyboard is elsewhere (D72): a quiet, thinner
+   ring, so you can see what the inspector and "current item" commands use.
+   The full ring below replaces it when the grid has the keyboard. */
+.tile[data-focused] {
+  --tile-ring:
+    inset 0 0 0 1px var(--focus-ring), inset 0 0 0 2px rgb(0 0 0 / 0.35);
+}
+
+.tile[aria-selected="true"][data-focused] {
+  --tile-ring:
+    inset 0 0 0 2px var(--select-ring), inset 0 0 0 3px var(--surface-app),
+    inset 0 0 0 4px var(--focus-ring);
+}
+
 /* Keyboard focus: a crisp inner ring with a dark hairline, distinct from
    the selection ring. */
 .tile:focus-visible {

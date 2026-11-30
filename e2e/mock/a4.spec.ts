@@ -53,6 +53,13 @@ async function selectedId(page: Page): Promise<number> {
   return Number(await selectedTile(page).getAttribute('data-mm-tile'))
 }
 
+/** The focused tile, which wears the quiet ring while the keyboard is elsewhere (D72). */
+async function focusedId(page: Page): Promise<number> {
+  const tile = page.locator('[role="gridcell"][data-focused]')
+  await expect(tile).toHaveCount(1)
+  return Number(await tile.getAttribute('data-mm-tile'))
+}
+
 for (const colorScheme of COLOR_SCHEMES) {
   test.describe(`inspector, wave A (${colorScheme})`, () => {
     test.use({ colorScheme })
@@ -74,12 +81,14 @@ for (const colorScheme of COLOR_SCHEMES) {
       const alt = panel(page).getByLabel('Alt text', { exact: true })
       await expect(alt).toBeFocused()
       await expect(page.getByTestId('alt-pass-strip')).toBeVisible()
-      const first = await selectedId(page)
+      // The pass moves the focus, not the selection (D68, D72).
+      const first = await focusedId(page)
+      await expect(selectedTile(page)).toHaveCount(0)
       await axe(page, testInfo, colorScheme)
 
       await alt.fill(`Pass ${colorScheme} one`)
       await page.keyboard.press('Enter')
-      await expect.poll(() => selectedId(page)).not.toBe(first)
+      await expect.poll(() => focusedId(page)).not.toBe(first)
       await expect(alt).toBeFocused()
       await expect(alt).toHaveValue('')
       // The saved image left the filtered view.

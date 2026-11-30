@@ -26,6 +26,8 @@ export interface MockSettings {
   /** items in a generated library */
   largeCount: number
   indexing: boolean
+  /** the plugin advertises `facets-controls` and returns `controls` (D67) */
+  facetsControls: boolean
   latency: { read: number; write: number }
   /** WordPress becomes unreachable this long after start; null = never */
   offlineAfterMs: number | null
@@ -43,6 +45,7 @@ export const DEFAULT_SETTINGS: MockSettings = {
   library: 'prototype',
   largeCount: 50_000,
   indexing: false,
+  facetsControls: true,
   latency: { read: 80, write: 150 },
   offlineAfterMs: null,
   images: 'svg',
@@ -79,6 +82,8 @@ export const SCENARIOS = {
   large: { library: 'large' },
   /** The plugin's indexes are still building */
   indexing: { indexing: true },
+  /** An older plugin without D67 faceted counts: folder counts only */
+  'no-facets-controls': { facetsControls: false },
   'plugin-missing': { plugin: 'missing' },
   'plugin-forbidden': { plugin: 'forbidden' },
   'plugin-outdated': { plugin: 'outdated' },

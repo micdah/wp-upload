@@ -99,7 +99,7 @@ export function defineDetailTests(options: DetailOptions): void {
         await options.prepare?.(page)
       })
 
-      test('the filmstrip: current item centred, a click steps, Ctrl+click selects', async ({
+      test('the filmstrip: current item centred, clicks step and select as in the grid (D69)', async ({
         page,
       }, testInfo) => {
         const detail = await openDetail(page, '', 2)
@@ -117,7 +117,8 @@ export function defineDetailTests(options: DetailOptions): void {
           .toBeLessThan(2)
         await axe(page, testInfo, options, colorScheme)
 
-        // A click steps there and replaces the history entry.
+        // A click steps there, replaces the history entry and selects only
+        // that item (the double-click that opened detail selected the tile).
         const length = await page.evaluate(() => history.length)
         const target = cell.locator('xpath=following-sibling::*[1]')
         const targetId = await target.getAttribute('data-mm-film')
@@ -125,18 +126,39 @@ export function defineDetailTests(options: DetailOptions): void {
         expect(itemInUrl(page)).toBe(targetId)
         expect(await page.evaluate(() => history.length)).toBe(length)
         await expect(target).toHaveAttribute('aria-current', 'true')
+        await expect(target).toHaveAttribute('aria-selected', 'true')
+        await expect(cell).toHaveAttribute('aria-selected', 'false')
 
-        // Ctrl+click toggles the selection without stepping.
+        // Ctrl/Cmd+click toggles the selection without stepping.
         const other = target.locator('xpath=following-sibling::*[1]')
+        const otherId = await other.getAttribute('data-mm-film')
         await other.click({ modifiers: ['ControlOrMeta'] })
         await expect(other).toHaveAttribute('aria-selected', 'true')
+        await expect(target).toHaveAttribute('aria-selected', 'true')
         expect(itemInUrl(page)).toBe(targetId)
 
-        // Keyboard: ←/→ step and focus follows inside the strip.
+        // Shift+click selects the range from the anchor (the Ctrl+clicked
+        // cell), without stepping.
+        const last = other.locator('xpath=following-sibling::*[2]')
+        const between = other.locator('xpath=following-sibling::*[1]')
+        await last.click({ modifiers: ['Shift'] })
+        for (const selected of [other, between, last]) {
+          await expect(selected).toHaveAttribute('aria-selected', 'true')
+        }
+        await expect(target).toHaveAttribute('aria-selected', 'false')
+        expect(itemInUrl(page)).toBe(targetId)
+
+        // Keyboard: ←/→ step and focus follows inside the strip; stepping
+        // leaves the selection alone (D68).
         await target.focus()
         await page.keyboard.press('ArrowRight')
+        await expect.poll(() => itemInUrl(page)).toBe(otherId)
         await expect(other).toHaveAttribute('aria-current', 'true')
         await expect(other).toBeFocused()
+        await expect(target).toHaveAttribute('aria-selected', 'false')
+        for (const selected of [other, between, last]) {
+          await expect(selected).toHaveAttribute('aria-selected', 'true')
+        }
         await expect(detail).toBeVisible()
       })
 

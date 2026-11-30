@@ -9,6 +9,7 @@ import {
   DOCUMENT_ASPECT,
   firstRowBelow,
   GRID_GAP,
+  pageNeighbour,
   rowOfItem,
   scrollTopForAnchor,
   scrollTopToReveal,
@@ -180,6 +181,18 @@ describe('lookups and neighbours', () => {
     expect(verticalNeighbour(layout, 7, 1)).toBe(9)
     expect(verticalNeighbour(layout, 2, -1)).toBe(2)
     expect(verticalNeighbour(layout, 9, 1)).toBe(9)
+  })
+
+  it('pages ↑/↓ by about a viewport, at least a row, clamped at the ends (D68)', () => {
+    const row = (layout.rowTop[1] as number) - (layout.rowTop[0] as number)
+    // A page shorter than a row still moves one row.
+    expect(pageNeighbour(layout, 1, 1, 10)).toBe(5)
+    expect(pageNeighbour(layout, 1, 1, 2 * row)).toBe(9)
+    expect(pageNeighbour(layout, 1, 1, 100 * row)).toBe(9)
+    expect(pageNeighbour(layout, 9, -1, 2 * row)).toBe(1)
+    expect(pageNeighbour(layout, 5, -1, 10)).toBe(1)
+    expect(pageNeighbour(layout, 2, -1, row)).toBe(2)
+    expect(pageNeighbour(layout, 9, 1, row)).toBe(9)
   })
 
   it('adds a pinned row to the virtualiser range, keeping it sorted', () => {

@@ -101,6 +101,61 @@ describe('collection query', () => {
     )
   })
 
+  it('counts D67 controls with every other filter but not their own', () => {
+    const { library } = fake()
+    const query = { type: 'image', alt: 'missing', q: 'a' } as const
+    const controls = library.facets({ ...ALL, ...query }).controls
+    // Missing alt applies to the types: only image-like items are left.
+    expect(controls?.types).toEqual({
+      image: ids(library, query).length,
+      video: 0,
+      audio: 0,
+      document: 0,
+    })
+    expect(controls?.missingAlt).toBe(
+      ids(library, { type: 'image', q: 'a', alt: 'missing' }).length,
+    )
+    expect(controls?.sizes.gt1).toBe(
+      ids(library, { ...query, size: 'gt1' }).length,
+    )
+    // Strictly larger, in decimal megabytes like the size filter.
+    const gt5 = ids(library, { ...query, size: 'gt5' })
+    expect(controls?.sizes.gt5).toBe(gt5.length)
+    for (const id of gt5) {
+      expect(library.item(id)?.filesize).toBeGreaterThan(5_000_000)
+    }
+    expect(
+      Object.values(controls?.orients ?? {}).reduce((a, b) => a + b, 0),
+    ).toBeLessThanOrEqual(ids(library, query).length)
+    const months = controls?.months ?? []
+    expect(months.map((entry) => entry.month)).toEqual(
+      months
+        .map((entry) => entry.month)
+        .sort()
+        .reverse(),
+    )
+    expect(months.reduce((total, entry) => total + entry.count, 0)).toBe(
+      ids(library, query).length,
+    )
+    // A selected type doesn't narrow its own counts.
+    const video = library.facets({ ...ALL, type: 'video' }).controls
+    expect(video?.types).toEqual(library.facets(ALL).folder.types)
+  })
+
+  it('describes the Trash in controls, and drops controls for an older plugin', () => {
+    const { library } = fake('trash')
+    const trash = library.facets({ ...ALL, folder: 'trash' })
+    expect(trash.months).toEqual([])
+    expect(trash.controls?.types).toEqual(trash.folder.types)
+    expect(trash.controls?.missingAlt).toBe(trash.folder.missingAlt)
+    // No months in the Trash, as with the top-level `months`.
+    expect(trash.controls?.months).toEqual([])
+    const old = fake('no-facets-controls')
+    expect(old.library.facets(ALL).controls).toBeUndefined()
+    expect(old.library.config.features).not.toContain('facets-controls')
+    expect(library.config.features).toContain('facets-controls')
+  })
+
   it('refuses folder filters without FileBird and unknown folders', () => {
     expect(() => ids(fake('no-filebird').library, { folder: 0 })).toThrow(
       /FileBird is not active/,

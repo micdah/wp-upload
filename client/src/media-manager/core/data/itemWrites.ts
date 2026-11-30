@@ -31,14 +31,24 @@ interface WriteState {
   inFlight: Map<number, number>
   /** the clock when the last write of each item ended */
   endedAt: Map<number, number>
+  /** when (ms) the last write of each item ended, for ownWriteRecently */
+  endedAtMs: Map<number, number>
 }
+
+/** How long after our own write a change of the item counts as ours (D64). */
+export const OWN_WRITE_WINDOW_MS = 10_000
 
 const states = new WeakMap<QueryClient, WriteState>()
 
 function stateOf(queryClient: QueryClient): WriteState {
   let state = states.get(queryClient)
   if (!state) {
-    state = { clock: 0, inFlight: new Map(), endedAt: new Map() }
+    state = {
+      clock: 0,
+      inFlight: new Map(),
+      endedAt: new Map(),
+      endedAtMs: new Map(),
+    }
     states.set(queryClient, state)
   }
   return state
@@ -74,6 +84,7 @@ export function beginItemWrite(
         state.inFlight.delete(id)
       }
       state.endedAt.set(id, state.clock)
+      state.endedAtMs.set(id, Date.now())
     }
   }
 }
@@ -97,4 +108,22 @@ export function isStaleItemRead(
     return true
   }
   return (state.endedAt.get(id) ?? Number.NEGATIVE_INFINITY) > sentAt
+}
+
+/**
+ * Whether a change of `id` is probably our own write's (D64: the "just
+ * changed" flash skips those): one is in flight, or one ended within
+ * OWN_WRITE_WINDOW_MS (its rev refetch may bring the change a bit later).
+ */
+export function ownWriteRecently(
+  queryClient: QueryClient,
+  id: number,
+  now = Date.now(),
+): boolean {
+  const state = stateOf(queryClient)
+  if ((state.inFlight.get(id) ?? 0) > 0) {
+    return true
+  }
+  const ended = state.endedAtMs.get(id)
+  return ended !== undefined && now - ended <= OWN_WRITE_WINDOW_MS
 }

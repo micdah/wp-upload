@@ -1,13 +1,13 @@
-// The selection model as pure functions (interaction-spec §1–2): an id set
-// plus an anchor for Shift ranges, and a separate focus (the keyboard
-// position). Every function takes the current value and the collection order
+// The selection model as pure functions (interaction-spec §1–2, D68): an id
+// set plus an anchor for Shift ranges, and a separate focus (the keyboard
+// position). Arrows move only the focus; clicks and `X` select. Every function takes the current value and the collection order
 // and returns the next value, so the rules are unit-tested without React.
 
 export interface SelectionState {
   selection: ReadonlySet<number>
   /** Where Shift ranges start. */
   anchor: number | null
-  /** The keyboard position; moves with or without selecting. */
+  /** The keyboard position; arrows move it without selecting (D68). */
   focus: number | null
 }
 
@@ -77,7 +77,34 @@ export function clearSelection(state: SelectionState): SelectionState {
   return { selection: new Set(), anchor: null, focus: state.focus }
 }
 
-/** Plain arrows move focus *and* select; modifier arrows only move focus. */
+/**
+ * Esc in the grid (D68): the first clears the selection, the next one (or a
+ * click on empty grid space, which clears both) also clears the focus.
+ */
+export function escapeStep(state: SelectionState): SelectionState {
+  if (state.selection.size > 0) {
+    return clearSelection(state)
+  }
+  return clearAll(state)
+}
+
+/** Nothing selected and nothing focused: the inspector shows the folder. */
+export function clearAll(state: SelectionState): SelectionState {
+  if (
+    state.selection.size === 0 &&
+    state.anchor === null &&
+    state.focus === null
+  ) {
+    return state
+  }
+  return { selection: new Set(), anchor: null, focus: null }
+}
+
+/**
+ * Keyboard movement (D68): plain arrows, Home/End and PageUp/PageDown only
+ * move the focus; Shift extends from the anchor. `select` is kept for
+ * callers that move and select in one step.
+ */
 export function moveFocus(
   state: SelectionState,
   id: number,
@@ -94,22 +121,14 @@ export function moveFocus(
 }
 
 /**
- * Detail mode showing `id` (opened, stepped to, deep-linked; D52): with 0
- * or 1 items selected the single selection moves along with the focus
- * (Lightroom), so selection, focus and inspector all track the item on
- * stage. With 2 or more selected the selection is kept (the filmstrip shows
- * the rings) and only the focus moves.
+ * Detail mode showing `id` (opened, stepped to, deep-linked; D68 amending
+ * D52): the focus moves to it, never the selection. The inspector shows the
+ * item on stage regardless (inspectorTargetIds).
  */
 export function followDetailItem(
   state: SelectionState,
   id: number,
 ): SelectionState {
-  if (state.selection.size <= 1) {
-    if (state.selection.has(id) && state.anchor === id && state.focus === id) {
-      return state
-    }
-    return selectOnly(state, id)
-  }
   return state.focus === id ? state : { ...state, focus: id }
 }
 

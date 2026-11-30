@@ -16,8 +16,9 @@ import { cleanupLibrary, renderLibrary } from '../../test/renderLibrary'
 import { detailRegion, findStageMedia, probeLibrary, rowsOf } from './testing'
 
 // The filmstrip (interaction-spec §5): the collection in a virtual strip,
-// the current item outlined and centred, selection rings and Ctrl/Cmd+click,
-// a click steps, keyboard focus follows ←/→, and the tile upload state.
+// the current item outlined and centred, selection rings, clicks that select
+// as in the grid (D69), keyboard focus follows ←/→ (which move the focus,
+// not the selection, D68), and the tile upload state.
 
 failOnReactWarnings()
 afterEach(cleanupLibrary)
@@ -101,9 +102,17 @@ describe('the filmstrip', () => {
     expect(style.getPropertyValue('-webkit-user-select')).not.toBe('none')
   })
 
-  it('a click steps there, replacing the history entry', async () => {
+  it('a click steps there, replacing the history entry, and selects only it (D69)', async () => {
     const user = userEvent.setup()
     const { rows, search, history } = await openAt(5)
+    act(() =>
+      coreStore
+        .getState()
+        .setSelection([
+          (rows[1] as { id: number }).id,
+          (rows[2] as { id: number }).id,
+        ]),
+    )
     const entries = history.entries().searches.length
     const target = (rows[7] as { id: number }).id
     await user.click(cellOf(target))
@@ -112,6 +121,13 @@ describe('the filmstrip', () => {
     await waitFor(() =>
       expect(cellOf(target).getAttribute('aria-current')).toBe('true'),
     )
+    expect([...coreStore.getState().selection]).toEqual([target])
+    expect(coreStore.getState().focus).toBe(target)
+    // A click on the current cell selects it too, without a step.
+    act(() => coreStore.getState().clearSelection())
+    await user.click(cellOf(target))
+    expect([...coreStore.getState().selection]).toEqual([target])
+    expect(history.entries().searches).toHaveLength(entries)
   })
 
   it('Ctrl/Cmd+click and the check circle toggle the selection without stepping', async () => {
@@ -123,6 +139,8 @@ describe('the filmstrip', () => {
     await user.keyboard('{/Control}')
     expect(search()).toContain(`item=${id}`)
     expect(coreStore.getState().selection.has(other)).toBe(true)
+    // The focus stays on the item on stage (D68), so X still toggles it.
+    expect(coreStore.getState().focus).toBe(id)
     // Selected cells keep the ring and check (aria-selected).
     await waitFor(() =>
       expect(cellOf(other).getAttribute('aria-selected')).toBe('true'),
@@ -133,6 +151,39 @@ describe('the filmstrip', () => {
     await user.click(check)
     expect(coreStore.getState().selection.has(other)).toBe(false)
     expect(search()).toContain(`item=${id}`)
+    expect(coreStore.getState().focus).toBe(id)
+  })
+
+  it('Shift+click selects the range from the anchor in collection order, without stepping (D69)', async () => {
+    const user = userEvent.setup()
+    const { rows, search } = await openAt(5)
+    const idAt = (index: number) => (rows[index] as { id: number }).id
+    // The anchor: a plain click on index 6 (it steps there).
+    await user.click(cellOf(idAt(6)))
+    expect(search()).toContain(`item=${idAt(6)}`)
+    await user.keyboard('{Shift>}')
+    await user.click(cellOf(idAt(9)))
+    await user.keyboard('{/Shift}')
+    expect(search()).toContain(`item=${idAt(6)}`)
+    expect(new Set(coreStore.getState().selection)).toEqual(
+      new Set([idAt(6), idAt(7), idAt(8), idAt(9)]),
+    )
+    expect(coreStore.getState().focus).toBe(idAt(6))
+    // Backwards from the same anchor replaces the range.
+    await user.keyboard('{Shift>}')
+    await user.click(cellOf(idAt(4)))
+    await user.keyboard('{/Shift}')
+    expect(new Set(coreStore.getState().selection)).toEqual(
+      new Set([idAt(4), idAt(5), idAt(6)]),
+    )
+    // Ctrl/Cmd+Shift adds a range to what is selected.
+    await user.keyboard('{Control>}{Shift>}')
+    await user.click(cellOf(idAt(8)))
+    await user.keyboard('{/Shift}{/Control}')
+    expect(new Set(coreStore.getState().selection)).toEqual(
+      new Set([idAt(4), idAt(5), idAt(6), idAt(7), idAt(8)]),
+    )
+    expect(search()).toContain(`item=${idAt(6)}`)
   })
 
   it('keyboard focus follows the current cell when stepping from the strip', async () => {
@@ -144,6 +195,9 @@ describe('the filmstrip', () => {
     expect(search()).toContain(`item=${next}`)
     await waitFor(() => expect(document.activeElement).toBe(cellOf(next)))
     expect(cellOf(next).tabIndex).toBe(0)
+    // Stepping moves the focus, never the selection (D68).
+    expect(coreStore.getState().focus).toBe(next)
+    expect(coreStore.getState().selection.size).toBe(0)
     // X toggles the current item's selection from there too.
     const selected = coreStore.getState().selection.has(next)
     await user.keyboard('x')

@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       wp-upload companion
  * Description:       REST API for the wp-upload media manager: collection queries, folders over FileBird, batch metadata, trash, where-used and in-place image editing.
- * Version:           1.0.0-dev.5
+ * Version:           1.0.0-dev.6
  * Requires at least: 7.0
  * Requires PHP:      8.1
  * License:           MIT
@@ -21,11 +21,11 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 // Release version (semver). Bumped by the orchestrator whenever shipped
 // plugin source changes; plugin/scripts/check-version-bump.mjs enforces it.
-const WPU_VERSION = '1.0.0-dev.5';
+const WPU_VERSION = '1.0.0-dev.6';
 
 // Contract level (major.minor) of the wp-upload/v1 API
 // (docs/media-manager/contracts/plugin-api.md §2).
-const WPU_API = '1.0';
+const WPU_API = '1.1';
 
 const WPU_MIN_PHP = '8.1';
 const WPU_MIN_WP  = '7.0';

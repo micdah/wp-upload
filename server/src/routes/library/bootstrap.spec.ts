@@ -70,6 +70,32 @@ describe('GET bootstrap', () => {
     expect(res.headers['x-library-rev']).toBe(pluginInfo.rev)
   })
 
+  it('asks for an update when the plugin lacks facets-controls (D67)', async () => {
+    fakeLibrary({
+      [plugin('GET', '/info')]: () => ({
+        ...pluginInfo,
+        features: pluginInfo.features.filter(
+          (feature) => feature !== 'facets-controls',
+        ),
+      }),
+    })
+    const { body } = await getBootstrap()
+    expect(body).toEqual({
+      ...bootstrapOk,
+      plugin: {
+        ...bootstrapOk.plugin,
+        features: bootstrapOk.plugin.features.filter(
+          (feature) => feature !== 'facets-controls',
+        ),
+        state: 'update-available',
+        message:
+          'The companion plugin lacks features this app can use ' +
+          '(facets-controls). Update it to get them.',
+        missingFeatures: ['facets-controls'],
+      },
+    })
+  })
+
   it('caps the upload size at MAX_FILE_SIZE_MB', async () => {
     const original = env.maxFileSizeMb
     env.maxFileSizeMb = 10

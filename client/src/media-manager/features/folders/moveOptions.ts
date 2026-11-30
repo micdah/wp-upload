@@ -102,8 +102,8 @@ function pathOf(index: FolderIndex, id: number): string {
 /**
  * The options for a query. Without one: the root option, Recent (when any
  * recent target is still offered) and every folder in tree order, indented.
- * With one: a flat list of matching folders with their paths, then "Create
- * folder “query”" when no folder has that exact name.
+ * With one: a flat list of matching folders with their paths (no root
+ * option), then "Create folder “query”" when no folder has that exact name.
  */
 export function buildMoveOptions(input: MoveOptionsInput): MoveOption[] {
   const { index, subject, pro, query } = input
@@ -116,13 +116,13 @@ export function buildMoveOptions(input: MoveOptionsInput): MoveOption[] {
     pro ? (index.byId.get(id)?.color ?? null) : null
   const options: MoveOption[] = []
 
-  const rootLabel = ROOT_LABELS[subject.kind]
-  if (!searching || rootLabel.toLowerCase().includes(needle)) {
+  // A search lists only real folders (D59).
+  if (!searching) {
     options.push({
       key: 'root',
       kind: 'root',
       target: ROOT_ID,
-      label: rootLabel,
+      label: ROOT_LABELS[subject.kind],
       depth: 0,
       path: '',
       color: null,

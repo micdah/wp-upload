@@ -4,9 +4,10 @@
 //   resistance where there is nothing further, and commits past 64 px or
 //   on a fast flick;
 // - pinch to zoom: the pinch scales the picture live, and settles on the
-//   nearest of the zoom levels (Fit, 50, 100, 200 %) when the fingers lift.
+//   nearest of the zoom levels (Fit, 50, 100, 200 %) when the fingers lift;
+//   a trackpad pinch (ctrl+wheel) does the same.
 //
-// Stage.tsx feeds them pointer events.
+// useStageGestures.ts feeds them pointer, gesture and wheel events.
 
 import type { ZoomLevel } from '../../core/state/store'
 
@@ -117,4 +118,31 @@ export function nearestZoom(scale: number, fitScale: number): ZoomLevel {
     }
   }
   return best
+}
+
+/** How far a live pinch may scale the picture before it settles. */
+export const PINCH_MIN = 0.1
+export const PINCH_MAX = 10
+
+export function clampPinch(factor: number): number {
+  if (!Number.isFinite(factor) || factor <= 0) {
+    return 1
+  }
+  return Math.min(PINCH_MAX, Math.max(PINCH_MIN, factor))
+}
+
+/** ctrl+wheel: the scale change per pixel of wheel delta (a trackpad pinch). */
+export const WHEEL_ZOOM_PER_PX = 0.01
+/** A ctrl+wheel pinch settles after this long without another event. */
+export const WHEEL_SETTLE_MS = 200
+
+/**
+ * The scale factor one ctrl+wheel event asks for: a trackpad pinch sends
+ * many small deltas (negative = spread = zoom in), a mouse wheel notch one
+ * big one. Line and page deltas (Firefox) are turned into pixels first.
+ */
+export function wheelZoomFactor(deltaY: number, deltaMode = 0): number {
+  const pixels =
+    deltaMode === 1 ? deltaY * 16 : deltaMode === 2 ? deltaY * 400 : deltaY
+  return Math.exp(-pixels * WHEEL_ZOOM_PER_PX)
 }

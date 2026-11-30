@@ -1,34 +1,44 @@
-// The filter bar above the grid (interaction-spec §3, screens.md S8): type
-// chips with the folder's counts (hidden at 0), the Missing alt chip with
-// its count, removable chips for the active extra filters, the "+ Filter"
-// menu (size, orientation, months with media), and the live summary
+// The filter bar above the grid (interaction-spec §3, screens.md S8): the
+// type filter as one segmented control, the Missing alt toggle, removable
+// chips for the active extra filters, the "+ Filter" menu (size,
+// orientation, months with media), Clear all, and the live summary
 // `N items · total size`.
 //
-// Counts come from facets (server-api.md §7.4): the `folder` scope for the
-// chips and months, the `view` scope for the summary. While the folder's
-// facets load, the chips are skeletons: never stale counts, never spinners
-// (system.md §3, `loading`). Every filter lives in the URL and is written
-// with replace (D16); changing filters keeps the selection (§1).
+// Counts come from facets (server-api.md §7.4): D67's faceted `controls`
+// for the controls (`folder` and `months` from an older plugin without
+// them), the `view` scope for the summary. Which type segments show comes
+// from the `folder` scope. Never stale counts, never spinners (system.md
+// §3, `loading`); see Bar for what shows while counts load. Every filter
+// lives in the URL and is written with replace (D16); changing filters
+// keeps the selection (§1).
 
 import { Menu } from '@mantine/core'
+import { type MouseEvent, useRef } from 'react'
 import type { Facets } from '../../../../../shared/library-api'
 import { useCollection } from '../../core/collection/hooks'
 import { useFacets } from '../../core/data/facets'
 import { AddIcon, AltIcon, CloseIcon } from '../../core/ui/icons'
 import { noSelectProps } from '../../core/ui/noSelect'
+import { hasActiveFilters } from '../../core/url/codec'
 import type { UrlPatch } from '../../core/url/history'
 import { urlStore, useUrlState } from '../../core/url/useUrlState'
+import { Count } from './Count'
 import classes from './Filters.module.css'
 import { MenuChoice, MenuGroup } from './MenuChoice'
 import {
   activeExtraChips,
+  CLEAR_FILTERS,
+  type ControlCounts,
+  controlCounts,
   type ExtraFilter,
+  monthChoices,
   monthLabel,
   ORIENTATION_OPTIONS,
   SIZE_OPTIONS,
   summaryText,
   typeChips,
 } from './model'
+import { TypeSegments } from './TypeSegments'
 
 /** The facets of the current query, and whether they belong to it. */
 function useCurrentFacets() {
@@ -36,8 +46,8 @@ function useCurrentFacets() {
   const query = collection.query
   const result = useFacets(query, { keepPrevious: true })
   const data: Facets | undefined = result.data
-  // The previous query's facets still hold this folder's counts (the folder
-  // scope ignores the other filters); another folder's never do.
+  // The previous query's facets still hold this folder's `folder` scope
+  // (it ignores the other filters); another folder's never do.
   const folder = data && data.query.folder === query.folder ? data : undefined
   const exact = data && !result.isPlaceholderData ? data : undefined
   return { collection, folder, exact }
@@ -60,11 +70,26 @@ function ChipSkeletons() {
   )
 }
 
-function AddFilterMenu({ facets }: { facets: Facets | undefined }) {
+function AddFilterMenu({
+  counts,
+  loading,
+  ready,
+}: {
+  counts: ControlCounts | null
+  /** `counts` are the previous query's: counts show as skeletons */
+  loading: boolean
+  /** this folder's facets are in */
+  ready: boolean
+}) {
   const size = useUrlState((state) => state.size)
   const orient = useUrlState((state) => state.orient)
   const month = useUrlState((state) => state.month)
-  const months = facets?.months ?? []
+  // The previous query's months may not be this query's: the selected one
+  // only, until the exact ones arrive.
+  const months = monthChoices(
+    ready && !loading ? (counts?.months ?? []) : null,
+    month,
+  )
   // Choosing the active value again turns that filter off.
   return (
     // No initial-focus placeholder: a menu may only own items, groups and
@@ -75,7 +100,7 @@ function AddFilterMenu({ facets }: { facets: Facets | undefined }) {
       withInitialFocusPlaceholder={false}
     >
       <Menu.Target>
-        <button type='button' className={classes.chip}>
+        <button type='button' className={classes.chip} data-mm-add-filter=''>
           <AddIcon size={14} aria-hidden />
           Filter
         </button>
@@ -87,6 +112,8 @@ function AddFilterMenu({ facets }: { facets: Facets | undefined }) {
               key={key}
               checked={size === key}
               label={label}
+              count={counts?.sizes?.[key]}
+              loading={loading}
               patch={{ size: size === key ? null : key }}
             />
           ))}
@@ -98,17 +125,14 @@ function AddFilterMenu({ facets }: { facets: Facets | undefined }) {
               key={key}
               checked={orient === key}
               label={label}
+              count={counts?.orients?.[key]}
+              loading={loading}
               patch={{ orient: orient === key ? null : key }}
             />
           ))}
         </MenuGroup>
         <Menu.Divider />
         <MenuGroup label='Uploaded'>
-          {months.length === 0 && (
-            <Menu.Item disabled>
-              {facets ? 'No months with media' : 'Loading months…'}
-            </Menu.Item>
-          )}
           {months.map((entry) => (
             <MenuChoice
               key={entry.month}
@@ -118,6 +142,12 @@ function AddFilterMenu({ facets }: { facets: Facets | undefined }) {
               patch={{ month: month === entry.month ? null : entry.month }}
             />
           ))}
+          {(!ready || loading) && (
+            <Menu.Item disabled>Loading months…</Menu.Item>
+          )}
+          {ready && !loading && months.length === 0 && (
+            <Menu.Item disabled>No months with media</Menu.Item>
+          )}
         </MenuGroup>
       </Menu.Dropdown>
     </Menu>
@@ -139,12 +169,35 @@ function Bar() {
   const size = useUrlState((state) => state.size)
   const orient = useUrlState((state) => state.orient)
   const month = useUrlState((state) => state.month)
+  const filtered = useUrlState(hasActiveFilters)
+  const barRef = useRef<HTMLDivElement>(null)
   const { collection, folder, exact } = useCurrentFacets()
+  // Loading: `controls` depend on every filter, so the previous query's are
+  // stale. The chips stay (which types show comes from the folder scope,
+  // still right) with skeletons as wide as the old counts until this
+  // query's facets arrive. Without `controls` (an older plugin) the counts
+  // are the folder scope, so the previous query's still hold. Another
+  // folder: chip skeletons.
+  const loading = !exact && folder?.controls !== undefined
+  const source = exact ?? folder
+  const counts = source ? controlCounts(source) : null
   const extras = activeExtraChips({ size, orient, month })
   const settled = collection.status === 'success' && !collection.isPlaceholder
+
+  const clearAll = (event: MouseEvent<HTMLButtonElement>) => {
+    // The button goes away: keep keyboard focus in the bar.
+    if (document.activeElement === event.currentTarget) {
+      barRef.current
+        ?.querySelector<HTMLElement>('[role="radio"], [data-mm-add-filter]')
+        ?.focus()
+    }
+    urlStore().navigate(CLEAR_FILTERS)
+  }
+
   return (
     // biome-ignore lint/a11y/useSemanticElements: a group of filter toggles, not a fieldset
     <div
+      ref={barRef}
       className={classes.bar}
       role='group'
       aria-label='Filters'
@@ -153,24 +206,10 @@ function Bar() {
       <div className={classes.chips}>
         {folder ? (
           <>
-            {typeChips(folder.folder, type).map((chip) => (
-              <button
-                key={chip.label}
-                type='button'
-                className={classes.chip}
-                aria-pressed={chip.active}
-                onClick={() =>
-                  urlStore().navigate({
-                    type: chip.active ? null : chip.type,
-                  })
-                }
-              >
-                {chip.label}
-                <span className={classes.count}>
-                  {chip.count.toLocaleString('en')}
-                </span>
-              </button>
-            ))}
+            <TypeSegments
+              chips={typeChips(folder.folder, counts, type)}
+              loading={loading}
+            />
             <button
               type='button'
               className={classes.chip}
@@ -183,9 +222,7 @@ function Bar() {
             >
               <AltIcon size={14} aria-hidden />
               Missing alt
-              <span className={classes.count}>
-                {folder.folder.missingAlt.toLocaleString('en')}
-              </span>
+              <Count value={counts?.missingAlt ?? null} loading={loading} />
             </button>
           </>
         ) : (
@@ -206,11 +243,27 @@ function Bar() {
           </button>
         ))}
       </div>
-      <AddFilterMenu facets={folder} />
+      <AddFilterMenu
+        counts={counts}
+        loading={loading}
+        ready={folder !== undefined}
+      />
+      {filtered && (
+        <button
+          type='button'
+          className={classes.chip}
+          aria-label='Clear all filters'
+          title='Clear search and filters'
+          onClick={clearAll}
+        >
+          <CloseIcon size={14} aria-hidden />
+          Clear all
+        </button>
+      )}
       <span className={classes.summary} data-mm-summary=''>
         {settled
           ? summaryText(collection.total, exact ? exact.view.bytes : null)
-          : ' '}
+          : ' '}
       </span>
     </div>
   )

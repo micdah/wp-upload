@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   COMMIT_PX,
+  clampPinch,
   dragAxis,
   nearestZoom,
   RESISTANCE,
@@ -8,6 +9,7 @@ import {
   swipeDirection,
   swipeOffset,
   velocityOf,
+  wheelZoomFactor,
 } from './gestures'
 
 describe('dragAxis', () => {
@@ -88,5 +90,33 @@ describe('nearestZoom', () => {
 
   it('pinching in goes back to Fit', () => {
     expect(nearestZoom(0.1, 0.3)).toBe('fit')
+  })
+})
+
+describe('wheelZoomFactor (ctrl+wheel, a trackpad pinch)', () => {
+  it('zooms in on a negative delta and out on a positive one, symmetrically', () => {
+    expect(wheelZoomFactor(-10)).toBeGreaterThan(1)
+    expect(wheelZoomFactor(10)).toBeLessThan(1)
+    expect(wheelZoomFactor(-10) * wheelZoomFactor(10)).toBeCloseTo(1)
+  })
+
+  it('adds up over many small events like one big one', () => {
+    let factor = 1
+    for (let step = 0; step < 10; step += 1) factor *= wheelZoomFactor(-7)
+    expect(factor).toBeCloseTo(wheelZoomFactor(-70))
+  })
+
+  it('turns line deltas into pixels', () => {
+    expect(wheelZoomFactor(-3, 1)).toBeCloseTo(wheelZoomFactor(-48))
+  })
+})
+
+describe('clampPinch', () => {
+  it('keeps a live pinch within bounds and ignores nonsense', () => {
+    expect(clampPinch(2)).toBe(2)
+    expect(clampPinch(1000)).toBe(10)
+    expect(clampPinch(0.001)).toBe(0.1)
+    expect(clampPinch(Number.NaN)).toBe(1)
+    expect(clampPinch(0)).toBe(1)
   })
 })

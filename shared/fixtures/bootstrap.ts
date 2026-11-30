@@ -25,6 +25,7 @@ const features = [
   'folder-colors',
   'maintenance',
   'usage-visual-portfolio',
+  'facets-controls',
 ]
 const required = { major: 1, minMinor: 0 }
 

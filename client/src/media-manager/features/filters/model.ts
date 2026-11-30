@@ -5,15 +5,19 @@
 
 import {
   type FacetCounts,
+  type Facets,
+  type MonthCount,
   ORIENTATIONS,
   type Orientation,
   SIZE_FILTERS,
   type SizeFilter,
   SORT_KEYS,
   type SortKey,
+  type TypeCounts,
   type TypeFilter,
 } from '../../../../../shared/library-api'
 import type { UrlState } from '../../core/url/codec'
+import type { UrlPatch } from '../../core/url/history'
 
 /** The sort menu (prototype `SORT_LABELS`). */
 export const SORT_LABELS: Record<SortKey, string> = {
@@ -80,11 +84,54 @@ export function formatBytes(bytes: number): string {
   return `${value.toFixed(digits)} ${units[unit]}`
 }
 
+/**
+ * The counts the filter controls show: D67's faceted `controls` (each with
+ * every other filter applied), or for an older plugin the folder alone.
+ * Sizes and orientations have no fallback count.
+ */
+export interface ControlCounts {
+  faceted: boolean
+  /** "All": every type, without the type filter */
+  all: number
+  types: TypeCounts
+  missingAlt: number
+  months: MonthCount[]
+  sizes: Record<SizeFilter, number> | null
+  orients: Record<Orientation, number> | null
+}
+
+export function controlCounts(facets: Facets): ControlCounts {
+  const { controls } = facets
+  if (!controls) {
+    return {
+      faceted: false,
+      all: facets.folder.total,
+      types: facets.folder.types,
+      missingAlt: facets.folder.missingAlt,
+      months: facets.months,
+      sizes: null,
+      orients: null,
+    }
+  }
+  const { image, video, audio, document } = controls.types
+  return {
+    faceted: true,
+    // Every kind has exactly one type, so the types add up to the whole.
+    all: image + video + audio + document,
+    types: controls.types,
+    missingAlt: controls.missingAlt,
+    months: controls.months,
+    sizes: controls.sizes,
+    orients: controls.orients,
+  }
+}
+
 export interface TypeChip {
   /** null is "All". */
   type: TypeFilter | null
   label: string
-  count: number
+  /** null while the exact counts load */
+  count: number | null
   active: boolean
 }
 
@@ -97,21 +144,61 @@ const TYPE_CHIPS: readonly { type: TypeFilter | null; label: string }[] = [
 ]
 
 /**
- * The type chips with the folder's counts (facets `folder` scope). A type
- * with no items in the folder is hidden, unless it is the active filter (so
- * it can still be turned off).
+ * The type segments. Which show comes from the folder alone (facets
+ * `folder` scope), so they don't come and go as other filters change: a
+ * type with no items in the folder is hidden unless it is the active one.
+ * The counts are `counts` (null: loading), so a shown type may read 0.
  */
 export function typeChips(
   folder: FacetCounts,
+  counts: ControlCounts | null,
   active: TypeFilter | null,
 ): TypeChip[] {
   return TYPE_CHIPS.flatMap(({ type, label }) => {
-    const count = type === null ? folder.total : folder.types[type]
     const isActive = type === active
-    if (type !== null && count === 0 && !isActive) return []
+    if (type !== null && folder.types[type] === 0 && !isActive) return []
+    const count =
+      counts === null ? null : type === null ? counts.all : counts.types[type]
     return [{ type, label, count, active: isActive }]
   })
 }
+
+export interface MonthChoice {
+  month: string
+  /** null while the exact counts load */
+  count: number | null
+}
+
+/**
+ * The "+ Filter → Uploaded" months, newest first: those with items, plus
+ * the selected month even at 0 (so it can still be turned off).
+ */
+export function monthChoices(
+  months: readonly MonthCount[] | null,
+  selected: string | null,
+): MonthChoice[] {
+  const choices: MonthChoice[] = months ? [...months] : []
+  if (selected !== null && !choices.some((ch) => ch.month === selected)) {
+    choices.push({ month: selected, count: months ? 0 : null })
+    choices.sort((a, b) => (a.month < b.month ? 1 : a.month > b.month ? -1 : 0))
+  }
+  return choices
+}
+
+/** Clears search and every filter, keeping folder and sort. */
+export const CLEAR_FILTERS = {
+  q: null,
+  type: null,
+  alt: null,
+  size: null,
+  orient: null,
+  month: null,
+} as const satisfies UrlPatch
+
+/** What search matches (server-api.md §6 "Search"). */
+export const SEARCH_HINT =
+  'Every word must match, each in any of the title, caption, description, ' +
+  'alt text, file name, path, or EXIF title, caption or keywords.'
 
 export type ExtraFilter = 'size' | 'orient' | 'month'
 

@@ -1,3 +1,4 @@
+import { QueryClient } from '@tanstack/react-query'
 import { afterEach, describe, expect, it } from 'vitest'
 import type {
   LibraryItemFull,
@@ -12,6 +13,11 @@ import {
   itemChunkQueryOptions,
   itemQueryOptions,
 } from './items'
+import {
+  beginItemWrite,
+  OWN_WRITE_WINDOW_MS,
+  ownWriteRecently,
+} from './itemWrites'
 import { libraryKeys } from './keys'
 import { type DataTestContext, startDataTest } from './test-utils'
 
@@ -241,5 +247,21 @@ describe('item reads racing our own writes', () => {
     await flush()
     expect(test.mock.library.item(1001)?.folder).toBe(target)
     expect(folderOf()).toEqual({ full: target, tile: target })
+  })
+})
+
+describe('ownWriteRecently (D64)', () => {
+  it('is true while our write runs and for a while after it ended', () => {
+    const queryClient = new QueryClient()
+    expect(ownWriteRecently(queryClient, 7)).toBe(false)
+    const end = beginItemWrite(queryClient, [7])
+    expect(ownWriteRecently(queryClient, 7)).toBe(true)
+    expect(ownWriteRecently(queryClient, 8)).toBe(false)
+    end()
+    const now = Date.now()
+    expect(ownWriteRecently(queryClient, 7, now)).toBe(true)
+    expect(
+      ownWriteRecently(queryClient, 7, now + OWN_WRITE_WINDOW_MS + 1000),
+    ).toBe(false)
   })
 })

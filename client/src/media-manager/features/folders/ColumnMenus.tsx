@@ -10,17 +10,20 @@
 //   the folder sort.
 //
 // Menus return focus to the row (or button) they were opened from when
-// they close with Esc or a click outside; an item that moves focus itself
-// (rename's input, a dialog) keeps it.
+// they close with Esc, a click outside or a scroll; an item that moves focus
+// itself (rename's input, a dialog) keeps it.
 
 import { ActionIcon, Kbd, Menu, Popover, Tooltip } from '@mantine/core'
 import {
   type CSSProperties,
   type KeyboardEvent,
+  type Ref,
+  useEffect,
   useLayoutEffect,
   useRef,
   useState,
 } from 'react'
+import { createPortal } from 'react-dom'
 import { useStore } from 'zustand'
 import type { FolderRef } from '../../../../../shared/library-api'
 import {
@@ -45,7 +48,7 @@ import {
   setCountMode,
   setFolderSort,
 } from './store'
-import { treeApi } from './treeApi'
+import { focusRowNow, treeApi } from './treeApi'
 
 /** FileBird Pro's palette (the prototype's nine colours). */
 export const FOLDER_COLORS: readonly (readonly [string, string])[] = [
@@ -62,9 +65,32 @@ export const FOLDER_COLORS: readonly (readonly [string, string])[] = [
 
 type Point = { x: number; y: number }
 
+/** Frames to wait for a row to settle (a reveal scroll, the drawer sliding in). */
+const MAX_SETTLE_FRAMES = 30
+const FALLBACK_POINT: Point = { x: 24, y: 120 }
+
+/** Whether an ancestor is animating (the drawer sliding in). */
+function isAnimating(element: Element | null | undefined): boolean {
+  if (!element || typeof document.getAnimations !== 'function') {
+    return false
+  }
+  return document.getAnimations().some((animation) => {
+    const target =
+      animation.effect instanceof KeyframeEffect
+        ? animation.effect.target
+        : null
+    return (
+      animation.playState === 'running' &&
+      target instanceof Element &&
+      target !== element &&
+      target.contains(element)
+    )
+  })
+}
+
 /**
- * Where a menu for `row` opens: the pointer, or just under the row (after
- * revealing it, since a virtualised row may not be rendered).
+ * Where a menu for `row` opens: the pointer, or just under the row once it
+ * is revealed (a virtualised row may not be rendered) and has stopped moving.
  */
 function useMenuPoint(row: RowRef | null, anchor: Point | 'row' | null) {
   const [point, setPoint] = useState<Point | null>(null)
@@ -77,33 +103,102 @@ function useMenuPoint(row: RowRef | null, anchor: Point | 'row' | null) {
       setPoint(anchor)
       return
     }
-    const measure = () => {
-      const element = treeApi()?.rowElement(row)
-      if (!element) return false
-      const rect = element.getBoundingClientRect()
-      setPoint({ x: rect.left + 24, y: rect.bottom + 2 })
-      return true
-    }
-    if (measure()) return
+    setPoint(null)
     treeApi()?.revealRow(row)
-    const frame = requestAnimationFrame(() => {
-      if (!measure()) {
-        setPoint({ x: 24, y: 120 })
+    let previous: Point | null = null
+    let frames = 0
+    let frame = 0
+    const settle = () => {
+      const element = treeApi()?.rowElement(row)
+      const rect = element?.getBoundingClientRect()
+      const next = rect ? { x: rect.left + 24, y: rect.bottom + 2 } : null
+      const still =
+        next !== null &&
+        next.x === previous?.x &&
+        next.y === previous.y &&
+        !isAnimating(element)
+      if (still || frames >= MAX_SETTLE_FRAMES) {
+        setPoint(next ?? FALLBACK_POINT)
+        return
       }
-    })
+      previous = next
+      frames += 1
+      frame = requestAnimationFrame(settle)
+    }
+    frame = requestAnimationFrame(settle)
     return () => cancelAnimationFrame(frame)
   }, [row, anchor])
   return point
 }
 
-/** An invisible fixed box at `point`: what the menu positions against. */
-function PointTarget({ point }: { point: Point }) {
-  return (
+/**
+ * An invisible fixed box at `point`: what the menu positions against, and
+ * part of its click-outside check. It must take Mantine's target `ref`:
+ * without it the dropdown sits at the top left and a click outside never
+ * closes it. It lives in <body>, so a transformed ancestor (the sliding
+ * drawer) can't offset it; the target's ARIA props are dropped, as the row
+ * is the real opener.
+ */
+function PointTarget({
+  point,
+  ref,
+}: {
+  point: Point
+  ref?: Ref<HTMLDivElement>
+}) {
+  return createPortal(
     <div
+      ref={ref}
       className={classes.menuPoint}
       style={{ left: point.x, top: point.y } as CSSProperties}
-    />
+    />,
+    document.body,
   )
+}
+
+/**
+ * Closes an open menu when the page or any other scroller scrolls, since
+ * its anchor would drift. It starts listening two frames late: the reveal
+ * on opening may still be scrolling the tree.
+ */
+function useCloseOnScroll(
+  open: boolean,
+  popup: string,
+  onScroll: () => void,
+): void {
+  const handler = useRef(onScroll)
+  handler.current = onScroll
+  useEffect(() => {
+    if (!open) return
+    const listener = (event: Event) => {
+      if (event.target instanceof Element && event.target.closest(popup)) {
+        return
+      }
+      handler.current()
+    }
+    let listening = false
+    let frame = requestAnimationFrame(() => {
+      frame = requestAnimationFrame(() => {
+        listening = true
+        window.addEventListener('scroll', listener, {
+          capture: true,
+          passive: true,
+        })
+      })
+    })
+    return () => {
+      cancelAnimationFrame(frame)
+      if (listening) {
+        window.removeEventListener('scroll', listener, { capture: true })
+      }
+    }
+  }, [open, popup])
+}
+
+/** Focus fell to <body> (its menu went away): nothing took it on purpose. */
+function focusIsLost(): boolean {
+  const active = document.activeElement
+  return active === null || active === document.body || !active.isConnected
 }
 
 function isRealFolderRef(index: FolderIndex, row: FolderRef): row is number {
@@ -131,10 +226,21 @@ export function FolderContextMenu({
     const frame = requestAnimationFrame(() => {
       document
         .querySelector<HTMLElement>('[data-mm-folder-menu] [data-menu-item]')
-        ?.focus()
+        ?.focus({ preventScroll: true })
     })
     return () => cancelAnimationFrame(frame)
   }, [point])
+  useCloseOnScroll(
+    menu !== null && point !== null,
+    '[data-mm-folder-menu]',
+    () => {
+      const row = folderUiStore.getState().menu?.row
+      if (row === undefined) return
+      folderUiStore.setState({ menu: null })
+      // In place: scrolling the row back into view would undo the scroll.
+      focusRowNow(row)
+    },
+  )
   if (!menu || !point) {
     return null
   }
@@ -142,12 +248,20 @@ export function FolderContextMenu({
   const real = isRealFolderRef(index, row)
   const name = real ? (index.byId.get(row)?.name ?? '') : 'Folders'
 
+  // Esc, or a click outside. Mantine reports that click on mousedown, before
+  // focus moves, so look afterwards: a click on a tile or another row keeps
+  // focus there.
   const close = () => {
     folderUiStore.setState({ menu: null })
-    if (!keepFocus.current) {
-      requestRowFocus(row)
+    if (keepFocus.current) {
+      keepFocus.current = false
+      return
     }
-    keepFocus.current = false
+    setTimeout(() => {
+      if (focusIsLost()) {
+        requestRowFocus(row)
+      }
+    })
   }
   const run = (action: () => void) => () => {
     keepFocus.current = true
@@ -252,10 +366,20 @@ export function ColorPicker({ index }: { index: FolderIndex }) {
       const checked =
         list?.querySelector<HTMLElement>('[aria-checked="true"]') ??
         list?.querySelector<HTMLElement>('button')
-      checked?.focus()
+      checked?.focus({ preventScroll: true })
     })
     return () => cancelAnimationFrame(frame)
   }, [point])
+  useCloseOnScroll(
+    folder !== undefined && point !== null,
+    '[data-mm-folder-colors]',
+    () => {
+      const id = folderUiStore.getState().colorPicker
+      if (id === null) return
+      folderUiStore.setState({ colorPicker: null })
+      focusRowNow(id)
+    },
+  )
 
   if (folderId === null || !folder || !point) {
     return null
@@ -301,7 +425,7 @@ export function ColorPicker({ index }: { index: FolderIndex }) {
       <Popover.Target>
         <PointTarget point={point} />
       </Popover.Target>
-      <Popover.Dropdown p='xs'>
+      <Popover.Dropdown p='xs' data-mm-folder-colors=''>
         <div
           ref={listRef}
           role='menu'

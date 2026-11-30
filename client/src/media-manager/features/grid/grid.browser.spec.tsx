@@ -98,31 +98,42 @@ describe('the grid', () => {
     )
   })
 
-  it('moves focus and selection with the arrow keys, keeping DOM focus on the tile', async () => {
+  it('arrows move only the focus, keeping DOM focus on the tile (D68)', async () => {
     const user = userEvent.setup()
     await renderLibrary()
     const first = tiles()[0] as HTMLElement
     await user.click(first)
+    expect(selectedIds()).toEqual([idOf(first)])
     await user.keyboard('{ArrowRight}')
     const second = tiles()[1] as HTMLElement
     expect(coreStore.getState().focus).toBe(idOf(second))
-    expect(selectedIds()).toEqual([idOf(second)])
+    expect(selectedIds()).toEqual([idOf(first)])
+    expect(second.getAttribute('aria-selected')).toBe('false')
     expect(document.activeElement).toBe(second)
 
-    // ↓ picks the nearest tile in the next row; Shift+↑ extends back.
+    // ↓ picks the nearest tile in the next row; Shift+↑ extends back from
+    // the anchor (the clicked tile).
     await user.keyboard('{ArrowDown}')
     const below = coreStore.getState().focus as number
     expect(below).not.toBe(idOf(second))
     expect(document.activeElement).toBe(tileOf(below))
+    expect(selectedIds()).toEqual([idOf(first)])
     await user.keyboard('{Shift>}{ArrowUp}{/Shift}')
-    expect(coreStore.getState().selection.size).toBeGreaterThan(1)
+    expect(selectedIds().sort()).toEqual([idOf(first), idOf(second)].sort())
 
-    // Home/End jump to the ends, End scrolling the last tile into view.
+    // PageDown moves at least a row, Home/End jump to the ends, End
+    // scrolling the last tile into view; none of them selects.
+    await user.keyboard('{Home}')
+    await user.keyboard('{PageDown}')
+    expect(coreStore.getState().focus).not.toBe(idOf(first))
+    await user.keyboard('{PageUp}')
+    expect(coreStore.getState().focus).toBe(idOf(first))
     await user.keyboard('{End}')
     const lastId = coreStore.getState().focus as number
     await waitFor(() => expect(document.activeElement).toBe(tileOf(lastId)))
     await user.keyboard('{Home}')
     expect(coreStore.getState().focus).toBe(idOf(first))
+    expect(selectedIds().sort()).toEqual([idOf(first), idOf(second)].sort())
   })
 
   it('Ctrl/Cmd+A selects everything, X toggles, Esc clears', async () => {
@@ -135,6 +146,47 @@ describe('the grid', () => {
     expect(coreStore.getState().selection.size).toBe(0)
     await user.keyboard('x')
     expect(coreStore.getState().selection.size).toBe(1)
+  })
+
+  it('Esc clears the selection, then the focused item (D68)', async () => {
+    const user = userEvent.setup()
+    await renderLibrary()
+    const first = tiles()[0] as HTMLElement
+    await user.click(first)
+    await user.keyboard('{Escape}')
+    expect(coreStore.getState().selection.size).toBe(0)
+    expect(coreStore.getState().focus).toBe(idOf(first))
+    expect(document.activeElement).toBe(first)
+    await user.keyboard('{Escape}')
+    expect(coreStore.getState().focus).toBeNull()
+    // The focus ring leaves the tile; keys still reach the grid.
+    await waitFor(() =>
+      expect(document.activeElement?.hasAttribute('data-mm-grid-scroll')).toBe(
+        true,
+      ),
+    )
+    // D71: the next arrow resumes from the item Esc unfocused.
+    await user.keyboard('{ArrowRight}')
+    expect(coreStore.getState().focus).toBe(idOf(tiles()[1] as HTMLElement))
+    expect(coreStore.getState().selection.size).toBe(0)
+  })
+
+  it('a click on empty grid space clears the selection and the focus (D68)', async () => {
+    const user = userEvent.setup()
+    await renderLibrary()
+    await user.click(tiles()[0] as HTMLElement)
+    expect(coreStore.getState().selection.size).toBe(1)
+    // The scroller's own padding, outside every tile.
+    const scroller = document.querySelector(
+      '[data-mm-grid-scroll]',
+    ) as HTMLElement
+    await user.pointer({
+      keys: '[MouseLeft]',
+      target: scroller,
+      coords: { clientX: 4, clientY: 4 },
+    })
+    expect(coreStore.getState().selection.size).toBe(0)
+    expect(coreStore.getState().focus).toBeNull()
   })
 
   it('follows ?layout and ?density from the URL (+, - and L replace the entry)', async () => {

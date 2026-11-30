@@ -95,10 +95,11 @@ export function register(): void {
       actions.startRename(viewedFolder())
     },
   })
+  // `ids` (detail's More menu, D54): exactly those items, not the targets.
   implementCommand('folders.move-to', {
-    run: async () => {
+    run: async (args) => {
       const actions = await loadActions()
-      actions.moveTargetsToFolder()
+      actions.moveTargetsToFolder(args?.ids)
     },
   })
   implementCommand('folders.context-menu', {
@@ -123,9 +124,9 @@ export function register(): void {
   // keeping the in-folder case: run `folders.remove-from-folder` there.
   implementCommand('items.delete', {
     available: (args) => removeAvailability(args?.fromLibrary ?? false),
-    run: async () => {
+    run: async (args) => {
       const actions = await loadActions()
-      await actions.removeTargetsFromFolder()
+      await actions.removeTargetsFromFolder(args?.ids)
     },
   })
 

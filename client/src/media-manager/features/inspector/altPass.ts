@@ -1,8 +1,8 @@
 // The alt-text pass (inspector.md §4, S10):
 //
 // - **Start**: "Start alt-text pass" (summary or batch panel) turns on the
-//   Missing alt filter, selects the first image without alt text and
-//   focuses its alt field. Save & next (saveNext.ts) then walks the view;
+//   Missing alt filter, moves to the first image without alt text (focus, or
+//   the selection if there is one; D68, D72) and focuses its alt field. Save & next (saveNext.ts) then walks the view;
 //   each saved item leaves the filtered view, so the list shrinks as you go.
 // - **Finish**: when a saved alt text empties the filtered view, the filter
 //   switches off (the last item stays selected, its field focused) and one

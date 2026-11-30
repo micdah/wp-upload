@@ -221,13 +221,13 @@ final class CollectionQuery {
 		$order = $this->order_by( $c );
 		$sql   = "SELECT {$c['id']}, {$c['width']}, {$c['height']}, {$c['kind']}"
 			. $this->from( $this->needs_posts_for_rows() )
-			. ' WHERE ' . implode( ' AND ', $this->conditions( true ) )
+			. ' WHERE ' . implode( ' AND ', $this->conditions() )
 			. " ORDER BY {$order} LIMIT " . ( self::MAX_ROWS + 1 );
 
 		$result = $wpdb->get_results( $sql, ARRAY_N ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
 		if ( count( (array) $result ) > self::MAX_ROWS ) {
 			$total = (int) $wpdb->get_var( // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
-				'SELECT COUNT(*)' . $this->from( $this->needs_posts_for_rows() ) . ' WHERE ' . implode( ' AND ', $this->conditions( true ) )
+				'SELECT COUNT(*)' . $this->from( $this->needs_posts_for_rows() ) . ' WHERE ' . implode( ' AND ', $this->conditions() )
 			);
 			return Errors::make(
 				'wpu_collection_too_large',
@@ -252,79 +252,191 @@ final class CollectionQuery {
 	// ---- /facets ---------------------------------------------------------------------------
 
 	/**
-	 * `view`, `folder` and `months` of the Facets response.
+	 * `view`, `folder`, `months` and `controls` of the Facets response.
 	 *
-	 * @return array{view: array<string, mixed>, folder: array<string, mixed>, months: list<array{month: string, count: int}>}
+	 * One pass over the folder, grouped by every filter dimension (month, kind,
+	 * missing alt, size bucket, orientation, search match), so each count is a sum
+	 * over the groups that match its filters. The per-row work stays the same
+	 * whichever filters are active.
+	 *
+	 * @return array{view: array<string, mixed>, folder: array<string, mixed>, months: list<array{month: string, count: int}>, controls: array<string, mixed>}
 	 */
 	public function facets(): array {
-		$view   = $this->counts( true );
-		$folder = $this->has_filters() ? $this->counts( false ) : $view;
+		$rows   = $this->facet_rows();
+		$folder = $this->counts_of( $rows );
+		$view   = $this->has_filters() ? $this->counts_of( $this->matching( $rows, '' ) ) : $folder;
+		$trash  = 'trash' === $this->folder;
 		return array(
-			'view'   => $view,
-			'folder' => $folder,
-			'months' => 'trash' === $this->folder ? array() : $this->months(),
+			'view'     => $view,
+			'folder'   => $folder,
+			'months'   => $trash ? array() : $this->months_of( $rows ),
+			'controls' => $this->controls( $rows, $trash ),
 		);
 	}
 
 	/**
+	 * The D67 controls: each dimension with every other active filter but not its own.
+	 *
+	 * @param list<array<string, mixed>> $rows facet_rows()
 	 * @return array<string, mixed>
 	 */
-	private function counts( bool $with_filters ): array {
-		global $wpdb;
-		$c        = $this->columns();
-		$unused   = UsageBridge::unused_condition( $c['id'] );
-		$editable = $this->visibility->can_edit_others() ? 'COUNT(*)' : 'SUM(' . $c['author'] . ' = ' . (int) $this->visibility->user() . ')';
-		$needs_posts = $with_filters ? $this->needs_posts_for_filters() : $this->visibility->needs_parent();
-
-		$sql = 'SELECT COUNT(*) AS total'
-			. ", SUM(COALESCE({$c['filesize']}, 0)) AS bytes"
-			. ", SUM({$c['kind']} IN (0,1)) AS image"
-			. ", SUM({$c['kind']} = 2) AS video"
-			. ", SUM({$c['kind']} = 3) AS audio"
-			. ", SUM({$c['kind']} >= 4) AS document"
-			. ", SUM({$c['kind']} IN (0,1) AND {$c['has_alt']} = 0) AS missing_alt"
-			. ", SUM({$unused}) AS unused"
-			. ", {$editable} AS editable"
-			. $this->from( $needs_posts )
-			. ' WHERE ' . implode( ' AND ', $this->conditions( $with_filters ) );
-
-		$row = (array) $wpdb->get_row( $sql, ARRAY_A ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
+	private function controls( array $rows, bool $trash ): array {
+		$sizes = array_fill_keys( array_keys( self::SIZES ), 0 );
+		foreach ( $this->matching( $rows, 'size' ) as $row ) {
+			foreach ( self::SIZES as $size => $bytes ) {
+				if ( '' !== $row['size'] && self::SIZES[ $row['size'] ] >= $bytes ) {
+					$sizes[ $size ] += $row['n'];
+				}
+			}
+		}
+		$orients = array_fill_keys( self::ORIENTS, 0 );
+		foreach ( $this->matching( $rows, 'orient' ) as $row ) {
+			if ( '' !== $row['orient'] ) {
+				$orients[ $row['orient'] ] += $row['n'];
+			}
+		}
+		$types   = $this->counts_of( $this->matching( $rows, 'type' ) );
+		$missing = $this->counts_of( $this->matching( $rows, 'alt' ) );
 		return array(
-			'total'      => (int) ( $row['total'] ?? 0 ),
-			'bytes'      => (int) ( $row['bytes'] ?? 0 ),
-			'types'      => array(
-				'image'    => (int) ( $row['image'] ?? 0 ),
-				'video'    => (int) ( $row['video'] ?? 0 ),
-				'audio'    => (int) ( $row['audio'] ?? 0 ),
-				'document' => (int) ( $row['document'] ?? 0 ),
-			),
-			'missingAlt' => (int) ( $row['missing_alt'] ?? 0 ),
-			'unused'     => (int) ( $row['unused'] ?? 0 ),
-			'editable'   => (int) ( $row['editable'] ?? 0 ),
+			'types'      => $types['types'],
+			'missingAlt' => $missing['missingAlt'],
+			'months'     => $trash ? array() : $this->months_of( $this->matching( $rows, 'month' ) ),
+			'sizes'      => $sizes,
+			'orients'    => $orients,
 		);
 	}
 
 	/**
-	 * Months with items in the folder alone, newest first.
+	 * Item counts per combination of the filter dimensions, for the folder:
+	 * `month`, `type`, `missing` (0/1), `size` (the largest size filter the items
+	 * pass, or ''), `orient` ('' when unknown), `matched` (the search, 0/1), `own`
+	 * (0/1), then `n`, `bytes` and `unused`. Each dimension comes from the same
+	 * condition builder as the filter.
 	 *
+	 * @return list<array<string, mixed>>
+	 */
+	private function facet_rows(): array {
+		global $wpdb;
+		$c       = $this->columns();
+		$unused  = UsageBridge::unused_condition( $c['id'] );
+		$matched = array() === $this->terms ? '1' : implode( ' AND ', $this->search_conditions() );
+		$own     = $this->visibility->can_edit_others() ? '1' : "{$c['author']} = " . (int) $this->visibility->user();
+		// Buckets are 1-based positions (cheaper to group than strings); 0 is none.
+		$sizes = self::SIZES;
+		arsort( $sizes );
+		$sizes  = array_keys( $sizes );
+		$size   = 'CASE';
+		$orient = 'CASE';
+		foreach ( $sizes as $position => $key ) {
+			$size .= ' WHEN ' . $this->size_condition( $key ) . ' THEN ' . ( $position + 1 );
+		}
+		foreach ( self::ORIENTS as $position => $key ) {
+			$orient .= ' WHEN ' . $this->orient_condition( $key ) . ' THEN ' . ( $position + 1 );
+		}
+		$sql = "SELECT {$c['month']} AS g_month, {$c['kind']} AS g_kind, " . $this->alt_condition() . ' AS g_missing'
+			. ", {$size} ELSE 0 END AS g_size, {$orient} ELSE 0 END AS g_orient, ({$matched}) AS g_matched, ({$own}) AS g_own"
+			. ", COUNT(*) AS n, SUM(COALESCE({$c['filesize']}, 0)) AS bytes, SUM({$unused}) AS unused"
+			. $this->from( $this->needs_posts_for_filters() )
+			. ' WHERE ' . implode( ' AND ', $this->base_conditions() )
+			. ' GROUP BY g_month, g_kind, g_missing, g_size, g_orient, g_matched, g_own';
+
+		$rows = array();
+		foreach ( (array) $wpdb->get_results( $sql, ARRAY_A ) as $row ) { // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
+			$rows[] = array(
+				'month'   => (string) $row['g_month'],
+				'type'    => self::type_of( (int) $row['g_kind'] ),
+				'missing' => 1 === (int) $row['g_missing'],
+				'size'    => $sizes[ (int) $row['g_size'] - 1 ] ?? '',
+				'orient'  => self::ORIENTS[ (int) $row['g_orient'] - 1 ] ?? '',
+				'matched' => 1 === (int) $row['g_matched'],
+				'own'     => 1 === (int) $row['g_own'],
+				'n'       => (int) $row['n'],
+				'bytes'   => (int) $row['bytes'],
+				'unused'  => (int) $row['unused'],
+			);
+		}
+		return $rows;
+	}
+
+	/** The `type` filter value a kind code falls under (unknown codes count as documents). */
+	private static function type_of( int $kind ): string {
+		foreach ( MediaKinds::TYPE_FILTER_CODES as $type => $codes ) {
+			if ( in_array( $kind, $codes, true ) ) {
+				return $type;
+			}
+		}
+		return 'document';
+	}
+
+	/**
+	 * The rows that pass the search and every active filter except `$except`'s.
+	 *
+	 * @param list<array<string, mixed>> $rows
+	 * @return list<array<string, mixed>>
+	 */
+	private function matching( array $rows, string $except ): array {
+		$matching = array();
+		foreach ( $rows as $row ) {
+			if ( ! $row['matched']
+				|| ( 'type' !== $except && null !== $this->type && $row['type'] !== $this->type )
+				|| ( 'alt' !== $except && null !== $this->alt && ! $row['missing'] )
+				|| ( 'size' !== $except && null !== $this->size
+					&& ( '' === $row['size'] || self::SIZES[ $row['size'] ] < self::SIZES[ $this->size ] ) )
+				|| ( 'orient' !== $except && null !== $this->orient && $row['orient'] !== $this->orient )
+				|| ( 'month' !== $except && null !== $this->month && $row['month'] !== $this->month ) ) {
+				continue;
+			}
+			$matching[] = $row;
+		}
+		return $matching;
+	}
+
+	/**
+	 * FacetCounts of the rows.
+	 *
+	 * @param list<array<string, mixed>> $rows
+	 * @return array<string, mixed>
+	 */
+	private function counts_of( array $rows ): array {
+		$counts = array(
+			'total'      => 0,
+			'bytes'      => 0,
+			'types'      => array_fill_keys( self::TYPES, 0 ),
+			'missingAlt' => 0,
+			'unused'     => 0,
+			'editable'   => 0,
+		);
+		foreach ( $rows as $row ) {
+			$counts['total']                 += $row['n'];
+			$counts['bytes']                 += $row['bytes'];
+			$counts['types'][ $row['type'] ] += $row['n'];
+			$counts['missingAlt']            += $row['missing'] ? $row['n'] : 0;
+			$counts['unused']                += $row['unused'];
+			$counts['editable']              += $row['own'] ? $row['n'] : 0;
+		}
+		return $counts;
+	}
+
+	/**
+	 * Months with items among the rows, newest first.
+	 *
+	 * @param list<array<string, mixed>> $rows
 	 * @return list<array{month: string, count: int}>
 	 */
-	private function months(): array {
-		global $wpdb;
-		$c   = $this->columns();
-		$sql = "SELECT {$c['month']} AS month, COUNT(*) AS c"
-			. $this->from( $this->visibility->needs_parent() )
-			. ' WHERE ' . implode( ' AND ', $this->conditions( false ) )
-			. " GROUP BY {$c['month']} ORDER BY {$c['month']} DESC";
-
-		$months = array();
-		foreach ( (array) $wpdb->get_results( $sql, ARRAY_A ) as $row ) { // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
-			if ( preg_match( '/^[0-9]{4}-(0[1-9]|1[0-2])$/', (string) $row['month'] ) && (int) $row['c'] > 0 ) {
-				$months[] = array(
-					'month' => (string) $row['month'],
-					'count' => (int) $row['c'],
-				);
+	private function months_of( array $rows ): array {
+		$counts = array();
+		foreach ( $rows as $row ) {
+			if ( preg_match( '/^[0-9]{4}-(0[1-9]|1[0-2])$/', $row['month'] ) ) {
+				$counts[ $row['month'] ] = ( $counts[ $row['month'] ] ?? 0 ) + $row['n'];
 			}
+		}
+		krsort( $counts, SORT_STRING );
+		$months = array();
+		foreach ( $counts as $month => $count ) {
+			$months[] = array(
+				'month' => (string) $month,
+				'count' => $count,
+			);
 		}
 		return $months;
 	}
@@ -403,11 +515,20 @@ final class CollectionQuery {
 	}
 
 	/**
-	 * @param bool $with_filters false: visibility and folder only (the `folder` facet, months).
+	 * Every condition of the query: visibility, folder, search and filters.
+	 *
 	 * @return list<string>
 	 */
-	private function conditions( bool $with_filters ): array {
-		global $wpdb;
+	private function conditions(): array {
+		return array_merge( $this->base_conditions(), $this->search_conditions(), $this->filter_conditions() );
+	}
+
+	/**
+	 * Visibility and folder.
+	 *
+	 * @return list<string>
+	 */
+	private function base_conditions(): array {
 		$c          = $this->columns();
 		$conditions = array();
 		if ( ! $this->index_mode ) {
@@ -423,10 +544,18 @@ final class CollectionQuery {
 		if ( is_int( $this->folder ) ) {
 			$conditions[] = $this->folder_condition( $this->folder, $c['id'] );
 		}
-		if ( ! $with_filters ) {
-			return $conditions;
-		}
+		return $conditions;
+	}
 
+	/**
+	 * One condition per search term (every term must match).
+	 *
+	 * @return list<string>
+	 */
+	private function search_conditions(): array {
+		global $wpdb;
+		$c          = $this->columns();
+		$conditions = array();
 		foreach ( $this->terms as $term ) {
 			$like         = '%' . $wpdb->esc_like( $term ) . '%';
 			$lower        = '%' . $wpdb->esc_like( function_exists( 'mb_strtolower' ) ? mb_strtolower( $term ) : strtolower( $term ) ) . '%';
@@ -438,35 +567,63 @@ final class CollectionQuery {
 				$lower
 			);
 		}
+		return $conditions;
+	}
+
+	/**
+	 * One parenthesised condition per active filter.
+	 *
+	 * @return list<string>
+	 */
+	private function filter_conditions(): array {
+		global $wpdb;
+		$c          = $this->columns();
+		$conditions = array();
 		if ( null !== $this->type ) {
-			$conditions[] = "{$c['kind']} IN (" . implode( ',', MediaKinds::TYPE_FILTER_CODES[ $this->type ] ) . ')';
-			if ( 'document' === $this->type ) {
-				// Unknown codes from a newer row format count as `other`.
-				$conditions[ count( $conditions ) - 1 ] = "{$c['kind']} >= 4";
-			}
+			// Unknown codes from a newer row format count as `other`.
+			$conditions[] = 'document' === $this->type
+				? "({$c['kind']} >= 4)"
+				: "({$c['kind']} IN (" . implode( ',', MediaKinds::TYPE_FILTER_CODES[ $this->type ] ) . '))';
 		}
 		if ( 'missing' === $this->alt ) {
-			$conditions[] = "{$c['kind']} IN (0,1) AND {$c['has_alt']} = 0";
+			$conditions[] = $this->alt_condition();
 		}
 		if ( null !== $this->size ) {
-			$conditions[] = "{$c['filesize']} > " . (int) self::SIZES[ $this->size ];
+			$conditions[] = $this->size_condition( $this->size );
 		}
 		if ( null !== $this->orient ) {
-			$w            = $c['width'];
-			$h            = $c['height'];
-			$known        = "{$w} > 0 AND {$h} > 0";
-			$landscape    = "{$w} * 10 > {$h} * 11";
-			$portrait     = "{$w} * 10 < {$h} * 9";
-			$conditions[] = 'landscape' === $this->orient
-				? "({$known} AND {$landscape})"
-				: ( 'portrait' === $this->orient
-					? "({$known} AND {$portrait})"
-					: "({$known} AND NOT ({$landscape}) AND NOT ({$portrait}))" );
+			$conditions[] = $this->orient_condition( $this->orient );
 		}
 		if ( null !== $this->month ) {
 			$conditions[] = $wpdb->prepare( "{$c['month']} = %s", $this->month );
 		}
 		return $conditions;
+	}
+
+	private function alt_condition(): string {
+		$c = $this->columns();
+		return "({$c['kind']} IN (0,1) AND {$c['has_alt']} = 0)";
+	}
+
+	private function size_condition( string $size ): string {
+		$c = $this->columns();
+		return "({$c['filesize']} > " . (int) self::SIZES[ $size ] . ')';
+	}
+
+	private function orient_condition( string $orient ): string {
+		$c         = $this->columns();
+		$w         = $c['width'];
+		$h         = $c['height'];
+		$known     = "{$w} > 0 AND {$h} > 0";
+		$landscape = "{$w} * 10 > {$h} * 11";
+		$portrait  = "{$w} * 10 < {$h} * 9";
+		if ( 'landscape' === $orient ) {
+			return "({$known} AND {$landscape})";
+		}
+		if ( 'portrait' === $orient ) {
+			return "({$known} AND {$portrait})";
+		}
+		return "({$known} AND NOT ({$landscape}) AND NOT ({$portrait}))";
 	}
 
 	/**

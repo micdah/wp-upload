@@ -37,6 +37,7 @@ export const pluginInfo = {
     'folder-colors',
     'maintenance',
     'usage-visual-portfolio',
+    'facets-controls',
   ],
   install: 'plugin',
   wpVersion: '7.1.5',

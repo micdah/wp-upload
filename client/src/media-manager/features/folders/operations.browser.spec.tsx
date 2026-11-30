@@ -1,7 +1,9 @@
 import { act, screen, waitFor, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 import { afterEach, describe, expect, it } from 'vitest'
+import { runCommand } from '../../core/commands/registry'
 import { coreStore } from '../../core/state'
+import { urlStore } from '../../core/url/useUrlState'
 import { failOnReactWarnings } from '../../test/consoleErrors'
 import { renderLibrary } from '../../test/renderLibrary'
 import { cleanupFolders } from './test/cleanup'
@@ -122,10 +124,13 @@ describe('create (folders.md §4)', () => {
     await screen.findByRole('textbox', { name: 'New folder name' })
     await user.keyboard('Campaigns{Enter}')
     await findRow(/^Campaigns/)
-    const folder = library.mock.library
-      .folderTree()
-      .folders.find((entry) => entry.name === 'Campaigns')
-    expect(folder?.parent).toBe(0)
+    // The row shows while the create is still pending: wait for the server.
+    await waitFor(() => {
+      const folder = library.mock.library
+        .folderTree()
+        .folders.find((entry) => entry.name === 'Campaigns')
+      expect(folder?.parent).toBe(0)
+    })
   })
 })
 
@@ -144,9 +149,12 @@ describe('rename (folders.md §4)', () => {
     await user.keyboard('People{Enter}')
     await expectToast('Renamed to “People”')
     await findRow(/^People/)
-    expect(
-      library.mock.library.folderTree().folders.find((f) => f.id === 14)?.name,
-    ).toBe('People')
+    await waitFor(() =>
+      expect(
+        library.mock.library.folderTree().folders.find((f) => f.id === 14)
+          ?.name,
+      ).toBe('People'),
+    )
     await user.click(await screen.findByRole('button', { name: 'Undo' }))
     await findRow(/^Team/)
     await waitFor(() =>
@@ -296,6 +304,50 @@ describe('Delete inside a folder (system.md §2)', () => {
       expect(library.mock.library.item(firstId)?.folder).toBe(15),
     )
     await waitFor(() => expect(screen.getAllByRole('gridcell')).toHaveLength(6))
+  })
+
+  it('removes exactly the given ids, not the selection (D54)', async () => {
+    const library = await renderColumn('?view=library&folder=15')
+    const user = userEvent.setup()
+    await waitFor(() => expect(screen.getAllByRole('gridcell')).toHaveLength(6))
+    const [first, second] = screen.getAllByRole('gridcell')
+    const firstId = Number(first?.dataset.mmTile)
+    const secondId = Number(second?.dataset.mmTile)
+    await user.click(first as HTMLElement)
+    act(() => {
+      runCommand('items.delete', { ids: [secondId] })
+    })
+    await expectToast('Removed 1 item from “Press kit”')
+    await waitFor(() =>
+      expect(library.mock.library.item(secondId)?.folder).toBe(0),
+    )
+    expect(library.mock.library.item(firstId)?.folder).toBe(15)
+    expect([...coreStore.getState().selection]).toEqual([firstId])
+  })
+
+  it('in detail, removes the item on stage only and steps on (D54)', async () => {
+    const library = await renderColumn('?view=library&folder=15')
+    const user = userEvent.setup()
+    await waitFor(() => expect(screen.getAllByRole('gridcell')).toHaveLength(6))
+    const [first, second] = screen.getAllByRole('gridcell')
+    const firstId = Number(first?.dataset.mmTile)
+    const secondId = Number(second?.dataset.mmTile)
+    await user.click(first as HTMLElement)
+    act(() => urlStore().openItem(secondId))
+    await screen.findByRole('region', { name: 'Detail' })
+    act(() => {
+      runCommand('items.delete', { ids: [secondId] })
+    })
+    await expectToast('Removed 1 item from “Press kit”')
+    await waitFor(() =>
+      expect(library.mock.library.item(secondId)?.folder).toBe(0),
+    )
+    expect(library.mock.library.item(firstId)?.folder).toBe(15)
+    await waitFor(() => {
+      const item = urlStore().get().item
+      expect(item).not.toBeNull()
+      expect(item).not.toBe(secondId)
+    })
   })
 
   it('is not a folder action in All files', async () => {
