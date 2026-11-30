@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import {
+  clearAll,
   clearSelection,
   EMPTY_SELECTION,
+  escapeStep,
   followDetailItem,
   hiddenSelectedCount,
   inspectorTargetIds,
@@ -104,28 +106,30 @@ describe('selection rules', () => {
     expect(pruneSelection(pruned, new Set([42]))).toBe(pruned)
   })
 
-  it('detail mode: 0 or 1 selected follow the item, 2+ keep the selection (D52)', () => {
-    // Nothing selected (a deep link): the item becomes the selection.
+  it('detail mode moves the focus, never the selection (D68)', () => {
+    // Nothing selected (a deep link): only the focus.
     const opened = followDetailItem(EMPTY_SELECTION, 12)
-    expect(opened).toEqual({ selection: new Set([12]), anchor: 12, focus: 12 })
-    // One selected: the single selection moves along with the focus.
-    const stepped = followDetailItem(opened, 13)
-    expect(stepped).toEqual({ selection: new Set([13]), anchor: 13, focus: 13 })
+    expect(opened).toEqual({ selection: new Set(), anchor: null, focus: 12 })
+    // One selected: it stays; the focus moves.
+    const one = followDetailItem(selectOnly(EMPTY_SELECTION, 12), 13)
+    expect(one).toEqual({ selection: new Set([12]), anchor: 12, focus: 13 })
     // Already there: unchanged (no store update).
-    expect(followDetailItem(stepped, 13)).toBe(stepped)
-    // One selected elsewhere, focus moved without selecting: still follows.
-    const focusOnly = moveFocus(
-      selectOnly(EMPTY_SELECTION, 10),
-      14,
-      'focus-only',
-    )
-    expect(ids(followDetailItem(focusOnly, 14))).toEqual([14])
-    // Two or more: kept, only the focus moves (anchor too stays).
+    expect(followDetailItem(one, 13)).toBe(one)
+    // Two or more: kept, anchor too.
     const several = rangeTo(selectOnly(EMPTY_SELECTION, 10), order, 12)
     const kept = followDetailItem(several, 15)
     expect(ids(kept)).toEqual([10, 11, 12])
     expect(kept).toMatchObject({ anchor: 10, focus: 15 })
-    expect(followDetailItem(kept, 15)).toBe(kept)
+  })
+
+  it('Esc clears the selection first, then the focus (D68)', () => {
+    const several = rangeTo(selectOnly(EMPTY_SELECTION, 10), order, 12)
+    const first = escapeStep(several)
+    expect(first).toEqual({ selection: new Set(), anchor: null, focus: 12 })
+    const second = escapeStep(first)
+    expect(second).toEqual({ selection: new Set(), anchor: null, focus: null })
+    expect(escapeStep(second)).toBe(second)
+    expect(clearAll(several)).toEqual(second)
   })
 
   it('the inspector shows the item on stage in detail mode, else the targets (D52)', () => {

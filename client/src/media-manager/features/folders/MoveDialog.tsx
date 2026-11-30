@@ -333,7 +333,7 @@ function MoveDialog({
             <p className={classes.empty}>No folders match.</p>
           )}
           <div className={classes.actions}>
-            <span className={classes.hint}>
+            <span className={classes.hint} aria-hidden>
               <Kbd size='xs'>↑</Kbd>
               <Kbd size='xs'>↓</Kbd> choose · <Kbd size='xs'>Enter</Kbd> move
             </span>

@@ -11,12 +11,14 @@ import type { Binding } from './bindings'
 // biome-ignore format: one binding per line reads as a table
 export const DEFAULT_BINDINGS: readonly Binding[] = [
   // Navigate (grid)
-  { key: 'ArrowLeft', mode: 'grid', command: 'grid.move-focus', args: { to: 'left' }, label: 'Move focus (and select)', group: 'Navigate', repeat: true },
-  { key: 'ArrowRight', mode: 'grid', command: 'grid.move-focus', args: { to: 'right' }, label: 'Move focus (and select)', group: 'Navigate', repeat: true, hidden: true },
-  { key: 'ArrowUp', mode: 'grid', command: 'grid.move-focus', args: { to: 'up' }, label: 'Move focus (and select)', group: 'Navigate', repeat: true, hidden: true },
-  { key: 'ArrowDown', mode: 'grid', command: 'grid.move-focus', args: { to: 'down' }, label: 'Move focus (and select)', group: 'Navigate', repeat: true, hidden: true },
+  { key: 'ArrowLeft', mode: 'grid', command: 'grid.move-focus', args: { to: 'left' }, label: 'Move focus', group: 'Navigate', repeat: true },
+  { key: 'ArrowRight', mode: 'grid', command: 'grid.move-focus', args: { to: 'right' }, label: 'Move focus', group: 'Navigate', repeat: true, hidden: true },
+  { key: 'ArrowUp', mode: 'grid', command: 'grid.move-focus', args: { to: 'up' }, label: 'Move focus', group: 'Navigate', repeat: true, hidden: true },
+  { key: 'ArrowDown', mode: 'grid', command: 'grid.move-focus', args: { to: 'down' }, label: 'Move focus', group: 'Navigate', repeat: true, hidden: true },
   { key: 'Home', mode: 'grid', command: 'grid.move-focus', args: { to: 'first' }, label: 'First item', group: 'Navigate' },
   { key: 'End', mode: 'grid', command: 'grid.move-focus', args: { to: 'last' }, label: 'Last item', group: 'Navigate' },
+  { key: 'PageUp', mode: 'grid', command: 'grid.move-focus', args: { to: 'page-up' }, label: 'Page up / down', group: 'Navigate', repeat: true },
+  { key: 'PageDown', mode: 'grid', command: 'grid.move-focus', args: { to: 'page-down' }, label: 'Page up / down', group: 'Navigate', repeat: true, hidden: true },
   // Navigate (detail)
   { key: 'ArrowLeft', mode: 'detail', command: 'detail.step', args: { direction: -1 }, label: 'Previous item', group: 'Navigate', repeat: true },
   { key: 'ArrowRight', mode: 'detail', command: 'detail.step', args: { direction: 1 }, label: 'Next item', group: 'Navigate', repeat: true },

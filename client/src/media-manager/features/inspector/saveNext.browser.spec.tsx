@@ -88,6 +88,13 @@ function selectedIds(): number[] {
   return [...coreStore.getState().selection]
 }
 
+/** Nothing selected; `id` is focused and its tile wears the quiet ring (D72). */
+function expectFocusedOnly(id: number): void {
+  expect(selectedIds()).toEqual([])
+  expect(coreStore.getState().focus).toBe(id)
+  expect(tileOf(id).hasAttribute('data-focused')).toBe(true)
+}
+
 function titleOf(library: RenderedLibrary, id: number): string {
   const title = library.mock.library.item(id)?.title
   if (title === undefined) throw new Error(`no item ${id}`)
@@ -227,9 +234,42 @@ describe('Save & next in detail mode', () => {
     )
     await waitFor(() => expect(library.search()).toContain('item=1058'))
     expect(library.history.entries().searches).toHaveLength(entries)
-    // D52: one selected, so the selection moved with the stage.
-    expect(selectedIds()).toEqual([1058])
+    // D68: the stage step moves the focus, never the selection; the
+    // inspector shows the stage item.
+    expect(selectedIds()).toEqual([1083])
+    expect(coreStore.getState().focus).toBe(1058)
     await expectFocusedField('Alt text', '')
+
+    // D73: leaving with one selected selects the item that was on stage.
+    act(() => (document.activeElement as HTMLElement | null)?.blur())
+    await user.keyboard('{Escape}')
+    act(() => library.history.flush())
+    await waitFor(() =>
+      expect(screen.queryByRole('region', { name: 'Detail' })).toBeNull(),
+    )
+    expect(selectedIds()).toEqual([1058])
+  })
+})
+
+describe('Save & next with nothing selected (D68)', () => {
+  it('moves the focus, and the inspector follows it', async () => {
+    const user = userEvent.setup()
+    const library = await renderLibrary({ search: '?view=library&folder=14' })
+    await waitForTiles([1083, 1058, 1040, 1086, 1014, 1004])
+    await user.click(tileOf(1083))
+    await user.keyboard('{Escape}')
+    expect(selectedIds()).toEqual([])
+    expect(coreStore.getState().focus).toBe(1083)
+    const title = await within(await openPanel()).findByLabelText('Title')
+    await waitFor(() =>
+      expect((title as HTMLInputElement).value).toBe(titleOf(library, 1083)),
+    )
+    await user.click(title)
+    await user.keyboard('{Enter}')
+    expectFocusedOnly(1058)
+    await expectFocusedField('Title', titleOf(library, 1058))
+    // The grid shows which item the inspector edits (D72).
+    expect(tileOf(1083).hasAttribute('data-focused')).toBe(false)
   })
 })
 
@@ -246,7 +286,7 @@ describe('the alt-text pass', () => {
     )
     await waitFor(() => expect(library.search()).toContain('alt=missing'))
     await waitForTiles([1024, 1010])
-    expect(selectedIds()).toEqual([1024])
+    expectFocusedOnly(1024)
     await expectFocusedField('Alt text', '')
     expect(spoken).toContain(
       'Alt-text pass: 2 images without alt text. Enter saves and moves to the next.',
@@ -257,7 +297,7 @@ describe('the alt-text pass', () => {
     await waitFor(() =>
       expect(library.mock.library.item(1024)?.alt).toBe('Harbour at noon'),
     )
-    expect(selectedIds()).toEqual([1010])
+    expectFocusedOnly(1010)
     await expectFocusedField('Alt text', '')
     // The saved image leaves the filtered view.
     await waitForTiles([1010])
@@ -275,10 +315,50 @@ describe('the alt-text pass', () => {
         'Every image in Blog / 2025 now has alt text — showing all files again',
       ]),
     )
-    // The last item stays selected, its field focused.
-    expect(selectedIds()).toEqual([1010])
+    // The last item stays current, its field focused.
+    expectFocusedOnly(1010)
     const alt = within(panel()).getByLabelText('Alt text')
     expect(document.activeElement).toBe(alt)
+    await new Promise((resolve) => setTimeout(resolve, 300))
+    expect(toasts).toHaveLength(1)
+  })
+})
+
+describe('the end of an alt-text pass (D56)', () => {
+  it('steps back to an earlier image still missing alt text, then finishes once', async () => {
+    const user = userEvent.setup()
+    const library = await renderLibrary({ search: '?view=library&folder=5' })
+    await waitFor(() => expect(tileIds()).toHaveLength(6))
+    listen()
+    await user.click(
+      await within(await openPanel()).findByRole('button', {
+        name: 'Start alt-text pass',
+      }),
+    )
+    await waitForTiles([1024, 1010])
+    await expectFocusedField('Alt text', '')
+    // Skip 1024 without writing anything.
+    await user.keyboard('{Enter}')
+    expectFocusedOnly(1010)
+    await expectFocusedField('Alt text', '')
+
+    // The last one: Enter goes back to 1024 rather than nudging.
+    await user.keyboard('Market stall{Enter}')
+    await waitFor(() =>
+      expect(library.mock.library.item(1010)?.alt).toBe('Market stall'),
+    )
+    expectFocusedOnly(1024)
+    expect(spoken).toContain('Back to an earlier image without alt text')
+    await expectFocusedField('Alt text', '')
+    expect(toasts).toEqual([])
+
+    await user.keyboard('Harbour at noon{Enter}')
+    await waitFor(() => expect(library.search()).not.toContain('alt='))
+    await waitFor(() =>
+      expect(toasts).toEqual([
+        'Every image in Blog / 2025 now has alt text — showing all files again',
+      ]),
+    )
     await new Promise((resolve) => setTimeout(resolve, 300))
     expect(toasts).toHaveLength(1)
   })

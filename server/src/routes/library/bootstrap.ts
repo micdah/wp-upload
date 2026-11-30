@@ -44,7 +44,9 @@ import { pluginClient, TIMEOUTS } from '../../lib/library/pluginClient.ts'
 export const PLUGIN_API_REQUIRED = { major: 1, minMinor: 0 } as const
 
 /** Optional plugin features this server can use (non-blocking check). */
-export const PLUGIN_FEATURES_OPTIONAL: readonly PluginFeature[] = []
+export const PLUGIN_FEATURES_OPTIONAL: readonly PluginFeature[] = [
+  'facets-controls',
+]
 
 /** The route guards re-read `/info` when their copy is older than this. */
 export const PLUGIN_STATE_MAX_AGE_MS = 5 * 60_000

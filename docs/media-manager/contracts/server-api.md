@@ -527,7 +527,8 @@ Example (`facetsAll`; `facetsUncategorizedMissingAlt` shows a filtered view):
   but not its own: `types` without `type`, `missingAlt` without `alt`, `months` without `month`,
   `sizes` (`gt1`, `gt5`: items strictly larger) without `size`, `orients` without `orient`. The type
   chips, Missing alt chip and "+ Filter" menu show these. Without the feature (an older plugin) the
-  client falls back to `folder` and `months`. With `folder=trash`, `controls` describes the Trash.
+  client falls back to `folder` and `months`. With `folder=trash`, `controls` describes the Trash, with
+  `months: []`.
 - With `folder=trash`, `view` and `folder` both describe the Trash, and `months` is empty.
 - Alt coverage = `folder.types.image - folder.missingAlt` of `folder.types.image`.
 - `editable` = `total` for users with `edit_others_posts`, else the user's own items.

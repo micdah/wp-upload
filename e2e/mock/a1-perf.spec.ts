@@ -92,7 +92,7 @@ async function openLarge(page: Page): Promise<void> {
     timeout: 60_000,
   })
   await expect(
-    page.getByRole('group', { name: 'Filters' }).getByRole('button', {
+    page.getByRole('group', { name: 'Filters' }).getByRole('radio', {
       name: /^All/,
     }),
   ).toBeVisible({ timeout: 30_000 })
@@ -165,7 +165,7 @@ test.describe('the grid at 50k (plan §9)', () => {
     await timeSwitch('type chip', () =>
       page
         .getByRole('group', { name: 'Filters' })
-        .getByRole('button', { name: /^Images/ })
+        .getByRole('radio', { name: /^Images/ })
         .click(),
     )
     await report(testInfo, `app, switches: ${switches.join('; ')}`)

@@ -9,10 +9,12 @@
 // cursor must already have moved on. If the item has already left (a save
 // on blur, then Enter), it steps from where it was (stepFrom, M2).
 //
-// In grid mode the selection moves (and the grid reveals the tile); in
-// detail mode the stage steps (`?item=` replaced), and D52 moves the
-// selection with it. The save itself runs on; if it fails after we moved
-// on, controller.ts says so in a toast with Retry.
+// In grid mode a single selection moves (with nothing selected only the
+// focus, D68) and the grid reveals the tile; in detail mode the stage steps
+// (`?item=` replaced), which moves the focus only. At the end of an
+// alt-text pass, Enter goes back to the nearest earlier image still missing
+// alt text (D56). The save itself runs on; if it fails after we moved on,
+// controller.ts says so in a toast with Retry.
 
 import type { QueryClient } from '@tanstack/react-query'
 import { centerApi } from '../../core/collection/centerApi'
@@ -22,6 +24,7 @@ import {
   queryKeyOf,
   stepFrom,
 } from '../../core/collection/rows'
+import { cachedItem } from '../../core/data/items'
 import { coreStore } from '../../core/state'
 import { announce } from '../../core/ui/announce'
 import { urlStore } from '../../core/url/useUrlState'
@@ -104,20 +107,54 @@ function neighbourStep(id: number, direction: 1 | -1): StepTarget {
   return 'edge' in step ? { kind: 'edge' } : { kind: 'next', id: step.next }
 }
 
-/** Moves the inspector (and selection) to `id`, with `field` focused. */
+/** Moves the inspector to `id`, with `field` focused. */
 export function moveTo(id: number, field: FieldName): void {
   const detailItem = urlStore().get().item
   // The panel focuses the field once it shows the item.
   bridgeStore.getState().requestFocus({ id, field })
   if (detailItem !== null) {
-    // Replaces `?item=` (already in detail); core sync then moves a
-    // selection of 0 or 1 along (D52).
+    // Replaces `?item=`; core sync moves the focus (D68).
     urlStore().openItem(id)
   } else {
-    coreStore.getState().selectOnly(id)
+    const core = coreStore.getState()
+    // The inspector shows the selection, else the focused item (D68).
+    if (core.selection.size > 0) {
+      core.selectOnly(id)
+    } else {
+      core.setFocus(id)
+    }
     void centerApi.revealItem(id)
   }
   rememberPosition(id)
+}
+
+/**
+ * D56: the nearest image before `id` in the Missing alt view that still has
+ * no alt text (saved ones linger until the view refetches), or null.
+ */
+export function earlierMissingAlt(
+  queryClient: QueryClient,
+  id: number,
+): number | null {
+  const collection = getCurrentCollection()
+  if (urlStore().get().alt !== 'missing' || collection?.status !== 'success') {
+    return null
+  }
+  const rows = collection.rows
+  const here = rows.indexOf(id)
+  const from =
+    here >= 0 ? here : position?.id === id ? position.index : rows.length
+  for (let index = Math.min(from, rows.length) - 1; index >= 0; index -= 1) {
+    const candidate = rows.idAt(index)
+    if (candidate === id || !isImageLike(rows.kindAt(index))) {
+      continue
+    }
+    const item = cachedItem(queryClient, candidate)
+    if (!item || item.alt.trim() === '') {
+      return candidate
+    }
+  }
+  return null
 }
 
 export type SaveAndStepResult = 'moved' | 'edge' | 'stayed'
@@ -139,6 +176,15 @@ export function saveAndStep(
     return 'moved'
   }
   if (target.kind === 'edge') {
+    const back =
+      field === 'alt' && direction === 1
+        ? earlierMissingAlt(queryClient, id)
+        : null
+    if (back !== null) {
+      moveTo(back, field)
+      announce('Back to an earlier image without alt text')
+      return 'moved'
+    }
     const what = field === 'alt' ? 'image' : 'item'
     announce(
       direction === 1

@@ -14,17 +14,21 @@ import { type ReactNode, useId } from 'react'
 import { CheckIcon } from '../../core/ui/icons'
 import type { UrlPatch } from '../../core/url/history'
 import { urlStore } from '../../core/url/useUrlState'
+import { Count } from './Count'
 import classes from './Filters.module.css'
 
 export function MenuChoice({
   checked,
   label,
   count,
+  loading = false,
   patch,
 }: {
   checked: boolean
   label: string
-  count?: number
+  /** undefined: no count; null: not known yet */
+  count?: number | null
+  loading?: boolean
   patch: UrlPatch
 }) {
   return (
@@ -42,9 +46,11 @@ export function MenuChoice({
       }
       rightSection={
         count === undefined ? undefined : (
-          <span className={classes.menuCount}>
-            {count.toLocaleString('en')}
-          </span>
+          <Count
+            value={count}
+            loading={loading}
+            className={classes.menuCount}
+          />
         )
       }
       onClick={() => urlStore().navigate(patch)}

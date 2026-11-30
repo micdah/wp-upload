@@ -11,6 +11,7 @@
 // "Processing", then a one-off accent flash; a failure gets the danger ring,
 // a "Failed" badge and Retry.
 
+import { useQueryClient } from '@tanstack/react-query'
 import { type MouseEvent, memo, useEffect, useRef, useState } from 'react'
 import type {
   LibraryItemTile,
@@ -19,6 +20,7 @@ import type {
 import { getCurrentCollection } from '../../core/collection/hooks'
 import { pictureFor } from '../../core/collection/renditions'
 import { useCommand } from '../../core/commands/useCommand'
+import { ownWriteRecently } from '../../core/data/itemWrites'
 import { useIsMediaDragged, useMediaDraggable } from '../../core/dnd'
 import {
   AltIcon,
@@ -58,6 +60,8 @@ export interface TileProps {
   width: number
   height: number
   selected: boolean
+  /** The core focus (D72: a quiet ring while the keyboard is elsewhere). */
+  focused: boolean
   /** The roving tabindex stop. */
   tabStop: boolean
   returning: boolean
@@ -248,22 +252,25 @@ function describe(badges: TileBadge[], upload: UploadLook | null): string {
 
 /**
  * Flashes the tile when its upload finishes, or when its item changes
- * while it is on screen (a save, a batch edit, an edit made elsewhere).
+ * while it is on screen, unless the change is the user's own save (D64).
  */
 function useJustChangedFlash(
   id: number,
   item: LibraryItemTile | undefined,
   upload: TileUploadState | null,
 ): void {
+  const queryClient = useQueryClient()
   const modifiedAt = item?.modifiedAt
   const seen = useRef(modifiedAt)
   useEffect(() => {
     const before = seen.current
     seen.current = modifiedAt
     if (before !== undefined && modifiedAt !== undefined) {
-      if (before !== modifiedAt) flashTiles([id])
+      if (before !== modifiedAt && !ownWriteRecently(queryClient, id)) {
+        flashTiles([id])
+      }
     }
-  }, [id, modifiedAt])
+  }, [id, modifiedAt, queryClient])
   const phase = upload?.phase ?? null
   const previousPhase = useRef(phase)
   useEffect(() => {
@@ -283,6 +290,7 @@ function TileView({
   width,
   height,
   selected,
+  focused,
   tabStop,
   returning,
   onPointerSelect,
@@ -313,6 +321,7 @@ function TileView({
       data-mm-drag-source={dragged ? '' : undefined}
       data-mm-tile={id}
       aria-selected={selected}
+      data-focused={focused ? '' : undefined}
       aria-label={label}
       aria-describedby={descriptionId}
       tabIndex={tabStop ? 0 : -1}

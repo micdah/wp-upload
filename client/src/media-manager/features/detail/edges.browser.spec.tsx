@@ -207,10 +207,12 @@ describe('the More menu', () => {
     })
     const detail = await detailRegion()
     await findStageMedia()
-    await user.click(
-      within(detail).getByRole('button', { name: 'More actions' }),
-    )
+    const trigger = within(detail).getByRole('button', { name: 'More actions' })
+    await user.click(trigger)
     const menu = await screen.findByRole('menu')
+    // A resting pointer opens the "More" tooltip after 400 ms, and an Esc
+    // then only dismisses the tooltip (floating-ui stops its propagation).
+    await user.unhover(trigger)
     return { ...rendered, user, menu, id: image.id }
   }
 
@@ -271,9 +273,18 @@ describe('the More menu', () => {
     await user.keyboard('{Escape}')
     await waitFor(() => expect(screen.queryByRole('menu')).toBeNull())
     expect(screen.getByRole('region', { name: 'Detail' })).toBeTruthy()
-    await user.keyboard('{Escape}')
+    // Mantine hands focus back to the trigger once its exit transition has
+    // run; an Esc before that still belongs to the closing dropdown.
     await waitFor(() =>
-      expect(screen.queryByRole('region', { name: 'Detail' })).toBeNull(),
+      expect(document.activeElement).toBe(
+        screen.getByRole('button', { name: 'More actions' }),
+      ),
+    )
+    await user.keyboard('{Escape}')
+    // The morph back can take over a second under a full parallel run.
+    await waitFor(
+      () => expect(screen.queryByRole('region', { name: 'Detail' })).toBeNull(),
+      { timeout: 5000 },
     )
   })
 

@@ -70,6 +70,9 @@ D19–D30 were recorded at Checkpoint 4 (M0). These add to D1–D11 in the [synt
 | D68 | **Arrows move focus only; click or `X` selects.** Plain click selects only that item, Cmd/Ctrl-click and `X` toggle, Shift+click and Shift+arrows extend from the anchor. With nothing selected, the inspector and the "current item" commands act on the focused item. Esc clears the selection first; a second Esc (or a click on empty grid space) also clears the focused item, and the inspector shows the folder summary. In detail mode the inspector always shows the item on stage, and stepping moves focus, never the selection (amends D52). Supersedes D53 and restores interaction-spec §1's focus-only movement (M3 feel review) |
 | D69 | **Filmstrip clicks match the grid:** plain click jumps there and selects only that item, Cmd/Ctrl-click toggles, Shift-click selects the range from the anchor (M3 feel review) |
 | D70 | **On FileBird Lite, folders show in FileBird's manual order only** (drag to reorder); A–Z sorting stays Pro-only, reaffirming D3/D23 (M3 feel review) |
+| D71 | **After the second Esc clears the focused item, the next arrow resumes from that item** rather than from the first tile in view (M3 feel review) |
+| D72 | **The focused tile keeps a quiet ring while the keyboard is elsewhere** (inspector, folder tree), so you can see which item the inspector and "current item" commands use; the full ring returns when the grid has the keyboard (M3 feel review) |
+| D73 | **Detail mode targets the item on stage:** every "current item" command there (keyboard `M`, `Delete`, `A`, `E`, the More menu) acts on the stage item, never on a selection you can't see; bulk actions stay in grid mode (extends D54). **Leaving detail with 0 or 1 items selected selects the item you were viewing;** a multi-selection is left untouched (M3 feel review) |
 
 The plan ends with a `final-reviewer` step that addresses the findings worth acting on (M5).
 
@@ -103,7 +106,7 @@ documents:
 - the prototype as the behavioural reference. It is **not** code to port, except a few pure algorithms
   listed below.
 
-The binding decisions are D1–D11 plus D1c and D12–D70 (§0). The app becomes **one UI**: the
+The binding decisions are D1–D11 plus D1c and D12–D73 (§0). The app becomes **one UI**: the
 media manager. It needs the companion plugin, and without it the user sees the onboarding screen.
 
 **Architecture in one paragraph:**
@@ -724,7 +727,7 @@ mode only (D15).
 
 | Measure | Budget |
 |---|---|
-| Plugin `/collection`, `/facets` and Uncategorized | p95 ≤ 300 ms at 50k |
+| Plugin `/collection`, `/facets` and Uncategorized | p95 ≤ 300 ms at 50k. Requests with a search (`q`) are measured but not budgeted until a search index exists (about 300 ms at M3) |
 | Collection payload | ≤ 250 kB gzip at 50k for the default sort; ≤ 300 kB for any sort (spike C5) |
 | Justified layout of 50k items | ≤ 50 ms |
 | Long tasks while scrolling | none over 50 ms |

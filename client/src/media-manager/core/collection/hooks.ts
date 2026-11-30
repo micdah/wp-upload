@@ -14,10 +14,14 @@ import { notifyCommandsChanged } from '../commands/registry'
 import { useCollectionRows } from '../data/collection'
 import { useItem as useDataItem } from '../data/items'
 import { normaliseCollectionQuery } from '../data/params'
-import { useCore } from '../state'
-import { hiddenSelectedCount, targetIds } from '../state/selection'
+import { coreStore, useCore } from '../state'
+import {
+  hiddenSelectedCount,
+  inspectorTargetIds,
+  targetIds,
+} from '../state/selection'
 import { collectionQueryOf } from '../url/codec'
-import { useUrlState } from '../url/useUrlState'
+import { urlStore, useUrlState } from '../url/useUrlState'
 import { type CollectionRows, EMPTY_ROWS, rowsOf } from './rows'
 
 export interface CollectionView {
@@ -129,6 +133,20 @@ export interface Targets {
   hidden: number
 }
 
+/**
+ * What "current item" commands act on (M, Delete, A, E, the More menu),
+ * outside React: in grid mode the selection, else the focused item; in
+ * detail mode always the item on stage (D73), never a selection you can't
+ * see. Bulk actions (the selection bar) are grid-mode only.
+ */
+export function currentItemTargets(): number[] {
+  return inspectorTargetIds(
+    coreStore.getState(),
+    current?.ids ?? [],
+    urlStore().get().item,
+  )
+}
+
 /** What actions and the inspector apply to (interaction-spec §1 "Targets"). */
 export function useTargets(): Targets {
   const { ids: order } = useCollection()
@@ -152,7 +170,7 @@ export function useTargets(): Targets {
 }
 
 /**
- * What the inspector shows (D52). In grid mode the same as useTargets(); in
+ * What the inspector shows (D52, D68). In grid mode the same as useTargets(); in
  * detail mode always the item on stage, also with several selected (batch
  * editing stays a grid-mode feature), so the panel follows ←/→.
  */
@@ -163,8 +181,8 @@ export function useInspectorTargets(): Targets {
     if (detailItem === null) {
       return targets
     }
-    // The item on stage is the focus (core sync); with 0 or 1 selected it
-    // is the selection too.
+    // The item on stage is the focus (core sync, D68); it is the selection
+    // only when the user selected exactly it.
     const selected = targets.source === 'selection' && targets.ids.length === 1
     return {
       ids: [detailItem],

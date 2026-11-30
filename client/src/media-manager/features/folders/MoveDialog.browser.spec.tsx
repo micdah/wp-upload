@@ -2,6 +2,8 @@ import { notifications } from '@mantine/notifications'
 import { act, screen, waitFor, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
+import { runCommand } from '../../core/commands/registry'
+import { coreStore } from '../../core/state'
 import { failOnReactWarnings } from '../../test/consoleErrors'
 import {
   cleanupLibrary,
@@ -159,7 +161,12 @@ describe('Move to… for media', () => {
     expect(activeOption()?.textContent).toBe('Uncategorized')
     expect(activeOption()?.getAttribute('aria-selected')).toBe('true')
     expect(current.getBoundingClientRect().height).toBeGreaterThanOrEqual(32)
-    expect(within(dialog).getByText(/choose ·/)).toBeTruthy()
+    // The hint line is for sighted keyboard users only (D60).
+    expect(
+      within(dialog)
+        .getByText(/choose ·/)
+        .closest('[aria-hidden="true"]'),
+    ).not.toBeNull()
   })
 
   it('searches, moves with Enter and shows the toast with Undo', async () => {
@@ -175,6 +182,8 @@ describe('Move to… for media', () => {
     expect(spring.textContent).toContain('Blog · 2026')
     expect(spring.querySelector('mark')?.textContent).toBe('Spr')
     expect(activeOption()).toBe(spring)
+    // Searching lists only real folders (D59).
+    expect(optionLabels(dialog)).not.toContain('Uncategorized')
 
     await user.keyboard('{Enter}')
     await expectDialogClosed()
@@ -420,6 +429,32 @@ describe('Move to… for media', () => {
     await user.type(combobox(), 'interior')
     await user.keyboard('{Enter}')
     await waitFor(() => expect(folderOf(library, id)).toBe(13))
+  })
+})
+
+describe('Move to… for given ids (D54)', () => {
+  it('moves exactly those items, not the selection', async () => {
+    const user = userEvent.setup()
+    const library = await renderLibrary()
+    const id = tileIn(library, 12)
+    const selected = tiles()
+      .map(idOf)
+      .find((other) => other !== id) as number
+    const selectedFolder = folderOf(library, selected)
+    await user.click(tileOf(selected))
+    act(() => {
+      runCommand('folders.move-to', { ids: [id] })
+    })
+    const dialog = await screen.findByRole('dialog', {
+      name: `Move “${titleOf(library, id)}”`,
+    })
+    expect(optionNamed(dialog, /^Outdoor\s*Current$/)).toBeTruthy()
+    await user.type(combobox(), 'archive')
+    await user.keyboard('{Enter}')
+    await expectDialogClosed()
+    await waitFor(() => expect(folderOf(library, id)).toBe(16))
+    expect(folderOf(library, selected)).toBe(selectedFolder)
+    expect([...coreStore.getState().selection]).toEqual([selected])
   })
 })
 

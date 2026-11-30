@@ -23,6 +23,7 @@ for (const scenario of [
   'per-user',
   'author,trash',
   'large',
+  'no-facets-controls',
 ]) {
   describe(`fake: ${scenario}`, () => {
     beforeAll(() => {

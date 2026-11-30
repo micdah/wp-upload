@@ -114,6 +114,70 @@ function idsOf(collection: CollectionResponse): number[] {
   return ids
 }
 
+function sum(values: readonly number[]): number {
+  return values.reduce((total, value) => total + value, 0)
+}
+
+/** Months checked one by one per query (the sum covers the rest). */
+const MONTHS_CHECKED = 3
+
+/**
+ * Every `controls` dimension of `facets?<query>` equals the `collection`
+ * total with that dimension's own filter replaced (D67).
+ */
+async function checkControls(
+  target: ContractTarget,
+  query: string,
+): Promise<void> {
+  const facets = await ok(target, S.FacetsSchema, `facets?${query}`)
+  const controls = facets.body.controls
+  expect(controls, `facets?${query}: controls`).toBeDefined()
+  if (!controls) {
+    return
+  }
+  const total = async (filter: string, value: string | null) => {
+    const params = new URLSearchParams(query)
+    params.delete(filter)
+    if (value !== null) {
+      params.set(filter, value)
+    }
+    const path = `collection?${params}`
+    const reply = await ok(target, S.CollectionResponseSchema, path)
+    return { path, total: reply.body.total }
+  }
+  const expectTotal = async (
+    filter: string,
+    value: string | null,
+    count: number,
+  ) => {
+    const expected = await total(filter, value)
+    expect(count, `facets?${query} vs ${expected.path}`).toBe(expected.total)
+  }
+  for (const [type, count] of Object.entries(controls.types)) {
+    await expectTotal('type', type, count)
+  }
+  await expectTotal('alt', 'missing', controls.missingAlt)
+  for (const [size, count] of Object.entries(controls.sizes)) {
+    await expectTotal('size', size, count)
+  }
+  for (const [orient, count] of Object.entries(controls.orients)) {
+    await expectTotal('orient', orient, count)
+  }
+  // Newest first, only months with items, and together every item.
+  const months = controls.months.map((entry) => entry.month)
+  expect(months).toEqual([...months].sort().reverse())
+  expect(new Set(months).size).toBe(months.length)
+  expect(controls.months.every((entry) => entry.count > 0)).toBe(true)
+  await expectTotal(
+    'month',
+    null,
+    sum(controls.months.map((entry) => entry.count)),
+  )
+  for (const entry of controls.months.slice(0, MONTHS_CHECKED)) {
+    await expectTotal('month', entry.month, entry.count)
+  }
+}
+
 /** Registers the contract suite for one target. */
 export function defineLibraryContract(target: ContractTarget): void {
   describe(`library contract (${target.name})`, () => {
@@ -283,6 +347,61 @@ export function defineLibraryContract(target: ContractTarget): void {
       const typed = await ok(target, S.FacetsSchema, 'facets?type=image')
       expect(typed.body.folder).toEqual(reply.body.folder)
       expect(typed.body.view.total).toBe(reply.body.folder.types.image)
+    })
+
+    it('facets: controls (D67) count each dimension without its own filter', async () => {
+      const base = await ok(target, S.FacetsSchema, 'facets')
+      if (!bootstrap.plugin?.features.includes('facets-controls')) {
+        expect(base.body.controls).toBeUndefined()
+        return
+      }
+      const month = base.body.controls?.months[0]?.month
+      const queries = [
+        '',
+        'type=image',
+        'alt=missing',
+        'type=image&alt=missing&orient=landscape',
+        'size=gt1&orient=landscape&type=image',
+        'q=e',
+        'q=e&alt=missing&size=gt1',
+        ...(month ? [`month=${month}&type=image`, `month=${month}&q=a`] : []),
+        ...(bootstrap.site?.filebird?.active
+          ? ['folder=0', 'folder=0&type=image&orient=landscape']
+          : []),
+      ]
+      for (const query of queries) {
+        await checkControls(target, query)
+      }
+    })
+
+    it('facets: controls (D67) describe the Trash, ignoring the filters', async () => {
+      if (!bootstrap.plugin?.features.includes('facets-controls')) {
+        return
+      }
+      const trash = await ok(target, S.FacetsSchema, 'facets?folder=trash')
+      const controls = trash.body.controls
+      expect(controls).toBeDefined()
+      if (!controls) {
+        return
+      }
+      const folder = trash.body.folder
+      expect(controls.types).toEqual(folder.types)
+      expect(controls.missingAlt).toBe(folder.missingAlt)
+      // No months in the Trash, as with the top-level `months`.
+      expect(controls.months).toEqual([])
+      expect(trash.body.months).toEqual([])
+      for (const count of [
+        ...Object.values(controls.sizes),
+        ...Object.values(controls.orients),
+      ]) {
+        expect(count).toBeLessThanOrEqual(folder.total)
+      }
+      const filtered = await ok(
+        target,
+        S.FacetsSchema,
+        'facets?folder=trash&type=image&alt=missing&size=gt5&q=x',
+      )
+      expect(filtered.body.controls).toEqual(controls)
     })
 
     it('items: tile and full views follow the order of ids', async () => {

@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { SORT_KEYS } from '../../../../../shared/library-api'
+import { type Facets, SORT_KEYS } from '../../../../../shared/library-api'
 import {
   activeExtraChips,
+  CLEAR_FILTERS,
+  controlCounts,
   formatBytes,
+  monthChoices,
   monthLabel,
   SORT_LABELS,
   summaryText,
@@ -18,9 +21,65 @@ const FOLDER = {
   editable: 18,
 }
 
+const FACETS: Facets = {
+  rev: '1',
+  query: {
+    folder: 'all',
+    q: null,
+    type: null,
+    alt: 'missing',
+    size: null,
+    orient: null,
+    month: null,
+    sort: 'date-desc',
+  },
+  view: { ...FOLDER, total: 4 },
+  folder: FOLDER,
+  months: [
+    { month: '2026-11', count: 10 },
+    { month: '2024-12', count: 8 },
+  ],
+  indexComplete: true,
+  usageComplete: true,
+}
+
+const CONTROLS = {
+  types: { image: 4, video: 0, audio: 0, document: 0 },
+  missingAlt: 4,
+  months: [{ month: '2026-11', count: 4 }],
+  sizes: { gt1: 3, gt5: 1 },
+  orients: { landscape: 2, portrait: 1, square: 0 },
+}
+
+describe('controlCounts', () => {
+  it('reads D67 controls, with All as the sum of the types', () => {
+    expect(controlCounts({ ...FACETS, controls: CONTROLS })).toEqual({
+      faceted: true,
+      all: 4,
+      types: CONTROLS.types,
+      missingAlt: 4,
+      months: CONTROLS.months,
+      sizes: CONTROLS.sizes,
+      orients: CONTROLS.orients,
+    })
+  })
+
+  it('falls back to the folder and its months without controls', () => {
+    expect(controlCounts(FACETS)).toEqual({
+      faceted: false,
+      all: 18,
+      types: FOLDER.types,
+      missingAlt: 4,
+      months: FACETS.months,
+      sizes: null,
+      orients: null,
+    })
+  })
+})
+
 describe('typeChips', () => {
-  it('shows All plus every type with items, with the folder counts', () => {
-    expect(typeChips(FOLDER, null)).toEqual([
+  it('shows All plus every type with items in the folder, with the folder counts', () => {
+    expect(typeChips(FOLDER, controlCounts(FACETS), null)).toEqual([
       { type: null, label: 'All', count: 18, active: true },
       { type: 'image', label: 'Images', count: 13, active: false },
       { type: 'video', label: 'Video', count: 2, active: false },
@@ -28,8 +87,18 @@ describe('typeChips', () => {
     ])
   })
 
+  it('keeps the folder’s types at a faceted 0, so they don’t come and go', () => {
+    const counts = controlCounts({ ...FACETS, controls: CONTROLS })
+    expect(typeChips(FOLDER, counts, null)).toEqual([
+      { type: null, label: 'All', count: 4, active: true },
+      { type: 'image', label: 'Images', count: 4, active: false },
+      { type: 'video', label: 'Video', count: 0, active: false },
+      { type: 'document', label: 'Documents', count: 0, active: false },
+    ])
+  })
+
   it('keeps an active type with no items, so it can be turned off', () => {
-    const chips = typeChips(FOLDER, 'audio')
+    const chips = typeChips(FOLDER, controlCounts(FACETS), 'audio')
     expect(chips.map((chip) => chip.type)).toEqual([
       null,
       'image',
@@ -37,7 +106,39 @@ describe('typeChips', () => {
       'audio',
       'document',
     ])
-    expect(chips.find((chip) => chip.active)?.type).toBe('audio')
+    expect(chips.find((chip) => chip.active)).toMatchObject({
+      type: 'audio',
+      count: 0,
+    })
+  })
+
+  it('has no counts while they load', () => {
+    expect(
+      typeChips(FOLDER, null, null).every((chip) => chip.count === null),
+    ).toBe(true)
+  })
+})
+
+describe('monthChoices', () => {
+  it('lists the months with items, newest first', () => {
+    expect(monthChoices(FACETS.months, null)).toEqual(FACETS.months)
+    expect(monthChoices([], null)).toEqual([])
+  })
+
+  it('keeps the selected month at 0, in date order', () => {
+    expect(monthChoices(FACETS.months, '2025-03')).toEqual([
+      { month: '2026-11', count: 10 },
+      { month: '2025-03', count: 0 },
+      { month: '2024-12', count: 8 },
+    ])
+    expect(monthChoices(FACETS.months, '2024-12')).toEqual(FACETS.months)
+  })
+
+  it('shows only the selected month, count unknown, while months load', () => {
+    expect(monthChoices(null, '2025-03')).toEqual([
+      { month: '2025-03', count: null },
+    ])
+    expect(monthChoices(null, null)).toEqual([])
   })
 })
 
@@ -53,6 +154,19 @@ describe('activeExtraChips', () => {
       { filter: 'orient', label: 'Portrait' },
       { filter: 'month', label: 'November 2026' },
     ])
+  })
+})
+
+describe('CLEAR_FILTERS', () => {
+  it('clears search and every filter, but not the folder or sort', () => {
+    expect(CLEAR_FILTERS).toEqual({
+      q: null,
+      type: null,
+      alt: null,
+      size: null,
+      orient: null,
+      month: null,
+    })
   })
 })
 

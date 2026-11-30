@@ -6,11 +6,19 @@
 import type { CollectionRows } from '../../core/collection/rows'
 import type { Availability, MoveDirection } from '../../core/commands/registry'
 import { coreStore } from '../../core/state'
-import { type JustifiedLayout, verticalNeighbour } from './justifiedLayout'
+import {
+  type JustifiedLayout,
+  pageNeighbour,
+  verticalNeighbour,
+} from './justifiedLayout'
 
 export interface GridController {
   layout(): JustifiedLayout
   rows(): CollectionRows
+  /** The scroller's visible height, for PageUp/PageDown. */
+  pageHeight(): number
+  /** Where movement starts with nothing focused: the first tile in view. */
+  startIndex(): number
   /** Moves DOM focus to the focused tile once it has rendered. */
   focusAfterRender(): void
 }
@@ -33,13 +41,15 @@ export function gridController(): GridController | null {
 
 /**
  * The index focus moves to from `current` (-1: nothing focused yet, which
- * starts at the first item, or the last for `last`). Clamped at both ends;
- * ↑/↓ stay put in the first and last row.
+ * starts at `start`, the first tile in view, or the last item for `last`).
+ * Clamped at both ends; ↑/↓ stay put in the first and last row.
  */
 export function targetIndex(
   layout: JustifiedLayout,
   current: number,
   to: MoveDirection,
+  pageHeight = 0,
+  start = 0,
 ): number {
   const last = layout.count - 1
   if (last < 0) {
@@ -48,10 +58,17 @@ export function targetIndex(
   if (to === 'last') {
     return last
   }
-  if (current < 0 || to === 'first') {
+  if (to === 'first') {
     return 0
   }
+  if (current < 0) {
+    return Math.min(last, Math.max(0, start))
+  }
   switch (to) {
+    case 'page-up':
+      return pageNeighbour(layout, current, -1, pageHeight)
+    case 'page-down':
+      return pageNeighbour(layout, current, 1, pageHeight)
     case 'left':
       return Math.max(0, current - 1)
     case 'right':
@@ -75,10 +92,13 @@ export function moveFocusAvailability(): Availability {
     : { ok: false, code: 'empty', reason: 'Nothing to move to' }
 }
 
-/** Runs `grid.move-focus`: moves focus (and the selection, per `mode`). */
+/**
+ * Runs `grid.move-focus`: moves the focus only, unless `mode` extends the
+ * selection (Shift) or selects (D68).
+ */
 export function moveFocus(
   to: MoveDirection,
-  mode: 'select' | 'extend' | 'focus-only' = 'select',
+  mode: 'select' | 'extend' | 'focus-only' = 'focus-only',
 ): void {
   const grid = controller
   if (!grid) {
@@ -87,8 +107,16 @@ export function moveFocus(
   const layout = grid.layout()
   const rows = grid.rows()
   const store = coreStore.getState()
-  const current = store.focus === null ? -1 : rows.indexOf(store.focus)
-  const index = targetIndex(layout, current, to)
+  // After the second Esc, movement resumes from the item it unfocused (D71).
+  const from = store.focus ?? store.focusBeforeEscape
+  const current = from === null ? -1 : rows.indexOf(from)
+  const index = targetIndex(
+    layout,
+    current,
+    to,
+    grid.pageHeight(),
+    grid.startIndex(),
+  )
   if (index < 0) {
     return
   }

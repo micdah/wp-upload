@@ -1,4 +1,4 @@
-import { act, screen, waitFor } from '@testing-library/react'
+import { act, screen, waitFor, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 import {
   afterAll,
@@ -114,6 +114,40 @@ describe('detail mode', () => {
     expect(coreStore.getState().focus).toBe(idOf(first))
   })
 
+  it('stepping moves the focus, never the selection (D68)', async () => {
+    const user = userEvent.setup()
+    await renderLibrary()
+    const [first, second, third] = tiles() as [
+      HTMLElement,
+      HTMLElement,
+      HTMLElement,
+    ]
+    // One selected (the click), then stepping off it.
+    await user.click(second)
+    await user.keyboard('{Enter}')
+    const detail = await stage()
+    await user.keyboard('{ArrowRight}')
+    expect(coreStore.getState().focus).toBe(idOf(third))
+    expect([...coreStore.getState().selection]).toEqual([idOf(second)])
+    // Prev/Next buttons too.
+    await user.click(
+      within(detail).getByRole('button', { name: 'Previous item' }),
+    )
+    await user.click(
+      within(detail).getByRole('button', { name: 'Previous item' }),
+    )
+    expect(coreStore.getState().focus).toBe(idOf(first))
+    expect([...coreStore.getState().selection]).toEqual([idOf(second)])
+    // Nothing selected: stepping selects nothing either.
+    act(() => coreStore.getState().clearSelection())
+    await user.keyboard('{ArrowRight}')
+    expect(coreStore.getState().focus).toBe(idOf(second))
+    expect(coreStore.getState().selection.size).toBe(0)
+    // X selects the item on stage.
+    await user.keyboard('x')
+    expect([...coreStore.getState().selection]).toEqual([idOf(second)])
+  })
+
   it('stops at both ends with a nudge and an announcement (D34)', async () => {
     const user = userEvent.setup()
     const { search } = await renderLibrary()
@@ -201,10 +235,12 @@ describe('keys with nothing focused (mm/m2-keys)', () => {
     const [first, second] = tiles() as [HTMLElement, HTMLElement]
     blurToBody()
 
-    // The first arrow starts at the first item and focuses its tile.
+    // The first arrow starts at the first item and focuses its tile; it
+    // doesn't select (D68).
     await user.keyboard('{ArrowRight}')
     await waitFor(() => expect(document.activeElement).toBe(first))
-    expect(first.getAttribute('aria-selected')).toBe('true')
+    expect(coreStore.getState().focus).toBe(idOf(first))
+    expect(first.getAttribute('aria-selected')).toBe('false')
 
     blurToBody()
     await user.keyboard('{ArrowRight}')

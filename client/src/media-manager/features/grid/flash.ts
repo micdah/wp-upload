@@ -3,9 +3,9 @@
 //
 // A tile flashes when:
 // - its upload finishes (the tile upload state goes away without an error);
-// - its item changes while it is on screen (a save, a batch edit, an edit
-//   made elsewhere that a rev poll brought in): the tile sees a new
-//   `modifiedAt` (Tile.tsx);
+// - its item changes while it is on screen and the change isn't our own
+//   write (D64), e.g. an edit made elsewhere that a rev poll brought in: the
+//   tile sees a new `modifiedAt` (Tile.tsx);
 // - someone calls flashTiles(ids), e.g. after a move or an Undo.
 //
 // Each flash gets a new token, so a tile that is flashing already starts

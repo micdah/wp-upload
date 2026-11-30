@@ -58,10 +58,15 @@ function param(page: Page, name: string): string | null {
 async function openLibrary(page: Page, query = ''): Promise<void> {
   await page.goto(`${LIBRARY}${query}`)
   await expect(tiles(page).first()).toBeVisible({ timeout: 20_000 })
-  // The chips show once the folder's counts are in.
-  await expect(
-    filterBar(page).getByRole('button', { name: /^All/ }),
-  ).toBeVisible({ timeout: 20_000 })
+  // The type segments show once the folder's counts are in.
+  await expect(typeSegment(page, /^All/)).toBeVisible({ timeout: 20_000 })
+}
+
+// The type filter is one radio group (M3 feel review).
+function typeSegment(page: Page, name: RegExp): Locator {
+  return filterBar(page)
+    .getByRole('radiogroup', { name: 'Type' })
+    .getByRole('radio', { name })
 }
 
 async function axe(
@@ -99,20 +104,24 @@ export function defineA1Tests(options: A1Options): void {
         )
         await axe(page, testInfo, options, colorScheme)
 
-        // Type chips: Video narrows the grid to videos (duration badges).
-        await bar.getByRole('button', { name: /^Video/ }).click()
+        // Type segments: Video narrows the grid to videos (duration badges).
+        const video = typeSegment(page, /^Video/)
+        await video.click()
         await expect.poll(() => param(page, 'type')).toBe('video')
+        await expect(video).toHaveAttribute('aria-checked', 'true')
         await expect(
           tiles(page).first().locator('[data-badge="duration"]'),
         ).toBeVisible()
-        await bar.getByRole('button', { name: /^Video/ }).click()
-        await expect.poll(() => param(page, 'type')).toBeNull()
 
-        // Documents: the PDF shows its page count.
-        await bar.getByRole('button', { name: /^Documents/ }).click()
+        // Documents replaces it: the PDF shows its page count.
+        await typeSegment(page, /^Documents/).click()
+        await expect.poll(() => param(page, 'type')).toBe('document')
+        await expect(video).toHaveAttribute('aria-checked', 'false')
         await expect(page.locator('[data-badge="pages"]').first()).toBeVisible()
-        await bar.getByRole('button', { name: /^All/ }).click()
+        // Arrows move within the group (Documents is the last segment).
+        await page.keyboard.press('ArrowRight')
         await expect.poll(() => param(page, 'type')).toBeNull()
+        await expect(typeSegment(page, /^All/)).toBeFocused()
 
         // Missing alt: every tile then has the Alt badge.
         const missing = bar.getByRole('button', { name: /^Missing alt/ })
@@ -123,6 +132,18 @@ export function defineA1Tests(options: A1Options): void {
         ).toBeVisible()
         await missing.click()
         await expect.poll(() => param(page, 'alt')).toBeNull()
+
+        // Clear all: only with a filter on; clears them all at once.
+        const clearAll = bar.getByRole('button', { name: 'Clear all filters' })
+        await expect(clearAll).toBeHidden()
+        await typeSegment(page, /^Images/).click()
+        await missing.click()
+        await expect.poll(() => param(page, 'alt')).toBe('missing')
+        await expect(clearAll).toBeVisible()
+        await clearAll.click()
+        await expect.poll(() => param(page, 'type')).toBeNull()
+        expect(param(page, 'alt')).toBeNull()
+        await expect(clearAll).toBeHidden()
 
         // + Filter: size, as a removable chip.
         await bar.getByRole('button', { name: /^Filter$/ }).click()
@@ -162,6 +183,14 @@ export function defineA1Tests(options: A1Options): void {
         await expect(tiles(page).first()).toBeVisible()
         // Sort isn't a filter: it stays.
         expect(param(page, 'sort')).toBe('date-asc')
+
+        // The ✕ in the box clears the search and keeps focus there.
+        await search.fill('a')
+        await expect.poll(() => param(page, 'q')).toBe('a')
+        await page.getByRole('button', { name: 'Clear search' }).click()
+        await expect.poll(() => param(page, 'q')).toBeNull()
+        await expect(search).toHaveValue('')
+        await expect(search).toBeFocused()
         expect(outside, 'requests outside the sub-path').toEqual([])
       })
 

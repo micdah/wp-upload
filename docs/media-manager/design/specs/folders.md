@@ -84,7 +84,8 @@ the current folder.
 | `N` | New subfolder of the focused folder |
 | `R` | Renames the focused folder |
 | `M` | Moves the focused folder ("Move to…" in folder mode) |
-| `ContextMenu` key / right-click | Folder context menu |
+| `ContextMenu` key / right-click | Folder context menu, at the pointer (or under the row from the key). It closes on `Esc`, a click outside, a scroll or a choice, and gives focus back to the row |
+| `Esc` | *(Amended: D62.)* Returns the keyboard to the grid's focused tile (in detail mode, to the stage); below 900 px it closes the drawer. A second `Esc` then clears the grid's selection (D68) |
 
 **Global keys** (all `event.key`, layout-safe on US + DK keyboards; registered with `registerBindings`
 under the "Folders" group, so the `?` sheet lists them):
@@ -192,7 +193,8 @@ under the "Folders" group, so the `?` sheet lists them):
   - Uncategorized (or **Top level** in folder mode);
   - **Recent** (up to 3 folders used this session);
   - every folder, indented by depth, with Pro colours.
-- **While searching,** the list is flat and each match shows its path ("2025 · Blog"). The last option
+- **While searching,** the list is flat, lists only real folders (the root option is hidden, D59), and
+  each match shows its path ("2025 · Blog"). The last option
   is **Create folder “query”** when no folder has that exact name: it creates a top-level folder and
   moves into it.
 - **Current folder:** when every item already sits in one folder, that option is marked *Current* and
@@ -203,6 +205,7 @@ under the "Folders" group, so the `?` sheet lists them):
   - `Enter` or **Move here** moves;
   - double-click moves;
   - `Esc`, Cancel, or a click on the scrim closes.
+  - The key hint line is hidden from screen readers (D60).
 - Focus returns to where it was. The result is the same toast with Undo as for drag and drop.
 - **Focus after moving:** when moved items leave the folder being viewed, they leave the selection, and
   focus moves to the next remaining item. So `M`, `Enter`, `M`… works as a triage flow. In detail mode,

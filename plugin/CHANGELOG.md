@@ -10,6 +10,11 @@ Release headings read `## 1.0.0 (2026-12-01)` (or `## 1.0.0 - 2026-12-01`), with
 
 ## Unreleased
 
+- 1.0.0-dev.6: faceted filter counts (M3 feel review).
+- `/facets` answers `controls`: counts for the filter controls, each dimension with every other active
+  filter applied but not its own (feature `facets-controls`, D67). API level 1.1.
+- `/facets` computes all its counts in one pass over the folder, so filtered counts cost no more than
+  unfiltered ones.
 - 1.0.0-dev.5: decisions from the M1 review (M2).
 - Replacing an image with one of another aspect ratio keeps the old sub-size files, so posts that
   embedded them keep an image; they are deleted with the item.

@@ -6,7 +6,7 @@
  */
 
 define( 'WPU_VERSION', '0.0.0' );
-define( 'WPU_API', '1.0' );
+define( 'WPU_API', '1.1' );
 define( 'WPU_FILE', __DIR__ . '/wp-upload-companion/wp-upload-companion.php' );
 define( 'MEDIA_TRASH', false );
 define( 'REST_REQUEST', true );

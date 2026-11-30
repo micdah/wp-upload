@@ -135,6 +135,29 @@ describe.skipIf(!live)('library routes, live', () => {
     FacetsSchema.parse(res.body)
   })
 
+  it.skipIf(!has('facets-controls'))(
+    'facets answers controls that leave out each dimension’s own filter',
+    async () => {
+      const res = await request(app).get('/facets?type=image&orient=portrait')
+      expect(res.status).toBe(200)
+      const facets = FacetsSchema.parse(res.body)
+      const portrait = await request(app).get('/collection?orient=portrait')
+      const images = await request(app).get('/collection?type=image')
+      expect(facets.controls?.types.image).toBe(facets.view.total)
+      expect(
+        Object.values(facets.controls?.types ?? {}).reduce((a, b) => a + b, 0),
+      ).toBe(portrait.body.total)
+      expect(facets.controls?.orients.portrait).toBe(facets.view.total)
+      expect(
+        Object.values(facets.controls?.orients ?? {}).reduce(
+          (a, b) => a + b,
+          0,
+        ),
+      ).toBeLessThanOrEqual(images.body.total)
+      expect(facets.controls?.missingAlt).toBe(facets.view.missingAlt)
+    },
+  )
+
   it.skipIf(!has('folders'))('folders answers the FileBird tree', async () => {
     const res = await request(app).get('/folders')
     expect(res.status).toBe(200)

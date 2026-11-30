@@ -85,7 +85,7 @@ From [`research/00-synthesis.md`](research/00-synthesis.md) ("Decisions" and "De
 | D49–D51 | M2 review: offline Retry stays refused; the inspector starts collapsed below 1200 px; replace keeps every old size set and `[gallery id=N]` stays tracked. See plan §0 |
 | D52 | M2 feel review: in detail mode the info panel follows the item on stage. See plan §0 |
 | D53–D66 | M3 review: (D53 superseded by D68); detail More menu acts on the stage item; hidden deep links show "Not in this view"; the alt pass steps back at its end; `A` unavailable without alt; big batches Mixed + note; Move dialog search and hint; drawer closes; Esc in the tree returns to the grid; pending upload tiles at the top (B2); no flash for own saves; tray Retry; audio-only playback tests. See plan §0 |
-| D67–D70 | M3 feel review: faceted filter counts (plugin facets change); arrows move focus only, click/`X` select, the inspector shows the focused item when nothing is selected (supersedes D53); filmstrip clicks match the grid; Lite keeps FileBird's manual folder order. See plan §0 |
+| D67–D73 | M3 feel review: faceted filter counts (plugin facets change); arrows move focus only, click/`X` select, the inspector shows the focused item when nothing is selected (supersedes D53); filmstrip clicks match the grid; Lite keeps FileBird's manual folder order. next arrow resumes after the second Esc; a quiet focus ring; detail mode targets the stage item and leaving it with 0–1 selected selects the viewed item. See plan §0 |
 
 **v1 scope:**
 

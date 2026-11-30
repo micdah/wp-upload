@@ -133,11 +133,14 @@ export function defineSliceTests(options: SliceOptions): void {
         const second = tiles(page).nth(1)
         await second.click()
         await expect(second).toHaveAttribute('aria-selected', 'true')
+        // Arrows move the focus only; X selects (D68).
         await page.keyboard.press('ArrowRight')
         const third = tiles(page).nth(2)
-        await expect(third).toHaveAttribute('aria-selected', 'true')
         await expect(third).toBeFocused()
-        await expect(second).toHaveAttribute('aria-selected', 'false')
+        await expect(third).toHaveAttribute('aria-selected', 'false')
+        await expect(second).toHaveAttribute('aria-selected', 'true')
+        await page.keyboard.press('x')
+        await expect(third).toHaveAttribute('aria-selected', 'true')
         expect(outside, 'requests outside the sub-path').toEqual([])
       })
 
@@ -257,7 +260,7 @@ export function defineSliceTests(options: SliceOptions): void {
       test.describe('on a touch screen', () => {
         test.use({ hasTouch: true })
 
-        test('the inspector follows the item in detail (D52); fast taps on Next select no text', async ({
+        test('the inspector follows the item in detail (D52, D73); fast taps on Next select no text', async ({
           page,
         }) => {
           await openLibrary(page)
@@ -291,16 +294,18 @@ export function defineSliceTests(options: SliceOptions): void {
           expect(
             await page.evaluate(() => window.getSelection()?.toString() ?? ''),
           ).toBe('')
-          // The inspector shows the item on stage, which is now also the
-          // single selection (D52).
+          // The inspector shows the item on stage (D52); stepping moved the
+          // focus, not the selection (D68).
           await expect(fileName).toHaveAttribute('title', names[4] as string)
           await expect(page.getByLabel('Title', { exact: true })).toBeVisible()
 
-          // Leaving detail keeps that selection.
+          // Leaving detail with one selected selects the item that was on
+          // stage (D73).
           await page.keyboard.press('Escape')
           await expect(detail).toBeHidden()
-          const last = page.locator(`[data-mm-tile="${ids[4]}"]`)
-          await expect(last).toHaveAttribute('aria-selected', 'true')
+          await expect(
+            page.locator(`[data-mm-tile="${ids[4]}"]`),
+          ).toHaveAttribute('aria-selected', 'true')
           await expect(
             page.locator(`[data-mm-tile="${ids[0]}"]`),
           ).toHaveAttribute('aria-selected', 'false')

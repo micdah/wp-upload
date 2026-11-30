@@ -21,11 +21,16 @@ A visual walkthrough of every flow is in [screens.md](screens.md).
   or a FileBird folder) plus search, type and extra filters, plus sort. The grid, the filmstrip, `←`/`→`
   in detail mode, quick peek and Save & next all use this same list.
 - **Selection** is a set of item ids plus an **anchor** (for Shift ranges). **Focus** is a single item
-  (the keyboard position). They are deliberately separate: focus moves without changing the selection
-  only when you hold a modifier; plain arrow keys move focus *and* select (Finder/Lightroom behaviour).
+  (the keyboard position). They are deliberately separate *(amended: D68,
+  [implementation plan](../implementation-plan.md) §0)*: arrow keys, `Home`/`End` and `PageUp`/`PageDown`
+  move the focus only; a click or `X` selects.
 - **Targets.** Actions apply to the selection, or to the focused item when nothing is selected. The
-  inspector shows the same targets in grid mode; in detail mode it shows the item on stage, and stepping
-  moves a selection of 0 or 1 items along with it (D52, [implementation plan](../implementation-plan.md) §0).
+  inspector shows the same targets in grid mode, so with nothing selected it follows the focus; the
+  focused tile keeps a quiet ring while the keyboard is elsewhere (D72). In detail mode the inspector and
+  every "current item" command (`M`, `Delete`, `A`, `E`, the More menu) act on the item on stage, never on
+  a selection you can't see; bulk actions stay in grid mode. Stepping moves the focus, never the selection;
+  leaving detail with 0 or 1 items selected selects the item that was on stage, a multi-selection is kept
+  (D52, D68, D73).
 - **Changing folder** clears the selection and focus. Changing filters or sort keeps the selection
   (hidden selected items stay selected, and the count says so).
 
@@ -74,9 +79,16 @@ app works under any sub-path:
   | Double-click | Open detail mode |
   | Drag a tile | Move it, or the whole selection if the tile is part of it, to a folder ([folders.md](specs/folders.md) §6) |
 
-- **Selection by keyboard:** arrows move focus and select; `Shift`+arrows extend; `X` toggles the focused
-  item; `Ctrl/Cmd+A` selects everything in the collection; `Esc` clears; `Home`/`End` jump to first/last.
-  `↑`/`↓` pick the tile in the row above or below whose centre is nearest horizontally.
+- **Selection by keyboard** *(amended: D68)*: arrows move the focus only; `Shift`+arrows extend the
+  selection from the anchor; `X` toggles the focused item; `Ctrl/Cmd+A` selects everything in the
+  collection. `Home`/`End` jump to the first/last item and `PageUp`/`PageDown` move about a screen, also
+  focus only. `↑`/`↓` pick the tile in the row above or below whose centre is nearest horizontally.
+- **Esc** clears the selection first; a second `Esc`, or a click on empty grid space, also clears the
+  focused item, and the inspector shows the folder summary. The next arrow resumes from the item the
+  second `Esc` unfocused (D71). `Esc` in the folder tree first returns the
+  keyboard to the grid's focused tile (D62).
+- **Focus feedback** *(amended: D72)*: the full focus ring shows while the grid has the keyboard; while
+  the keyboard is elsewhere (inspector, folder tree) the focused tile keeps a quiet, thinner ring.
 - **Selection feedback:**
   - A selected tile shrinks its image to 90 % inside a neon ring on a neutral cell, with a check.
   - At **≥ 2 selected**, all check circles show and the toolbar becomes the **selection bar** ("✕ N
@@ -93,16 +105,24 @@ app works under any sub-path:
 
 - **Search** (toolbar) filters as you type (150 ms debounce) across title, file name, caption and alt
   text. REST covers title, caption, description and file name; alt-text and EXIF search come from the
-  companion plugin.
-- **Type chips:** All, Images, Video, Audio, Documents. Each has a count for the current folder and is
-  hidden when 0.
+  companion plugin. *(Amended, M3 feel review:)* every word must match, each in any of title, caption,
+  description, alt text, file name, path or EXIF title/caption/keywords; the field says so (placeholder,
+  plus a hint while it is focused and empty) and has a ✕ that clears it.
+- **Type filter:** All, Images, Video, Audio, Documents, *(amended)* as one segmented control (a radio
+  group), so it reads as exclusive. A type with no items in the folder is hidden unless it is selected.
 - **Missing alt** chip: shows its count, and pairs with the Save & next alt-text pass
-  ([inspector.md](specs/inspector.md) §4).
+  ([inspector.md](specs/inspector.md) §4). It and the "+ Filter" chips are additive toggles.
 - **"+ Filter" menu**, grouped:
   - **Size:** > 1 MB, > 5 MB.
   - **Orientation:** Landscape, Portrait, Square.
   - **Uploaded:** months that contain media, newest first, with counts (from the plugin's month list).
   - Active extra filters appear as removable chips (click to remove).
+- **Counts** *(amended: D67)* are faceted: each one applies the folder, the search and every other active
+  filter, but not its own (`facets.controls`). An older plugin without that feature falls back to the
+  folder's counts. A selected value always stays visible, even at 0. While counts load they show as
+  skeletons, never stale numbers.
+- **Clear all** *(amended)* shows while any filter or search is active; it clears them and keeps the
+  folder and sort.
 - **Sort menu:** Newest, Oldest, Title A–Z, File name A–Z, Largest/Smallest file, Largest dimensions,
   File type. The toolbar shows the current sort.
 - The filter bar ends with a live summary: `N items · total size` (mono).
@@ -133,9 +153,11 @@ app works under any sub-path:
     preloaded.
   - Prev/next buttons appear on hover.
   - The top bar shows Back, the title, the index (`12 / 93`, mono), Zoom, Download and More (Copy URL,
-    Open in wp-admin, Move to folder, Edit image, Delete).
+    Open in wp-admin, Move to folder, Edit image, Delete). *(Amended: D54.)* Move, Edit image and Delete
+    there act on the item on stage only; bulk actions stay in grid mode's selection bar.
 - **Stepping:** `←`/`→`, the stage buttons, or a filmstrip click. It always walks the **whole
-  collection**, never only the selection. It replaces the URL entry.
+  collection**, never only the selection. It replaces the URL entry, and moves the focus, never the
+  selection (D68).
 - **Deep link outside the view:** a `?item=` the current collection doesn't contain (filtered out, other
   folder) opens with "Not in this view" in place of the index. The step buttons hide and `←`/`→` do
   nothing, because there is no known place to step from; the filmstrip shows the view without a current
@@ -144,11 +166,16 @@ app works under any sub-path:
 - **Filmstrip:**
   - A strip of the collection, dimmed except for the current item, which has a neutral outline and is
     kept centred.
-  - Selected items keep their neon ring and check. `Ctrl/Cmd`+click toggles selection from the strip.
+  - Selected items keep their neon ring and check. *(Amended: D69.)* Clicks match the grid: a plain click
+    jumps there and selects only that item, `Ctrl/Cmd`+click toggles, `Shift`+click selects the range from
+    the anchor (in collection order).
 - **Zoom** (images and SVG):
   - `Z` or the Zoom button toggles **Fit ↔ 100 %**. `+`/`-` step through Fit, 50, 100, 200 %.
   - When zoomed, the stage scrolls; drag to pan (grab cursor).
   - Zoom resets to Fit when you step or leave.
+  - *(Amended, M3 feel review.)* A pinch (touch, or a trackpad: Safari's gesture events, ctrl+wheel)
+    over a zoomable item zooms the stage, not the page, and settles on the nearest level. Over other items
+    the browser's page zoom is left alone.
 - **Media types:**
   - **Video:** poster, play button and player bar (play, time, scrubber, duration).
   - **Audio:** a card with the title, duration and player bar.
@@ -254,17 +281,19 @@ app works under any sub-path:
 - **Modals:** while focus is inside a modal (dialog, sheet, palette), app shortcuts pause and the modal
   handles its own keys.
 
-The complete map (40 bindings: the prototype's 39, plus `Space` in detail mode added in wave A):
+The complete map (42 bindings: the prototype's 39, plus `Space` in detail mode added in wave A and
+`PageUp`/`PageDown` added with D68):
 
 | Group | Key | Mode | Action |
 |---|---|---|---|
-| Navigate | `←` `→` `↑` `↓` | grid | Move focus (and select) |
+| Navigate | `←` `→` `↑` `↓` | grid | Move focus (D68: without selecting) |
 | Navigate | `Home` / `End` | grid | First / last item |
+| Navigate | `PageUp` / `PageDown` | grid | Move focus about a screen up / down |
 | Navigate | `←` / `→` | detail | Previous / next item |
 | Select | `Shift` + arrows | grid | Extend selection |
 | Select | `X` | any | Toggle selection of the focused item |
 | Select | `Ctrl/Cmd+A` | grid | Select all |
-| Select | `Esc` | grid | Clear selection |
+| Select | `Esc` | grid | Clear selection; a second `Esc` clears the focused item (D68) |
 | View | `Enter` | grid | Open in detail mode |
 | View | `Space` | grid | Quick peek |
 | View | `Esc` / `G` | detail | Back to grid |

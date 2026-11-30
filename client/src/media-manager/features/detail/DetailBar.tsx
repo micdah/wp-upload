@@ -92,7 +92,7 @@ export function DetailBar({
           <DownloadIcon size={20} />
         </ActionIcon>
       </Tooltip>
-      <MoreMenu item={item} full={full} />
+      <MoreMenu id={id} item={item} full={full} />
     </header>
   )
 }
@@ -233,19 +233,22 @@ function CommandItem({
   )
 }
 
+/** Move, Edit image and Delete act on the item on stage only (D54). */
 function MoreMenu({
+  id,
   item,
   full,
 }: {
+  id: number
   item: AnyItem | null
   full: LibraryItemFull | null
 }) {
   const hasFolders = useCore(
     (state) => state.bootstrap?.site?.filebird?.active === true,
   )
-  const move = useCommand('folders.move-to')
-  const edit = useCommand('inspector.edit-image')
-  const remove = useCommand('items.delete', { fromLibrary: true })
+  const move = useCommand('folders.move-to', { ids: [id] })
+  const edit = useCommand('inspector.edit-image', { ids: [id] })
+  const remove = useCommand('items.delete', { fromLibrary: true, ids: [id] })
   const editUrl = full?.links.edit ?? null
   // Esc while focus is still on the trigger (before Mantine moves it into
   // the menu) closes the menu, not detail (spike C4: a layer while open).

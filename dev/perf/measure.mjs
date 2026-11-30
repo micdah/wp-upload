@@ -75,6 +75,11 @@ async function getJson(route) {
   return { status: 200, data: JSON.parse(response.body) }
 }
 
+// Plan §9: the plugin's search requests are measured but unbudgeted until a search index exists.
+function isPluginSearch(route) {
+  return route.startsWith('/wp-upload/') && /[?&]q=/.test(route)
+}
+
 function percentile(sortedValues, fraction) {
   const index = Math.ceil(fraction * sortedValues.length) - 1
   return sortedValues[Math.min(sortedValues.length - 1, Math.max(0, index))]
@@ -187,7 +192,9 @@ function markdownReport(results, inProcess, plugin, folderId, failures) {
       ? result.p95 <= BUDGET_P95_MS
         ? `ok (p95 <= ${BUDGET_P95_MS})`
         : `**over** (p95 > ${BUDGET_P95_MS})`
-      : 'baseline'
+      : isPluginSearch(result.route)
+        ? 'baseline, unbudgeted (plan §9)'
+        : 'baseline'
     lines.push(
       `| ${result.name} | \`${result.route}\` | ${result.p50} | ${result.p95} | ${result.max} | ${result.gzipBytes} | ${result.total ?? ''} | ${budget} |`,
     )
@@ -259,6 +266,34 @@ async function main() {
           'plugin facets (Uncategorized)',
           '/wp-upload/v1/facets?folder=0',
           true,
+        ),
+      )
+    }
+    if (plugin.features.includes('facets-controls')) {
+      // D67: every dimension's controls carry the other filters, so filtered facets cost more.
+      const plain = await getJson('/wp-upload/v1/facets')
+      const month = plain.data?.months?.[0]?.month
+      results.push(
+        await measure(
+          'plugin facets (four filters)',
+          '/wp-upload/v1/facets?type=image&alt=missing&size=gt1&orient=landscape',
+          true,
+        ),
+      )
+      if (month) {
+        results.push(
+          await measure(
+            'plugin facets (Uncategorized, type + month)',
+            `/wp-upload/v1/facets?folder=0&type=image&month=${month}`,
+            true,
+          ),
+        )
+      }
+      results.push(
+        await measure(
+          'plugin facets (search + filters)',
+          '/wp-upload/v1/facets?q=harbour&type=image&size=gt1',
+          false,
         ),
       )
     }

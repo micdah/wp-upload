@@ -34,9 +34,16 @@ One **icon rail** (48 px) and one **panel slot** (312 px), as in Lightroom (clou
 - The rail still talks when collapsed: a **warn dot** on Info when the item lacks alt text, a **count** on
   Usage (number of posts using the item), an **accent dot** on Edit while edits are unsaved.
 - The panel header shows the tab name and a short note: "4 selected", "Editing", "Unsaved changes".
-- The panel follows the **target**: the selection, or the focused item when nothing is selected
-  (`targetItems()`). It is the same in grid and detail mode; in detail mode the Info preview is hidden
-  because the stage already shows the image.
+- The panel follows the **target** in grid mode: the selection, or the focused item when nothing is
+  selected (`targetItems()`). Arrows move the focus only (D68), so with nothing selected the panel follows
+  the arrow keys, and the focused tile keeps a quiet ring while the keyboard is in the panel (D72). Esc
+  clears the selection first; a second Esc (or a click on empty grid space) also clears the focused item,
+  and the panel shows the folder summary.
+- *(Amended: D52, D68, [implementation plan](../../implementation-plan.md) §0.)* In **detail mode** the
+  panel always shows the **item on stage**, also with several selected (batch editing stays a grid-mode
+  feature), and `A`, `E` and the other "current item" commands act on that item (D73). Stepping moves the
+  focus, never the selection; leaving detail with 0 or 1 selected selects the item that was on stage. The
+  Info preview is hidden there, because the stage already shows the image.
 
 ## 2. Info panel
 
@@ -128,23 +135,29 @@ There are no Save buttons. A field commits on **blur** and on **Ctrl/Cmd+Enter**
 
 ![Save & next in detail mode](../screenshots/inspector-save-next-dark.jpg)
 
-- In the **Title or Alt text** field of a single item, **Enter** saves and moves focus and selection to the
-  **next item in the collection** (grid order), with the same field focused and the caret at the end.
+- In the **Title or Alt text** field of a single item, **Enter** saves and moves to the **next item in the
+  collection** (grid order): a single selection moves along; with nothing selected only the focus moves
+  (D68); in detail mode the stage steps, which moves the focus only. The new item opens with the same
+  field focused and the caret at the end.
   **Shift+Enter** goes to the previous item. Works in grid mode (the tile scrolls into view) and detail
   mode (the stage follows; `?item=` is updated with `replaceState`).
 - At either end of the collection the field gives a short nudge and announces "Last item in this view".
+  *(Amended: D56.)* During an alt-text pass, Enter at the end goes back to the nearest earlier image still
+  missing alt text (one you skipped) instead, announcing "Back to an earlier image without alt text".
 - Under the alt field, while it is focused or the item lacks alt text, a strip shows
   **"3 missing in Blog / 2026"**, a coverage meter (current folder, before search/type filters), the
   position "4 / 18" in the view, and the key hints (`Enter` save & next · `Shift Enter` previous · `Esc`
   revert) while focused.
-- **Start alt-text pass** (summary or batch panel) turns on the Missing alt filter, selects the first image
-  without alt text and focuses its alt field. Each saved item then leaves the filtered view, so the list
+- **Start alt-text pass** (summary or batch panel) turns on the Missing alt filter, moves to the first
+  image without alt text and focuses its alt field. *(Amended: D72.)* With nothing selected it moves the
+  focus (the tile's quiet ring shows where you are), so the pass leaves no selection behind. Each saved item then leaves the filtered view, so the list
   shrinks as you go. With the filter on, Ctrl/Cmd+Enter in alt text also moves on (the item would
   otherwise vanish under the cursor).
 - **Finishing**: when the last missing image is saved, the filter switches off (the last item stays
-  selected, its field focused) and a toast says "Every image in Blog / 2026 now has alt text — showing all
+  current, its field focused) and a toast says "Every image in Blog / 2026 now has alt text — showing all
   files again". It celebrates once per run, not once per save.
-- `A` jumps to the alt-text field from anywhere (opens Info if needed; falls back to Title for non-images).
+- `A` jumps to the alt-text field from anywhere (opens Info if needed). *(Amended: D57.)* It is
+  unavailable on items without an alt field (PDF, video, audio, …); there is no fallback to Title.
 
 ## 5. Usage panel
 

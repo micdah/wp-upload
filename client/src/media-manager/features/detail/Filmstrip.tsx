@@ -5,9 +5,11 @@
 // - Cells are dimmed except the current item, which has a neutral outline
 //   outside the cell and is kept centred (the strip has half a strip of
 //   padding at both ends, so the first and last items centre too).
-// - Selected items keep the grid's neon ring and check. Ctrl/Cmd+click, or
-//   the check circle, toggles the selection; a plain click steps there
-//   (replacing the history entry, like ←/→).
+// - Selected items keep the grid's neon ring and check. Clicks select as in
+//   the grid (D69): a plain click steps there (replacing the history entry,
+//   like ←/→) and selects only that item; Ctrl/Cmd+click, or the check
+//   circle, toggles; Shift+click selects the range from the anchor. The last
+//   two don't step, and keep the focus on the item on stage (D68).
 // - It reads the collection through useCollection(), so it follows filters,
 //   sort and library changes, and hydrates the visible cells in the same id
 //   chunks the grid uses (their items come from cache when the grid has them).
@@ -16,8 +18,8 @@
 // ARIA: a one-row grid of gridcells with aria-selected (the selection) and
 // aria-current (the item on stage), and a roving tab stop on the current
 // cell, like the grid (interaction-spec §10). The app keymap runs as usual
-// there: ←/→ step and keyboard focus follows the current cell, X toggles
-// its selection, Esc leaves detail.
+// there: ←/→ step (moving the focus, not the selection) and keyboard focus
+// follows the current cell, X toggles its selection, Esc leaves detail.
 //
 // The whole strip is chrome: `data-mm-no-select` (iPad lesson), no
 // user-select: none.
@@ -114,6 +116,17 @@ function useInnerSize(ref: React.RefObject<HTMLElement | null>) {
     return () => observer.disconnect()
   }, [ref])
   return size
+}
+
+/**
+ * Toggles and ranges move the anchor (and, in core, the focus) to the cell;
+ * in detail mode the focus stays on the item on stage (D68).
+ */
+function keepFocusOnStage(): void {
+  const shown = urlStore().get().item
+  if (shown !== null) {
+    coreStore.getState().setFocus(shown)
+  }
 }
 
 function announceSelection(): void {
@@ -224,17 +237,27 @@ export function Filmstrip({
   const hydrated = useItemChunks(chunks, 'tile')
 
   const onCellClick = useCallback((id: number, event: MouseEvent) => {
-    if (event.metaKey || event.ctrlKey) {
-      coreStore.getState().toggleSelected(id)
+    const store = coreStore.getState()
+    if (event.shiftKey) {
+      store.selectRange(id, collectionOrder(), event.metaKey || event.ctrlKey)
+      keepFocusOnStage()
       announceSelection()
       return
     }
+    if (event.metaKey || event.ctrlKey) {
+      store.toggleSelected(id)
+      keepFocusOnStage()
+      announceSelection()
+      return
+    }
+    store.selectOnly(id)
     if (urlStore().get().item !== id) {
       urlStore().openItem(id)
     }
   }, [])
   const onToggle = useCallback((id: number) => {
     coreStore.getState().toggleSelected(id)
+    keepFocusOnStage()
     announceSelection()
   }, [])
 
@@ -443,7 +466,9 @@ function FilmCellView({
         aria-hidden
         onClick={(event) => {
           event.stopPropagation()
-          onToggle(id)
+          // Shift+click is a range wherever it lands, as in the grid.
+          if (event.shiftKey) onClick(id, event)
+          else onToggle(id)
         }}
       >
         <CheckIcon size={12} stroke={3} />

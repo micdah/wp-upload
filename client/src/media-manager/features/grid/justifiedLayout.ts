@@ -244,6 +244,48 @@ export function verticalNeighbour(
   if (index < 0 || index >= layout.count) return index
   const target = rowOfItem(layout, index) + direction
   if (target < 0 || target >= layout.rowCount) return index
+  return nearestInRow(layout, index, target)
+}
+
+/**
+ * PageUp/PageDown (D68): the item about one viewport (`pageHeight` px) above
+ * or below, at least one row away and clamped to the first or last row, then
+ * the one nearest this item's centre as for ↑/↓.
+ */
+export function pageNeighbour(
+  layout: JustifiedLayout,
+  index: number,
+  direction: -1 | 1,
+  pageHeight: number,
+): number {
+  if (index < 0 || index >= layout.count) return index
+  const row = rowOfItem(layout, index)
+  const goal = (layout.rowTop[row] as number) + direction * pageHeight
+  let target = row
+  if (direction === 1) {
+    while (
+      target < layout.rowCount - 1 &&
+      (target === row || (layout.rowTop[target + 1] as number) <= goal)
+    ) {
+      target += 1
+    }
+  } else {
+    while (
+      target > 0 &&
+      (target === row || (layout.rowTop[target - 1] as number) >= goal)
+    ) {
+      target -= 1
+    }
+  }
+  return target === row ? index : nearestInRow(layout, index, target)
+}
+
+/** The item in row `target` whose centre is nearest item `index`'s. */
+function nearestInRow(
+  layout: JustifiedLayout,
+  index: number,
+  target: number,
+): number {
   const { itemX, itemWidth, rowStart } = layout
   const centre = (itemX[index] as number) + (itemWidth[index] as number) / 2
   const end = rowStart[target + 1] as number

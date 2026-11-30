@@ -23,6 +23,7 @@ final class CollectionController {
 	public static function register(): void {
 		Plugin::provide_feature( 'collection' );
 		Plugin::provide_feature( 'facets' );
+		Plugin::provide_feature( 'facets-controls' );
 		add_action( 'rest_api_init', array( self::class, 'register_routes' ) );
 	}
 
@@ -83,6 +84,7 @@ final class CollectionController {
 			'view'          => $facets['view'],
 			'folder'        => $facets['folder'],
 			'months'        => $facets['months'],
+			'controls'      => $facets['controls'],
 			'indexComplete' => $query->index_complete(),
 			'usageComplete' => UsageBridge::is_ready(),
 		);

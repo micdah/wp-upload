@@ -2,14 +2,18 @@ import { act, screen, waitFor, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 import { delay, http } from 'msw'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import type { CollectionQuery } from '../../../../../shared/library-api'
 import { coreStore } from '../../core/state'
 import { urlStore } from '../../core/url/useUrlState'
+import type { MockContext } from '../../mocks/context'
 import { failOnReactWarnings } from '../../test/consoleErrors'
 import { cleanupLibrary, renderLibrary } from '../../test/renderLibrary'
 
-// The filter bar, search and sort (interaction-spec §3, A1 brief §3) in
-// Chromium over the mock library (93 items; 19 images without alt). Every
-// filter is URL state written with replace (D16), and keeps the selection.
+// The filter bar, search and sort (interaction-spec §3, A1 brief §3, M3
+// feel review) in Chromium over the mock library (93 items; 19 images
+// without alt). Every filter is URL state written with replace (D16), and
+// keeps the selection. Counts are D67's faceted `controls`, or the folder's
+// for an older plugin (`no-facets-controls`).
 
 failOnReactWarnings()
 afterEach(cleanupLibrary)
@@ -19,6 +23,17 @@ vi.mock('../inspector', () => ({
   register: () => {},
 }))
 
+const ALL: CollectionQuery = {
+  folder: 'all',
+  q: null,
+  type: null,
+  alt: null,
+  size: null,
+  orient: null,
+  month: null,
+  sort: 'date-desc',
+}
+
 function bar(): HTMLElement {
   return screen.getByRole('group', { name: 'Filters' })
 }
@@ -27,31 +42,52 @@ function chip(name: RegExp | string): HTMLElement {
   return within(bar()).getByRole('button', { name })
 }
 
-/** The count shown in a chip ("Images 81" → 81). */
+function types(): HTMLElement {
+  return within(bar()).getByRole('radiogroup', { name: 'Type' })
+}
+
+function segment(name: RegExp): HTMLElement {
+  return within(types()).getByRole('radio', { name })
+}
+
+/** The count shown in a control ("Images 81" → 81); NaN without one. */
 function countOf(element: HTMLElement): number {
-  const text = element.textContent ?? ''
-  return Number(text.replace(/\D+/g, ''))
+  const count = element.querySelector('[data-mm-count]')
+  return count ? Number(count.textContent?.replace(/\D+/g, '')) : Number.NaN
+}
+
+function skeletons(): number {
+  return bar().querySelectorAll('[data-mm-count-skeleton]').length
+}
+
+/** A folder holding one image only. */
+function imagesOnlyFolder(mock: MockContext): number {
+  const folder = mock.library.createFolder({ name: 'Only images', parent: 0 })
+  const [image] = mock.library.collection({ ...ALL, type: 'image' }).rows
+  mock.library.assign(folder.folder.id, [image as number])
+  return folder.folder.id
+}
+
+async function openAddFilter(
+  user: ReturnType<typeof userEvent.setup>,
+): Promise<HTMLElement> {
+  await waitFor(() => expect(screen.queryByRole('menu')).toBeNull())
+  await user.click(chip(/^Filter$/))
+  return screen.findByRole('menu')
 }
 
 describe('the filter bar', () => {
-  it('shows type chips and Missing alt with the folder’s counts, and the summary', async () => {
+  it('shows the type segments and Missing alt with faceted counts, and the summary', async () => {
     const { mock } = await renderLibrary()
-    const facets = mock.library.facets({
-      folder: 'all',
-      q: null,
-      type: null,
-      alt: null,
-      size: null,
-      orient: null,
-      month: null,
-      sort: 'date-desc',
-    })
-    await waitFor(() => expect(chip(/^All/)).toBeTruthy())
-    expect(countOf(chip(/^All/))).toBe(facets.folder.total)
-    expect(countOf(chip(/^Images/))).toBe(facets.folder.types.image)
-    expect(countOf(chip(/^Video/))).toBe(facets.folder.types.video)
-    expect(countOf(chip(/^Missing alt/))).toBe(facets.folder.missingAlt)
-    expect(chip(/^All/).getAttribute('aria-pressed')).toBe('true')
+    const { controls } = mock.library.facets(ALL)
+    await waitFor(() => expect(segment(/^All/)).toBeTruthy())
+    expect(controls).toBeDefined()
+    expect(countOf(segment(/^All/))).toBe(93)
+    expect(countOf(segment(/^Images/))).toBe(controls?.types.image)
+    expect(countOf(segment(/^Video/))).toBe(controls?.types.video)
+    expect(countOf(chip(/^Missing alt/))).toBe(19)
+    expect(segment(/^All/).getAttribute('aria-checked')).toBe('true')
+    expect(chip(/^Missing alt/).getAttribute('aria-pressed')).toBe('false')
     const summary = document.querySelector('[data-mm-summary]') as HTMLElement
     await waitFor(() =>
       expect(summary.textContent).toMatch(/^93 items · [\d.]+ (MB|GB)$/),
@@ -60,40 +96,30 @@ describe('the filter bar', () => {
 
   it('hides a type with no items in the folder', async () => {
     const { mock } = await renderLibrary()
-    // A folder with images only.
-    const folder = mock.library.createFolder({ name: 'Only images', parent: 0 })
-    const [image] = mock.library
-      .collection({
-        folder: 'all',
-        q: null,
-        type: 'image',
-        alt: null,
-        size: null,
-        orient: null,
-        month: null,
-        sort: 'date-desc',
-      })
-      .rows.slice(0, 1)
-    mock.library.assign(folder.folder.id, [image as number])
-    act(() => urlStore().navigate({ folder: folder.folder.id }))
-    await waitFor(() => expect(countOf(chip(/^All/))).toBe(1))
-    expect(within(bar()).queryByRole('button', { name: /^Video/ })).toBeNull()
-    expect(countOf(chip(/^Images/))).toBe(1)
+    const folder = imagesOnlyFolder(mock)
+    act(() => urlStore().navigate({ folder }))
+    await waitFor(() => expect(countOf(segment(/^All/))).toBe(1))
+    expect(within(types()).queryByRole('radio', { name: /^Video/ })).toBeNull()
+    expect(countOf(segment(/^Images/))).toBe(1)
   })
 
-  it('filters by type and Missing alt in the URL, replacing the entry and keeping the selection', async () => {
+  it('filters by type (exclusive) and Missing alt in the URL, replacing the entry and keeping the selection', async () => {
     const user = userEvent.setup()
     const { history, search } = await renderLibrary()
     await user.click(screen.getAllByRole('gridcell')[0] as HTMLElement)
     const selected = [...coreStore.getState().selection]
     const entries = history.entries().searches.length
 
-    await user.click(chip(/^Video/))
+    await user.click(segment(/^Video/))
     expect(search()).toContain('type=video')
-    expect(chip(/^Video/).getAttribute('aria-pressed')).toBe('true')
+    expect(segment(/^Video/).getAttribute('aria-checked')).toBe('true')
+    expect(segment(/^All/).getAttribute('aria-checked')).toBe('false')
     await waitFor(() => expect(screen.getAllByRole('gridcell')).toHaveLength(2))
-    // Clicking the active type again turns it off.
-    await user.click(chip(/^Video/))
+    // Exclusive: another type replaces it; All turns it off.
+    await user.click(segment(/^Images/))
+    expect(search()).toContain('type=image')
+    expect(segment(/^Video/).getAttribute('aria-checked')).toBe('false')
+    await user.click(segment(/^All/))
     expect(search()).not.toContain('type=')
 
     await user.click(chip(/^Missing alt/))
@@ -105,30 +131,52 @@ describe('the filter bar', () => {
     expect([...coreStore.getState().selection]).toEqual(selected)
   })
 
+  it('moves and selects the type with the arrows, Home and End, without moving the grid', async () => {
+    const user = userEvent.setup()
+    const { search } = await renderLibrary()
+    await waitFor(() => expect(segment(/^All/)).toBeTruthy())
+    const radios = within(types()).getAllByRole('radio')
+    // One tab stop: the checked segment.
+    expect(radios.map((radio) => radio.tabIndex)).toEqual(
+      radios.map((_, index) => (index === 0 ? 0 : -1)),
+    )
+    const gridFocus = coreStore.getState().focus
+    segment(/^All/).focus()
+    await user.keyboard('{ArrowRight}')
+    expect(search()).toContain('type=image')
+    expect(document.activeElement).toBe(segment(/^Images/))
+    expect(segment(/^Images/).getAttribute('aria-checked')).toBe('true')
+    await user.keyboard('{End}')
+    expect(document.activeElement).toBe(radios.at(-1))
+    expect(search()).toContain('type=document')
+    await user.keyboard('{ArrowRight}')
+    // Wraps around to All.
+    expect(search()).not.toContain('type=')
+    expect(document.activeElement).toBe(segment(/^All/))
+    await user.keyboard('{ArrowLeft}{Home}')
+    expect(search()).not.toContain('type=')
+    expect(coreStore.getState().focus).toBe(gridFocus)
+  })
+
   it('adds size, orientation and month filters from the menu, as removable chips', async () => {
     const user = userEvent.setup()
     const { search } = await renderLibrary()
-    await user.click(chip(/^Filter$/))
-    const menu = await screen.findByRole('menu')
-    await user.click(within(menu).getByRole('menuitem', { name: '> 1 MB' }))
+    let menu = await openAddFilter(user)
+    await user.click(within(menu).getByRole('menuitem', { name: /^> 1 MB/ }))
     expect(search()).toContain('size=gt1')
     const sizeChip = chip('Remove filter: > 1 MB')
 
-    await waitFor(() => expect(screen.queryByRole('menu')).toBeNull())
-    await user.click(chip(/^Filter$/))
-    const again = await screen.findByRole('menu')
+    menu = await openAddFilter(user)
     expect(
-      within(again)
-        .getByRole('menuitem', { name: '> 1 MB' })
+      within(menu)
+        .getByRole('menuitem', { name: /^> 1 MB/ })
         .getAttribute('aria-current'),
     ).toBe('true')
-    await user.click(within(again).getByRole('menuitem', { name: 'Portrait' }))
+    await user.click(within(menu).getByRole('menuitem', { name: /^Portrait/ }))
     expect(search()).toContain('orient=portrait')
 
-    await waitFor(() => expect(screen.queryByRole('menu')).toBeNull())
-    await user.click(chip(/^Filter$/))
-    const months = await screen.findByRole('menu')
-    const month = within(months).getAllByRole('menuitem')[5] as HTMLElement
+    menu = await openAddFilter(user)
+    const month = within(menu).getAllByRole('menuitem')[5] as HTMLElement
     await user.click(month)
     expect(search()).toMatch(/month=\d{4}-\d{2}/)
     expect(chip(/^Remove filter: \w+ \d{4}$/)).toBeTruthy()
@@ -151,13 +199,177 @@ describe('the filter bar', () => {
         }),
       ],
     })
-    await waitFor(() => expect(chip(/^All/)).toBeTruthy())
+    await waitFor(() => expect(segment(/^All/)).toBeTruthy())
     const folder = mock.library.folderTree().folders[0]?.id as number
     act(() => urlStore().navigate({ folder }))
     await waitFor(() =>
-      expect(within(bar()).queryByRole('button', { name: /^All/ })).toBeNull(),
+      expect(within(bar()).queryByRole('radiogroup')).toBeNull(),
     )
-    await waitFor(() => expect(chip(/^All/)).toBeTruthy(), { timeout: 2000 })
+    await waitFor(() => expect(segment(/^All/)).toBeTruthy(), { timeout: 2000 })
+  })
+})
+
+describe('faceted counts (D67)', () => {
+  it('count each control with the other filters, and keep the folder’s types at 0', async () => {
+    const user = userEvent.setup()
+    const { mock } = await renderLibrary({
+      search: '?view=library&alt=missing',
+    })
+    const { controls } = mock.library.facets({ ...ALL, alt: 'missing' })
+    await waitFor(() => expect(countOf(segment(/^All/))).toBe(19))
+    // Videos have no alt text to miss: 0, but still there.
+    expect(countOf(segment(/^Video/))).toBe(0)
+    expect(countOf(segment(/^Images/))).toBe(controls?.types.image)
+    // Missing alt doesn't narrow its own count.
+    expect(countOf(chip(/^Missing alt/))).toBe(19)
+
+    const menu = await openAddFilter(user)
+    const item = (name: RegExp) => within(menu).getByRole('menuitem', { name })
+    expect(countOf(item(/^> 1 MB/))).toBe(controls?.sizes.gt1)
+    expect(countOf(item(/^> 5 MB/))).toBe(controls?.sizes.gt5)
+    expect(countOf(item(/^Landscape/))).toBe(controls?.orients.landscape)
+    expect(countOf(item(/^Square/))).toBe(controls?.orients.square)
+    // Only months with missing-alt images.
+    const months = within(menu).getAllByRole('menuitem').slice(5)
+    expect(months).toHaveLength(controls?.months.length ?? -1)
+    expect(months.map(countOf)).toEqual(
+      controls?.months.map((entry) => entry.count),
+    )
+  })
+
+  it('keep the chips with count skeletons while this query’s counts load', async () => {
+    const user = userEvent.setup()
+    const { mock } = await renderLibrary({
+      handlers: [
+        http.get('*/api/library/facets', async ({ request }) => {
+          if (new URL(request.url).searchParams.get('type') === 'video') {
+            await delay(400)
+          }
+          return undefined
+        }),
+      ],
+    })
+    await waitFor(() => expect(countOf(segment(/^Images/))).toBeGreaterThan(0))
+    expect(skeletons()).toBe(0)
+    await user.click(segment(/^Video/))
+    // The segments stay; their numbers don't.
+    await waitFor(() => expect(skeletons()).toBeGreaterThan(0))
+    expect(within(types()).getAllByRole('radio')).toHaveLength(5)
+    expect(segment(/^Images/).textContent).toBe('Images')
+    expect(chip(/^Missing alt/).textContent).toBe('Missing alt')
+    await waitFor(() => expect(skeletons()).toBe(0), { timeout: 2000 })
+    const { controls } = mock.library.facets({ ...ALL, type: 'video' })
+    expect(countOf(segment(/^Images/))).toBe(controls?.types.image)
+    expect(countOf(chip(/^Missing alt/))).toBe(0)
+  })
+
+  it('keep a selected type, month and size visible at 0', async () => {
+    const user = userEvent.setup()
+    const { mock } = await renderLibrary()
+    const folder = imagesOnlyFolder(mock)
+    act(() =>
+      urlStore().navigate({
+        folder,
+        type: 'video',
+        month: '2001-01',
+        size: 'gt5',
+      }),
+    )
+    await waitFor(() =>
+      expect(segment(/^Video/).getAttribute('aria-checked')).toBe('true'),
+    )
+    await waitFor(() => expect(skeletons()).toBe(0))
+    expect(countOf(segment(/^Video/))).toBe(0)
+    const menu = await openAddFilter(user)
+    const month = within(menu).getByRole('menuitem', { name: /^January 2001/ })
+    expect(month.getAttribute('aria-current')).toBe('true')
+    expect(countOf(month)).toBe(0)
+    const size = within(menu).getByRole('menuitem', { name: /^> 5 MB/ })
+    expect(size.getAttribute('aria-current')).toBe('true')
+  })
+
+  it('fall back to the folder’s counts without controls (an older plugin)', async () => {
+    const user = userEvent.setup()
+    const { mock } = await renderLibrary({
+      scenario: 'no-facets-controls',
+      search: '?view=library&alt=missing',
+      handlers: [
+        http.get('*/api/library/facets', async ({ request }) => {
+          if (new URL(request.url).searchParams.get('type') === 'video') {
+            await delay(400)
+          }
+          return undefined
+        }),
+      ],
+    })
+    const facets = mock.library.facets(ALL)
+    expect(facets.controls).toBeUndefined()
+    await waitFor(() => expect(countOf(segment(/^All/))).toBe(93))
+    expect(countOf(segment(/^Video/))).toBe(facets.folder.types.video)
+    expect(countOf(chip(/^Missing alt/))).toBe(19)
+
+    // The previous query's folder counts still hold: no skeletons.
+    await user.click(segment(/^Video/))
+    expect(skeletons()).toBe(0)
+    expect(countOf(segment(/^Images/))).toBe(facets.folder.types.image)
+
+    const menu = await openAddFilter(user)
+    // No size or orientation counts, and every month of the folder.
+    expect(within(menu).getByRole('menuitem', { name: '> 1 MB' })).toBeTruthy()
+    expect(
+      within(menu).getByRole('menuitem', { name: 'Landscape' }),
+    ).toBeTruthy()
+    expect(within(menu).getAllByRole('menuitem').slice(5)).toHaveLength(
+      facets.months.length,
+    )
+  })
+})
+
+describe('Clear all', () => {
+  it('shows with any filter or search, and clears them all, keeping the folder and sort', async () => {
+    const user = userEvent.setup()
+    const { history, search } = await renderLibrary({
+      search: '?view=library&folder=all&sort=title-asc',
+    })
+    expect(
+      within(bar()).queryByRole('button', { name: 'Clear all filters' }),
+    ).toBeNull()
+    act(() => urlStore().navigate({ q: 'a' }))
+    const clear = chip('Clear all filters')
+    act(() =>
+      urlStore().navigate({
+        type: 'image',
+        alt: 'missing',
+        size: 'gt1',
+        orient: 'landscape',
+        month: '2026-11',
+      }),
+    )
+    const entries = history.entries().searches.length
+    await user.click(clear)
+    for (const param of ['q=', 'type=', 'alt=', 'size=', 'orient=', 'month=']) {
+      expect(search()).not.toContain(param)
+    }
+    expect(search()).toContain('sort=title-asc')
+    expect(history.entries().searches).toHaveLength(entries)
+    expect(
+      within(bar()).queryByRole('button', { name: 'Clear all filters' }),
+    ).toBeNull()
+    expect(
+      screen.getByRole('searchbox', { name: 'Search media' }),
+    ).toHaveProperty('value', '')
+  })
+
+  it('keeps keyboard focus in the bar, on All', async () => {
+    const user = userEvent.setup()
+    const { search } = await renderLibrary({
+      search: '?view=library&type=video',
+    })
+    const clear = chip('Clear all filters')
+    clear.focus()
+    await user.keyboard('{Enter}')
+    expect(search()).not.toContain('type=')
+    await waitFor(() => expect(document.activeElement).toBe(segment(/^All/)))
   })
 })
 
@@ -192,6 +404,41 @@ describe('search', () => {
     expect(box).toHaveProperty('value', '')
     act(() => urlStore().navigate({ q: 'forest' }))
     expect(box).toHaveProperty('value', 'forest')
+  })
+
+  it('clears with the ✕ button, keeping focus in the box', async () => {
+    const user = userEvent.setup()
+    const { search } = await renderLibrary()
+    const box = screen.getByRole('searchbox', { name: 'Search media' })
+    expect(screen.queryByRole('button', { name: 'Clear search' })).toBeNull()
+    await user.type(box, 'drone{Enter}')
+    expect(search()).toContain('q=drone')
+    await user.click(screen.getByRole('button', { name: 'Clear search' }))
+    expect(box).toHaveProperty('value', '')
+    expect(search()).not.toContain('q=')
+    expect(document.activeElement).toBe(box)
+    expect(screen.queryByRole('button', { name: 'Clear search' })).toBeNull()
+  })
+
+  it('explains what matches: description, and a tooltip while focused and empty', async () => {
+    const user = userEvent.setup()
+    await renderLibrary()
+    const box = screen.getByRole('searchbox', { name: 'Search media' })
+    const hint = document.getElementById(
+      box.getAttribute('aria-describedby') ?? '',
+    )
+    expect(hint?.textContent).toMatch(/^Every word must match/)
+    expect(hint?.textContent).toMatch(/file name, path, or EXIF/)
+    expect(box.getAttribute('placeholder')).toMatch(/every word/i)
+    const tooltip = () =>
+      screen
+        .queryAllByText(/^Every word must match/)
+        .filter((element) => element !== hint)
+    expect(tooltip()).toEqual([])
+    await user.click(box)
+    await waitFor(() => expect(tooltip()).toHaveLength(1))
+    await user.keyboard('d')
+    await waitFor(() => expect(tooltip()).toEqual([]))
   })
 })
 

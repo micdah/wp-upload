@@ -83,6 +83,11 @@ export interface Connectivity {
 }
 
 export interface CoreState extends selection.SelectionState {
+  /**
+   * The item the second Esc unfocused (D71): the next arrow resumes from
+   * it. Null once anything is focused again, or after a folder change.
+   */
+  focusBeforeEscape: number | null
   overlay: OverlayName | null
   zoom: ZoomLevel
   panels: PanelsState
@@ -107,6 +112,10 @@ export interface CoreActions {
   selectRange(id: number, order: readonly number[], additive?: boolean): void
   selectAll(order: readonly number[]): void
   clearSelection(): void
+  /** Esc in the grid (D68): the selection first, then the focus. */
+  escapeSelection(): void
+  /** Clears the selection and the focus (a click on empty grid space). */
+  clearAll(): void
   setSelection(ids: Iterable<number>): void
   moveFocus(
     id: number,
@@ -114,10 +123,7 @@ export interface CoreActions {
     order?: readonly number[],
   ): void
   setFocus(id: number | null): void
-  /**
-   * Detail mode shows `id` (D52): with 0 or 1 selected the selection moves
-   * with the focus; with 2 or more only the focus moves (selection.ts).
-   */
+  /** Detail mode shows `id`: the focus moves to it, never the selection (D68). */
   followDetailItem(id: number): void
   resetSelection(): void
   pruneSelection(removed: Iterable<number>): void
@@ -243,7 +249,9 @@ export function createCoreStore(
             next.anchor !== current.anchor ||
             next.focus !== current.focus
           ) {
-            set(next)
+            set(
+              next.focus === null ? next : { ...next, focusBeforeEscape: null },
+            )
           }
         }
         const setFolders = (open: boolean) => {
@@ -264,6 +272,7 @@ export function createCoreStore(
         }
         return {
           ...selection.EMPTY_SELECTION,
+          focusBeforeEscape: null,
           overlay: null,
           zoom: 'fit',
           panels: DEFAULT_PANELS,
@@ -285,6 +294,15 @@ export function createCoreStore(
             setSelectionState(selection.selectAll(pickSelection(get()), order)),
           clearSelection: () =>
             setSelectionState(selection.clearSelection(pickSelection(get()))),
+          escapeSelection: () => {
+            const { focus, selection: selected } = get()
+            setSelectionState(selection.escapeStep(pickSelection(get())))
+            if (selected.size === 0 && focus !== null) {
+              set({ focusBeforeEscape: focus })
+            }
+          },
+          clearAll: () =>
+            setSelectionState(selection.clearAll(pickSelection(get()))),
           setSelection: (ids) => {
             const next = new Set(ids)
             set({ selection: next, anchor: get().anchor })
@@ -295,15 +313,21 @@ export function createCoreStore(
             ),
           setFocus: (id) => {
             if (get().focus !== id) {
-              set({ focus: id })
+              set(
+                id === null
+                  ? { focus: id }
+                  : { focus: id, focusBeforeEscape: null },
+              )
             }
           },
           followDetailItem: (id) =>
             setSelectionState(
               selection.followDetailItem(pickSelection(get()), id),
             ),
-          resetSelection: () =>
-            setSelectionState(selection.resetForFolderChange()),
+          resetSelection: () => {
+            setSelectionState(selection.resetForFolderChange())
+            set({ focusBeforeEscape: null })
+          },
           pruneSelection: (removed) =>
             setSelectionState(
               selection.pruneSelection(pickSelection(get()), new Set(removed)),

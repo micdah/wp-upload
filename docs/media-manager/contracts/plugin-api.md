@@ -106,7 +106,7 @@ Shared hosts cap PHP execution time, so long routes bound their own work:
 | `/trash/empty` | `budgetMs`, default 10 000, 100–20 000 | Deletes oldest-trashed first until the budget is spent; reports `remaining` |
 | `/maintenance/step` | `budgetMs`, default 5000, 100–20 000 | Indexes until the budget is spent; reports `more` |
 | `/media/{id}/edit`, `/edit/undo`, `/restore`, `/regenerate`, `/replace` | none | One item, synchronous, can take minutes (WordPress makes every sub-size). Calls `wp_raise_memory_limit('image')` and `set_time_limit(0)` where allowed. The server calls them from a job with a long timeout |
-| `/collection`, `/facets`, `/folders` | none | Must be fast: p95 ≤ 300 ms at 50k attachments (implementation plan §9) |
+| `/collection`, `/facets`, `/folders` | none | Must be fast: p95 ≤ 300 ms at 50k attachments (implementation plan §9; requests with `q` are measured but not budgeted) |
 
 ### 1.7 Read the revision first
 
@@ -131,7 +131,7 @@ hooks fire. Reads may query FileBird's tables read-only. Details in §10.
 
 Both live in the entry file `plugin/wp-upload-companion/wp-upload-companion.php`, which only the
 orchestrator edits. Tracks never bump them (implementation plan §2.6). This document describes
-**API 1.0**; the first release is `1.0.0`.
+**API 1.1** (1.0 plus `facets-controls`); the first release is `1.0.0`.
 
 **Minimum versions:** the header declares `Requires at least: 7.0` (the REST `filename` field and the
 6.9 `wp:attached-to` link the server relies on) and `Requires PHP: 8.1` (CI lints 8.1 and 8.4).
@@ -157,10 +157,11 @@ server reports `plugin.state: "missing"` and onboarding names the minimums.
 | `folder-colors` | `PATCH /folders/{id}` with `color` |
 | `maintenance` | `POST /maintenance/step` |
 | `usage-visual-portfolio` | The `visual-portfolio` usage context (D22); scanned only while the Visual Portfolio plugin is active |
+| `facets-controls` | `controls` in `GET /facets` (D67); the server lists it as optional, so an older build reports `update-available` |
 
-A build lists the features it implements; a complete API 1.0 build lists all twelve. `/info` and
-`/rev` are not features: every build has them. A feature
-name is never removed or renamed within a major.
+A build lists the features it implements; a complete API 1.0 build lists the first twelve, API 1.1
+adds `facets-controls`, and later builds append theirs. `/info` and `/rev` are not features: every
+build has them. A feature name is never removed or renamed within a major.
 
 ### 2.3 Additive-only policy
 
@@ -431,9 +432,10 @@ Counts for the same query. **Owner:** P1 (the `unused` count asks P2's usage pro
 (Fixture `facetsUncategorizedMissingAlt`.)
 
 - `view` = exactly the `/collection` rows for this query. `folder` and `months` = the same `folder`, no
-  other filter.
+  other filter. With `folder=trash`: `view` and `folder` both describe the Trash; `months` is `[]`.
 - `controls` (feature `facets-controls`, D67): faceted counts, each dimension with every other filter
-  applied but not its own (server-api.md §7.4). The p95 ≤ 300 ms budget at 50k covers the whole response. With `folder=trash`: `view` and `folder` both describe the Trash; `months` is `[]`.
+  applied but not its own (server-api.md §7.4). With `folder=trash` it describes the Trash, with
+  `months: []`. The p95 ≤ 300 ms budget at 50k covers the whole response (without `q`, plan §9).
 - `editable` = `total` when the user has `edit_others_posts`; otherwise the items whose `post_author` is
   the user.
 - `unused` = items with no row in `wpu_usage`. `usageComplete` = `index.usage.state` is `ready`.

@@ -209,12 +209,33 @@ export function defineFolderTests(options: FolderOptions): void {
             .click()
           await expect(row(page, name)).toBeVisible()
 
-          // The context menu, by right-click; Esc returns focus to the row.
-          await row(page, name).click({ button: 'right' })
+          // The context menu, by right-click, opens at the pointer (above
+          // it near the bottom); a click outside and Esc close it and
+          // return focus to the row.
+          const rowBox = await row(page, name).boundingBox()
+          await row(page, name).click({
+            button: 'right',
+            position: { x: 40, y: 10 },
+          })
           const menu = page.getByRole('menu', { name: `Folder ${name}` })
           await expect(menu).toBeVisible()
           await expect(menu.getByRole('menuitem')).toHaveCount(4)
+          const menuBox = await menu.boundingBox()
+          if (!rowBox || !menuBox) throw new Error('no row or menu box')
+          const pointer = { x: rowBox.x + 40, y: rowBox.y + 10 }
+          expect(Math.abs(menuBox.x - pointer.x)).toBeLessThanOrEqual(6)
+          expect(
+            Math.min(
+              Math.abs(menuBox.y - pointer.y),
+              Math.abs(menuBox.y + menuBox.height - pointer.y),
+            ),
+          ).toBeLessThanOrEqual(6)
           await axe(page, testInfo, options, colorScheme)
+          await page.locator('#mm-folders-title').click()
+          await expect(menu).toBeHidden()
+          await expect(row(page, name)).toBeFocused()
+          await row(page, name).click({ button: 'right' })
+          await expect(menu).toBeVisible()
           await page.keyboard.press('Escape')
           await expect(menu).toBeHidden()
           await expect(row(page, name)).toBeFocused()

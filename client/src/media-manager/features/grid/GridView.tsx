@@ -528,11 +528,15 @@ function JustifiedGrid({ collection }: { collection: CollectionView }) {
     [tileElement],
   )
 
+  const tabStopRef = useRef(0)
   useEffect(
     () =>
       setGridController({
         layout: () => layoutRef.current,
         rows: () => rowsRef.current,
+        pageHeight: () =>
+          Math.max(0, viewportHeightRef.current - PADDING_TOP - PADDING_BOTTOM),
+        startIndex: () => tabStopRef.current,
         focusAfterRender: () => {
           // Only while the grid is where the keyboard is (not under detail).
           if (urlStore().get().item === null) {
@@ -605,16 +609,49 @@ function JustifiedGrid({ collection }: { collection: CollectionView }) {
   const firstVisibleRow = virtualizer.range?.startIndex ?? firstRow
   const tabStopIndex =
     focusIndex >= 0 ? focusIndex : (layout.rowStart[firstVisibleRow] ?? 0)
+  tabStopRef.current = tabStopIndex
+
+  // A cleared focus (the second Esc, D68) takes the focus ring with it: DOM
+  // focus moves from the tile to the scroller, so keys still reach the grid.
+  useLayoutEffect(() => {
+    if (focus !== null) return
+    const scroller = scrollRef.current
+    const active = document.activeElement
+    if (
+      scroller &&
+      active instanceof HTMLElement &&
+      active.matches('[data-mm-tile]') &&
+      scroller.contains(active)
+    ) {
+      scroller.focus({ preventScroll: true })
+    }
+  }, [focus])
 
   return (
+    // biome-ignore lint/a11y/noStaticElementInteractions: an empty-space click; keys go through the keymap
+    // biome-ignore lint/a11y/useKeyWithClickEvents: Esc does the same from the keyboard (D68)
     <div
       ref={scrollRef}
       className={classes.scroller}
       data-mm-grid-scroll=''
       {...noSelectProps}
       data-placeholder={collection.isPlaceholder ? '' : undefined}
+      tabIndex={-1}
       onPointerDown={() => {
         pointerDownRef.current = true
+      }}
+      onClick={(event) => {
+        // Empty grid space (between or below the tiles) clears the
+        // selection and the focused item (D68).
+        if (
+          event.target instanceof Element &&
+          !event.target.closest('[data-mm-tile]') &&
+          !event.shiftKey &&
+          !event.metaKey &&
+          !event.ctrlKey
+        ) {
+          coreStore.getState().clearAll()
+        }
       }}
     >
       {/* biome-ignore lint/a11y/useSemanticElements: an absolutely positioned ARIA grid, not a table */}
@@ -650,6 +687,7 @@ function JustifiedGrid({ collection }: { collection: CollectionView }) {
                 width={layout.itemWidth[index] as number}
                 height={height}
                 selected={selection.has(id)}
+                focused={focus === id}
                 tabStop={index === tabStopIndex}
                 returning={returning === id}
                 onPointerSelect={onPointerSelect}

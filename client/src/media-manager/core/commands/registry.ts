@@ -17,7 +17,15 @@
 import type { InspectorTab } from '../state/store'
 import type { TileKey } from '../uploads/tileState'
 
-export type MoveDirection = 'left' | 'right' | 'up' | 'down' | 'first' | 'last'
+export type MoveDirection =
+  | 'left'
+  | 'right'
+  | 'up'
+  | 'down'
+  | 'first'
+  | 'last'
+  | 'page-up'
+  | 'page-down'
 
 /** The commands core declares up front (labels below). */
 export interface CoreCommandMap {
@@ -45,21 +53,23 @@ export interface CoreCommandMap {
   'panels.toggle-inspector': undefined
   'inspector.open-tab': { tab: InspectorTab }
   // Edit
-  'inspector.edit-image': undefined
+  /** `ids`: the item(s) to edit instead of the targets (detail's More menu, D54). */
+  'inspector.edit-image': { ids?: number[] } | undefined
   'inspector.focus-alt': undefined
   /** The selection bar's Edit details: Info tab, first field focused. */
   'inspector.edit-details': undefined
   // Folders
   'folders.create': undefined
   'folders.rename': undefined
-  'folders.move-to': undefined
+  /** `ids`: move these instead of the targets (detail's More menu, D54). */
+  'folders.move-to': { ids?: number[] } | undefined
   'folders.context-menu': undefined
   // Files
   'upload.pick': undefined
   /** Retry on a failed upload's tile; keyed like the tile upload state. */
   'upload.retry': { key: TileKey }
   /** `Delete`: remove from the folder in a folder, otherwise delete. */
-  'items.delete': { fromLibrary?: boolean } | undefined
+  'items.delete': { fromLibrary?: boolean; ids?: number[] } | undefined
   'items.download': undefined
   // General
   'help.shortcuts': undefined
