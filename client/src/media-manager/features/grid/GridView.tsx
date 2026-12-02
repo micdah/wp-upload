@@ -46,6 +46,9 @@ import { alignedChunks, useItemChunks } from '../../core/data/items'
 import { libraryKeys } from '../../core/data/keys'
 import { coreStore, useCore } from '../../core/state'
 import { noSelectProps } from '../../core/ui/noSelect'
+import { usePointerKind } from '../../core/ui/pointerKind'
+import { pressedInside, pressPointerType } from '../../core/ui/pressTarget'
+import { isDoubleTap, type TapSample } from '../../core/ui/taps'
 import { urlStore, useUrlState } from '../../core/url/useUrlState'
 import { setGridController } from './controller'
 import { flashTiles } from './flash'
@@ -72,35 +75,37 @@ const PADDING_BOTTOM = 32
 /** How long the return ring shows on the tile you come back to (ms). */
 const RETURN_RING_MS = 900
 
-/** Two taps on one tile within this many ms open detail (touch). */
-const DOUBLE_TAP_MS = 350
-
-/** True when the click landed on a tile's check circle. */
+/** True when the click's press began on a tile's check circle (pressTarget.ts). */
 function onCheckCircle(event: MouseEvent): boolean {
-  return (
-    event.target instanceof Element &&
-    event.target.closest(CHECK_SELECTOR) !== null
-  )
+  return pressedInside(event, CHECK_SELECTOR)
 }
 
 /**
- * Whether the tile's check circle is showing. With a mouse it shows on
- * hover; on touch only on a selected tile or while 2 or more are selected.
+ * Whether the tile's check circle was showing when it was pressed (D75):
+ * on the focused tile, and on every tile while anything is selected
+ * (Grid.module.css). With a mouse it also shows on hover, so it always is.
+ * `focusAtPress`: pressing a tile focuses it before the click arrives, so
+ * a first tap on an unfocused tile only focuses it.
  */
 function checkShown(
   event: MouseEvent,
-  store: { selection: ReadonlySet<number> },
+  id: number,
+  focusAtPress: number | null | undefined,
+  store: { selection: ReadonlySet<number>; focus: number | null },
 ): boolean {
-  if (lastPointerType(event) !== 'touch') return true
-  const tile = event.currentTarget as HTMLElement
-  return (
-    tile.getAttribute('aria-selected') === 'true' || store.selection.size >= 2
-  )
+  if (pointerTypeOf(event) === 'mouse') return true
+  const focused = focusAtPress === undefined ? store.focus : focusAtPress
+  return focused === id || store.selection.size > 0
 }
 
-/** The pointer type behind a click (clicks are PointerEvents in browsers). */
-function lastPointerType(event: MouseEvent): string {
-  return (event.nativeEvent as Partial<PointerEvent>).pointerType ?? 'mouse'
+/** The pointer type behind a click: its press's (pressTarget.ts). */
+function pointerTypeOf(event: MouseEvent): string {
+  return pressPointerType({
+    target: event.target,
+    timeStamp: event.timeStamp,
+    detail: event.detail,
+    pointerType: (event.nativeEvent as Partial<PointerEvent>).pointerType,
+  })
 }
 
 export function GridView() {
@@ -236,6 +241,7 @@ function fullyInside(element: Element, scroller: Element): boolean {
 function JustifiedGrid({ collection }: { collection: CollectionView }) {
   const { rows } = collection
   const scrollRef = useRef<HTMLDivElement>(null)
+  usePointerKind(scrollRef)
   const [width, setWidth] = useState(0)
   const layoutMode = useUrlState((state) => state.layout)
   const density = useUrlState((state) => state.density)
@@ -559,39 +565,63 @@ function JustifiedGrid({ collection }: { collection: CollectionView }) {
   )
   const hydrated = useItemChunks(chunks, 'tile')
 
-  // --- Pointer selection --------------------------------------------------
-  // Touch has no reliable dblclick (iPad Safari), so two taps on the same
-  // tile within DOUBLE_TAP_MS open detail, like a double-click.
-  const lastTapRef = useRef<{ id: number; at: number } | null>(null)
+  // --- Pointer selection (D75) ------------------------------------------
+  // A plain click or tap moves the focus only; Cmd/Ctrl+click and the check
+  // circle toggle; Shift+click ranges from the item focused before the
+  // press (pressing a tile focuses it before the click arrives).
+  // Touch has no reliable dblclick (iPad Safari), so a double tap (finger
+  // or pen; core/ui/taps.ts) on one tile opens detail, like a
+  // double-click; also when the first tap landed on the circle's corner of
+  // an unfocused tile (it only focused it, and the circle shows now).
+  const lastTapRef = useRef<(TapSample & { id: number }) | null>(null)
+  const focusAtPressRef = useRef<number | null | undefined>(undefined)
   const onPointerSelect = useCallback((id: number, event: MouseEvent) => {
     const store = coreStore.getState()
-    // The check circle toggles, like Ctrl/Cmd+click (interaction-spec §2),
-    // but only while it shows: on touch (no hover) that is with the tile
-    // selected or while several are. Shift+click is a range, wherever it lands.
-    if (!event.shiftKey && onCheckCircle(event) && checkShown(event, store)) {
+    const focusAtPress = focusAtPressRef.current
+    focusAtPressRef.current = undefined
+    const tapping = pointerTypeOf(event) !== 'mouse'
+    const last = lastTapRef.current
+    const tap = { id, x: event.clientX, y: event.clientY, t: event.timeStamp }
+    if (
+      tapping &&
+      !event.shiftKey &&
+      last?.id === id &&
+      isDoubleTap(last, tap)
+    ) {
+      lastTapRef.current = null
+      runCommand('detail.open', { id })
+      return
+    }
+    // Shift+click is a range, wherever it lands.
+    if (
+      !event.shiftKey &&
+      onCheckCircle(event) &&
+      checkShown(event, id, focusAtPress, store)
+    ) {
+      // Two quick taps on a showing circle toggle twice; they don't open.
       lastTapRef.current = null
       store.toggleSelected(id)
       return
     }
-    if (lastPointerType(event) === 'touch') {
-      const now = event.timeStamp
-      const last = lastTapRef.current
-      lastTapRef.current = { id, at: now }
-      if (last && last.id === id && now - last.at < DOUBLE_TAP_MS) {
-        lastTapRef.current = null
-        runCommand('detail.open', { id })
-        return
-      }
-    }
+    lastTapRef.current = tapping ? tap : null
     if (event.shiftKey) {
-      store.selectRange(id, rowsRef.current.ids, event.metaKey || event.ctrlKey)
+      store.selectRange(
+        id,
+        rowsRef.current.ids,
+        event.metaKey || event.ctrlKey,
+        focusAtPress,
+      )
     } else if (event.metaKey || event.ctrlKey) {
       store.toggleSelected(id)
     } else {
-      store.selectOnly(id)
+      store.focusItem(id)
     }
   }, [])
   const onOpen = useCallback((id: number, event: MouseEvent) => {
+    // Taps open with their own two-tap rule; the dblclick a browser may
+    // send after them must not open again (the open runs inside a view
+    // transition, so `?item=` may not say so yet).
+    if (pointerTypeOf(event) !== 'mouse') return
     // Two quick clicks on the check circle toggle twice; they don't open.
     if (!onCheckCircle(event) || event.shiftKey) {
       runCommand('detail.open', { id })
@@ -639,6 +669,7 @@ function JustifiedGrid({ collection }: { collection: CollectionView }) {
       tabIndex={-1}
       onPointerDown={() => {
         pointerDownRef.current = true
+        focusAtPressRef.current = coreStore.getState().focus
       }}
       onClick={(event) => {
         // Empty grid space (between or below the tiles) clears the
@@ -664,6 +695,7 @@ function JustifiedGrid({ collection }: { collection: CollectionView }) {
         className={classes.grid}
         data-layout={layoutMode}
         data-selecting={selectionSize >= 2 ? '' : undefined}
+        data-has-selection={selectionSize >= 1 ? '' : undefined}
         style={{
           height: virtualizer.getTotalSize(),
           width: layout.containerWidth,

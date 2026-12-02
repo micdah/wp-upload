@@ -130,6 +130,7 @@ describe('Save & next in grid mode', () => {
     const firstTitle = titleOf(library, first)
     const secondTitle = titleOf(library, second)
     await user.click(tileOf(first))
+    await user.keyboard('x')
     const title = await within(await openPanel()).findByLabelText('Title')
     await user.click(title)
     await user.keyboard('{End} one{Enter}')
@@ -153,6 +154,7 @@ describe('Save & next in grid mode', () => {
     await waitForTiles([1083, 1058, 1040, 1086, 1014, 1004])
     listen()
     await user.click(tileOf(1004))
+    await user.keyboard('x')
     const title = (await within(await openPanel()).findByLabelText(
       'Title',
     )) as HTMLInputElement
@@ -166,7 +168,9 @@ describe('Save & next in grid mode', () => {
     // The nudge is short.
     await waitFor(() => expect(title.hasAttribute('data-nudge')).toBe(false))
 
+    // A click only focuses (D75): Esc clears 1004, X selects 1083.
     await user.click(tileOf(1083))
+    await user.keyboard('{Escape}x')
     const first = (await within(await openPanel()).findByLabelText(
       'Alt text',
     )) as HTMLTextAreaElement
@@ -187,6 +191,7 @@ describe('Save & next in grid mode', () => {
     // 1086 is a video: no alt field to land in.
     expect(library.mock.library.item(1086)?.kind).toBe('video')
     await user.click(tileOf(1040))
+    await user.keyboard('x')
     const alt = (await within(await openPanel()).findByLabelText(
       'Alt text',
     )) as HTMLTextAreaElement
@@ -215,6 +220,7 @@ describe('Save & next in detail mode', () => {
     const library = await renderLibrary({ search: '?view=library&folder=14' })
     await waitForTiles([1083, 1058, 1040, 1086, 1014, 1004])
     await user.click(tileOf(1083))
+    await user.keyboard('x')
     await user.keyboard('{Enter}')
     await screen.findByRole('region', { name: 'Detail' })
     expect(library.search()).toContain('item=1083')
@@ -240,14 +246,15 @@ describe('Save & next in detail mode', () => {
     expect(coreStore.getState().focus).toBe(1058)
     await expectFocusedField('Alt text', '')
 
-    // D73: leaving with one selected selects the item that was on stage.
+    // D75: leaving keeps the selection; the focus is on the last item viewed.
     act(() => (document.activeElement as HTMLElement | null)?.blur())
     await user.keyboard('{Escape}')
     act(() => library.history.flush())
     await waitFor(() =>
       expect(screen.queryByRole('region', { name: 'Detail' })).toBeNull(),
     )
-    expect(selectedIds()).toEqual([1058])
+    expect(selectedIds()).toEqual([1083])
+    expect(coreStore.getState().focus).toBe(1058)
   })
 })
 
@@ -256,8 +263,8 @@ describe('Save & next with nothing selected (D68)', () => {
     const user = userEvent.setup()
     const library = await renderLibrary({ search: '?view=library&folder=14' })
     await waitForTiles([1083, 1058, 1040, 1086, 1014, 1004])
+    // A click only focuses (D75).
     await user.click(tileOf(1083))
-    await user.keyboard('{Escape}')
     expect(selectedIds()).toEqual([])
     expect(coreStore.getState().focus).toBe(1083)
     const title = await within(await openPanel()).findByLabelText('Title')

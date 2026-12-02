@@ -54,6 +54,7 @@ describe('Esc in the folder tree (D62)', () => {
     const user = userEvent.setup()
     const [, tile] = screen.getAllByRole('gridcell') as HTMLElement[]
     await user.click(tile as HTMLElement)
+    await user.keyboard('x')
     const id = Number(tile?.dataset.mmTile)
     expect([...coreStore.getState().selection]).toEqual([id])
 
@@ -117,6 +118,7 @@ describe('Esc in the folder tree (D62)', () => {
     await waitFor(() => expect(coreStore.getState().viewport).not.toBe('wide'))
     const [tile] = screen.getAllByRole('gridcell') as HTMLElement[]
     await user.click(tile as HTMLElement)
+    await user.keyboard('x')
     const id = Number(tile?.dataset.mmTile)
     // F opens the drawer from the tile.
     await user.keyboard('f')

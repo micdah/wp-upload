@@ -99,7 +99,10 @@ for (const colorScheme of COLOR_SCHEMES) {
       page,
     }) => {
       await openLibrary(page)
-      await tiles(page).nth(1).click()
+      // A click only focuses (D75); Ctrl/Cmd+click selects.
+      await tiles(page)
+        .nth(1)
+        .click({ modifiers: ['ControlOrMeta'] })
       const second = await selectedId(page)
       const title = panel(page).getByLabel('Title', { exact: true })
       await title.fill(`Second ${colorScheme}`)
@@ -115,7 +118,9 @@ for (const colorScheme of COLOR_SCHEMES) {
       page,
     }, testInfo) => {
       await openLibrary(page)
-      await tiles(page).nth(0).click()
+      await tiles(page)
+        .nth(0)
+        .click({ modifiers: ['ControlOrMeta'] })
       await tiles(page)
         .nth(1)
         .click({ modifiers: ['ControlOrMeta'] })

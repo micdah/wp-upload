@@ -18,6 +18,7 @@ import type {
   ItemPerms,
   MediaKind,
   OriginalFile,
+  PluginFeature,
   RestoreItemResult,
   TrashConfig,
   UploadConfig,
@@ -32,6 +33,19 @@ export const PLUGIN_SLUG = 'wp-upload-companion'
 
 export const PLUGIN_INSTALL_MODES = ['plugin', 'mu-plugin'] as const
 export type PluginInstallMode = (typeof PLUGIN_INSTALL_MODES)[number]
+
+/**
+ * Optional plugin features the app can use (non-blocking check): without
+ * one, bootstrap reports `update-available` with `missingFeatures`.
+ */
+export const PLUGIN_FEATURES_OPTIONAL = [
+  'facets-controls',
+] as const satisfies readonly PluginFeature[]
+
+/** bootstrap's message for missing optional features (`{features}`: their list). */
+export const PLUGIN_FEATURES_MISSING_MESSAGE =
+  'The companion plugin lacks features this app can use ({features}). ' +
+  'Update it to get them.'
 
 /**
  * `GET /info`. The shape is frozen across every plugin version: fields are

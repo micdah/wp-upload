@@ -8,9 +8,9 @@ import { cleanupFolders } from './test/cleanup'
 
 // D73 through the whole app: in detail mode the keyboard's "current item"
 // commands (M, Delete, A) act on the item on stage, never on a selected item
-// you can't see; leaving detail with 0 or 1 selected selects the item that
-// was on stage, and leaves a multi-selection alone. Press kit (15) holds
-// six items.
+// you can't see. Entering and leaving detail never change the selection
+// (D75); the focused tile is the last item viewed. Press kit (15) holds six
+// items.
 
 failOnReactWarnings()
 afterEach(cleanupFolders)
@@ -44,7 +44,7 @@ function selectedIds(): number[] {
   return [...coreStore.getState().selection].sort((a, b) => a - b)
 }
 
-/** Opens Press kit, clicks its third tile, opens detail and steps twice. */
+/** Opens Press kit, selects its third tile, opens detail and steps twice. */
 async function stageTwoOn(): Promise<{
   library: RenderedLibrary
   user: ReturnType<typeof userEvent.setup>
@@ -57,6 +57,7 @@ async function stageTwoOn(): Promise<{
   await waitFor(() => expect(tileIds()).toHaveLength(6))
   const ids = tileIds()
   await user.click(tileOf(ids[2] as number))
+  await user.keyboard('x')
   await user.keyboard('{Enter}')
   await screen.findByRole('region', { name: 'Detail' }, { timeout: 5000 })
   await user.keyboard('{ArrowRight}{ArrowRight}')
@@ -113,18 +114,22 @@ describe('detail mode targets the item on stage (D73)', () => {
     })
   })
 
-  it('leaving with one selected selects the item that was on stage', async () => {
+  it('leaving keeps a single selection; the focus is on the last item viewed (D75)', async () => {
     const { library, user, ids } = await stageTwoOn()
     await leaveDetail(library, user)
-    expect(selectedIds()).toEqual([ids[4] as number])
+    expect(selectedIds()).toEqual([ids[2] as number])
     expect(coreStore.getState().focus).toBe(ids[4])
+    await waitFor(() =>
+      expect(document.activeElement).toBe(tileOf(ids[4] as number)),
+    )
   })
 
-  it('leaving with nothing selected selects it too', async () => {
+  it('leaving with nothing selected selects nothing (D75)', async () => {
     const { library, user, ids } = await stageTwoOn()
     act(() => coreStore.getState().clearSelection())
     await leaveDetail(library, user)
-    expect(selectedIds()).toEqual([ids[4] as number])
+    expect(selectedIds()).toEqual([])
+    expect(coreStore.getState().focus).toBe(ids[4])
   })
 
   it('leaving keeps a multi-selection as it is', async () => {

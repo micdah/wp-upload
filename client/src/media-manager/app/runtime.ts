@@ -26,10 +26,16 @@ import {
 import { registerBindings } from '../core/keymap/bindings'
 import { DEFAULT_BINDINGS } from '../core/keymap/defaultBindings'
 import { installKeymap } from '../core/keymap/dispatch'
-import { type CoreStore, coreStore, installCoreSync } from '../core/state'
+import {
+  type CoreStore,
+  coreStore,
+  installCoreSync,
+  toggledZoom,
+} from '../core/state'
 import { announce, plural } from '../core/ui/announce'
 import { morph } from '../core/ui/morph'
 import { installSelectionGuard } from '../core/ui/noSelect'
+import { lockPageOverscroll } from '../core/ui/pageOverscroll'
 import { canUndo, toast, undoLast } from '../core/ui/toast'
 import { MAX_DENSITY } from '../core/url/codec'
 import { urlStore } from '../core/url/useUrlState'
@@ -297,7 +303,7 @@ export function registerCoreCommands(): void {
   })
   implementCommand('detail.zoom-toggle', {
     available: inDetail,
-    run: () => store().setZoom(store().zoom === 'fit' ? 1 : 'fit'),
+    run: () => store().setZoom(toggledZoom(store().zoom)),
   })
   implementCommand('detail.zoom-step', {
     available: inDetail,
@@ -409,10 +415,9 @@ export function installRuntime(): () => void {
     getMode: () => (urlStore().get().item === null ? 'grid' : 'detail'),
   })
   const uninstallSelectionGuard = installSelectionGuard()
-  const uninstallSync = installCoreSync(urlStore(), coreStore, {
-    inView: (id) => getCurrentCollection()?.rows.has(id) ?? false,
-  })
+  const uninstallSync = installCoreSync(urlStore(), coreStore)
   const uninstallConnectivity = installConnectivityMirror()
+  const unlockOverscroll = lockPageOverscroll()
   // Keep detail's position current, so an item that leaves the view while
   // shown still steps from its place.
   const remember = () => {
@@ -430,6 +435,7 @@ export function installRuntime(): () => void {
     uninstallSelectionGuard()
     uninstallSync()
     uninstallConnectivity()
+    unlockOverscroll()
     unsubscribeUrl()
     unsubscribeCommands()
   }

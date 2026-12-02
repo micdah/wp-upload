@@ -5,6 +5,7 @@ import {
   createCoreStore,
   isFoldersOpen,
   isInspectorOpen,
+  nextZoomStep,
   PANELS_STORAGE_KEY,
 } from './store'
 import { installCoreSync } from './sync'
@@ -114,6 +115,33 @@ describe('core store', () => {
     expect(store.getState().zoom).toBe(2)
   })
 
+  it('steps from a zoom a pinch left between the steps', () => {
+    expect(nextZoomStep(0.73, 1)).toBe(1)
+    expect(nextZoomStep(0.73, -1)).toBe(0.5)
+    expect(nextZoomStep(0.4, -1)).toBe('fit')
+    expect(nextZoomStep(0.4, 1)).toBe(0.5)
+    expect(nextZoomStep(1, 1)).toBe(2)
+    expect(nextZoomStep(3, -1)).toBe(2)
+    // Above the last step a step in stays where it is.
+    expect(nextZoomStep(3, 1)).toBe(3)
+    expect(nextZoomStep('fit', 1)).toBe(0.5)
+    expect(nextZoomStep('fit', -1)).toBe('fit')
+  })
+
+  it('a plain click moves the focus only; Shift ranges from the focus before the press (D75)', () => {
+    const store = createCoreStore({ storage: null })
+    const order = [1, 2, 3, 4, 5]
+    store.getState().toggleSelected(1)
+    store.getState().focusItem(3)
+    expect(store.getState()).toMatchObject({ anchor: null, focus: 3 })
+    expect([...store.getState().selection]).toEqual([1])
+    // The press focused 5 before the click; the range starts at 3.
+    store.getState().setFocus(5)
+    store.getState().selectRange(5, order, false, 3)
+    expect([...store.getState().selection]).toEqual([3, 4, 5])
+    expect(store.getState()).toMatchObject({ anchor: 3, focus: 5 })
+  })
+
   it('records when connectivity was lost', () => {
     const store = createCoreStore({ storage: null })
     store.getState().setConnectivity('offline', 'wp_unreachable')
@@ -189,38 +217,32 @@ describe('URL ↔ core sync', () => {
     expect(core.getState().selection.size).toBe(0)
   })
 
-  it('stepping moves the focus, never the selection; leaving selects the stage item (D68, D73)', () => {
+  it('entering, stepping and leaving detail never change the selection (D68, D75)', () => {
     const { env, url, core } = setup()
     core.getState().selectOnly(3)
     url.openItem(3)
     url.openItem(4)
     url.openItem(5)
-    expect(core.getState()).toMatchObject({ anchor: 3, focus: 5 })
+    expect(core.getState()).toMatchObject({ anchor: null, focus: 5 })
     expect([...core.getState().selection]).toEqual([3])
     env.go(-1)
     env.flush()
     expect(url.get().item).toBeNull()
-    expect([...core.getState().selection]).toEqual([5])
+    // The focused tile is the last item viewed; the selection is as it was.
+    expect([...core.getState().selection]).toEqual([3])
     expect(core.getState().focus).toBe(5)
   })
 
-  it('leaving detail with nothing selected selects the stage item, if it is in view (D73)', () => {
-    const env = createMemoryHistory('https://example.com/?view=library')
-    const url = createUrlStore(env)
-    const core = createCoreStore({ storage: null })
-    let shown = new Set([4])
-    installCoreSync(url, core, { inView: (id) => shown.has(id) })
+  it('leaving detail with nothing selected selects nothing (D75)', () => {
+    const { url, core } = setup()
     url.openItem(4)
-    url.closeItem()
-    expect([...core.getState().selection]).toEqual([4])
-    core.getState().clearSelection()
-    shown = new Set()
-    url.openItem(4)
+    url.openItem(5)
     url.closeItem()
     expect(core.getState().selection.size).toBe(0)
+    expect(core.getState().focus).toBe(5)
   })
 
-  it('stepping keeps a selection of two or more, also when leaving (D68, D73)', () => {
+  it('stepping keeps a selection of two or more, also when leaving (D68)', () => {
     const { url, core } = setup()
     core.getState().selectAll([1, 2, 3])
     core.getState().setFocus(3)

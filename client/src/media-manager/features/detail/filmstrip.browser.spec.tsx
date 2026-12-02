@@ -16,9 +16,10 @@ import { cleanupLibrary, renderLibrary } from '../../test/renderLibrary'
 import { detailRegion, findStageMedia, probeLibrary, rowsOf } from './testing'
 
 // The filmstrip (interaction-spec §5): the collection in a virtual strip,
-// the current item outlined and centred, selection rings, clicks that select
-// as in the grid (D69), keyboard focus follows ←/→ (which move the focus,
-// not the selection, D68), and the tile upload state.
+// the current item outlined and centred, selection rings, clicks that match
+// the grid (D75: a plain click steps without selecting), keyboard focus
+// follows ←/→ (which move the focus, not the selection, D68), and the tile
+// upload state.
 
 failOnReactWarnings()
 afterEach(cleanupLibrary)
@@ -102,7 +103,7 @@ describe('the filmstrip', () => {
     expect(style.getPropertyValue('-webkit-user-select')).not.toBe('none')
   })
 
-  it('a click steps there, replacing the history entry, and selects only it (D69)', async () => {
+  it('a click steps there, replacing the history entry, and selects nothing (D75)', async () => {
     const user = userEvent.setup()
     const { rows, search, history } = await openAt(5)
     act(() =>
@@ -121,13 +122,65 @@ describe('the filmstrip', () => {
     await waitFor(() =>
       expect(cellOf(target).getAttribute('aria-current')).toBe('true'),
     )
-    expect([...coreStore.getState().selection]).toEqual([target])
+    // The selection is as it was; the focus follows the stage.
+    expect(new Set(coreStore.getState().selection)).toEqual(
+      new Set([(rows[1] as { id: number }).id, (rows[2] as { id: number }).id]),
+    )
     expect(coreStore.getState().focus).toBe(target)
-    // A click on the current cell selects it too, without a step.
+    // A click on the current cell does nothing, not even a step.
     act(() => coreStore.getState().clearSelection())
     await user.click(cellOf(target))
-    expect([...coreStore.getState().selection]).toEqual([target])
+    expect(coreStore.getState().selection.size).toBe(0)
     expect(history.entries().searches).toHaveLength(entries)
+  })
+
+  it('the check circle shows on the stage cell, and on all while anything is selected (D75)', async () => {
+    const { rows, search, id } = await openAt(5)
+    const other = (rows[7] as { id: number }).id
+    const third = (rows[8] as { id: number }).id
+    const checkOf = (cellId: number) =>
+      cellOf(cellId).querySelector('[data-mm-film-check]') as HTMLElement
+    const opacityOf = (cellId: number) =>
+      getComputedStyle(checkOf(cellId)).opacity
+    /** A finger tap as WebKit sends it: the click says "mouse". */
+    const tap = (target: Element) =>
+      act(() => {
+        target.dispatchEvent(
+          new PointerEvent('pointerdown', {
+            bubbles: true,
+            pointerType: 'touch',
+            isPrimary: true,
+          }),
+        )
+        target.dispatchEvent(
+          new PointerEvent('click', {
+            bubbles: true,
+            cancelable: true,
+            pointerType: 'mouse',
+            detail: 1,
+          }),
+        )
+      })
+    expect(getComputedStyle(checkOf(other)).userSelect).not.toBe('none')
+    await waitFor(() => expect(opacityOf(id)).toBe('1'))
+    expect(opacityOf(other)).toBe('0')
+    // A tap on the stage cell's circle selects it, without a step.
+    tap(checkOf(id))
+    expect([...coreStore.getState().selection]).toEqual([id])
+    // Now every circle shows; a tap on another one adds it, still no step.
+    await waitFor(() => expect(opacityOf(other)).toBe('1'))
+    tap(checkOf(other))
+    expect(new Set(coreStore.getState().selection)).toEqual(
+      new Set([id, other]),
+    )
+    expect(search()).toContain(`item=${id}`)
+    expect(coreStore.getState().focus).toBe(id)
+    // Cleared: a tap where the circle doesn't show is a plain tap (a step).
+    act(() => coreStore.getState().clearSelection())
+    await waitFor(() => expect(opacityOf(third)).toBe('0'))
+    tap(checkOf(third))
+    expect(coreStore.getState().selection.size).toBe(0)
+    expect(search()).toContain(`item=${third}`)
   })
 
   it('Ctrl/Cmd+click and the check circle toggle the selection without stepping', async () => {
@@ -154,13 +207,14 @@ describe('the filmstrip', () => {
     expect(coreStore.getState().focus).toBe(id)
   })
 
-  it('Shift+click selects the range from the anchor in collection order, without stepping (D69)', async () => {
+  it('Shift+click selects the range from the item on stage in collection order, without stepping (D75)', async () => {
     const user = userEvent.setup()
     const { rows, search } = await openAt(5)
     const idAt = (index: number) => (rows[index] as { id: number }).id
-    // The anchor: a plain click on index 6 (it steps there).
+    // A plain click on index 6 steps there; ranges start at the stage.
     await user.click(cellOf(idAt(6)))
     expect(search()).toContain(`item=${idAt(6)}`)
+    expect(coreStore.getState().selection.size).toBe(0)
     await user.keyboard('{Shift>}')
     await user.click(cellOf(idAt(9)))
     await user.keyboard('{/Shift}')
@@ -184,6 +238,87 @@ describe('the filmstrip', () => {
       new Set([idAt(4), idAt(5), idAt(6), idAt(7), idAt(8)]),
     )
     expect(search()).toContain(`item=${idAt(6)}`)
+  })
+
+  it('Shift+click after a grid range and Enter ranges from the stage, not the grid’s anchor (D75)', async () => {
+    const user = userEvent.setup()
+    await renderLibrary()
+    const grid = screen.getByRole('grid', { name: 'Media' })
+    const tileIds = within(grid)
+      .getAllByRole('gridcell')
+      .map((tile) => Number(tile.dataset.mmTile))
+    const tileOf = (index: number) =>
+      grid.querySelector(`[data-mm-tile="${tileIds[index]}"]`) as HTMLElement
+    // Grid: Shift+click from 3 to 5, then Enter opens 5.
+    await user.click(tileOf(2))
+    await user.keyboard('{Shift>}')
+    await user.click(tileOf(4))
+    await user.keyboard('{/Shift}')
+    expect(coreStore.getState().selection.size).toBe(3)
+    await user.keyboard('{Enter}')
+    await detailRegion()
+    await findStageMedia()
+    // Filmstrip: Shift+click 8 selects 5–8.
+    await user.keyboard('{Shift>}')
+    await user.click(cellOf(tileIds[7] as number))
+    await user.keyboard('{/Shift}')
+    expect(new Set(coreStore.getState().selection)).toEqual(
+      new Set(tileIds.slice(4, 8)),
+    )
+  })
+
+  it('a click WebKit aims at a cell’s check from a tap on its picture steps there (D75)', async () => {
+    const { rows, search } = await openAt(5)
+    const target = (rows[7] as { id: number }).id
+    const cell = cellOf(target)
+    const picture = cell.firstElementChild as HTMLElement
+    const check = cell.querySelector('[data-mm-film-check]') as HTMLElement
+    expect(picture.contains(check)).toBe(false)
+    act(() => {
+      picture.dispatchEvent(
+        new PointerEvent('pointerdown', {
+          bubbles: true,
+          pointerType: 'touch',
+          isPrimary: true,
+        }),
+      )
+      check.dispatchEvent(
+        new PointerEvent('click', {
+          bubbles: true,
+          cancelable: true,
+          pointerType: 'touch',
+          detail: 1,
+        }),
+      )
+    })
+    expect(search()).toContain(`item=${target}`)
+    expect(coreStore.getState().selection.size).toBe(0)
+  })
+
+  it('a vertical wheel scrolls the strip sideways (a mouse without a horizontal wheel); a horizontal one is the browser’s', async () => {
+    await openAt(20)
+    const scroller = strip()
+    const wheel = (deltaX: number, deltaY: number) => {
+      const event = new WheelEvent('wheel', {
+        bubbles: true,
+        cancelable: true,
+        deltaX,
+        deltaY,
+      })
+      act(() => {
+        scroller.dispatchEvent(event)
+      })
+      return event
+    }
+    const start = scroller.scrollLeft
+    wheel(0, 120)
+    expect(scroller.scrollLeft).toBe(start + 120)
+    wheel(0, -40)
+    expect(scroller.scrollLeft).toBe(start + 80)
+    // Mostly sideways: left to the browser (a synthetic one moves nothing).
+    const sideways = wheel(60, 10)
+    expect(scroller.scrollLeft).toBe(start + 80)
+    expect(sideways.defaultPrevented).toBe(false)
   })
 
   it('keyboard focus follows the current cell when stepping from the strip', async () => {

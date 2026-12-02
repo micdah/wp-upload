@@ -83,6 +83,7 @@ describe('Edit details', () => {
     // An Author selecting only media uploaded by others.
     await waitFor(() => tileOf(1085))
     await user.click(tileOf(1085))
+    await user.keyboard('x')
     await user.keyboard('{Control>}')
     await user.click(tileOf(1084))
     await user.keyboard('{/Control}')

@@ -98,6 +98,7 @@ describe('quick peek', () => {
     const user = userEvent.setup()
     await renderLibrary()
     await user.click(tiles()[0] as HTMLElement)
+    await user.keyboard('x')
     await user.keyboard(' ')
     await peekFigure()
     await user.keyboard('{Escape}')

@@ -314,6 +314,7 @@ describe('Delete inside a folder (system.md §2)', () => {
     const firstId = Number(first?.dataset.mmTile)
     const secondId = Number(second?.dataset.mmTile)
     await user.click(first as HTMLElement)
+    await user.keyboard('x')
     act(() => {
       runCommand('items.delete', { ids: [secondId] })
     })
@@ -379,6 +380,7 @@ describe('an Author (D41)', () => {
       ) as HTMLElement
     const othersFolder = library.mock.library.item(others.id)?.folder
     await user.click(tileOf(own.id))
+    await user.keyboard('x')
     await user.keyboard('{Control>}')
     await user.click(tileOf(others.id))
     await user.keyboard('{/Control}')

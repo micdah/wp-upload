@@ -4,7 +4,9 @@
 // nothing shifts when it loads (interaction-spec §2).
 //
 // At rest a tile shows only its picture and its badges (Alt missing,
-// duration, PDF pages). Hover shows the check circle and the file name.
+// duration, PDF pages). Mouse hover shows the check circle and the file
+// name; the circle also shows on the focused tile and on every tile while
+// anything is selected (D75, Grid.module.css).
 // Non-images are neutral cards with a type icon; SVG and PNG sit on a
 // checkerboard. An upload in progress renders natively from the tile upload
 // state (interaction-spec §13.1): dimmed with a progress ring, then

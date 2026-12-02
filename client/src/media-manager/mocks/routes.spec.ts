@@ -254,6 +254,31 @@ describe('scenario behaviour', () => {
     expect((await api('collection')).status).toBe(200)
   })
 
+  it('no-facets-controls: reported as the server does, and the app runs', async () => {
+    startFakeBackend('no-facets-controls')
+    const bootstrap = await body<Bootstrap>(await api('bootstrap'))
+    expect(bootstrap.plugin).toMatchObject({
+      state: 'update-available',
+      missingFeatures: ['facets-controls'],
+      message:
+        'The companion plugin lacks features this app can use ' +
+        '(facets-controls). Update it to get them.',
+    })
+    expect(bootstrap.plugin?.features).not.toContain('facets-controls')
+    expect(bootstrap.site).not.toBeNull()
+    expect((await api('collection')).status).toBe(200)
+    expect((await api('facets')).status).toBe(200)
+
+    // A newer bundled plugin keeps its own message.
+    startFakeBackend('plugin-update-available,no-facets-controls')
+    const both = await body<Bootstrap>(await api('bootstrap'))
+    expect(both.plugin).toMatchObject({
+      state: 'update-available',
+      missingFeatures: ['facets-controls'],
+      message: 'Version 1.0.1 of the companion plugin is available.',
+    })
+  })
+
   it('WordPress unreachable or rejecting the password: bootstrap 200, routes 502', async () => {
     for (const [scenario, state, code] of [
       ['wp-unreachable', 'unreachable', 'wp_unreachable'],

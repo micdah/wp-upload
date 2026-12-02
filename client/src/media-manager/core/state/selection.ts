@@ -1,13 +1,15 @@
-// The selection model as pure functions (interaction-spec §1–2, D68): an id
-// set plus an anchor for Shift ranges, and a separate focus (the keyboard
-// position). Arrows move only the focus; clicks and `X` select. Every function takes the current value and the collection order
-// and returns the next value, so the rules are unit-tested without React.
+// The selection model as pure functions (interaction-spec §1–2, D68, D75):
+// an id set plus an anchor for Shift ranges, and a separate focus (the
+// keyboard position). Arrows and plain clicks move only the focus;
+// Cmd/Ctrl+click and `X` toggle, Shift ranges. Every function takes the
+// current value and the collection order and returns the next value, so the
+// rules are unit-tested without React.
 
 export interface SelectionState {
   selection: ReadonlySet<number>
   /** Where Shift ranges start. */
   anchor: number | null
-  /** The keyboard position; arrows move it without selecting (D68). */
+  /** The keyboard position; arrows and plain clicks move it without selecting (D68, D75). */
   focus: number | null
 }
 
@@ -17,9 +19,20 @@ export const EMPTY_SELECTION: SelectionState = Object.freeze({
   focus: null,
 })
 
-/** Click: select only that item and focus it. */
+/** Select only that item and focus it (Save & next, the batch list). */
 export function selectOnly(_state: SelectionState, id: number): SelectionState {
   return { selection: new Set([id]), anchor: id, focus: id }
+}
+
+/**
+ * A focus-only move (arrows, a plain click or tap, detail stepping; D75).
+ * The anchor goes with it, so the next Shift range starts at the new focus.
+ */
+export function focusOnly(state: SelectionState, id: number): SelectionState {
+  if (state.focus === id && state.anchor === null) {
+    return state
+  }
+  return { selection: state.selection, anchor: null, focus: id }
 }
 
 /** Ctrl/Cmd+click, the check circle, `X`: toggle one item. */
@@ -36,18 +49,19 @@ export function toggle(state: SelectionState, id: number): SelectionState {
 /**
  * Shift+click and Shift+arrows: select from the anchor to `id`, inclusive, in
  * collection order. `additive` (Ctrl/Cmd+Shift+click) keeps what was
- * selected. Without an anchor it ranges from the focus; without a usable
- * one it selects only `id`.
+ * selected. Without an anchor it ranges from `origin` (the focus, unless a
+ * press already moved it); without a usable one it selects only `id`.
  */
 export function rangeTo(
   state: SelectionState,
   order: readonly number[],
   id: number,
   additive = false,
+  origin: number | null = state.focus,
 ): SelectionState {
-  // No anchor yet (e.g. focus moved by keyboard without selecting): the
-  // range starts at the focused item, as in a file manager.
-  const anchor = state.anchor ?? state.focus ?? id
+  // A focus-only move drops the anchor, so the range starts at the focused
+  // item; consecutive Shift moves keep the anchor and re-range from it.
+  const anchor = state.anchor ?? origin ?? id
   const from = order.indexOf(anchor)
   const to = order.indexOf(id)
   if (from === -1 || to === -1) {
@@ -101,8 +115,8 @@ export function clearAll(state: SelectionState): SelectionState {
 }
 
 /**
- * Keyboard movement (D68): plain arrows, Home/End and PageUp/PageDown only
- * move the focus; Shift extends from the anchor. `select` is kept for
+ * Keyboard movement (D68, D75): plain arrows, Home/End and PageUp/PageDown
+ * only move the focus; Shift extends from the anchor. `select` is kept for
  * callers that move and select in one step.
  */
 export function moveFocus(
@@ -117,19 +131,21 @@ export function moveFocus(
   if (mode === 'extend') {
     return rangeTo(state, order, id)
   }
-  return { ...state, focus: id }
+  return focusOnly(state, id)
 }
 
 /**
- * Detail mode showing `id` (opened, stepped to, deep-linked; D68 amending
- * D52): the focus moves to it, never the selection. The inspector shows the
+ * Detail mode showing `id` (opened, stepped to, deep-linked; D68, D75): the
+ * focus moves to it, never the selection. The anchor goes too, also when
+ * the item was already focused (opened with Enter after a Shift range), so
+ * a filmstrip Shift+click ranges from the stage. The inspector shows the
  * item on stage regardless (inspectorTargetIds).
  */
 export function followDetailItem(
   state: SelectionState,
   id: number,
 ): SelectionState {
-  return state.focus === id ? state : { ...state, focus: id }
+  return focusOnly(state, id)
 }
 
 /**

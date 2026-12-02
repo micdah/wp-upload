@@ -68,7 +68,7 @@ describe('the grid', () => {
     )
   })
 
-  it('selects by click, Ctrl/Cmd+click and Shift+click, in collection order', async () => {
+  it('a click focuses; Ctrl/Cmd+click toggles; Shift+click ranges from the focus (D75)', async () => {
     const user = userEvent.setup()
     await renderLibrary()
     const [first, second, third, fourth] = tiles() as [
@@ -77,24 +77,79 @@ describe('the grid', () => {
       HTMLElement,
       HTMLElement,
     ]
+    // A plain click moves the focus only.
     await user.click(second)
-    expect(selectedIds()).toEqual([idOf(second)])
-    expect(second.getAttribute('aria-selected')).toBe('true')
+    expect(selectedIds()).toEqual([])
+    expect(second.getAttribute('aria-selected')).toBe('false')
     expect(coreStore.getState().focus).toBe(idOf(second))
+    expect(document.activeElement).toBe(second)
 
+    // Ctrl/Cmd+click toggles only the clicked tile, not the focused one.
     await user.keyboard('{Control>}')
     await user.click(fourth)
     await user.keyboard('{/Control}')
+    expect(selectedIds()).toEqual([idOf(fourth)])
+    expect(coreStore.getState().focus).toBe(idOf(fourth))
+    await user.keyboard('{Meta>}')
+    await user.click(second)
+    await user.keyboard('{/Meta}')
     expect(selectedIds()).toEqual(
       [idOf(second), idOf(fourth)].sort((a, b) => a - b),
     )
 
+    // A plain click elsewhere keeps the selection and moves the focus…
     await user.click(first)
+    expect(selectedIds()).toEqual(
+      [idOf(second), idOf(fourth)].sort((a, b) => a - b),
+    )
+    expect(coreStore.getState().focus).toBe(idOf(first))
+    // …and Shift+click selects from there to the clicked tile.
     await user.keyboard('{Shift>}')
     await user.click(third)
     await user.keyboard('{/Shift}')
     expect(selectedIds()).toEqual(
       [idOf(first), idOf(second), idOf(third)].sort((a, b) => a - b),
+    )
+    expect(coreStore.getState().focus).toBe(idOf(third))
+    // A second Shift+click re-ranges from the same start.
+    await user.keyboard('{Shift>}')
+    await user.click(second)
+    await user.keyboard('{/Shift}')
+    expect(selectedIds()).toEqual(
+      [idOf(first), idOf(second)].sort((a, b) => a - b),
+    )
+  })
+
+  it('Shift+click after arrows ranges from the focused tile, like Shift+arrows (D75)', async () => {
+    const user = userEvent.setup()
+    await renderLibrary()
+    const [first, second, third, fourth] = tiles() as [
+      HTMLElement,
+      HTMLElement,
+      HTMLElement,
+      HTMLElement,
+    ]
+    // A selection elsewhere, then the arrows move on without selecting.
+    await user.keyboard('{Control>}')
+    await user.click(first)
+    await user.keyboard('{/Control}')
+    await user.keyboard('{ArrowRight}')
+    expect(coreStore.getState().focus).toBe(idOf(second))
+    await user.keyboard('{Shift>}')
+    await user.click(fourth)
+    await user.keyboard('{/Shift}')
+    expect(selectedIds()).toEqual(
+      [idOf(second), idOf(third), idOf(fourth)].sort((a, b) => a - b),
+    )
+    // Cmd+Shift+click adds a range instead.
+    await user.click(first)
+    await user.keyboard('{Control>}{Shift>}')
+    await user.click(second)
+    await user.keyboard('{/Shift}{/Control}')
+    expect(selectedIds()).toEqual(
+      [idOf(first), idOf(second), idOf(third), idOf(fourth)].sort(
+        (a, b) => a - b,
+      ),
     )
   })
 
@@ -102,7 +157,9 @@ describe('the grid', () => {
     const user = userEvent.setup()
     await renderLibrary()
     const first = tiles()[0] as HTMLElement
+    await user.keyboard('{Control>}')
     await user.click(first)
+    await user.keyboard('{/Control}')
     expect(selectedIds()).toEqual([idOf(first)])
     await user.keyboard('{ArrowRight}')
     const second = tiles()[1] as HTMLElement
@@ -111,14 +168,14 @@ describe('the grid', () => {
     expect(second.getAttribute('aria-selected')).toBe('false')
     expect(document.activeElement).toBe(second)
 
-    // ↓ picks the nearest tile in the next row; Shift+↑ extends back from
-    // the anchor (the clicked tile).
+    // ↓ picks the nearest tile in the next row; Shift+↑ selects from the
+    // focused tile (D75: a focus-only move takes the anchor with it).
     await user.keyboard('{ArrowDown}')
     const below = coreStore.getState().focus as number
     expect(below).not.toBe(idOf(second))
     expect(document.activeElement).toBe(tileOf(below))
     expect(selectedIds()).toEqual([idOf(first)])
-    await user.keyboard('{Shift>}{ArrowUp}{/Shift}')
+    await user.keyboard('{ArrowUp}{Shift>}{ArrowLeft}{/Shift}')
     expect(selectedIds().sort()).toEqual([idOf(first), idOf(second)].sort())
 
     // PageDown moves at least a row, Home/End jump to the ends, End
@@ -140,6 +197,7 @@ describe('the grid', () => {
     const user = userEvent.setup()
     await renderLibrary()
     await user.click(tiles()[0] as HTMLElement)
+    expect(coreStore.getState().selection.size).toBe(0)
     await user.keyboard('{Control>}a{/Control}')
     expect(coreStore.getState().selection.size).toBe(93)
     await user.keyboard('{Escape}')
@@ -153,6 +211,8 @@ describe('the grid', () => {
     await renderLibrary()
     const first = tiles()[0] as HTMLElement
     await user.click(first)
+    await user.keyboard('x')
+    expect(coreStore.getState().selection.size).toBe(1)
     await user.keyboard('{Escape}')
     expect(coreStore.getState().selection.size).toBe(0)
     expect(coreStore.getState().focus).toBe(idOf(first))
@@ -174,7 +234,9 @@ describe('the grid', () => {
   it('a click on empty grid space clears the selection and the focus (D68)', async () => {
     const user = userEvent.setup()
     await renderLibrary()
+    await user.keyboard('{Control>}')
     await user.click(tiles()[0] as HTMLElement)
+    await user.keyboard('{/Control}')
     expect(coreStore.getState().selection.size).toBe(1)
     // The scroller's own padding, outside every tile.
     const scroller = document.querySelector(
@@ -342,7 +404,7 @@ describe('the grid keeps its place (spike C1 rules)', () => {
     expect(inView(tile)).toBe(true)
   })
 
-  it('a click on a half-visible tile selects it without scrolling first', async () => {
+  it('a click on a half-visible tile focuses it without scrolling first', async () => {
     await renderLibrary()
     // Find a tile cut off by the bottom edge.
     const view = scroller().getBoundingClientRect()
@@ -364,7 +426,8 @@ describe('the grid keeps its place (spike C1 rules)', () => {
       cut.dispatchEvent(new PointerEvent('pointerup', { bubbles: true }))
       cut.click()
     })
-    expect(cut.getAttribute('aria-selected')).toBe('true')
+    expect(coreStore.getState().focus).toBe(idOf(cut))
+    expect(cut.getAttribute('aria-selected')).toBe('false')
     expect(scroller().scrollTop).toBe(top)
   })
 

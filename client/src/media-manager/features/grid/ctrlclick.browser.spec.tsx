@@ -54,7 +54,9 @@ describe('Ctrl/Cmd+click with real clicks', () => {
           act(() => coreStore.getState().setInspectorOpen(false))
         }
         const [a, b, c] = (await firstThree()) as [number, number, number]
-        await userEvent.click(tile(a))
+        // A plain click only focuses (D75): it adds nothing.
+        await userEvent.click(tile(c))
+        await userEvent.click(tile(a), { modifiers: [modifier] })
         await userEvent.click(tile(b), { modifiers: [modifier] })
         await userEvent.click(tile(c), { modifiers: [modifier] })
         expect([...coreStore.getState().selection].sort()).toEqual(
@@ -63,4 +65,19 @@ describe('Ctrl/Cmd+click with real clicks', () => {
       })
     }
   }
+})
+
+describe('plain and Shift+click with real clicks (D75)', () => {
+  it('a click focuses without selecting; Shift+click ranges from the focused tile', async () => {
+    await renderLibrary()
+    const [a, b, c] = (await firstThree()) as [number, number, number]
+    await userEvent.click(tile(a))
+    expect(coreStore.getState().selection.size).toBe(0)
+    expect(coreStore.getState().focus).toBe(a)
+    expect(document.activeElement).toBe(tile(a))
+    // The press focuses c before the click; the range still starts at a.
+    await userEvent.click(tile(c), { modifiers: ['Shift'] })
+    expect([...coreStore.getState().selection].sort()).toEqual([a, b, c].sort())
+    expect(coreStore.getState().focus).toBe(c)
+  })
 })

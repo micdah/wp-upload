@@ -49,8 +49,11 @@ async function tileId(tile: Locator): Promise<number> {
   return Number(await tile.getAttribute('data-mm-tile'))
 }
 
+/** Selects `id` on a page with nothing selected (a plain click only focuses, D75). */
 async function selectOnly(page: Page, id: number): Promise<void> {
-  await page.locator(`[data-mm-tile="${id}"]`).click()
+  await page
+    .locator(`[data-mm-tile="${id}"]`)
+    .click({ modifiers: ['ControlOrMeta'] })
   await expect(page.locator(`[data-mm-tile="${id}"]`)).toHaveAttribute(
     'aria-selected',
     'true',

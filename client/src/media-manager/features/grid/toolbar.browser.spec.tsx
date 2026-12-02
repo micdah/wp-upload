@@ -42,7 +42,9 @@ describe('the selection bar', () => {
     const user = userEvent.setup()
     await renderLibrary()
     const [first, second] = tiles() as [HTMLElement, HTMLElement]
+    // A click focuses; X selects (D75).
     await user.click(first)
+    await user.keyboard('x')
     expect(selectionBar()).toBeNull()
     expect(screen.getByRole('searchbox', { name: 'Search media' })).toBeTruthy()
 
@@ -111,6 +113,7 @@ describe('the selection bar and focus', () => {
     await renderLibrary()
     const [first, second] = tiles() as [HTMLElement, HTMLElement]
     await user.click(first)
+    await user.keyboard('x')
     await user.keyboard('{Control>}')
     await user.click(second)
     await user.keyboard('{/Control}')

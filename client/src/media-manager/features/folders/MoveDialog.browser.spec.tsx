@@ -291,6 +291,7 @@ describe('Move to… for media', () => {
     const library = await renderLibrary()
     const id = tileIn(library, 12)
     await user.click(tileOf(id))
+    await user.keyboard('x')
     await openWithM(user)
     await user.keyboard('{Escape}')
     await expectDialogClosed()
@@ -442,6 +443,7 @@ describe('Move to… for given ids (D54)', () => {
       .find((other) => other !== id) as number
     const selectedFolder = folderOf(library, selected)
     await user.click(tileOf(selected))
+    await user.keyboard('x')
     act(() => {
       runCommand('folders.move-to', { ids: [id] })
     })

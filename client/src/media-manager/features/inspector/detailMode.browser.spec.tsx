@@ -84,12 +84,13 @@ async function expectInspectorShows(
 }
 
 describe('the inspector in detail mode (D52, D68)', () => {
-  it('follows ←/→ with one item selected; leaving selects the stage item (D68, D73)', async () => {
+  it('follows ←/→ with one item selected; leaving keeps the selection (D68, D75)', async () => {
     const user = userEvent.setup()
     const library = await renderLibrary()
     const ids = tileIds()
     const [, second, , fourth] = ids as [number, number, number, number]
     await user.click(tileOf(second))
+    await user.keyboard('x')
     await openDetailWithEnter(user)
     await expectInspectorShows(library, second)
 
@@ -106,9 +107,11 @@ describe('the inspector in detail mode (D52, D68)', () => {
     await waitFor(() =>
       expect(screen.queryByRole('region', { name: 'Detail' })).toBeNull(),
     )
-    // D73: leaving with one selected selects the item that was on stage.
-    expect(selectedIds()).toEqual([fourth])
-    await expectInspectorShows(library, fourth)
+    // D75: leaving changes nothing; the grid's inspector shows the
+    // selection again, and the focus is on the last item viewed.
+    expect(selectedIds()).toEqual([second])
+    expect(coreStore.getState().focus).toBe(fourth)
+    await expectInspectorShows(library, second)
   })
 
   it('follows the stage’s Prev/Next buttons from a deep link (nothing selected)', async () => {
@@ -141,16 +144,14 @@ describe('the inspector in detail mode (D52, D68)', () => {
     expect(selectedIds()).toEqual([])
     expect(coreStore.getState().focus).toBe(fourth)
 
-    // Leaving selects the stage item (D73); in the grid one Esc clears the
-    // selection (the inspector stays on the focused item), the next the
-    // focus, and the folder summary shows.
+    // Leaving selects nothing (D75): the inspector stays on the focused
+    // item, the last one viewed; in the grid the next Esc clears the focus,
+    // and the folder summary shows.
     await user.keyboard('{Escape}')
     act(() => library.history.flush())
     await waitFor(() =>
       expect(screen.queryByRole('region', { name: 'Detail' })).toBeNull(),
     )
-    expect(selectedIds()).toEqual([fourth])
-    await user.keyboard('{Escape}')
     expect(selectedIds()).toEqual([])
     await expectInspectorShows(library, fourth)
     await user.keyboard('{Escape}')
@@ -243,8 +244,8 @@ describe('the focused item with nothing selected (D68, D72)', () => {
     const user = userEvent.setup()
     const library = await renderLibrary()
     const [first, second] = tileIds() as [number, number]
-    await user.click(tileOf(first))
     await user.keyboard('{Meta>}')
+    await user.click(tileOf(first))
     await user.click(tileOf(second))
     await user.click(tileOf(second))
     await user.click(tileOf(first))
@@ -259,5 +260,60 @@ describe('the focused item with nothing selected (D68, D72)', () => {
     const ring = getComputedStyle(tileOf(first), '::after').boxShadow
     expect(ring).not.toBe('none')
     expect(ring).toContain('inset')
+  })
+})
+
+describe('the inspector after a click (D75)', () => {
+  it('never makes the page itself scrollable (its hidden labels stay inside the shell)', async () => {
+    const user = userEvent.setup()
+    const library = await renderLibrary()
+    const [first] = tileIds() as [number]
+    await user.click(tileOf(first))
+    await expectInspectorShows(library, first)
+    const root = document.documentElement
+    // A long item panel scrolls inside the inspector, never the page.
+    expect(root.scrollHeight).toBeLessThanOrEqual(root.clientHeight)
+    expect(root.scrollWidth).toBeLessThanOrEqual(root.clientWidth)
+  })
+
+  it('never makes the shell scrollable either, with a disabled action’s hidden reason', async () => {
+    const user = userEvent.setup()
+    const library = await renderLibrary({ scenario: 'author' })
+    // 1085 is someone else's: its actions are disabled, with a reason for
+    // screen readers in an absolutely positioned span.
+    await waitFor(() => tileOf(1085))
+    await user.click(tileOf(1085))
+    await expectInspectorShows(library, 1085)
+    await waitFor(() =>
+      expect(
+        panel().querySelector('[aria-disabled="true"][aria-describedby]'),
+      ).not.toBeNull(),
+    )
+    const app = document.querySelector('[data-mm-app]') as HTMLElement
+    expect(app.scrollHeight).toBeLessThanOrEqual(app.clientHeight)
+    expect(app.scrollTop).toBe(0)
+    const root = document.documentElement
+    expect(root.scrollHeight).toBeLessThanOrEqual(root.clientHeight)
+  })
+
+  it('a click shows the clicked item while nothing is selected, and the selection while there is one', async () => {
+    const user = userEvent.setup()
+    const library = await renderLibrary()
+    const [first, second, third] = tileIds() as [number, number, number]
+    await user.click(tileOf(first))
+    expect(selectedIds()).toEqual([])
+    await expectInspectorShows(library, first)
+    await user.click(tileOf(second))
+    await expectInspectorShows(library, second)
+    // With a selection, a click moves the focus ring but the inspector
+    // keeps showing what is selected.
+    await user.keyboard('{Control>}')
+    await user.click(tileOf(third))
+    await user.keyboard('{/Control}')
+    await expectInspectorShows(library, third)
+    await user.click(tileOf(first))
+    expect(coreStore.getState().focus).toBe(first)
+    expect(tileOf(first).hasAttribute('data-focused')).toBe(true)
+    await expectInspectorShows(library, third)
   })
 })

@@ -5,10 +5,10 @@
 // - Cells are dimmed except the current item, which has a neutral outline
 //   outside the cell and is kept centred (the strip has half a strip of
 //   padding at both ends, so the first and last items centre too).
-// - Selected items keep the grid's neon ring and check. Clicks select as in
-//   the grid (D69): a plain click steps there (replacing the history entry,
-//   like ←/→) and selects only that item; Ctrl/Cmd+click, or the check
-//   circle, toggles; Shift+click selects the range from the anchor. The last
+// - Selected items keep the grid's neon ring and check. Clicks match the
+//   grid (D75): a plain click or tap steps there (replacing the history
+//   entry, like ←/→) without selecting; Ctrl/Cmd+click, or the check circle,
+//   toggles; Shift+click selects the range from the item on stage. The last
 //   two don't step, and keep the focus on the item on stage (D68).
 // - It reads the collection through useCollection(), so it follows filters,
 //   sort and library changes, and hydrates the visible cells in the same id
@@ -60,6 +60,8 @@ import {
 } from '../../core/ui/icons'
 import { prefersReducedMotion } from '../../core/ui/morph'
 import { noSelectProps } from '../../core/ui/noSelect'
+import { usePointerKind } from '../../core/ui/pointerKind'
+import { pressPointerType, pressTarget } from '../../core/ui/pressTarget'
 import { useTileUploadState } from '../../core/uploads/tileState'
 import { urlStore } from '../../core/url/useUrlState'
 import classes from './Filmstrip.module.css'
@@ -119,13 +121,14 @@ function useInnerSize(ref: React.RefObject<HTMLElement | null>) {
 }
 
 /**
- * Toggles and ranges move the anchor (and, in core, the focus) to the cell;
- * in detail mode the focus stays on the item on stage (D68).
+ * Toggles and ranges move the focus to the cell in core; in detail mode it
+ * stays on the item on stage (D68), and the next Shift range starts there
+ * (D75).
  */
 function keepFocusOnStage(): void {
   const shown = urlStore().get().item
   if (shown !== null) {
-    coreStore.getState().setFocus(shown)
+    coreStore.getState().focusItem(shown)
   }
 }
 
@@ -145,6 +148,7 @@ export function Filmstrip({
 }) {
   const rows = collection.rows
   const scrollRef = useRef<HTMLDivElement>(null)
+  usePointerKind(scrollRef)
   const size = useInnerSize(scrollRef)
   const cell = Math.max(0, Math.floor(size.height))
   const pad = Math.max(0, (size.width - cell) / 2)
@@ -239,7 +243,12 @@ export function Filmstrip({
   const onCellClick = useCallback((id: number, event: MouseEvent) => {
     const store = coreStore.getState()
     if (event.shiftKey) {
-      store.selectRange(id, collectionOrder(), event.metaKey || event.ctrlKey)
+      store.selectRange(
+        id,
+        collectionOrder(),
+        event.metaKey || event.ctrlKey,
+        urlStore().get().item,
+      )
       keepFocusOnStage()
       announceSelection()
       return
@@ -250,7 +259,6 @@ export function Filmstrip({
       announceSelection()
       return
     }
-    store.selectOnly(id)
     if (urlStore().get().item !== id) {
       urlStore().openItem(id)
     }
@@ -283,6 +291,7 @@ export function Filmstrip({
         aria-rowcount={1}
         aria-colcount={rows.length}
         aria-multiselectable='true'
+        data-has-selection={selection.size > 0 ? '' : undefined}
         onWheel={onWheel}
       >
         {/* biome-ignore lint/a11y/useSemanticElements: an absolutely positioned ARIA grid, not a table */}
@@ -466,6 +475,21 @@ function FilmCellView({
         aria-hidden
         onClick={(event) => {
           event.stopPropagation()
+          // WebKit may aim a tap on a picture at its check: the press says
+          // where the finger was (pressTarget.ts).
+          const pressed = pressTarget(event)
+          if (pressed && !pressed.closest('[data-mm-film-check]')) {
+            const cell = pressed.closest<HTMLElement>('[data-mm-film]')
+            if (cell) onClick(Number(cell.dataset.mmFilm), event)
+            return
+          }
+          // A tap where the circle wasn't showing (D75: on the stage cell,
+          // and on all while anything is selected) is a plain tap.
+          const hidden = !current && coreStore.getState().selection.size === 0
+          if (pressPointerType(event.nativeEvent) !== 'mouse' && hidden) {
+            onClick(id, event)
+            return
+          }
           // Shift+click is a range wherever it lands, as in the grid.
           if (event.shiftKey) onClick(id, event)
           else onToggle(id)

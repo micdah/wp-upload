@@ -158,6 +158,7 @@ describe('assigning items', () => {
     const [first] = screen.getAllByRole('gridcell')
     const id = Number(first?.dataset.mmTile)
     await user.click(first as HTMLElement)
+    await user.keyboard('x')
     expect(countOf(row(/^Press kit/))).toBe('6')
     await user.keyboard('{Delete}')
     await expectOneToast('Couldn’t move the items: Boom')

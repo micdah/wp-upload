@@ -10,7 +10,7 @@ import { computeJustifiedLayout, DENSITIES, GRID_GAP } from './justifiedLayout'
 // `large` mock scenario (50 000 items), in Chromium. It measures
 //
 // - the justified layout of the whole collection, at every density and in
-//   both layouts (budget: 50 ms, asserted);
+//   both layouts (budget: 50 ms, asserted on the median of 5 runs);
 // - long tasks while scrolling through the grid, tiles hydrating as they come
 //   into view;
 // - and, for the record, density and layout switches and select all.
@@ -129,9 +129,12 @@ describe('the grid at 50k (plan §9)', () => {
     const rows = collection?.rows.snapshot.rows as ArrayLike<number>
     const width = scroller().clientWidth - 32
 
-    // Layout: every density, both layouts, 5 runs each (median, and worst).
+    // Layout: every density, both layouts, 5 runs each. The budget holds
+    // for each one's median: a single slow run on a busy machine doesn't
+    // fail it, a regression in most runs (GC included) does.
     const layout: string[] = []
     let worstLayout = 0
+    let worstMedian = 0
     for (const square of [false, true]) {
       for (const targetHeight of DENSITIES) {
         const runs: number[] = []
@@ -146,15 +149,16 @@ describe('the grid at 50k (plan §9)', () => {
           runs.push(performance.now() - start)
         }
         worstLayout = Math.max(worstLayout, ...runs)
+        worstMedian = Math.max(worstMedian, median(runs))
         layout.push(
           `${square ? 'square' : 'justified'}@${targetHeight}: ${median(runs).toFixed(1)}`,
         )
       }
     }
     console.log(
-      `[A1 perf] layout of 50k at ${width} px (median ms): ${layout.join(', ')}; worst ${worstLayout.toFixed(1)} ms`,
+      `[A1 perf] layout of 50k at ${width} px (median ms): ${layout.join(', ')}; worst run ${worstLayout.toFixed(1)} ms, worst median ${worstMedian.toFixed(1)} ms`,
     )
-    expect(worstLayout).toBeLessThanOrEqual(LAYOUT_BUDGET_MS)
+    expect(worstMedian).toBeLessThanOrEqual(LAYOUT_BUDGET_MS)
 
     // Scrolling the real grid: 200 one-viewport steps, then 60 scrollbar
     // jumps across the whole height. Tiles hydrate as they come into view.

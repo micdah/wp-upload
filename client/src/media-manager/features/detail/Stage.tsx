@@ -2,11 +2,13 @@
 // vertical padding, Prev/Next on hover (always on touch screens), and:
 //
 // - zoom (images and SVG): the zoomed picture scrolls inside the stage,
-//   keeping the point at the centre as the level changes; drag to pan with
-//   the grab cursor; a trackpad pans natively. Zoom resets to Fit when you
-//   step or leave (core sync);
+//   keeping the point at the centre as the level changes (a pinch keeps the
+//   point under the pinch); drag to pan with the grab cursor; a two-finger
+//   scroll or a wheel pans it natively (the browser scrolls the stage, and
+//   the scroll stops at its edges). Zoom resets to Fit when you step or
+//   leave (core sync);
 // - touch: swipe to step and pinch to zoom, and a trackpad pinch zooms too
-//   (useStageGestures);
+//   (useStageGestures), continuously;
 // - the end-of-collection nudge (D34), and a short slide-in after a swipe.
 //
 // Structure: a frame (holds the step buttons, never scrolls) around the
@@ -16,6 +18,7 @@
 import { ActionIcon, Button } from '@mantine/core'
 import {
   type AnimationEvent,
+  type MouseEvent,
   type RefObject,
   useCallback,
   useEffect,
@@ -28,7 +31,7 @@ import { useItem } from '../../core/collection/hooks'
 import { pictureFor } from '../../core/collection/renditions'
 import { runCommand } from '../../core/commands/registry'
 import { coreStore, useCore } from '../../core/state'
-import type { ZoomLevel } from '../../core/state/store'
+import { toggledZoom, type ZoomLevel } from '../../core/state/store'
 import {
   BackIcon,
   MissingIcon,
@@ -36,12 +39,19 @@ import {
   PreviousIcon,
 } from '../../core/ui/icons'
 import { noSelectProps } from '../../core/ui/noSelect'
+import { pressPointerType } from '../../core/ui/pressTarget'
 import { urlStore } from '../../core/url/useUrlState'
 import classes from './Detail.module.css'
 import { fitInto, scaleOf } from './fit'
+import { anchoredScroll } from './gestures'
 import mediaClasses from './Media.module.css'
 import { type AnyItem, canZoom, pixelRatio, StageMedia } from './StageMedia'
-import { type StepTarget, useStageGestures } from './useStageGestures'
+import {
+  clearPinchTransform,
+  STAGE_CONTROL,
+  type StepTarget,
+  useStageGestures,
+} from './useStageGestures'
 
 export interface StageProps {
   id: number
@@ -98,34 +108,64 @@ function preload(url: string | null): void {
   }
 }
 
+interface ZoomPoint {
+  /** A point of the picture (0–1 of its size). */
+  x: number
+  y: number
+  /** Where it goes in the stage's visible area (px); its centre if absent. */
+  at?: { x: number; y: number }
+}
+
 /**
  * Keeps the same point of a zoomed picture at the stage's centre when the
- * zoom level changes; entering zoom starts at the picture's centre, or at
- * the point a pinch was made around.
+ * zoom level changes; entering zoom starts at the picture's centre. A pinch
+ * keeps the point it was made around under the fingers or pointer. The
+ * pinch's live transform goes in the same frame as the new layout.
  */
 function useZoomScroll(
   scrollRef: RefObject<HTMLElement | null>,
+  slotRef: RefObject<HTMLElement | null>,
   mediaRef: RefObject<HTMLElement | null>,
   zoomKey: string | null,
 ) {
   const centre = useRef<{ x: number; y: number } | null>(null)
-  const pending = useRef<{ x: number; y: number } | null>(null)
+  const pending = useRef<ZoomPoint | null>(null)
 
   useLayoutEffect(() => {
+    clearPinchTransform(slotRef.current)
     const scroller = scrollRef.current
     const media = mediaRef.current
     if (zoomKey === null || !scroller || !media) {
       centre.current = null
+      pending.current = null
       return
     }
-    const point = pending.current ?? centre.current ?? { x: 0.5, y: 0.5 }
+    const point: ZoomPoint = pending.current ??
+      centre.current ?? { x: 0.5, y: 0.5 }
     pending.current = null
-    scroller.scrollLeft =
-      media.offsetLeft + point.x * media.offsetWidth - scroller.clientWidth / 2
-    scroller.scrollTop =
-      media.offsetTop + point.y * media.offsetHeight - scroller.clientHeight / 2
-    centre.current = point
-  }, [scrollRef, mediaRef, zoomKey])
+    const at = point.at ?? null
+    scroller.scrollLeft = anchoredScroll(
+      media.offsetLeft,
+      media.offsetWidth,
+      point.x,
+      at?.x ?? scroller.clientWidth / 2,
+    )
+    scroller.scrollTop = anchoredScroll(
+      media.offsetTop,
+      media.offsetHeight,
+      point.y,
+      at?.y ?? scroller.clientHeight / 2,
+    )
+    // What is at the centre now (the scroll may have been clamped).
+    centre.current = {
+      x:
+        (scroller.scrollLeft + scroller.clientWidth / 2 - media.offsetLeft) /
+        Math.max(1, media.offsetWidth),
+      y:
+        (scroller.scrollTop + scroller.clientHeight / 2 - media.offsetTop) /
+        Math.max(1, media.offsetHeight),
+    }
+  }, [scrollRef, slotRef, mediaRef, zoomKey])
 
   const onScroll = useCallback(() => {
     const scroller = scrollRef.current
@@ -143,7 +183,7 @@ function useZoomScroll(
     }
   }, [scrollRef, mediaRef, zoomKey])
 
-  const zoomAround = useCallback((point: { x: number; y: number }) => {
+  const zoomAround = useCallback((point: ZoomPoint) => {
     pending.current = point
   }, [])
 
@@ -196,6 +236,7 @@ export function Stage({
 
   const { onScroll, zoomAround } = useZoomScroll(
     scrollRef,
+    slotRef,
     mediaRef,
     zoomed ? `${id}:${zoom}` : null,
   )
@@ -227,15 +268,68 @@ export function Stage({
         }
       }
     },
-    onPinch: (level: ZoomLevel, centre) => {
-      // Only a new level re-centres; a pinch that settles where it started
+    onPinch: (level: ZoomLevel, centre, anchor) => {
+      // Only a new level re-lays out; a pinch that settles where it started
       // must leave no point behind for a later zoom key.
-      if (level !== coreStore.getState().zoom) {
-        zoomAround(centre)
-        coreStore.getState().setZoom(level)
-      }
+      if (level === coreStore.getState().zoom) return false
+      zoomAt(level, centre, anchor)
+      return true
     },
+    onDoubleTap: (point) => toggleZoomAt(point),
   })
+
+  /** Sets `level`, keeping the picture's `centre` (0–1) at `anchor` (client px). */
+  function zoomAt(
+    level: ZoomLevel,
+    centre: { x: number; y: number },
+    anchor: { x: number; y: number },
+  ): void {
+    const scroller = scrollRef.current
+    if (scroller && level !== 'fit') {
+      const box = scroller.getBoundingClientRect()
+      zoomAround({
+        ...centre,
+        at: {
+          x: anchor.x - box.left - scroller.clientLeft,
+          y: anchor.y - box.top - scroller.clientTop,
+        },
+      })
+    }
+    coreStore.getState().setZoom(level)
+  }
+
+  /**
+   * A double-click or double tap on the picture: Fit ↔ 100 %, around the
+   * point (iPadOS keeps a trackpad pinch as page zoom).
+   */
+  function toggleZoomAt(point: { x: number; y: number }): void {
+    const media = mediaRef.current?.getBoundingClientRect()
+    if (!canZoom(item) || !media || media.width === 0 || media.height === 0) {
+      return
+    }
+    const inside =
+      point.x >= media.left &&
+      point.x <= media.right &&
+      point.y >= media.top &&
+      point.y <= media.bottom
+    if (!inside) return
+    zoomAt(
+      toggledZoom(coreStore.getState().zoom),
+      {
+        x: (point.x - media.left) / media.width,
+        y: (point.y - media.top) / media.height,
+      },
+      point,
+    )
+  }
+
+  const onDoubleClick = (event: MouseEvent) => {
+    // Fingers have their own double tap (useStageGestures); a browser's
+    // dblclick after it would toggle back.
+    if (pressPointerType(event.nativeEvent) !== 'mouse') return
+    if ((event.target as Element).closest(STAGE_CONTROL)) return
+    toggleZoomAt({ x: event.clientX, y: event.clientY })
+  }
 
   const onSlotAnimationEnd = (event: AnimationEvent) => {
     if (event.animationName.includes('nudge')) setNudge(null)
@@ -248,6 +342,7 @@ export function Stage({
       {...noSelectProps}
       data-nudge={nudge ?? undefined}
     >
+      {/* biome-ignore lint/a11y/noStaticElementInteractions: a pointer shortcut; Z does the same from the keyboard */}
       <div
         ref={scrollRef}
         className={classes.stage}
@@ -255,6 +350,7 @@ export function Stage({
         data-zoomed={zoomed ? '' : undefined}
         data-panning={panning ? '' : undefined}
         onScroll={onScroll}
+        onDoubleClick={onDoubleClick}
         {...handlers}
       >
         <div

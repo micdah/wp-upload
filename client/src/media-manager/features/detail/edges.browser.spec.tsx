@@ -210,8 +210,8 @@ describe('the More menu', () => {
     const trigger = within(detail).getByRole('button', { name: 'More actions' })
     await user.click(trigger)
     const menu = await screen.findByRole('menu')
-    // A resting pointer opens the "More" tooltip after 400 ms, and an Esc
-    // then only dismisses the tooltip (floating-ui stops its propagation).
+    // Keeps the "More" tooltip out of these specs; Esc with a tooltip showing
+    // has its own (core/keymap/tooltips.browser.spec.tsx, D74).
     await user.unhover(trigger)
     return { ...rendered, user, menu, id: image.id }
   }

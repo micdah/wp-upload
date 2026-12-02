@@ -3,9 +3,11 @@
 // - swipe to step (system.md §5): the picture follows the finger, with
 //   resistance where there is nothing further, and commits past 64 px or
 //   on a fast flick;
-// - pinch to zoom: the pinch scales the picture live, and settles on the
-//   nearest of the zoom levels (Fit, 50, 100, 200 %) when the fingers lift;
-//   a trackpad pinch (ctrl+wheel) does the same.
+// - pinch to zoom: the pinch scales the picture live and settles at the
+//   scale it reached (continuous zoom), between Fit and ZOOM_MAX, snapping
+//   to Fit, 50, 100 and 200 % when close. Touch pointers, Safari's gesture
+//   events (a trackpad pinch there has no touches) and ctrl+wheel (a
+//   trackpad pinch in Chrome, Edge and Firefox) all feed it.
 //
 // useStageGestures.ts feeds them pointer, gesture and wheel events.
 
@@ -95,29 +97,87 @@ export function distance(
   return Math.hypot(a.x - b.x, a.y - b.y)
 }
 
+/** The most a pinch zooms in: 200 % (Fit never upscales, so it is ≤ 100 %). */
+export const ZOOM_MAX = 2
+/** A pinch ending this close (as a ratio) to Fit or a step lands on it. */
+export const SNAP_RATIO = 1.05
+
+/** The zoom steps a pinch snaps to, besides Fit. */
+const SNAP_STEPS = [0.5, 1, 2] as const
+
+function nearRatio(a: number, b: number): boolean {
+  return Math.max(a, b) / Math.min(a, b) <= SNAP_RATIO
+}
+
 /**
- * The zoom level nearest to a picture shown at `scale` × its own pixels,
- * compared on a log scale (a pinch is multiplicative). `fitScale` is the
- * scale Fit shows the picture at; Fit wins a tie.
+ * Where a pinch settles, for a picture shown at `scale` × its own pixels:
+ * that scale (rounded to 0.1 %), Fit when at or below Fit, at most
+ * ZOOM_MAX, and a step when within SNAP_RATIO of one.
+ * `fitScale` is the scale Fit shows the picture at.
  */
-export function nearestZoom(scale: number, fitScale: number): ZoomLevel {
-  const candidates: [ZoomLevel, number][] = [
-    ['fit', fitScale],
-    [0.5, 0.5],
-    [1, 1],
-    [2, 2],
-  ]
-  const target = Math.log(Math.max(scale, 1e-6))
-  let best: ZoomLevel = 'fit'
-  let bestDistance = Number.POSITIVE_INFINITY
-  for (const [level, value] of candidates) {
-    const gap = Math.abs(Math.log(Math.max(value, 1e-6)) - target)
-    if (gap < bestDistance - 1e-9) {
-      best = level
-      bestDistance = gap
+export function settleZoom(scale: number, fitScale: number): ZoomLevel {
+  if (!Number.isFinite(scale) || scale <= 0 || fitScale <= 0) {
+    return 'fit'
+  }
+  const clamped = Math.min(ZOOM_MAX, scale)
+  if (clamped <= fitScale || nearRatio(clamped, fitScale)) {
+    return 'fit'
+  }
+  for (const step of SNAP_STEPS) {
+    if (nearRatio(clamped, step)) {
+      return step
     }
   }
-  return best
+  return Math.round(clamped * 1000) / 1000
+}
+
+/**
+ * The live factor of a Safari gesture: its `scale` is relative to its own
+ * gesturestart, so it is taken relative to `startScale` (the scale then) and
+ * applied on top of the factor the pinch had when the gesture took over
+ * (`fromFactor`, 1 unless a touch or wheel pinch was already under way).
+ */
+export function gestureFactor(
+  scale: number,
+  startScale: number,
+  fromFactor = 1,
+): number {
+  if (!Number.isFinite(scale) || scale <= 0) {
+    return fromFactor
+  }
+  const base = Number.isFinite(startScale) && startScale > 0 ? startScale : 1
+  return fromFactor * (scale / base)
+}
+
+/**
+ * The scale a gesture's later `scale`s are taken relative to when it takes
+ * a pinch over (gestureFactor's `startScale`): its own scale at its
+ * gesturestart, or, from a gesturechange, at that event when a pinch is
+ * already running (so the motion before it isn't counted twice); a
+ * gesture first seen mid-way with no pinch running counts from 1.
+ */
+export function gestureStartScale(
+  type: string,
+  scale: number,
+  pinchRunning: boolean,
+): number {
+  const valid = Number.isFinite(scale) && scale > 0
+  return valid && (type === 'gesturestart' || pinchRunning) ? scale : 1
+}
+
+/**
+ * The scroll offset (one axis) that puts a point of the picture at
+ * `fraction` (0–1) of its size under the pointer, `anchor` px from the
+ * stage's visible edge, once the picture is laid out at `mediaOffset` and
+ * `mediaSize` in the stage's scroll coordinates.
+ */
+export function anchoredScroll(
+  mediaOffset: number,
+  mediaSize: number,
+  fraction: number,
+  anchor: number,
+): number {
+  return mediaOffset + fraction * mediaSize - anchor
 }
 
 /** How far a live pinch may scale the picture before it settles. */
@@ -133,16 +193,24 @@ export function clampPinch(factor: number): number {
 
 /** ctrl+wheel: the scale change per pixel of wheel delta (a trackpad pinch). */
 export const WHEEL_ZOOM_PER_PX = 0.01
+/** The most one wheel event counts for: a mouse wheel notch is ~100 px. */
+export const WHEEL_MAX_PX = 50
 /** A ctrl+wheel pinch settles after this long without another event. */
 export const WHEEL_SETTLE_MS = 200
 
 /**
- * The scale factor one ctrl+wheel event asks for: a trackpad pinch sends
- * many small deltas (negative = spread = zoom in), a mouse wheel notch one
- * big one. Line and page deltas (Firefox) are turned into pixels first.
+ * The scale factor one ctrl+wheel event asks for, exponential in the delta:
+ * a trackpad pinch sends many small deltas (negative = spread = zoom in), a
+ * mouse wheel notch one big one, capped at WHEEL_MAX_PX so a notch is a
+ * step of about 1.65×. Line and page deltas (Firefox) are turned into
+ * pixels first.
  */
 export function wheelZoomFactor(deltaY: number, deltaMode = 0): number {
+  if (!Number.isFinite(deltaY)) {
+    return 1
+  }
   const pixels =
     deltaMode === 1 ? deltaY * 16 : deltaMode === 2 ? deltaY * 400 : deltaY
-  return Math.exp(-pixels * WHEEL_ZOOM_PER_PX)
+  const capped = Math.max(-WHEEL_MAX_PX, Math.min(WHEEL_MAX_PX, pixels))
+  return Math.exp(-capped * WHEEL_ZOOM_PER_PX)
 }

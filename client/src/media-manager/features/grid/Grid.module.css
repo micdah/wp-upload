@@ -13,6 +13,8 @@
   overflow-y: auto;
   /* A scrollbar appearing never changes the width the layout fills (C1). */
   scrollbar-gutter: stable;
+  /* Its scroll ends at its edges, never moving the page. */
+  overscroll-behavior: contain;
   outline: none;
   /* Chrome: no long-press callout; text selection is cancelled by the
      selection guard (core/ui/noSelect.ts), not user-select (theme.css). */
@@ -146,7 +148,10 @@
   pointer-events: none;
 }
 
-.tile:hover::before,
+/* Hover reveals are for a mouse: iOS keeps :hover on a tapped tile
+   (pointerKind.ts). */
+:where(.scroller:not([data-mm-pointer="touch"])) .tile:hover::before,
+.tile[data-focused]::before,
 .grid[data-selecting] .tile::before {
   opacity: 1;
 }
@@ -170,8 +175,11 @@
     background var(--dur-1) var(--ease-out);
 }
 
-.tile:hover .check,
-.grid[data-selecting] .check,
+/* D75: also on the focused tile (a tap focuses, a tap on its circle selects),
+   and on every tile while anything is selected, so it's easy to add more. */
+:where(.scroller:not([data-mm-pointer="touch"])) .tile:hover .check,
+.tile[data-focused] .check,
+.grid[data-has-selection] .check,
 .tile[aria-selected="true"] .check {
   opacity: 1;
 }
@@ -181,6 +189,18 @@
   content: "";
   position: absolute;
   inset: -6px;
+}
+
+/* A touch screen: a 44 px target (the circle is how you select without a
+   keyboard, D75). */
+@media (any-pointer: coarse) {
+  .check {
+    touch-action: manipulation;
+  }
+
+  .check::before {
+    inset: -11px;
+  }
 }
 
 /* The check glyph, drawn with borders (no icon component per tile). */
@@ -199,6 +219,20 @@
   background: var(--select-ring);
   color: var(--text-on-select);
   box-shadow: var(--glow-accent);
+}
+
+/* A hairline keeps it visible on light photos; only a mouse's hover has
+   the scrim instead. */
+.tile:not([aria-selected="true"]) .check {
+  box-shadow:
+    0 0 0 1px rgb(0 0 0 / 0.25),
+    0 1px 3px rgb(0 0 0 / 0.3);
+}
+
+:where(.scroller:not([data-mm-pointer="touch"]))
+  .tile:hover:not([aria-selected="true"])
+  .check {
+  box-shadow: none;
 }
 
 .name {
@@ -221,7 +255,7 @@
     visibility var(--dur-1);
 }
 
-.tile:hover .name {
+:where(.scroller:not([data-mm-pointer="touch"])) .tile:hover .name {
   visibility: visible;
   opacity: 1;
 }

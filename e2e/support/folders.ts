@@ -77,6 +77,31 @@ function folderInUrl(page: Page): string | null {
 }
 
 /** Creates a top-level folder through the column (header button). */
+type Box = { x: number; y: number; width: number; height: number }
+
+/**
+ * An element's box once it is visible and has stopped moving (two reads a
+ * frame apart agree). A new folder's row can be replaced (the server's
+ * folder for the optimistic one) or shift (its focus scrolls the tree)
+ * right after it first shows, and boundingBox() doesn't wait for that.
+ */
+async function stableBox(page: Page, locator: Locator): Promise<Box> {
+  await expect(locator).toBeVisible()
+  let box: Box | null = null
+  await expect(async () => {
+    const first = await locator.boundingBox()
+    await page.evaluate(
+      () => new Promise((resolve) => requestAnimationFrame(resolve)),
+    )
+    const second = await locator.boundingBox()
+    if (!first || !second) throw new Error('no box yet')
+    expect(second).toEqual(first)
+    box = second
+  }).toPass({ timeout: 5000 })
+  if (!box) throw new Error('no stable box')
+  return box
+}
+
 async function createFolder(page: Page, name: string): Promise<Locator> {
   await page.getByRole('button', { name: 'New folder' }).click()
   const input = page.getByRole('textbox', { name: 'New folder name' })
@@ -212,7 +237,7 @@ export function defineFolderTests(options: FolderOptions): void {
           // The context menu, by right-click, opens at the pointer (above
           // it near the bottom); a click outside and Esc close it and
           // return focus to the row.
-          const rowBox = await row(page, name).boundingBox()
+          const rowBox = await stableBox(page, row(page, name))
           await row(page, name).click({
             button: 'right',
             position: { x: 40, y: 10 },
@@ -221,7 +246,7 @@ export function defineFolderTests(options: FolderOptions): void {
           await expect(menu).toBeVisible()
           await expect(menu.getByRole('menuitem')).toHaveCount(4)
           const menuBox = await menu.boundingBox()
-          if (!rowBox || !menuBox) throw new Error('no row or menu box')
+          if (!menuBox) throw new Error('no menu box')
           const pointer = { x: rowBox.x + 40, y: rowBox.y + 10 }
           expect(Math.abs(menuBox.x - pointer.x)).toBeLessThanOrEqual(6)
           expect(
@@ -322,9 +347,8 @@ export function defineFolderTests(options: FolderOptions): void {
           await createFolder(page, name)
           await expect(tile).toHaveAttribute('draggable', 'true')
           const target = row(page, name)
-          const from = await tile.boundingBox()
-          const to = await target.boundingBox()
-          if (!from || !to) throw new Error('tile or row has no box')
+          const from = await stableBox(page, tile)
+          const to = await stableBox(page, target)
           await page.mouse.move(
             from.x + from.width / 2,
             from.y + from.height / 2,

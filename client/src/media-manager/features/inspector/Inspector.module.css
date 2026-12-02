@@ -2,6 +2,10 @@
    components.css and features/inspector.css. Tokens only. Lazy chunk. */
 
 .panel {
+  /* The containing block of its screen-reader-only reasons (.srOnly, the
+     sections' and the batch panel's): absolutely positioned, they must
+     scroll and clip with the panel, not sit past the bottom of the shell. */
+  position: relative;
   display: flex;
   flex: 1;
   flex-direction: column;
