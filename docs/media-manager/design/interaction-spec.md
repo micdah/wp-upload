@@ -332,8 +332,8 @@ The complete map (42 bindings: the prototype's 39, plus `Space` in detail mode a
 | Folders | `M` | any | Move selection to folder… |
 | Folders | `ContextMenu` | grid | Folder menu |
 | Files | `U` | any | Upload files |
-| Files | `Delete` | any | Remove from folder (in a folder), otherwise delete |
-| Files | `Shift+Delete` | any | Delete from library |
+| Files | `Delete` / `Backspace` | any | Remove from folder (in a folder), otherwise delete (`Backspace` from wave B, D81) |
+| Files | `Shift+Delete` / `Shift+Backspace` | any | Delete from library (`Shift+Backspace` from wave B, D81) |
 | General | `?` | any | Keyboard shortcuts |
 | General | `Ctrl/Cmd+K` | any | Command palette |
 | General | `Ctrl/Cmd+Z` | any | Undo the last change |

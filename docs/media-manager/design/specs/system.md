@@ -49,8 +49,18 @@ the grid doesn't jump.
 | Rejected (type or size) | No tile | Red reason ("`.exe` files aren’t allowed on this site", "Larger than the site’s 64 MB limit") and a remove button. There is no Retry, because retrying can't help |
 
 **Processing is a real phase.** WordPress generates sub-sizes after the bytes arrive, and under parallel
-load this can take minutes. The tile stays usable while it processes: it can be selected and its fields
-edited. Only image-edit actions wait for the phase to end.
+load this can take minutes. ~~The tile stays usable while it processes: it can be selected and its fields
+edited. Only image-edit actions wait for the phase to end.~~ *Amended (D76, [implementation
+plan](../../implementation-plan.md) §0): the item has no id until WordPress has it, so pending tiles (queued,
+uploading, processing, failed) are visual only. They can't be focused or selected, and the tray is the
+keyboard surface (cancel, retry). They show at the top of the destination folder's view unless a type
+filter or search would exclude them (then only in the tray), and become normal tiles once WordPress has the
+item. A drop while the Trash view is open uploads to Uncategorized.*
+
+**Likely duplicates** *(D77)*: before a file that `upload/check` reports as a likely duplicate is sent, its
+tray row pauses and asks **Upload anyway** / **Skip**, showing the match's name and thumbnail with a link
+that opens it. With several duplicates, the tray header offers "Apply to all remaining duplicates". The
+other files keep uploading meanwhile, and nothing blocks the app.
 
 ### Tray
 
@@ -82,9 +92,11 @@ for screenshots.
 
 ## 2. Delete, trash and download (S13)
 
-`Delete` is context-sensitive (brief §7, D8).
+`Delete` is context-sensitive (brief §7, D8). *Amended (D81, [implementation
+plan](../../implementation-plan.md) §0): `Backspace` aliases `Delete` (the Magic Keyboard has no forward Delete);
+the earlier Mac chords `⌘⌫` / `⇧⌘⌫` broke the layout rule.*
 
-| Context | `Delete` (Mac: `⌘⌫`) | `Shift+Delete` (Mac: `⇧⌘⌫`) |
+| Context | `Delete` or `Backspace` | `Shift+Delete` or `Shift+Backspace` |
 |---|---|---|
 | Inside a folder | **Remove from folder.** Items go to Uncategorized; the toast offers Undo; no confirm | Delete from library (below) |
 | All files or Uncategorized | Delete from library | Delete from library |
@@ -132,8 +144,10 @@ Trash" (Shift+Del). Outside a folder it goes straight to delete from library.
   turns red at 3 days or less;
 - an info notice explains the 30-day purge (`EMPTY_TRASH_DAYS`).
 
-**Selecting:** click, `Space` or `Enter` toggles a tile. The bar then shows "N selected · Restore ·
-Delete permanently", next to Select all and Empty trash.
+**Selecting:** ~~click, `Space` or `Enter` toggles a tile.~~ *Amended (D80, [implementation
+plan](../../implementation-plan.md) §0): as in the grid (D75), a click focuses a tile; `X`, Cmd/Ctrl-click and
+Shift-click select.* The bar then shows "N selected · Restore · Delete permanently", next to Select all and
+Empty trash.
 
 **Actions:**
 
@@ -268,8 +282,8 @@ All keys are layout-safe (`assertKeymapIsLayoutSafe`) and match `event.key`.
 | Key | Action | Mode |
 |---|---|---|
 | `U` | Upload files | any |
-| `Delete` (Mac `⌘⌫`) | Remove from folder in a folder, otherwise delete | any |
-| `Shift+Delete` (Mac `⇧⌘⌫`) | Delete from library (Trash or confirm) | any |
+| `Delete` or `Backspace` (D81) | Remove from folder in a folder, otherwise delete | any |
+| `Shift+Delete` or `Shift+Backspace` (D81) | Delete from library (Trash or confirm) | any |
 | `?` | Shortcut sheet | any |
 | `Ctrl/Cmd+K` | Command palette | any |
 | `Ctrl/Cmd+Z` | Undo the newest undoable toast | any |
