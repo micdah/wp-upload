@@ -467,6 +467,15 @@ export interface UploadConfig {
   mimes: MimeTypeDef[]
 }
 
+/** `site.upload`: the plugin's `UploadConfig` plus the server's own limit. */
+export interface SiteUploadConfig extends UploadConfig {
+  /**
+   * the server's `UPLOAD_CONCURRENCY`: how many uploads and image jobs it runs
+   * against WordPress at once
+   */
+  concurrency: number
+}
+
 export interface ImageSizeDef {
   name: string
   width: number
@@ -532,7 +541,7 @@ export interface SiteInfo {
   user: WpUser
   filebird: FileBirdInfo | null
   trash: TrashConfig
-  upload: UploadConfig
+  upload: SiteUploadConfig
   imageSizes: ImageSizeDef[]
   imageEditor: ImageEditorConfig
   index: IndexStatus

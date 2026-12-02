@@ -54,10 +54,10 @@ import {
   type RevResponse,
   ROW_STRIDE,
   type SiteInfo,
+  type SiteUploadConfig,
   type TrashConfig,
   type TrashSummary,
   type UploadCheckResponse,
-  type UploadConfig,
   type UsageResponse,
   type WpUser,
 } from '../../../../../shared/library-api.ts'
@@ -101,7 +101,7 @@ export interface FakeLibraryConfig {
   /** null: FileBird not installed */
   filebird: FileBirdInfo | null
   trash: TrashConfig
-  upload: UploadConfig
+  upload: SiteUploadConfig
   imageSizes: ImageSizeDef[]
   imageEditor: ImageEditorConfig
   /** the plugin's indexes are still building */
