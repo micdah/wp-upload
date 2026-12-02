@@ -8,6 +8,7 @@ import type {
   BundledPlugin,
   PluginStatus,
   SiteInfo,
+  UploadConfig,
   WpUser,
 } from '../library-api.ts'
 
@@ -57,27 +58,30 @@ export const authorUser = {
   },
 } satisfies WpUser
 
+/** The plugin's `/info` upload config; bootstrap adds the server's limit. */
+export const uploadConfig = {
+  maxBytes: 67_108_864,
+  mimes: [
+    { extensions: ['jpg', 'jpeg', 'jpe'], mime: 'image/jpeg' },
+    { extensions: ['png'], mime: 'image/png' },
+    { extensions: ['gif'], mime: 'image/gif' },
+    { extensions: ['webp'], mime: 'image/webp' },
+    { extensions: ['avif'], mime: 'image/avif' },
+    { extensions: ['heic'], mime: 'image/heic' },
+    { extensions: ['mp4', 'm4v'], mime: 'video/mp4' },
+    { extensions: ['webm'], mime: 'video/webm' },
+    { extensions: ['mp3', 'm4a', 'm4b'], mime: 'audio/mpeg' },
+    { extensions: ['pdf'], mime: 'application/pdf' },
+    { extensions: ['zip'], mime: 'application/zip' },
+  ],
+} satisfies UploadConfig
+
 /** The site as an Editor sees it: FileBird Lite, trash off, index ready. */
 export const siteInfo = {
   user: editorUser,
   filebird: { active: true, version: '6.5.9', pro: false, perUser: false },
   trash: { enabled: false, days: 30 },
-  upload: {
-    maxBytes: 67_108_864,
-    mimes: [
-      { extensions: ['jpg', 'jpeg', 'jpe'], mime: 'image/jpeg' },
-      { extensions: ['png'], mime: 'image/png' },
-      { extensions: ['gif'], mime: 'image/gif' },
-      { extensions: ['webp'], mime: 'image/webp' },
-      { extensions: ['avif'], mime: 'image/avif' },
-      { extensions: ['heic'], mime: 'image/heic' },
-      { extensions: ['mp4', 'm4v'], mime: 'video/mp4' },
-      { extensions: ['webm'], mime: 'video/webm' },
-      { extensions: ['mp3', 'm4a', 'm4b'], mime: 'audio/mpeg' },
-      { extensions: ['pdf'], mime: 'application/pdf' },
-      { extensions: ['zip'], mime: 'application/zip' },
-    ],
-  },
+  upload: { ...uploadConfig, concurrency: 8 },
   imageSizes: [
     { name: 'thumbnail', width: 150, height: 150, crop: true },
     { name: 'medium', width: 300, height: 300, crop: false },

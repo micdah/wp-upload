@@ -15,7 +15,7 @@ import type {
   WpRestError,
   WpuField,
 } from '../plugin-api.ts'
-import { siteInfo } from './bootstrap.ts'
+import { siteInfo, uploadConfig } from './bootstrap.ts'
 
 const rev = '1795867200000'
 
@@ -44,7 +44,7 @@ export const pluginInfo = {
   user: siteInfo.user,
   filebird: siteInfo.filebird,
   trash: siteInfo.trash,
-  upload: siteInfo.upload,
+  upload: uploadConfig,
   imageSizes: siteInfo.imageSizes,
   imageEditor: siteInfo.imageEditor,
   index: siteInfo.index,

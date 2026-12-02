@@ -351,7 +351,7 @@ interface SiteInfo {
   user: WpUser                  // { id, name, roles[], caps: WpUserCaps }
   filebird: FileBirdInfo | null // { active, version, pro, perUser }; null when not installed
   trash: TrashConfig            // { enabled, days }
-  upload: UploadConfig          // { maxBytes, mimes: [{ extensions[], mime }] }
+  upload: SiteUploadConfig      // { maxBytes, mimes: [{ extensions[], mime }], concurrency }
   imageSizes: ImageSizeDef[]    // [{ name, width, height, crop }]
   imageEditor: ImageEditorConfig // { mimes[], bigImageThreshold }
   index: IndexStatus            // { media: IndexPart, usage: IndexPart }
@@ -380,6 +380,8 @@ frozen identity, plugin-api.md §3.1) and validates the rest only when the plugi
   `shared/plugin-api.ts`, so the mock reports them as the server does. The bundled plugin's
   `plugin.json` and `changelog.json` are read once at startup (implementation plan §2.6).
 - `site.upload.maxBytes` = min(WordPress's `upload.maxBytes`, `MAX_FILE_SIZE_MB` × 1 048 576).
+- `site.upload.concurrency` = the server's `UPLOAD_CONCURRENCY`: how many uploads and image jobs it runs
+  against WordPress at once (§7.12). The plugin's `/info` doesn't have it; the server adds it.
 - When `site.index` isn't `ready`, `bootstrap` also starts the server's maintenance loop (§9.2).
 - Not cached (`no-store`); `/info` itself is cached for 30 s per rev (§3.2).
 
@@ -400,7 +402,7 @@ frozen identity, plugin-api.md §3.1) and validates the rest only when the plugi
       "caps": { "uploadFiles": true, "editPosts": true, "editOthersPosts": true, "deletePosts": true, "deleteOthersPosts": true, "manageOptions": false } },
     "filebird": { "active": true, "version": "6.5.9", "pro": false, "perUser": false },
     "trash": { "enabled": false, "days": 30 },
-    "upload": { "maxBytes": 67108864, "mimes": [{ "extensions": ["jpg", "jpeg", "jpe"], "mime": "image/jpeg" }] },
+    "upload": { "maxBytes": 67108864, "mimes": [{ "extensions": ["jpg", "jpeg", "jpe"], "mime": "image/jpeg" }], "concurrency": 8 },
     "imageSizes": [{ "name": "thumbnail", "width": 150, "height": 150, "crop": true }],
     "imageEditor": { "mimes": ["image/jpeg", "image/png", "image/gif", "image/webp", "image/avif"], "bigImageThreshold": 2560 },
     "index": { "media": { "state": "ready", "done": 20, "total": 20 }, "usage": { "state": "ready", "done": 8, "total": 8 } }
@@ -921,11 +923,12 @@ In-place image maintenance (D7; inspector §6). Each route validates its input *
 then answers **202 `{ "jobId": "…" }`** and runs the plugin call as a job (§7.13). The plugin's errors
 (`wpu_stale`, `wpu_unsupported_type`, …) arrive in `job.error`.
 
-Jobs share the upload concurrency budget (`UPLOAD_CONCURRENCY`, `acquireSlot` in `uploadJobs.ts`): an image
-job waits in `queued` until a slot is free. Most jobs hold their slot until they finish. A `regenerate` job
-takes the slot per item and releases it between items (D48), so uploads waiting for a slot interleave with a
-long regenerate instead of queueing behind all of it. It is `queued` until its first item gets a slot and
-stays `running` from then on, also while it waits for the next item's slot.
+Jobs share the upload concurrency budget (`UPLOAD_CONCURRENCY`, `acquireSlot` in `uploadJobs.ts`; bootstrap
+reports it as `site.upload.concurrency`): an image job waits in `queued` until a slot is free. Most jobs hold
+their slot until they finish. A `regenerate` job takes the slot per item and releases it between items (D48),
+so uploads waiting for a slot interleave with a long regenerate instead of queueing behind all of it. It is
+`queued` until its first item gets a slot and stays `running` from then on, also while it waits for the next
+item's slot.
 
 | Route | Body | Plugin route | Job kind |
 |---|---|---|---|

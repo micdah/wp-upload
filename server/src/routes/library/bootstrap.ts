@@ -435,6 +435,7 @@ function siteFromInfo(info: PluginInfo): SiteInfo | null {
     upload: {
       maxBytes: Math.min(upload.maxBytes, serverMaxBytes),
       mimes: upload.mimes,
+      concurrency: env.uploadConcurrency,
     },
     imageSizes,
     imageEditor,

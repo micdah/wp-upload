@@ -108,6 +108,18 @@ describe('GET bootstrap', () => {
     }
   })
 
+  it('reports UPLOAD_CONCURRENCY as the upload concurrency', async () => {
+    const original = env.uploadConcurrency
+    env.uploadConcurrency = 3
+    try {
+      fakeLibrary()
+      const res = await getBootstrap()
+      expect(res.body.site.upload.concurrency).toBe(3)
+    } finally {
+      env.uploadConcurrency = original
+    }
+  })
+
   it('caches /info per rev', async () => {
     const spy = fakeLibrary()
     await getBootstrap()

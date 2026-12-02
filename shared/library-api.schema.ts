@@ -182,6 +182,10 @@ export const UploadConfigSchema = z.object({
   mimes: z.array(MimeTypeDefSchema),
 })
 
+export const SiteUploadConfigSchema = UploadConfigSchema.extend({
+  concurrency: z.number().int().positive(),
+})
+
 export const ImageSizeDefSchema = z.object({
   name: z.string().min(1),
   width: count,
@@ -237,7 +241,7 @@ export const SiteInfoSchema = z.object({
   user: WpUserSchema,
   filebird: FileBirdInfoSchema.nullable(),
   trash: TrashConfigSchema,
-  upload: UploadConfigSchema,
+  upload: SiteUploadConfigSchema,
   imageSizes: z.array(ImageSizeDefSchema),
   imageEditor: ImageEditorConfigSchema,
   index: IndexStatusSchema,
@@ -1014,6 +1018,7 @@ export type SchemaDriftChecks = [
   Check<Same<typeof TrashConfigSchema, Api.TrashConfig>>,
   Check<Same<typeof MimeTypeDefSchema, Api.MimeTypeDef>>,
   Check<Same<typeof UploadConfigSchema, Api.UploadConfig>>,
+  Check<Same<typeof SiteUploadConfigSchema, Api.SiteUploadConfig>>,
   Check<Same<typeof ImageSizeDefSchema, Api.ImageSizeDef>>,
   Check<Same<typeof ImageEditorConfigSchema, Api.ImageEditorConfig>>,
   Check<Same<typeof IndexPartSchema, Api.IndexPart>>,
