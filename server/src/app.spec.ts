@@ -334,6 +334,16 @@ describe('app', () => {
         ),
       ).toEqual([])
     })
+
+    it('contains none of the mock build’s device diagnostics', () => {
+      // ?mock-keylog and ?mock-gesturelog (client/src/media-manager/mocks).
+      expect(
+        offences(
+          ['index.html', ...scripts()],
+          /.{0,20}(?:mock-keylog|mock-gesturelog|wpu-mock-).{0,20}/g,
+        ),
+      ).toEqual([])
+    })
   })
 
   it('serves /healthz without requiring authentication', async () => {

@@ -375,9 +375,10 @@ interface SiteInfo {
 The 200 case parses `/info` leniently: it reads `plugin`, `version`, `api` and `features` first (the
 frozen identity, plugin-api.md §3.1) and validates the rest only when the plugin is compatible.
 
-- `PLUGIN_API_REQUIRED = {major: 1, minMinor: 0}` and `PLUGIN_FEATURES_OPTIONAL = []` live in the server
-  (in S1's library code). The bundled plugin's `plugin.json` and `changelog.json` are
-  read once at startup (implementation plan §2.6).
+- `PLUGIN_API_REQUIRED = {major: 1, minMinor: 0}` lives in the server (in S1's library code).
+  `PLUGIN_FEATURES_OPTIONAL` (`['facets-controls']`) and the message for missing ones live in
+  `shared/plugin-api.ts`, so the mock reports them as the server does. The bundled plugin's
+  `plugin.json` and `changelog.json` are read once at startup (implementation plan §2.6).
 - `site.upload.maxBytes` = min(WordPress's `upload.maxBytes`, `MAX_FILE_SIZE_MB` × 1 048 576).
 - When `site.index` isn't `ready`, `bootstrap` also starts the server's maintenance loop (§9.2).
 - Not cached (`no-store`); `/info` itself is cached for 30 s per rev (§3.2).

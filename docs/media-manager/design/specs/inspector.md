@@ -35,15 +35,18 @@ One **icon rail** (48 px) and one **panel slot** (312 px), as in Lightroom (clou
   Usage (number of posts using the item), an **accent dot** on Edit while edits are unsaved.
 - The panel header shows the tab name and a short note: "4 selected", "Editing", "Unsaved changes".
 - The panel follows the **target** in grid mode: the selection, or the focused item when nothing is
-  selected (`targetItems()`). Arrows move the focus only (D68), so with nothing selected the panel follows
-  the arrow keys, and the focused tile keeps a quiet ring while the keyboard is in the panel (D72). Esc
+  selected (`targetItems()`). Arrows and plain clicks or taps move the focus only (D68, D75), so with
+  nothing selected the panel follows the arrow keys and clicks, and the focused tile keeps a quiet ring
+  while the keyboard is in the panel (D72). With a selection, a click moves only the focus ring; the panel
+  keeps showing the selection until it is changed (`Ctrl/Cmd`+click, `Shift`+click, `X`) or cleared. Esc
   clears the selection first; a second Esc (or a click on empty grid space) also clears the focused item,
   and the panel shows the folder summary.
 - *(Amended: D52, D68, [implementation plan](../../implementation-plan.md) §0.)* In **detail mode** the
   panel always shows the **item on stage**, also with several selected (batch editing stays a grid-mode
-  feature), and `A`, `E` and the other "current item" commands act on that item (D73). Stepping moves the
-  focus, never the selection; leaving detail with 0 or 1 selected selects the item that was on stage. The
-  Info preview is hidden there, because the stage already shows the image.
+  feature), and `A`, `E` and the other "current item" commands act on that item (D73). Entering, stepping
+  and leaving detail move the focus, never the selection (D75): after leaving, the panel shows the
+  selection again, or with nothing selected the last item viewed. The Info preview is hidden there,
+  because the stage already shows the image.
 
 ## 2. Info panel
 

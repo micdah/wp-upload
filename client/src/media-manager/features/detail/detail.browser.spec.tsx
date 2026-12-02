@@ -12,6 +12,7 @@ import {
 import { userEvent as browserUserEvent } from 'vitest/browser'
 import { getCurrentCollection } from '../../core/collection/hooks'
 import { coreStore, isInspectorOpen } from '../../core/state'
+import { urlStore } from '../../core/url/useUrlState'
 import { failOnReactWarnings } from '../../test/consoleErrors'
 import {
   cleanupLibrary,
@@ -114,7 +115,7 @@ describe('detail mode', () => {
     expect(coreStore.getState().focus).toBe(idOf(first))
   })
 
-  it('stepping moves the focus, never the selection (D68)', async () => {
+  it('stepping moves the focus, never the selection (D68, D75)', async () => {
     const user = userEvent.setup()
     await renderLibrary()
     const [first, second, third] = tiles() as [
@@ -122,8 +123,9 @@ describe('detail mode', () => {
       HTMLElement,
       HTMLElement,
     ]
-    // One selected (the click), then stepping off it.
+    // One selected (a click and X), then stepping off it.
     await user.click(second)
+    await user.keyboard('x')
     await user.keyboard('{Enter}')
     const detail = await stage()
     await user.keyboard('{ArrowRight}')
@@ -146,6 +148,109 @@ describe('detail mode', () => {
     // X selects the item on stage.
     await user.keyboard('x')
     expect([...coreStore.getState().selection]).toEqual([idOf(second)])
+  })
+
+  it('entering and leaving never change the selection (D75)', async () => {
+    const user = userEvent.setup()
+    const { history } = await renderLibrary()
+    const [first, second, third] = tiles() as [
+      HTMLElement,
+      HTMLElement,
+      HTMLElement,
+    ]
+    // A double-click opens detail; the selection elsewhere stays as it is.
+    await user.keyboard('{Control>}')
+    await user.click(first)
+    await user.keyboard('{/Control}')
+    await user.dblClick(second)
+    await stage()
+    expect([...coreStore.getState().selection]).toEqual([idOf(first)])
+    await user.keyboard('{ArrowRight}')
+    await user.keyboard('{Escape}')
+    act(() => history.flush())
+    await waitFor(() =>
+      expect(screen.queryByRole('region', { name: 'Detail' })).toBeNull(),
+    )
+    expect([...coreStore.getState().selection]).toEqual([idOf(first)])
+    // The focused tile is the last item viewed.
+    expect(coreStore.getState().focus).toBe(idOf(third))
+    await waitFor(() => expect(document.activeElement).toBe(third))
+    // Nothing selected: leaving selects nothing.
+    act(() => coreStore.getState().clearSelection())
+    await user.keyboard('{Enter}')
+    await stage()
+    await user.keyboard('{Escape}')
+    act(() => history.flush())
+    await waitFor(() =>
+      expect(screen.queryByRole('region', { name: 'Detail' })).toBeNull(),
+    )
+    expect(coreStore.getState().selection.size).toBe(0)
+  })
+
+  describe('two taps open detail (touch, D75)', () => {
+    function press(target: Element, pointerType: 'touch' | 'mouse') {
+      target.dispatchEvent(
+        new PointerEvent('pointerdown', {
+          bubbles: true,
+          pointerType,
+          isPrimary: true,
+        }),
+      )
+      target
+        .closest<HTMLElement>('[data-mm-tile]')
+        ?.focus({ preventScroll: true })
+      target.dispatchEvent(
+        new PointerEvent('pointerup', { bubbles: true, pointerType }),
+      )
+    }
+    function tap(target: Element) {
+      act(() => {
+        press(target, 'touch')
+        target.dispatchEvent(
+          new PointerEvent('click', {
+            bubbles: true,
+            cancelable: true,
+            pointerType: 'mouse',
+            detail: 1,
+          }),
+        )
+      })
+    }
+    function dblclick(target: Element) {
+      act(() => {
+        target.dispatchEvent(
+          new MouseEvent('dblclick', { bubbles: true, detail: 2 }),
+        )
+      })
+    }
+    const checkOf = (tile: HTMLElement) =>
+      tile.querySelector('[data-mm-check]') as HTMLElement
+
+    it('also on the circle’s corner of an unfocused tile', async () => {
+      const { history } = await renderLibrary()
+      const second = tiles()[1] as HTMLElement
+      const pushes = history.entries().searches.length
+      tap(checkOf(second))
+      tap(checkOf(second))
+      await stage()
+      expect(urlStore().get().item).toBe(idOf(second))
+      expect(coreStore.getState().selection.size).toBe(0)
+      // The browser's dblclick after the taps doesn't open it again.
+      dblclick(checkOf(second))
+      expect(history.entries().searches.length).toBe(pushes + 1)
+    })
+
+    it('a dblclick after a finger’s press never opens; a mouse’s does', async () => {
+      await renderLibrary()
+      const [first, second] = tiles() as [HTMLElement, HTMLElement]
+      act(() => press(second, 'touch'))
+      dblclick(second)
+      expect(urlStore().get().item).toBeNull()
+      act(() => press(first, 'mouse'))
+      dblclick(first)
+      await stage()
+      expect(urlStore().get().item).toBe(idOf(first))
+    })
   })
 
   it('stops at both ends with a nudge and an announcement (D34)', async () => {

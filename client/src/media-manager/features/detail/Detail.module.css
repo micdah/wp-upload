@@ -103,6 +103,8 @@
   place-items: start;
   overflow: auto;
   cursor: grab;
+  /* A two-finger scroll pans here natively and stops at the edges. */
+  overscroll-behavior: contain;
 }
 
 .stage[data-panning] {

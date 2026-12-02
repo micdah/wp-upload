@@ -76,6 +76,7 @@ describe('the folder column', () => {
     const user = userEvent.setup()
     const [first] = screen.getAllByRole('gridcell')
     await user.click(first as HTMLElement)
+    await user.keyboard('x')
     expect(coreStore.getState().selection.size).toBe(1)
     const entriesBefore = library.history.entries().searches.length
     await user.click(row(/^Press kit/))

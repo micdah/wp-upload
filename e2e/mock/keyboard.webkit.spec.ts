@@ -134,6 +134,9 @@ function defineKeyboardFlow(press: Press): void {
     )
     await press(tiles(page).nth(1))
     await expect.poll(() => focusedTile(page)).toBe(ids[0])
+    // A tap or click focuses only (D75); X selects.
+    await expect(tiles(page).nth(1)).toHaveAttribute('aria-selected', 'false')
+    await page.keyboard.press('x')
     await expect(tiles(page).nth(1)).toHaveAttribute('aria-selected', 'true')
 
     await page.keyboard.press('ArrowRight')
@@ -163,11 +166,11 @@ function defineKeyboardFlow(press: Press): void {
     await page.keyboard.press('Escape')
     await expect(detail(page)).toBeHidden()
     await expect.poll(() => focusedTile(page)).toBe(ids[1])
-    // Leaving selected the item that was on stage (D73).
-    expect(await selectedTiles(page)).toEqual([ids[1]])
+    // Leaving changed nothing (D75): the selection is the tapped tile.
+    expect(await selectedTiles(page)).toEqual([ids[0]])
     await page.keyboard.press('ArrowRight')
     await expect.poll(() => focusedTile(page)).toBe(ids[2])
-    expect(await selectedTiles(page)).toEqual([ids[1]])
+    expect(await selectedTiles(page)).toEqual([ids[0]])
   })
 
   test('a tap on Next leaves ←/→ and Esc working', async ({ page }) => {
@@ -202,18 +205,14 @@ function defineKeyboardFlow(press: Press): void {
     await page.keyboard.press('ArrowRight')
     await expect.poll(() => itemInUrl(page)).toBe(ids[1])
     // No waiting for the morph back: the arrow moves on from the returned
-    // tile; arrows don't select (D68). WebKit may still step detail with it
-    // (closeDetail then leaves on that item), so leaving selected the item
-    // on stage at that moment: the returned tile or the one after (D73).
+    // tile; arrows don't select (D68), and neither does leaving (D75).
     await page.keyboard.press('Escape')
     await page.keyboard.press('ArrowRight')
     await expect.poll(() => focusedTile(page)).toBe(ids[2])
     // Give a late focus change (the morph finishing) the chance to happen.
     await page.waitForTimeout(800)
     expect(await focusedTile(page)).toBe(ids[2])
-    const selected = await selectedTiles(page)
-    expect(selected).toHaveLength(1)
-    expect([ids[1], ids[2]]).toContain(selected[0])
+    expect(await selectedTiles(page)).toEqual([])
   })
 
   test('a selection a gesture sets over the grid is dropped; keys stay', async ({

@@ -12,6 +12,7 @@ import sampleVideo from '../../../../dev/fixtures/sample.mp4?url'
 import samplePdf from '../../../../dev/fixtures/sample.pdf?url'
 import { createMockContext, type MockContext, setMockContext } from './context'
 import { installDevtools } from './devtools'
+import { installGestureLogIfRequested } from './gestureLog'
 import { handlers } from './handlers'
 import { installKeyLogIfRequested } from './keyLog'
 import { browserSettings } from './scenarios'
@@ -53,5 +54,6 @@ export async function startMockWorker(): Promise<MockContext> {
   installWorkerWatchdog()
   installDevtools(context, worker)
   installKeyLogIfRequested()
+  installGestureLogIfRequested()
   return context
 }

@@ -96,7 +96,7 @@
   object-fit: contain;
 }
 
-.cell:hover .picture,
+:where(.strip:not([data-mm-pointer="touch"])) .cell:hover .picture,
 .cell[data-current] .picture {
   opacity: 1;
 }
@@ -159,14 +159,25 @@
   transition: opacity var(--dur-1) var(--ease-out);
 }
 
-.check svg {
-  -webkit-user-select: none;
-  user-select: none;
-}
-
-.cell:hover .check,
+/* As in the grid (D75): on the stage's cell, and on every cell while
+   anything is selected. */
+:where(.strip:not([data-mm-pointer="touch"])) .cell:hover .check,
+.cell[data-current] .check,
+.strip[data-has-selection] .check,
 .cell[aria-selected="true"] .check {
   opacity: 1;
+}
+
+@media (any-pointer: coarse) {
+  .check {
+    touch-action: manipulation;
+  }
+
+  .check::before {
+    content: "";
+    position: absolute;
+    inset: -8px;
+  }
 }
 
 .cell[aria-selected="true"] .check {

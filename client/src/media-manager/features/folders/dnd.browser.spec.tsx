@@ -113,6 +113,7 @@ describe('media onto a folder', () => {
     const bId = Number(b.dataset.mmTile)
     // Selected later-first; the drag still lists them in collection order.
     await user.click(b)
+    await user.keyboard('x')
     await user.keyboard('{Control>}')
     await user.click(a)
     await user.keyboard('{/Control}')

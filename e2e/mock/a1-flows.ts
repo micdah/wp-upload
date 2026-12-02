@@ -201,7 +201,8 @@ export function defineA1Tests(options: A1Options): void {
         const first = tiles(page).first()
         const second = tiles(page).nth(1)
         const third = tiles(page).nth(2)
-        await first.click()
+        // A click only focuses (D75): Ctrl/Cmd+click selects.
+        await first.click({ modifiers: ['ControlOrMeta'] })
         await second.click({ modifiers: ['ControlOrMeta'] })
 
         // At 2 selected the selection bar replaces the toolbar.

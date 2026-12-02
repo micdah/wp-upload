@@ -143,8 +143,12 @@ Every budgeted facets and collection request without search is at most **174 ms 
 
 ## 6. For the orchestrator to decide
 
-1. **Esc and hover tooltips.** With the pointer resting on a tooltipped control, the first Esc only
-   hides the tooltip, because floating-ui stops its propagation. The visible cases:
+1. **Esc and hover tooltips.** *Decided: D74, done on `mm/m3f-esc` (c8a7fe7 and the review follow-up).
+   The same Esc hides the tooltip and does its normal job; menus, popovers and dialogs still take Esc
+   first. The keymap runs its bubble step once floating-ui has stopped the Esc
+   (`core/keymap/dispatch.ts`, `core/keymap/tooltips.browser.spec.tsx`).* With the pointer resting on a
+   tooltipped control, the first Esc only hides the tooltip, because floating-ui stops its propagation.
+   The visible cases:
    - hovering "Back to grid (Esc)" in detail and pressing Esc hides the tooltip; only the second Esc
      goes back to the grid;
    - "Clear selection (Esc)" in the selection bar behaves the same;
@@ -157,13 +161,16 @@ Every budgeted facets and collection request without search is at most **174 ms 
 2. **Fixture API level.** The shared fixtures now list `facets-controls` but still say `api: '1.0'` and
    `version: '1.0.0'`. Nothing checks that the two agree. Moving them to 1.1 is cosmetic, but it touches
    every bootstrap fixture and the docs' examples.
-3. **The mock's `no-facets-controls` scenario** drops the feature but keeps `plugin.state: 'ok'`. The
-   real server reports `update-available` with `missingFeatures: ['facets-controls']` (the M3F-C
-   behaviour, unchanged here).
-4. **Client suite under load.** The 50k layout budget (50 ms) and the 1 s waits for lazy chunks at the
-   start of a file fail when the machine is busy (§4). Options: a longer `asyncUtilTimeout` in the
-   browser setup, or a longer wait only in the helpers that wait for lazy panels (`renderColumn`,
-   `detailRegion`).
+3. **The mock's `no-facets-controls` scenario** *Resolved on `mm/m3f-esc` (db15b5f and the review
+   follow-up): it now reports `update-available` with `missingFeatures: ['facets-controls']`, from the
+   optional-feature list and message the server and the mock share in `shared/plugin-api.ts`.* It drops
+   the feature but keeps `plugin.state: 'ok'`. The real server reports `update-available` with
+   `missingFeatures: ['facets-controls']` (the M3F-C behaviour, unchanged here).
+4. **Client suite under load.** *Resolved on `mm/m3f-esc` (bd55c40 and the review follow-up): browser
+   specs use a 4 s `asyncUtilTimeout`, and the 50k layout budget is asserted on the median of 5 runs per
+   configuration.* The 50k layout budget (50 ms) and the 1 s waits for lazy chunks at the start of a file
+   fail when the machine is busy (§4). Options: a longer `asyncUtilTimeout` in the browser setup, or a
+   longer wait only in the helpers that wait for lazy panels (`renderColumn`, `detailRegion`).
 5. Still open from the tracks: M3F-C §4 Q5 (search placeholder, dimming a segment at 0) and Q6 (D64's
    10 s window; wave B's edit and replace should use `beginItemWrite`), and M3F-C §5, the checks that
    need the owner's iPad.

@@ -370,6 +370,39 @@ export interface InstallOptions {
   onDecision?(decision: KeyDecision, event: KeyboardEvent): void
 }
 
+/**
+ * A tooltip is mounted (Mantine renders it as role=tooltip). Shown or not:
+ * `hideDetached` hides an open tooltip whose trigger scrolled away with
+ * `display: none`, and it still takes Esc. Over-matching is harmless, as
+ * afterStoppedPropagation() only acts when the Esc is stopped.
+ */
+function tooltipMounted(doc: Document): boolean {
+  return doc.querySelector('[role="tooltip"]') !== null
+}
+
+/**
+ * D74: a hover tooltip hides on Esc (WCAG 1.4.13) through floating-ui's
+ * useDismiss, which also stops the Esc's propagation, so the bubble listener
+ * would never see it. Esc should still do its normal job in the same press:
+ * once the handler that stopped it has returned, run the bubble step. The
+ * capture snapshot still decides, so menus, popovers and dialogs keep taking
+ * Esc first.
+ *
+ * Assumes useDismiss stops the Esc *after* React's handlers have run: in the
+ * trigger's onKeyDown or a document bubble listener (floating-ui 0.27's
+ * default). A capture-phase useDismiss would run the bubble step before
+ * React's handlers could claim the Esc (preventDefault);
+ * tooltips.browser.spec.tsx covers that with the search box and the folder
+ * name input.
+ */
+function afterStoppedPropagation(event: Event, then: () => void): void {
+  const stop = event.stopPropagation
+  event.stopPropagation = function stopPropagation(this: Event) {
+    stop.call(this)
+    queueMicrotask(then)
+  }
+}
+
 /** Installs the dispatcher on the window; returns the uninstall function. */
 export function installKeymap(options: InstallOptions): () => void {
   const win = options.win ?? window
@@ -386,8 +419,20 @@ export function installKeymap(options: InstallOptions): () => void {
     },
     onDecision: options.onDecision,
   })
-  const capture = (event: KeyboardEvent) => dispatcher.capture(event)
-  const bubble = (event: KeyboardEvent) => dispatcher.bubble(event)
+  const bubbled = new WeakSet<KeyboardEvent>()
+  const bubble = (event: KeyboardEvent) => {
+    if (bubbled.has(event)) {
+      return
+    }
+    bubbled.add(event)
+    dispatcher.bubble(event)
+  }
+  const capture = (event: KeyboardEvent) => {
+    dispatcher.capture(event)
+    if (event.key === 'Escape' && tooltipMounted(doc)) {
+      afterStoppedPropagation(event, () => bubble(event))
+    }
+  }
   win.addEventListener('keydown', capture, { capture: true })
   // Bubble phase on the window: React's handlers (on the root) run first and
   // can claim a key with preventDefault().

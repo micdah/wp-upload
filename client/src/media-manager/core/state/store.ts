@@ -60,9 +60,30 @@ export interface OverlayRegistry {
 }
 export type OverlayName = keyof OverlayRegistry
 
-/** Detail zoom: Fit, then 50 %, 100 %, 200 % (interaction-spec §5). */
+/** Detail zoom's keyboard steps: Fit, then 50 %, 100 %, 200 % (interaction-spec §5). */
 export const ZOOM_STEPS = ['fit', 0.5, 1, 2] as const
-export type ZoomLevel = (typeof ZOOM_STEPS)[number]
+/** Fit, or a scale × the picture's own pixels (a pinch settles anywhere). */
+export type ZoomLevel = 'fit' | number
+
+/**
+ * Z, a double-click or a double tap on the picture: Fit goes to 100 %,
+ * any other zoom back to Fit.
+ */
+export function toggledZoom(zoom: ZoomLevel): ZoomLevel {
+  return zoom === 'fit' ? 1 : 'fit'
+}
+
+/** The next keyboard step from any zoom, also one a pinch left between steps. */
+export function nextZoomStep(zoom: ZoomLevel, direction: 1 | -1): ZoomLevel {
+  const scales = ZOOM_STEPS.slice(1) as number[]
+  if (zoom === 'fit') {
+    return direction === 1 ? (scales[0] as number) : 'fit'
+  }
+  if (direction === 1) {
+    return scales.find((step) => step > zoom + 1e-9) ?? zoom
+  }
+  return [...scales].reverse().find((step) => step < zoom - 1e-9) ?? 'fit'
+}
 
 export const FOLDER_WIDTH = { min: 220, max: 480, default: 280 } as const
 
@@ -108,8 +129,19 @@ export interface CoreState extends selection.SelectionState {
 
 export interface CoreActions {
   selectOnly(id: number): void
+  /** A plain click or tap (D75): the focus moves, the selection doesn't. */
+  focusItem(id: number): void
   toggleSelected(id: number): void
-  selectRange(id: number, order: readonly number[], additive?: boolean): void
+  /**
+   * Shift+click: `origin` is where the focus was before the press (pressing
+   * a tile focuses it before the click arrives).
+   */
+  selectRange(
+    id: number,
+    order: readonly number[],
+    additive?: boolean,
+    origin?: number | null,
+  ): void
   selectAll(order: readonly number[]): void
   clearSelection(): void
   /** Esc in the grid (D68): the selection first, then the focus. */
@@ -284,12 +316,22 @@ export function createCoreStore(
 
           selectOnly: (id) =>
             setSelectionState(selection.selectOnly(pickSelection(get()), id)),
+          focusItem: (id) =>
+            setSelectionState(selection.focusOnly(pickSelection(get()), id)),
           toggleSelected: (id) =>
             setSelectionState(selection.toggle(pickSelection(get()), id)),
-          selectRange: (id, order, additive = false) =>
+          selectRange: (id, order, additive = false, origin) => {
+            const state = pickSelection(get())
             setSelectionState(
-              selection.rangeTo(pickSelection(get()), order, id, additive),
-            ),
+              selection.rangeTo(
+                state,
+                order,
+                id,
+                additive,
+                origin === undefined ? state.focus : origin,
+              ),
+            )
+          },
           selectAll: (order) =>
             setSelectionState(selection.selectAll(pickSelection(get()), order)),
           clearSelection: () =>
@@ -341,14 +383,8 @@ export function createCoreStore(
           },
 
           setZoom: (zoom) => set({ zoom }),
-          stepZoom: (direction) => {
-            const index = ZOOM_STEPS.indexOf(get().zoom)
-            const next = Math.min(
-              ZOOM_STEPS.length - 1,
-              Math.max(0, index + direction),
-            )
-            set({ zoom: ZOOM_STEPS[next] })
-          },
+          stepZoom: (direction) =>
+            set({ zoom: nextZoomStep(get().zoom, direction) }),
 
           setPanels: (patch) =>
             set({ panels: sanitisePanels({ ...get().panels, ...patch }) }),

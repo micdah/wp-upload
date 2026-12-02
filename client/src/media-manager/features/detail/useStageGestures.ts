@@ -5,18 +5,37 @@
 // - swipe to step on touch (system.md §5): the picture follows the finger,
 //   with resistance where there is nothing further, and commits past 64 px
 //   or on a flick;
-// - pinch to zoom: the picture scales live and settles on the nearest zoom
-//   level. Touch pointers drive it, or WebKit's gesture events where they
-//   exist (Safari, also a Mac trackpad), or ctrl+wheel (a trackpad pinch in
-//   Chrome and Firefox).
+// - pinch to zoom: the picture scales live around the pinch, then settles
+//   at the scale reached (gestures.settleZoom), keeping the point under the
+//   pinch where it is. One source drives a pinch at a time:
+//   - touch pointers (a touchscreen), until Safari's gesture events arrive
+//     for the same pinch and take over;
+//   - Safari's gesturestart/change/end, whose `scale` is relative to their
+//     gesturestart. A trackpad pinch in Safari (iPadOS with a Magic Keyboard,
+//     macOS) sends these and no touches at all;
+//   - ctrl+wheel: a trackpad pinch in Chrome, Edge and Firefox, and Ctrl
+//     with a mouse wheel. It settles once the wheel rests. Cmd+wheel does
+//     the same in desktop browsers (iPadOS doesn't pass Cmd to wheel
+//     events, and keeps a trackpad pinch as its own page zoom);
+// - any other wheel over the stage (a two-finger trackpad scroll, a mouse
+//   wheel): when zoomed the browser scrolls the stage itself, on its
+//   compositor (`overscroll-behavior: contain` keeps it from the page). A
+//   pan written from script per event was janky on the iPad. At Fit the
+//   stage has nothing to scroll, so a vertical one is cancelled; a
+//   horizontal one passes, for the browser's swipe back (which closes
+//   detail through history);
+// - a double tap toggles Fit ↔ 100 % around the tap (onDoubleTap; the stage
+//   handles a mouse's double-click itself).
 //
 // The stage is `touch-action: none`, so the browser neither scrolls nor
 // zooms the page under these gestures; a zoomed picture pans here instead
 // of by native scrolling (a pinch can't start while the browser pans).
 // iPad Safari zooms the page on a pinch regardless, so over a zoomable
 // picture the stage also cancels WebKit's gesture events, two-finger
-// touchmoves and ctrl+wheel (non-passive native listeners). Elsewhere the
-// page still zooms (accessibility).
+// touchmoves and ctrl+wheel (non-passive native listeners). Gesture events
+// are heard on the window and claimed when they are over the stage, by
+// target or, for one aimed at the document, by position. Elsewhere the page
+// still zooms (accessibility).
 // Controls inside the stage (the player bar, buttons, links) are left alone.
 // A press that became a drag doesn't also click (e.g. play a video).
 //
@@ -33,12 +52,15 @@ import {
   useState,
 } from 'react'
 import type { ZoomLevel } from '../../core/state/store'
+import { isDoubleTap, type TapSample } from '../../core/ui/taps'
 import {
   clampPinch,
   distance,
   dragAxis,
-  nearestZoom,
+  gestureFactor,
+  gestureStartScale,
   type PointerSample,
+  settleZoom,
   swipeDirection,
   swipeOffset,
   velocityOf,
@@ -59,17 +81,29 @@ export interface StageGestureOptions {
   /** The scale the picture is shown at now, and at Fit (1 = its own pixels). */
   scales(): { now: number; fit: number }
   stepTarget(direction: 1 | -1): StepTarget
+  /** Two taps on the stage, close in time and place (client px). */
+  onDoubleTap(point: { x: number; y: number }): void
   /** A swipe asks to step (also at an end: the step nudges there, D34). */
   onSwipe(direction: 1 | -1): void
-  /** A pinch settled on a zoom level, around a point of the picture (0–1). */
-  onPinch(level: ZoomLevel, centre: { x: number; y: number }): void
+  /**
+   * A pinch settled on `level`. `centre` is the point of the picture it was
+   * made around (0–1), `anchor` where that point was on screen (client px).
+   * Returns true when the stage re-lays out for it; the stage then clears the
+   * live transform itself (clearPinchTransform), in the same frame.
+   */
+  onPinch(
+    level: ZoomLevel,
+    centre: { x: number; y: number },
+    anchor: { x: number; y: number },
+  ): boolean
 }
 
 /** How long after a drag its click may still arrive (and is swallowed). */
 const CLICK_AFTER_DRAG_MS = 300
 
 /** Anything inside the stage that handles its own pointer input. */
-const CONTROL = 'button, a, input, select, textarea, [data-mm-player]'
+export const STAGE_CONTROL =
+  'button, a, input, select, textarea, [data-mm-player]'
 
 type Gesture =
   | { kind: 'idle' }
@@ -93,6 +127,12 @@ type Gesture =
       /** The live factor on top of `scale`. */
       factor: number
       centre: { x: number; y: number }
+      /** Where the pinch was made (client px); the zoom keeps it in place. */
+      anchor: { x: number; y: number }
+      /** For `gesture`: the event's scale at its gesturestart… */
+      gestureStart: number
+      /** …and the factor the pinch had then. */
+      gestureFrom: number
     }
   /** After a pinch, until every finger has lifted. */
   | { kind: 'settling' }
@@ -104,6 +144,11 @@ interface WebKitGestureEvent extends UIEvent {
   readonly scale: number
   readonly clientX?: number
   readonly clientY?: number
+}
+
+/** Drops a pinch's live transform (the stage, after it re-laid out). */
+export function clearPinchTransform(slot: HTMLElement | null): void {
+  resetSlot(slot, false)
 }
 
 function resetSlot(slot: HTMLElement | null, animate: boolean): void {
@@ -140,6 +185,7 @@ export function useStageGestures(options: StageGestureOptions) {
   const gesture = useRef<Gesture>({ kind: 'idle' })
   const touches = useRef(new Map<number, { x: number; y: number }>())
   const suppressClick = useRef(false)
+  const lastTap = useRef<TapSample | null>(null)
   const wheelTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const [panning, setPanning] = useState(false)
 
@@ -151,6 +197,8 @@ export function useStageGestures(options: StageGestureOptions) {
       startDistance = 1,
     ) => {
       const { slotRef, mediaRef, scales } = optionsRef.current
+      // A pinch is never half of a double tap.
+      lastTap.current = null
       resetSlot(slotRef.current, false)
       const media = mediaRef.current?.getBoundingClientRect()
       const slot = slotRef.current?.getBoundingClientRect()
@@ -163,6 +211,9 @@ export function useStageGestures(options: StageGestureOptions) {
         startDistance: Math.max(1, startDistance),
         scale: scales().now,
         factor: 1,
+        anchor: point,
+        gestureStart: 1,
+        gestureFrom: 1,
         centre:
           media && media.width > 0 && media.height > 0
             ? {
@@ -195,7 +246,7 @@ export function useStageGestures(options: StageGestureOptions) {
     }
   }, [])
 
-  /** Ends the pinch; unless cancelled it settles on the nearest level. */
+  /** Ends the pinch; unless cancelled it settles where it was let go (settleZoom). */
   const endPinch = useCallback((cancelled: boolean) => {
     const current = gesture.current
     if (current.kind !== 'pinch') return
@@ -204,17 +255,20 @@ export function useStageGestures(options: StageGestureOptions) {
       wheelTimer.current = null
     }
     const { slotRef, scales, onPinch } = optionsRef.current
-    resetSlot(slotRef.current, false)
     gesture.current =
       touches.current.size > 0 ? { kind: 'settling' } : { kind: 'idle' }
     if (current.source !== 'wheel') {
       suppressClick.current = true
     }
-    if (!cancelled) {
+    const relaid =
+      !cancelled &&
       onPinch(
-        nearestZoom(current.scale * current.factor, scales().fit),
+        settleZoom(current.scale * current.factor, scales().fit),
         current.centre,
+        current.anchor,
       )
+    if (!relaid) {
+      resetSlot(slotRef.current, false)
     }
   }, [])
 
@@ -234,34 +288,87 @@ export function useStageGestures(options: StageGestureOptions) {
       const box = stage.getBoundingClientRect()
       return { x: box.left + box.width / 2, y: box.top + box.height / 2 }
     }
-    const onGestureStart = (event: Event) => {
-      if (!claims()) return
-      event.preventDefault()
+    /** Over the stage: aimed inside it, or aimed at no element and over it. */
+    const overStage = (event: WebKitGestureEvent) => {
+      const target = event.target
+      if (target instanceof Node && stage.contains(target)) return true
+      if (target instanceof Element) return false
+      const { clientX, clientY } = event
+      if (!Number.isFinite(clientX) || !Number.isFinite(clientY)) return false
+      const box = stage.getBoundingClientRect()
+      const x = clientX as number
+      const y = clientY as number
+      return x >= box.left && x <= box.right && y >= box.top && y <= box.bottom
+    }
+    /**
+     * Hands the pinch to the gesture events, or starts one (a trackpad).
+     * A pinch already running continues relative to this event's scale.
+     * Starting mid-gesture (its gesturestart went elsewhere), the scale so
+     * far counts, relative to 1.
+     */
+    const takeOver = (event: WebKitGestureEvent) => {
       const current = gesture.current
+      const scale = gestureStartScale(
+        event.type,
+        event.scale,
+        current.kind === 'pinch',
+      )
       if (current.kind === 'pinch') {
-        if (current.source !== 'wheel') {
-          current.source = 'gesture'
-          return
+        current.source = 'gesture'
+        current.gestureStart = scale
+        current.gestureFrom = current.factor
+        if (wheelTimer.current !== null) {
+          clearTimeout(wheelTimer.current)
+          wheelTimer.current = null
         }
-        endPinch(false)
+        return
       }
-      beginPinch('gesture', gesturePoint(event as WebKitGestureEvent))
+      beginPinch('gesture', gesturePoint(event))
+      const started = gesture.current
+      if (started.kind === 'pinch') started.gestureStart = scale
+    }
+    const onGestureStart = (event: Event) => {
+      const gestureEvent = event as WebKitGestureEvent
+      if (!claims() || !overStage(gestureEvent)) return
+      event.preventDefault()
+      takeOver(gestureEvent)
     }
     const onGestureChange = (event: Event) => {
+      const gestureEvent = event as WebKitGestureEvent
       if (!claims()) return
-      event.preventDefault()
       const current = gesture.current
-      if (current.kind !== 'pinch' || current.source === 'wheel') return
-      current.source = 'gesture'
-      scalePinch((event as WebKitGestureEvent).scale)
+      const ours = current.kind === 'pinch' && current.source === 'gesture'
+      if (!ours && !overStage(gestureEvent)) return
+      event.preventDefault()
+      // A broken scale would snap the live zoom back: skip the event.
+      const { scale } = gestureEvent
+      if (!Number.isFinite(scale) || scale <= 0) return
+      // A gesturestart that went elsewhere, or never came: start here.
+      if (!ours) takeOver(gestureEvent)
+      const pinch = gesture.current
+      if (pinch.kind !== 'pinch') return
+      scalePinch(
+        gestureFactor(
+          gestureEvent.scale,
+          pinch.gestureStart,
+          pinch.gestureFrom,
+        ),
+      )
     }
     const onGestureEnd = (event: Event) => {
-      if (!claims()) return
-      event.preventDefault()
+      const gestureEvent = event as WebKitGestureEvent
       const current = gesture.current
-      if (current.kind !== 'pinch' || current.source !== 'gesture') return
-      const { scale } = event as WebKitGestureEvent
-      if (Number.isFinite(scale) && scale > 0) scalePinch(scale)
+      if (current.kind !== 'pinch' || current.source !== 'gesture') {
+        if (claims() && overStage(gestureEvent)) event.preventDefault()
+        return
+      }
+      event.preventDefault()
+      const { scale } = gestureEvent
+      if (Number.isFinite(scale) && scale > 0) {
+        scalePinch(
+          gestureFactor(scale, current.gestureStart, current.gestureFrom),
+        )
+      }
       endPinch(false)
     }
     // Belt and braces for iPad Safari: two fingers here never zoom the page.
@@ -269,13 +376,24 @@ export function useStageGestures(options: StageGestureOptions) {
       if (event.touches.length >= 2 && claims()) event.preventDefault()
     }
     const onWheel = (event: WheelEvent) => {
-      if (!event.ctrlKey || !claims()) return
+      if (!(event.ctrlKey || event.metaKey)) {
+        // Controls inside the stage (the player bar) keep their wheel.
+        const target = event.target
+        if (target instanceof Element && target.closest(STAGE_CONTROL)) return
+        if (optionsRef.current.zoomed) return
+        if (Math.abs(event.deltaY) >= Math.abs(event.deltaX)) {
+          event.preventDefault()
+        }
+        return
+      }
+      if (!claims()) return
       event.preventDefault()
       let current = gesture.current
-      if (current.kind === 'idle') {
+      if (current.kind !== 'pinch') {
         beginPinch('wheel', { x: event.clientX, y: event.clientY })
         current = gesture.current
       }
+      // A touch or gesture pinch drives itself; its wheel echo is dropped.
       if (current.kind !== 'pinch' || current.source !== 'wheel') return
       scalePinch(
         current.factor * wheelZoomFactor(event.deltaY, event.deltaMode),
@@ -288,15 +406,15 @@ export function useStageGestures(options: StageGestureOptions) {
     }
 
     const nonPassive = { passive: false }
-    stage.addEventListener('gesturestart', onGestureStart, nonPassive)
-    stage.addEventListener('gesturechange', onGestureChange, nonPassive)
-    stage.addEventListener('gestureend', onGestureEnd, nonPassive)
+    window.addEventListener('gesturestart', onGestureStart, nonPassive)
+    window.addEventListener('gesturechange', onGestureChange, nonPassive)
+    window.addEventListener('gestureend', onGestureEnd, nonPassive)
     stage.addEventListener('touchmove', onTouchMove, nonPassive)
     stage.addEventListener('wheel', onWheel, nonPassive)
     return () => {
-      stage.removeEventListener('gesturestart', onGestureStart)
-      stage.removeEventListener('gesturechange', onGestureChange)
-      stage.removeEventListener('gestureend', onGestureEnd)
+      window.removeEventListener('gesturestart', onGestureStart)
+      window.removeEventListener('gesturechange', onGestureChange)
+      window.removeEventListener('gestureend', onGestureEnd)
       stage.removeEventListener('touchmove', onTouchMove)
       stage.removeEventListener('wheel', onWheel)
       if (wheelTimer.current !== null) {
@@ -309,16 +427,19 @@ export function useStageGestures(options: StageGestureOptions) {
   const onPointerDown = useCallback(
     (event: PointerEvent<HTMLElement>) => {
       const target = event.target as Element
-      if (event.button !== 0 || target.closest(CONTROL)) {
+      if (event.button !== 0 || target.closest(STAGE_CONTROL)) {
         return
       }
       const { zoomed, zoomable, scrollRef } = optionsRef.current
-      const touch = event.pointerType === 'touch'
+      // A pen taps, swipes and double-taps like a finger.
+      const touch = event.pointerType !== 'mouse'
       const current = gesture.current
       if (current.kind === 'pinch' && current.source === 'wheel') {
         endPinch(false)
       }
       if (touch) {
+        // A new touch sequence: fingers whose lift we missed are gone.
+        if (event.isPrimary) touches.current.clear()
         touches.current.set(event.pointerId, {
           x: event.clientX,
           y: event.clientY,
@@ -451,6 +572,19 @@ export function useStageGestures(options: StageGestureOptions) {
       gesture.current = { kind: 'idle' }
       if (current.kind === 'pan') {
         setPanning(false)
+        return
+      }
+      if (current.kind === 'press') {
+        // A finger's tap: a second one close by is a double tap.
+        if (current.touch && !cancelled) {
+          const tap = { x: event.clientX, y: event.clientY, t: event.timeStamp }
+          if (isDoubleTap(lastTap.current, tap)) {
+            lastTap.current = null
+            optionsRef.current.onDoubleTap(tap)
+          } else {
+            lastTap.current = tap
+          }
+        }
         return
       }
       if (current.kind !== 'swipe') return

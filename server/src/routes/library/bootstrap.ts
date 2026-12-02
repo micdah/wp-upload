@@ -13,7 +13,11 @@ import {
   type PluginStatus,
   type SiteInfo,
 } from '../../../../shared/library-api.ts'
-import type { PluginInfo } from '../../../../shared/plugin-api.ts'
+import {
+  PLUGIN_FEATURES_MISSING_MESSAGE,
+  PLUGIN_FEATURES_OPTIONAL,
+  type PluginInfo,
+} from '../../../../shared/plugin-api.ts'
 import { env } from '../../config/env.ts'
 import {
   cached,
@@ -42,11 +46,6 @@ import { pluginClient, TIMEOUTS } from '../../lib/library/pluginClient.ts'
 
 /** The plugin API level this server needs (blocking check). */
 export const PLUGIN_API_REQUIRED = { major: 1, minMinor: 0 } as const
-
-/** Optional plugin features this server can use (non-blocking check). */
-export const PLUGIN_FEATURES_OPTIONAL: readonly PluginFeature[] = [
-  'facets-controls',
-]
 
 /** The route guards re-read `/info` when their copy is older than this. */
 export const PLUGIN_STATE_MAX_AGE_MS = 5 * 60_000
@@ -352,9 +351,10 @@ function evaluateInfo(
     message = `Version ${bundledPlugin.version} of the companion plugin is available.`
   } else if (missingFeatures.length > 0) {
     state = 'update-available'
-    message =
-      'The companion plugin lacks features this app can use ' +
-      `(${missingFeatures.join(', ')}). Update it to get them.`
+    message = PLUGIN_FEATURES_MISSING_MESSAGE.replace(
+      '{features}',
+      missingFeatures.join(', '),
+    )
   }
 
   return {

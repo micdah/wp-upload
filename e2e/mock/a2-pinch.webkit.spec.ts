@@ -17,6 +17,10 @@ import { expect, test } from '../support/fixtures.ts'
 //   zoom, not that iPadOS then leaves the page alone: only the iPad shows that.
 // - ctrl+wheel is real input (a trackpad pinch in Chrome and Firefox): it is
 //   cancelled and zooms the stage.
+// - A trackpad pinch in Safari (the iPad's Magic Keyboard, a Mac) sends
+//   gesture events and no touches at all; the desktop block sends those,
+//   also without their gesturestart and aimed at the document, and checks
+//   that the zoom is continuous and keeps the point under the pointer.
 // - The two-finger pinch with touch pointers is dispatched too
 //   (stage.browser.spec.tsx covers its math in Chromium).
 
@@ -63,9 +67,10 @@ function sendGestures(
   target: Locator,
   at: { x: number; y: number },
   steps: GestureStep[],
+  options: { atDocument?: boolean } = {},
 ): Promise<{ kind: string; prevented: boolean[] }> {
   return target.evaluate(
-    (element, { at, steps }) => {
+    (element, { at, steps, atDocument }) => {
       let kind = 'UIEvent'
       const make = (type: string, scale: number): Event => {
         const init = {
@@ -102,12 +107,12 @@ function sendGestures(
       }
       const prevented = steps.map(([type, scale]) => {
         const event = make(type, scale)
-        element.dispatchEvent(event)
+        ;(atDocument ? document : element).dispatchEvent(event)
         return event.defaultPrevented
       })
       return { kind, prevented }
     },
-    { at, steps },
+    { at, steps, atDocument: options.atDocument ?? false },
   )
 }
 
@@ -157,6 +162,25 @@ test.describe('iPad (touch)', () => {
     await expect(zoomButton(page)).toContainText('Fit')
   })
 
+  test('a double tap toggles Fit and 100 % (iPadOS keeps a trackpad pinch as page zoom)', async ({
+    page,
+  }) => {
+    const media = await openImage(page, true)
+    const box = await media.boundingBox()
+    const at = {
+      x: (box?.x ?? 0) + (box?.width ?? 0) * 0.3,
+      y: (box?.y ?? 0) + (box?.height ?? 0) / 2,
+    }
+    await page.touchscreen.tap(at.x, at.y)
+    await page.touchscreen.tap(at.x, at.y)
+    await expect(zoomButton(page)).toContainText('100 %')
+    const after = await media.boundingBox()
+    expect((at.x - (after?.x ?? 0)) / (after?.width ?? 1)).toBeCloseTo(0.3, 1)
+    await page.touchscreen.tap(at.x, at.y)
+    await page.touchscreen.tap(at.x, at.y)
+    await expect(zoomButton(page)).toContainText('Fit')
+  })
+
   test('a two-finger touch pinch (touch pointers) zooms the stage', async ({
     page,
   }) => {
@@ -192,7 +216,103 @@ test.describe('iPad (touch)', () => {
 })
 
 test.describe('desktop (trackpad)', () => {
-  test('ctrl+wheel zooms the stage and is cancelled; a plain wheel is not', async ({
+  test('a Safari trackpad pinch (gesture events, no touches) zooms continuously around the pointer', async ({
+    page,
+  }, testInfo) => {
+    const media = await openImage(page, false)
+    const box = await media.boundingBox()
+    expect(box).not.toBeNull()
+    const fitWidth = box?.width ?? 0
+    // Left of centre, where a pointer might be.
+    const at = {
+      x: (box?.x ?? 0) + fitWidth * 0.3,
+      y: (box?.y ?? 0) + (box?.height ?? 0) / 2,
+    }
+    await page.mouse.move(at.x, at.y)
+    const out = await sendGestures(media, at, [
+      ['gesturestart', 1],
+      ['gesturechange', 1.15],
+      ['gesturechange', 1.4],
+      ['gestureend', 1.4],
+    ])
+    testInfo.annotations.push({
+      type: 'gesture events dispatched as',
+      description: out.kind,
+    })
+    expect(out.prevented).toEqual([true, true, true, true])
+    // A small pinch doesn't settle back on Fit: the zoom is where it was let go.
+    await expect(zoomButton(page)).not.toContainText('Fit')
+    // Within 5 % (a pinch that ends near 50, 100 or 200 % snaps to it).
+    await expect
+      .poll(async () => ((await media.boundingBox())?.width ?? 0) / fitWidth)
+      .toBeGreaterThan(1.4 / 1.06)
+    expect(((await media.boundingBox())?.width ?? 0) / fitWidth).toBeLessThan(
+      1.4 * 1.06,
+    )
+    // The point under the pointer stayed there.
+    const after = await media.boundingBox()
+    expect((at.x - (after?.x ?? 0)) / (after?.width ?? 1)).toBeCloseTo(0.3, 1)
+    // The page itself never zoomed.
+    expect(await page.evaluate(() => window.visualViewport?.scale ?? 1)).toBe(1)
+  })
+
+  test('a gesturechange without its gesturestart, aimed at the document, zooms too', async ({
+    page,
+  }) => {
+    const media = await openImage(page, false)
+    const at = await centreOf(media)
+    const out = await sendGestures(
+      media,
+      at,
+      [
+        ['gesturechange', 1.6],
+        ['gestureend', 1.6],
+      ],
+      { atDocument: true },
+    )
+    expect(out.prevented).toEqual([true, true])
+    await expect(zoomButton(page)).not.toContainText('Fit')
+    // Pinching in again goes back to Fit.
+    const back = await sendGestures(media, at, [
+      ['gesturestart', 1],
+      ['gesturechange', 0.3],
+      ['gestureend', 0.3],
+    ])
+    expect(back.prevented).toEqual([true, true, true])
+    await expect(zoomButton(page)).toContainText('Fit')
+  })
+
+  test('a double-click toggles Fit and 100 % around the pointer; Cmd+scroll zooms', async ({
+    page,
+  }) => {
+    const media = await openImage(page, false)
+    const box = await media.boundingBox()
+    const fitWidth = box?.width ?? 0
+    const at = {
+      x: (box?.x ?? 0) + fitWidth * 0.7,
+      y: (box?.y ?? 0) + (box?.height ?? 0) / 2,
+    }
+    await page.mouse.dblclick(at.x, at.y)
+    await expect(zoomButton(page)).toContainText('100 %')
+    const after = await media.boundingBox()
+    expect((at.x - (after?.x ?? 0)) / (after?.width ?? 1)).toBeCloseTo(0.7, 1)
+    await page.mouse.dblclick(at.x, at.y)
+    await expect(zoomButton(page)).toContainText('Fit')
+
+    // Cmd and a two-finger scroll, as on the iPad's trackpad.
+    await page.mouse.move(at.x, at.y)
+    await page.keyboard.down('Meta')
+    for (let step = 0; step < 3; step += 1) {
+      await page.mouse.wheel(0, -10)
+    }
+    await page.keyboard.up('Meta')
+    await expect(zoomButton(page)).not.toContainText('Fit')
+    await expect
+      .poll(async () => ((await media.boundingBox())?.width ?? 0) / fitWidth)
+      .toBeGreaterThan(Math.exp(0.3) / 1.06)
+  })
+
+  test('ctrl+wheel zooms the stage and is cancelled; then a plain wheel pans natively', async ({
     page,
   }) => {
     const media = await openImage(page, false)
@@ -218,7 +338,7 @@ test.describe('desktop (trackpad)', () => {
     expect(wheels.length).toBeGreaterThan(0)
     expect(wheels.every((wheel) => wheel.ctrl && wheel.prevented)).toBe(true)
 
-    // A plain wheel over the stage is the browser's.
+    // Zoomed: a plain wheel is left to the browser, which pans the stage.
     await page.evaluate(() => {
       ;(Reflect.get(window, '__wheels') as unknown[]).length = 0
     })

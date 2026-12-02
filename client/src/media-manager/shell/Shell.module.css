@@ -16,6 +16,12 @@
     "toolbar toolbar toolbar"
     "banners banners banners"
     "folders center inspector";
+  /* A backstop: the containing block of any absolute descendant without a
+     nearer one, so it can't make the page scrollable. The inspector's
+     screen-reader-only reasons once did (iPad: a two-finger scroll moved
+     the page); its panel now contains them itself, so nothing overflows
+     the shell either (a scroll container: find-in-page could shift it). */
+  position: relative;
   height: 100dvh;
   overflow: hidden;
   background: var(--surface-app, var(--mantine-color-body));

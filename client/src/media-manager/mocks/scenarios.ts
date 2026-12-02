@@ -82,7 +82,8 @@ export const SCENARIOS = {
   large: { library: 'large' },
   /** The plugin's indexes are still building */
   indexing: { indexing: true },
-  /** An older plugin without D67 faceted counts: folder counts only */
+  /** An older plugin without D67 faceted counts: folder counts only, and
+   *  `update-available` with `missingFeatures`, as the server reports it */
   'no-facets-controls': { facetsControls: false },
   'plugin-missing': { plugin: 'missing' },
   'plugin-forbidden': { plugin: 'forbidden' },

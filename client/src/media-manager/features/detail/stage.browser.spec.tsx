@@ -15,7 +15,7 @@ import { commandAvailability } from '../../core/commands/registry'
 import { coreStore } from '../../core/state'
 import { failOnReactWarnings } from '../../test/consoleErrors'
 import { cleanupLibrary, renderLibrary } from '../../test/renderLibrary'
-import { nearestZoom } from './gestures'
+import { settleZoom } from './gestures'
 import {
   detailRegion,
   findStageMedia,
@@ -25,6 +25,7 @@ import {
   pointer,
   probeLibrary,
   rowsOf,
+  stageMedia,
   stageScroller,
 } from './testing'
 
@@ -332,7 +333,7 @@ describe('zoom and pan', () => {
     expect(scroller.scrollLeft).toBe(start)
   })
 
-  it('a pinch settles on the nearest zoom level', async () => {
+  it('a touch pinch far out settles at the most zoom (D: continuous zoom)', async () => {
     await openKind('image')
     const media = await findStageMedia()
     const box = media.getBoundingClientRect()
@@ -349,12 +350,35 @@ describe('zoom and pan', () => {
     const slot = (await findStageMedia()).parentElement as HTMLElement
     expect(slot.style.transform).toBe('')
   })
+
+  it('a small touch pinch settles where it was let go, not back at Fit', async () => {
+    const { id, mock } = await openKind('image')
+    const media = await findStageMedia()
+    const box = media.getBoundingClientRect()
+    const fit = box.width / (mock.library.item(id)?.width ?? box.width)
+    const centre = { x: box.left + box.width / 2, y: box.top + box.height / 2 }
+    pointer(media, 'pointerdown', { id: 1, x: centre.x - 100, y: centre.y })
+    pointer(media, 'pointerdown', { id: 2, x: centre.x + 100, y: centre.y })
+    pointer(media, 'pointermove', { id: 1, x: centre.x - 130, y: centre.y })
+    pointer(media, 'pointermove', { id: 2, x: centre.x + 130, y: centre.y })
+    pointer(media, 'pointerup', { id: 2, x: centre.x + 130, y: centre.y })
+    pointer(media, 'pointerup', { id: 1, x: centre.x - 130, y: centre.y })
+    const expected = settleZoom(fit * 1.3, fit)
+    expect(expected).not.toBe('fit')
+    await waitFor(() => expect(coreStore.getState().zoom).toBe(expected))
+    await waitFor(() =>
+      expect(stageMedia().getBoundingClientRect().width).toBeCloseTo(
+        box.width * 1.3,
+        -1,
+      ),
+    )
+  })
 })
 
 describe('pinch claims the gesture from the page (M3 feel review)', () => {
   /** WebKit's GestureEvent, as Safari sends it (Chromium has none). */
   function gesture(
-    target: Element,
+    target: EventTarget,
     type: 'gesturestart' | 'gesturechange' | 'gestureend',
     scale: number,
     at: { x: number; y: number },
@@ -412,7 +436,7 @@ describe('pinch claims the gesture from the page (M3 feel review)', () => {
     expect(slotOf(media).style.transform).toBe('scale(3)')
     expect(gesture(media, 'gestureend', 3, centre).defaultPrevented).toBe(true)
     await waitFor(() =>
-      expect(coreStore.getState().zoom).toBe(nearestZoom(fit * 3, fit)),
+      expect(coreStore.getState().zoom).toBe(settleZoom(fit * 3, fit)),
     )
     expect(coreStore.getState().zoom).not.toBe('fit')
     expect(slotOf(await findStageMedia()).style.transform).toBe('')
@@ -433,7 +457,7 @@ describe('pinch claims the gesture from the page (M3 feel review)', () => {
     pointer(media, 'pointerup', { id: 1, x: centre.x - 400, y: centre.y })
     gesture(media, 'gestureend', 1.6, centre)
     await waitFor(() =>
-      expect(coreStore.getState().zoom).toBe(nearestZoom(fit * 1.6, fit)),
+      expect(coreStore.getState().zoom).toBe(settleZoom(fit * 1.6, fit)),
     )
   })
 
@@ -464,14 +488,16 @@ describe('pinch claims the gesture from the page (M3 feel review)', () => {
 
   it('ctrl+wheel (a trackpad pinch) zooms the stage, not the page', async () => {
     const { media, centre, fit } = await openImage()
-    // A plain wheel is left alone.
+    // A plain wheel at Fit is the stage's too: cancelled, nothing moves.
     const plain = new WheelEvent('wheel', {
       bubbles: true,
       cancelable: true,
       deltaY: -40,
     })
     media.dispatchEvent(plain)
-    expect(plain.defaultPrevented).toBe(false)
+    expect(plain.defaultPrevented).toBe(true)
+    expect(coreStore.getState().zoom).toBe('fit')
+    expect(slotOf(media).style.transform).toBe('')
     // A pinch outwards: many small negative deltas.
     for (let step = 0; step < 10; step += 1) {
       expect(ctrlWheel(media, -10, centre).defaultPrevented).toBe(true)
@@ -482,10 +508,232 @@ describe('pinch claims the gesture from the page (M3 feel review)', () => {
     expect(live).toBeCloseTo(Math.E, 2)
     // It settles once the events stop.
     await waitFor(() =>
-      expect(coreStore.getState().zoom).toBe(nearestZoom(fit * Math.E, fit)),
+      expect(coreStore.getState().zoom).toBe(settleZoom(fit * Math.E, fit)),
     )
     expect(coreStore.getState().zoom).not.toBe('fit')
     expect(slotOf(await findStageMedia()).style.transform).toBe('')
+  })
+
+  it('a trackpad pinch in Safari (gesture events, no touches) zooms around the pointer', async () => {
+    const { media, fit } = await openImage()
+    const box = media.getBoundingClientRect()
+    // Off-centre: a quarter in from the top left.
+    const at = { x: box.left + box.width / 4, y: box.top + box.height / 4 }
+    expect(gesture(media, 'gesturestart', 1, at).defaultPrevented).toBe(true)
+    gesture(media, 'gesturechange', 1.2, at)
+    gesture(media, 'gesturechange', 1.45, at)
+    expect(slotOf(media).style.transform).toBe('scale(1.45)')
+    gesture(media, 'gestureend', 1.45, at)
+    const expected = settleZoom(fit * 1.45, fit)
+    expect(expected).not.toBe('fit')
+    await waitFor(() => expect(coreStore.getState().zoom).toBe(expected))
+    // The point that was under the pointer still is (across: down, the
+    // picture is still shorter than the stage, so it stays centred).
+    await waitFor(() => {
+      const after = stageMedia().getBoundingClientRect()
+      expect(after.width).toBeGreaterThan(box.width * 1.3)
+      expect((at.x - after.left) / after.width).toBeCloseTo(0.25, 1)
+    })
+    expect(slotOf(stageMedia()).style.transform).toBe('')
+  })
+
+  it('a gesturechange without its gesturestart, aimed at the document, still zooms', async () => {
+    const { media, centre, fit } = await openImage()
+    // Safari may aim a trackpad's gesture at the document: claimed by position.
+    const change = gesture(document, 'gesturechange', 1.5, centre)
+    expect(change.defaultPrevented).toBe(true)
+    expect(slotOf(media).style.transform).toBe('scale(1.5)')
+    expect(gesture(document, 'gestureend', 1.5, centre).defaultPrevented).toBe(
+      true,
+    )
+    await waitFor(() =>
+      expect(coreStore.getState().zoom).toBe(settleZoom(fit * 1.5, fit)),
+    )
+    // Away from the stage (the top left corner is the detail bar): the page's.
+    const away = gesture(document, 'gesturestart', 1, { x: 1, y: 1 })
+    expect(away.defaultPrevented).toBe(false)
+  })
+
+  it('skips a gesturechange with a broken scale instead of snapping back', async () => {
+    const { media, centre } = await openImage()
+    gesture(media, 'gesturestart', 1, centre)
+    gesture(media, 'gesturechange', 1.6, centre)
+    expect(slotOf(media).style.transform).toBe('scale(1.6)')
+    for (const broken of [Number.NaN, 0, -1]) {
+      expect(
+        gesture(media, 'gesturechange', broken, centre).defaultPrevented,
+      ).toBe(true)
+      expect(slotOf(media).style.transform).toBe('scale(1.6)')
+    }
+    gesture(media, 'gestureend', 1.6, centre)
+    await waitFor(() => expect(coreStore.getState().zoom).not.toBe('fit'))
+  })
+
+  it('a gesturechange taking over a running touch pinch continues from it, counting nothing twice', async () => {
+    const { media, centre } = await openImage()
+    pointer(media, 'pointerdown', { id: 1, x: centre.x - 100, y: centre.y })
+    pointer(media, 'pointerdown', { id: 2, x: centre.x + 100, y: centre.y })
+    pointer(media, 'pointermove', { id: 1, x: centre.x - 120, y: centre.y })
+    pointer(media, 'pointermove', { id: 2, x: centre.x + 120, y: centre.y })
+    expect(slotOf(media).style.transform).toBe('scale(1.2)')
+    // Its gesturestart went elsewhere; the first event seen is at 1.3.
+    gesture(media, 'gesturechange', 1.3, centre)
+    expect(slotOf(media).style.transform).toBe('scale(1.2)')
+    gesture(media, 'gesturechange', 1.56, centre)
+    const live = Number(
+      /scale\(([\d.]+)\)/.exec(slotOf(media).style.transform)?.[1],
+    )
+    expect(live).toBeCloseTo(1.44, 5)
+    pointer(media, 'pointerup', { id: 2, x: centre.x + 120, y: centre.y })
+    pointer(media, 'pointerup', { id: 1, x: centre.x - 120, y: centre.y })
+    gesture(media, 'gestureend', 1.56, centre)
+    await waitFor(() => expect(coreStore.getState().zoom).not.toBe('fit'))
+  })
+
+  it('drives one pinch from one source: a ctrl+wheel echo during a gesture is dropped', async () => {
+    const { media, centre } = await openImage()
+    gesture(media, 'gesturestart', 1, centre)
+    expect(ctrlWheel(media, -100, centre).defaultPrevented).toBe(true)
+    expect(slotOf(media).style.transform).toBe('')
+    gesture(media, 'gesturechange', 2, centre)
+    expect(slotOf(media).style.transform).toBe('scale(2)')
+    gesture(media, 'gestureend', 2, centre)
+    await waitFor(() => expect(slotOf(media).style.transform).toBe(''))
+  })
+
+  it('a gesture taking over a touch pinch continues from its scale', async () => {
+    const { media, centre } = await openImage()
+    pointer(media, 'pointerdown', { id: 1, x: centre.x - 100, y: centre.y })
+    pointer(media, 'pointerdown', { id: 2, x: centre.x + 100, y: centre.y })
+    pointer(media, 'pointermove', { id: 1, x: centre.x - 120, y: centre.y })
+    pointer(media, 'pointermove', { id: 2, x: centre.x + 120, y: centre.y })
+    expect(slotOf(media).style.transform).toBe('scale(1.2)')
+    gesture(media, 'gesturestart', 1, centre)
+    gesture(media, 'gesturechange', 1.5, centre)
+    expect(slotOf(media).style.transform).toBe('scale(1.8)')
+    pointer(media, 'pointerup', { id: 2, x: centre.x + 120, y: centre.y })
+    pointer(media, 'pointerup', { id: 1, x: centre.x - 120, y: centre.y })
+    gesture(media, 'gestureend', 1.5, centre)
+    await waitFor(() => expect(coreStore.getState().zoom).not.toBe('fit'))
+  })
+
+  it('a double-click on the picture toggles Fit and 100 % around the pointer (iPadOS trackpad)', async () => {
+    const { media } = await openImage()
+    const box = media.getBoundingClientRect()
+    const at = { x: box.left + box.width * 0.3, y: box.top + box.height / 2 }
+    const dblclick = (target: Element, point: { x: number; y: number }) =>
+      act(() => {
+        target.dispatchEvent(
+          new MouseEvent('dblclick', {
+            bubbles: true,
+            cancelable: true,
+            clientX: point.x,
+            clientY: point.y,
+            detail: 2,
+          }),
+        )
+      })
+    dblclick(media, at)
+    await waitFor(() => expect(coreStore.getState().zoom).toBe(1))
+    await waitFor(() => {
+      const after = stageMedia().getBoundingClientRect()
+      expect(after.width).toBeGreaterThan(box.width * 1.5)
+      expect((at.x - after.left) / after.width).toBeCloseTo(0.3, 1)
+    })
+    dblclick(stageMedia(), at)
+    await waitFor(() => expect(coreStore.getState().zoom).toBe('fit'))
+    // Outside the picture (the stage's padding) it does nothing.
+    dblclick(stageScroller(), { x: box.left - 10, y: box.top + 5 })
+    expect(coreStore.getState().zoom).toBe('fit')
+  })
+
+  it('a double tap (a primary finger, twice) toggles Fit and 100 % around the finger, and the browser’s dblclick after it is ignored', async () => {
+    const { media } = await openImage()
+    const box = media.getBoundingClientRect()
+    const at = { x: box.left + box.width * 0.7, y: box.top + box.height / 2 }
+    const tapAt = (point: { x: number; y: number }) => {
+      pointer(media, 'pointerdown', point)
+      pointer(media, 'pointerup', point)
+    }
+    tapAt(at)
+    expect(coreStore.getState().zoom).toBe('fit')
+    tapAt({ x: at.x + 4, y: at.y - 3 })
+    await waitFor(() => expect(coreStore.getState().zoom).toBe(1))
+    await waitFor(() => {
+      const after = stageMedia().getBoundingClientRect()
+      expect((at.x - after.left) / after.width).toBeCloseTo(0.7, 1)
+    })
+    // Safari may follow two taps with a dblclick: the taps did the toggle.
+    act(() => {
+      stageMedia().dispatchEvent(
+        new MouseEvent('dblclick', {
+          bubbles: true,
+          clientX: at.x,
+          clientY: at.y,
+          detail: 2,
+        }),
+      )
+    })
+    expect(coreStore.getState().zoom).toBe(1)
+  })
+
+  it('Cmd+wheel (Cmd and a two-finger scroll) zooms the stage like ctrl+wheel', async () => {
+    const { media, centre, fit } = await openImage()
+    const metaWheel = (deltaY: number) => {
+      const event = new WheelEvent('wheel', {
+        bubbles: true,
+        cancelable: true,
+        metaKey: true,
+        deltaY,
+        clientX: centre.x,
+        clientY: centre.y,
+      })
+      media.dispatchEvent(event)
+      return event
+    }
+    for (let step = 0; step < 4; step += 1) {
+      expect(metaWheel(-10).defaultPrevented).toBe(true)
+    }
+    const live = Number(
+      /scale\(([\d.]+)\)/.exec(slotOf(media).style.transform)?.[1],
+    )
+    expect(live).toBeCloseTo(Math.exp(0.4), 2)
+    await waitFor(() =>
+      expect(coreStore.getState().zoom).toBe(
+        settleZoom(fit * Math.exp(0.4), fit),
+      ),
+    )
+  })
+
+  it('controls in the stage keep their wheel: the player bar, the Missing card’s button', async () => {
+    const plainWheel = (target: Element) => {
+      const event = new WheelEvent('wheel', {
+        bubbles: true,
+        cancelable: true,
+        deltaY: 40,
+      })
+      target.dispatchEvent(event)
+      return event.defaultPrevented
+    }
+    await openKind('video')
+    const player = await waitFor(() => {
+      const found = document.querySelector('[data-mm-stage] [data-mm-player]')
+      if (!found) throw new Error('no player bar yet')
+      return found
+    })
+    expect(plainWheel(player)).toBe(false)
+    cleanupLibrary()
+    await renderLibrary({
+      search: '?view=library&item=999999',
+      waitForGrid: false,
+    })
+    const back = await waitFor(() => {
+      const found = document.querySelector('[data-mm-stage] button')
+      if (!found) throw new Error('no Missing card yet')
+      return found
+    })
+    expect(back.textContent).toContain('Back to grid')
+    expect(plainWheel(back)).toBe(false)
   })
 
   it('leaves the page’s zoom alone where nothing zooms (a PDF)', async () => {
@@ -497,7 +745,102 @@ describe('pinch claims the gesture from the page (M3 feel review)', () => {
       false,
     )
     expect(ctrlWheel(stage, -50, centre).defaultPrevented).toBe(false)
+    const metaWheel = new WheelEvent('wheel', {
+      bubbles: true,
+      cancelable: true,
+      metaKey: true,
+      deltaY: -50,
+      clientX: centre.x,
+      clientY: centre.y,
+    })
+    stage.dispatchEvent(metaWheel)
+    expect(metaWheel.defaultPrevented).toBe(false)
     expect(zoomButton(detail).getAttribute('aria-disabled')).toBe('true')
+  })
+
+  it('when zoomed, a plain wheel is left to the browser’s own scroll: no script work per event', async () => {
+    const user = userEvent.setup()
+    await openImage()
+    await user.keyboard('z')
+    const scroller = stageScroller()
+    await waitFor(() =>
+      expect(scroller.scrollWidth).toBeGreaterThan(scroller.clientWidth),
+    )
+    // The stage scrolls natively and its scroll stops at its edges.
+    expect(getComputedStyle(scroller).overscrollBehaviorY).toBe('contain')
+    expect(getComputedStyle(scroller).overflowY).toBe('auto')
+    const start = { left: scroller.scrollLeft, top: scroller.scrollTop }
+    let mutations = 0
+    const observer = new MutationObserver((records) => {
+      mutations += records.length
+    })
+    observer.observe(scroller, {
+      attributes: true,
+      childList: true,
+      subtree: true,
+    })
+    const cancelled: boolean[] = []
+    for (let step = 0; step < 120; step += 1) {
+      for (const deltaMode of [0, 1, 2]) {
+        const event = new WheelEvent('wheel', {
+          bubbles: true,
+          cancelable: true,
+          deltaX: 3,
+          deltaY: 10,
+          deltaMode,
+        })
+        stageMedia().dispatchEvent(event)
+        cancelled.push(event.defaultPrevented)
+      }
+    }
+    await new Promise((resolve) => requestAnimationFrame(resolve))
+    observer.disconnect()
+    // Pixels, lines and pages alike: nothing cancelled, so the browser
+    // scrolls; no script scrolls (a synthetic wheel scrolls nothing) and no
+    // render touches the stage.
+    expect(cancelled.every((prevented) => !prevented)).toBe(true)
+    expect({ left: scroller.scrollLeft, top: scroller.scrollTop }).toEqual(
+      start,
+    )
+    expect(mutations).toBe(0)
+  })
+
+  it('at Fit a vertical wheel is cancelled; a horizontal one passes (the browser’s swipe back)', async () => {
+    const { media } = await openImage()
+    const wheel = (deltaX: number, deltaY: number) => {
+      const event = new WheelEvent('wheel', {
+        bubbles: true,
+        cancelable: true,
+        deltaX,
+        deltaY,
+      })
+      media.dispatchEvent(event)
+      return event.defaultPrevented
+    }
+    expect(wheel(0, 40)).toBe(true)
+    expect(wheel(5, -30)).toBe(true)
+    expect(wheel(60, 10)).toBe(false)
+    expect(wheel(-60, 0)).toBe(false)
+  })
+
+  it('a tap and then a pinch, or a pinch and then a tap, is never a double tap', async () => {
+    const { media, centre } = await openImage()
+    const tap = () => {
+      pointer(media, 'pointerdown', centre)
+      pointer(media, 'pointerup', centre)
+    }
+    const pinch = () => {
+      pointer(media, 'pointerdown', { id: 1, x: centre.x - 20, y: centre.y })
+      pointer(media, 'pointerdown', { id: 2, x: centre.x + 20, y: centre.y })
+      pointer(media, 'pointerup', { id: 2, x: centre.x + 20, y: centre.y })
+      pointer(media, 'pointerup', { id: 1, x: centre.x - 20, y: centre.y })
+    }
+    tap()
+    pinch()
+    tap()
+    pinch()
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expect(coreStore.getState().zoom).toBe('fit')
   })
 })
 

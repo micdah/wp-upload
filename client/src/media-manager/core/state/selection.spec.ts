@@ -4,6 +4,7 @@ import {
   clearSelection,
   EMPTY_SELECTION,
   escapeStep,
+  focusOnly,
   followDetailItem,
   hiddenSelectedCount,
   inspectorTargetIds,
@@ -24,7 +25,7 @@ function ids(state: SelectionState): number[] {
 }
 
 describe('selection rules', () => {
-  it('click selects only that item and focuses it', () => {
+  it('selectOnly selects only that item and focuses it', () => {
     const state = selectOnly(toggle(EMPTY_SELECTION, 10), 12)
     expect(ids(state)).toEqual([12])
     expect(state).toMatchObject({ anchor: 12, focus: 12 })
@@ -79,10 +80,49 @@ describe('selection rules', () => {
   it('arrow modes: select, focus-only and extend', () => {
     const start = selectOnly(EMPTY_SELECTION, 11)
     expect(ids(moveFocus(start, 12, 'select'))).toEqual([12])
-    const focusOnly = moveFocus(start, 12, 'focus-only')
-    expect(ids(focusOnly)).toEqual([11])
-    expect(focusOnly.focus).toBe(12)
+    const moved = moveFocus(start, 12, 'focus-only')
+    expect(ids(moved)).toEqual([11])
+    expect(moved).toMatchObject({ anchor: null, focus: 12 })
     expect(ids(moveFocus(start, 13, 'extend', order))).toEqual([11, 12, 13])
+  })
+
+  it('a plain click moves the focus only, and the next range starts there (D75)', () => {
+    const start = toggle(EMPTY_SELECTION, 10)
+    const clicked = focusOnly(start, 13)
+    expect(ids(clicked)).toEqual([10])
+    expect(clicked).toMatchObject({ anchor: null, focus: 13 })
+    // Shift+click: from the focused item, replacing the selection…
+    expect(ids(rangeTo(clicked, order, 15))).toEqual([13, 14, 15])
+    // …and Cmd+Shift+click adds the range.
+    expect(ids(rangeTo(clicked, order, 15, true))).toEqual([10, 13, 14, 15])
+    // Already there without an anchor: unchanged (no store update).
+    expect(focusOnly(clicked, 13)).toBe(clicked)
+    // On the item a Shift range ended on, it drops the anchor.
+    const ranged = rangeTo(clicked, order, 15)
+    expect(focusOnly(ranged, 15)).toMatchObject({ anchor: null, focus: 15 })
+  })
+
+  it('Shift+click ranges from the focus before the press, as Shift+arrows do (D75)', () => {
+    // Pressing a tile focuses it before the click arrives: the origin is
+    // where the focus was.
+    const pressed = { ...EMPTY_SELECTION, focus: 14 }
+    expect(ids(rangeTo(pressed, order, 14, false, 11))).toEqual([
+      11, 12, 13, 14,
+    ])
+    // Consecutive Shift moves keep the anchor and re-range from it.
+    const first = rangeTo({ ...EMPTY_SELECTION, focus: 11 }, order, 13)
+    expect(first).toMatchObject({ anchor: 11, focus: 13 })
+    expect(ids(rangeTo(first, order, 15, false, 13))).toEqual([
+      11, 12, 13, 14, 15,
+    ])
+    expect(ids(moveFocus(first, 14, 'extend', order))).toEqual([11, 12, 13, 14])
+  })
+
+  it('Cmd+click toggles only the clicked item, not the focused one (D75)', () => {
+    const focused = focusOnly(EMPTY_SELECTION, 11)
+    const toggled = toggle(focused, 13)
+    expect(ids(toggled)).toEqual([13])
+    expect(toggled).toMatchObject({ anchor: 13, focus: 13 })
   })
 
   it('targets: selection in collection order, else the focused item', () => {
@@ -106,20 +146,25 @@ describe('selection rules', () => {
     expect(pruneSelection(pruned, new Set([42]))).toBe(pruned)
   })
 
-  it('detail mode moves the focus, never the selection (D68)', () => {
+  it('detail mode moves the focus, never the selection (D68, D75)', () => {
     // Nothing selected (a deep link): only the focus.
     const opened = followDetailItem(EMPTY_SELECTION, 12)
     expect(opened).toEqual({ selection: new Set(), anchor: null, focus: 12 })
     // One selected: it stays; the focus moves.
     const one = followDetailItem(selectOnly(EMPTY_SELECTION, 12), 13)
-    expect(one).toEqual({ selection: new Set([12]), anchor: 12, focus: 13 })
+    expect(one).toEqual({ selection: new Set([12]), anchor: null, focus: 13 })
     // Already there: unchanged (no store update).
     expect(followDetailItem(one, 13)).toBe(one)
-    // Two or more: kept, anchor too.
+    // Two or more: kept; a later Shift range starts at the stage item.
     const several = rangeTo(selectOnly(EMPTY_SELECTION, 10), order, 12)
     const kept = followDetailItem(several, 15)
     expect(ids(kept)).toEqual([10, 11, 12])
-    expect(kept).toMatchObject({ anchor: 10, focus: 15 })
+    expect(kept).toMatchObject({ anchor: null, focus: 15 })
+    // Opened on the item a Shift range ended on (Enter): the anchor goes
+    // too, so a filmstrip Shift+click ranges from the stage, not from 10.
+    const onRangeEnd = followDetailItem(several, 12)
+    expect(onRangeEnd).toMatchObject({ anchor: null, focus: 12 })
+    expect(ids(rangeTo(onRangeEnd, order, 14))).toEqual([12, 13, 14])
   })
 
   it('Esc clears the selection first, then the focus (D68)', () => {

@@ -21,16 +21,18 @@ A visual walkthrough of every flow is in [screens.md](screens.md).
   or a FileBird folder) plus search, type and extra filters, plus sort. The grid, the filmstrip, `←`/`→`
   in detail mode, quick peek and Save & next all use this same list.
 - **Selection** is a set of item ids plus an **anchor** (for Shift ranges). **Focus** is a single item
-  (the keyboard position). They are deliberately separate *(amended: D68,
-  [implementation plan](../implementation-plan.md) §0)*: arrow keys, `Home`/`End` and `PageUp`/`PageDown`
-  move the focus only; a click or `X` selects.
+  (the keyboard position). They are deliberately separate *(amended: D68, D75,
+  [implementation plan](../implementation-plan.md) §0)*: arrow keys, `Home`/`End`, `PageUp`/`PageDown`
+  and a plain click or tap move the focus only; `Ctrl/Cmd`+click, the check circle and `X` toggle, and
+  `Shift` selects a range from the focused item.
 - **Targets.** Actions apply to the selection, or to the focused item when nothing is selected. The
   inspector shows the same targets in grid mode, so with nothing selected it follows the focus; the
   focused tile keeps a quiet ring while the keyboard is elsewhere (D72). In detail mode the inspector and
   every "current item" command (`M`, `Delete`, `A`, `E`, the More menu) act on the item on stage, never on
-  a selection you can't see; bulk actions stay in grid mode. Stepping moves the focus, never the selection;
-  leaving detail with 0 or 1 items selected selects the item that was on stage, a multi-selection is kept
-  (D52, D68, D73).
+  a selection you can't see; bulk actions stay in grid mode. Entering, stepping and leaving detail move the
+  focus, never the selection, so after leaving, the focused tile is the last item viewed (D52, D68, D73,
+  D75). Since a click doesn't select, a click with something selected moves only the focus ring: the
+  inspector keeps showing the selection.
 - **Changing folder** clears the selection and focus. Changing filters or sort keeps the selection
   (hidden selected items stay selected, and the count says so).
 
@@ -66,33 +68,37 @@ app works under any sub-path:
 - **Density:** five steps (120 / 160 / 200 / 260 / 340 px row height or cell size), set with the slider
   or `+`/`-`.
 - **Tiles:** quiet at rest. Hover shows the check circle (top left, on a soft gradient) and the file name
-  (bottom). Badges sit bottom right: Alt missing, video or audio duration, PDF page count. Non-images are
+  (bottom). *(Amended: D75.)* The check circle also shows on the focused tile, and on every tile while
+  anything is selected, because a tap only focuses and the circle is how you select without a keyboard:
+  a tap focuses a tile, a tap on its circle selects it, and then every circle adds its tile. Badges sit bottom right: Alt missing, video or audio duration, PDF page count. Non-images are
   neutral cards with a type icon; SVG and PNG sit on a checkerboard. Images fade in over a placeholder of
   reserved size, so there is no layout shift.
-- **Selection by pointer:**
+- **Selection by pointer** *(amended: D75)*:
 
   | Gesture | Effect |
   |---|---|
-  | Click | Select only that item, and focus it |
-  | `Ctrl/Cmd`+click, or click the check circle | Toggle that item |
-  | `Shift`+click | Select the range from the anchor, in collection order |
-  | Double-click | Open detail mode |
+  | Click or tap | Focus that item; the selection doesn't change (like the arrows) |
+  | `Ctrl/Cmd`+click, or click or tap the check circle | Toggle only that item, and focus it (the focused, unselected item isn't added) |
+  | `Shift`+click | Select the range from the focused item to the clicked one, in collection order, and focus it. Like `Shift`+arrows: a focus-only move takes the anchor with it, and consecutive `Shift` clicks re-range from the same start. `Ctrl/Cmd+Shift`+click adds the range |
+  | Double-click, or two taps | Open detail mode |
   | Drag a tile | Move it, or the whole selection if the tile is part of it, to a folder ([folders.md](specs/folders.md) §6) |
 
-- **Selection by keyboard** *(amended: D68)*: arrows move the focus only; `Shift`+arrows extend the
-  selection from the anchor; `X` toggles the focused item; `Ctrl/Cmd+A` selects everything in the
+- **Selection by keyboard** *(amended: D68, D75)*: arrows move the focus only; `Shift`+arrows extend
+  the selection from the anchor, which a focus-only move resets to the focused item; `X` toggles the
+  focused item; `Ctrl/Cmd+A` selects everything in the
   collection. `Home`/`End` jump to the first/last item and `PageUp`/`PageDown` move about a screen, also
   focus only. `↑`/`↓` pick the tile in the row above or below whose centre is nearest horizontally.
 - **Esc** clears the selection first; a second `Esc`, or a click on empty grid space, also clears the
   focused item, and the inspector shows the folder summary. The next arrow resumes from the item the
   second `Esc` unfocused (D71). `Esc` in the folder tree first returns the
-  keyboard to the grid's focused tile (D62).
+  keyboard to the grid's focused tile (D62). A showing hover tooltip (for example on "Clear selection")
+  doesn't take an `Esc` of its own: the same press hides it and does the above (D74).
 - **Focus feedback** *(amended: D72)*: the full focus ring shows while the grid has the keyboard; while
   the keyboard is elsewhere (inspector, folder tree) the focused tile keeps a quiet, thinner ring.
 - **Selection feedback:**
   - A selected tile shrinks its image to 90 % inside a neon ring on a neutral cell, with a check.
-  - At **≥ 2 selected**, all check circles show and the toolbar becomes the **selection bar** ("✕ N
-    selected · Move to folder · Edit details · Download · Delete").
+  - From **1 selected** all check circles show (D75); at **≥ 2 selected** the toolbar becomes the
+    **selection bar** ("✕ N selected · Move to folder · Edit details · Download · Delete").
   - The inspector switches to batch editing.
 - **Empty and loading:**
   - Loading uses skeleton rows shaped like the justified grid.
@@ -157,7 +163,7 @@ app works under any sub-path:
     there act on the item on stage only; bulk actions stay in grid mode's selection bar.
 - **Stepping:** `←`/`→`, the stage buttons, or a filmstrip click. It always walks the **whole
   collection**, never only the selection. It replaces the URL entry, and moves the focus, never the
-  selection (D68).
+  selection (D68). Entering and leaving detail don't change the selection either (D75).
 - **Deep link outside the view:** a `?item=` the current collection doesn't contain (filtered out, other
   folder) opens with "Not in this view" in place of the index. The step buttons hide and `←`/`→` do
   nothing, because there is no known place to step from; the filmstrip shows the view without a current
@@ -166,16 +172,31 @@ app works under any sub-path:
 - **Filmstrip:**
   - A strip of the collection, dimmed except for the current item, which has a neutral outline and is
     kept centred.
-  - Selected items keep their neon ring and check. *(Amended: D69.)* Clicks match the grid: a plain click
-    jumps there and selects only that item, `Ctrl/Cmd`+click toggles, `Shift`+click selects the range from
-    the anchor (in collection order).
+  - Selected items keep their neon ring and check. *(Amended: D75, superseding D69.)* Clicks match the
+    grid: a plain click or tap jumps there (focus and stage) without selecting; `Ctrl/Cmd`+click, or the
+    check circle, toggles that item; `Shift`+click selects the range from the item on stage (in collection
+    order). The last two don't step. The cells' check circles show as in the grid: on the stage's cell,
+    and on every cell while anything is selected.
 - **Zoom** (images and SVG):
   - `Z` or the Zoom button toggles **Fit ↔ 100 %**. `+`/`-` step through Fit, 50, 100, 200 %.
+  - *(Amended: D75.)* A double-click or a double tap on the picture toggles **Fit ↔ 100 %** around the
+    pointer or finger. On the iPad's trackpad that, `Z` and `+`/`-` are the stage's zoom: a trackpad
+    pinch there stays Safari's own page zoom (it sends the page no events to claim), and iPadOS doesn't
+    pass `Cmd` to wheel events. In desktop browsers `Cmd` or `Ctrl` with a scroll zooms the stage like
+    a pinch.
+  - A scroll without modifiers over the stage (a two-finger trackpad scroll, a mouse wheel) pans a zoomed
+    picture with the browser's own scrolling, which stops at the picture's edges. At Fit a vertical one
+    does nothing, and a horizontal one is left to the browser (its swipe back closes detail). The page
+    itself never scrolls or overscrolls vertically anywhere in the media manager (no rubber band, no
+    pull-to-refresh); the grid, filmstrip and inspector scroll as before.
   - When zoomed, the stage scrolls; drag to pan (grab cursor).
   - Zoom resets to Fit when you step or leave.
-  - *(Amended, M3 feel review.)* A pinch (touch, or a trackpad: Safari's gesture events, ctrl+wheel)
-    over a zoomable item zooms the stage, not the page, and settles on the nearest level. Over other items
-    the browser's page zoom is left alone.
+  - *(Amended, M3 feel review.)* A pinch (touch, or a trackpad: Safari's gesture events, which a
+    trackpad sends without any touches, or ctrl+wheel in Chrome, Edge and Firefox) over a zoomable item
+    zooms the stage, not the page. It scales live around the pinch and settles where it was let go
+    (continuous zoom from Fit up to 200 %), snapping to Fit, 50, 100
+    or 200 % within 5 %, and keeps the point under the fingers or pointer where it is. `+`/`-` step on
+    from there to the next level. Over other items the browser's page zoom is left alone.
 - **Media types:**
   - **Video:** poster, play button and player bar (play, time, scrubber, duration).
   - **Audio:** a card with the title, duration and player bar.
@@ -183,7 +204,7 @@ app works under any sub-path:
   - **PDF:** the first-page preview as a paper sheet, plus "page 1 of N", Open PDF and Download.
   - **Archive:** a card with Download.
 - **Leave** with `Esc`, `G`, Back or the ← button. `Esc` closes the innermost layer first (an open field,
-  menu or peek).
+  menu or peek). A hover tooltip isn't a layer: the same `Esc` hides it and still does its job (D74).
 
 ## 6. Panels and layout
 
@@ -293,10 +314,10 @@ The complete map (42 bindings: the prototype's 39, plus `Space` in detail mode a
 | Select | `Shift` + arrows | grid | Extend selection |
 | Select | `X` | any | Toggle selection of the focused item |
 | Select | `Ctrl/Cmd+A` | grid | Select all |
-| Select | `Esc` | grid | Clear selection; a second `Esc` clears the focused item (D68) |
+| Select | `Esc` | grid | Clear selection; a second `Esc` clears the focused item (D68); also hides a hover tooltip in the same press (D74) |
 | View | `Enter` | grid | Open in detail mode |
 | View | `Space` | grid | Quick peek |
-| View | `Esc` / `G` | detail | Back to grid |
+| View | `Esc` / `G` | detail | Back to grid (`Esc` also hides a hover tooltip in the same press, D74) |
 | View | `+` / `-` | grid | Larger / smaller thumbnails |
 | View | `L` | grid | Justified / square layout |
 | View | `Z` | detail | Zoom: fit / 100 % |

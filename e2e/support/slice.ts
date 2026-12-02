@@ -117,7 +117,7 @@ export function defineSliceTests(options: SliceOptions): void {
         await options.prepare?.(page)
       })
 
-      test('boots into the grid under the sub-path and selects by click and keys', async ({
+      test('boots into the grid under the sub-path; a click focuses, keys select (D75)', async ({
         page,
         baseURL,
       }, testInfo) => {
@@ -131,7 +131,11 @@ export function defineSliceTests(options: SliceOptions): void {
         await axe(page, testInfo, options, colorScheme)
 
         const second = tiles(page).nth(1)
+        // A click moves the focus only (D75); X selects.
         await second.click()
+        await expect(second).toBeFocused()
+        await expect(second).toHaveAttribute('aria-selected', 'false')
+        await page.keyboard.press('x')
         await expect(second).toHaveAttribute('aria-selected', 'true')
         // Arrows move the focus only; X selects (D68).
         await page.keyboard.press('ArrowRight')
@@ -260,7 +264,7 @@ export function defineSliceTests(options: SliceOptions): void {
       test.describe('on a touch screen', () => {
         test.use({ hasTouch: true })
 
-        test('the inspector follows the item in detail (D52, D73); fast taps on Next select no text', async ({
+        test('the inspector follows the item in detail (D52, D75); fast taps on Next select no text', async ({
           page,
         }) => {
           await openLibrary(page)
@@ -299,16 +303,16 @@ export function defineSliceTests(options: SliceOptions): void {
           await expect(fileName).toHaveAttribute('title', names[4] as string)
           await expect(page.getByLabel('Title', { exact: true })).toBeVisible()
 
-          // Leaving detail with one selected selects the item that was on
-          // stage (D73).
+          // Leaving detail selects nothing (D75); the focused tile is the
+          // last item viewed, and the inspector shows it.
           await page.keyboard.press('Escape')
           await expect(detail).toBeHidden()
+          const last = page.locator(`[data-mm-tile="${ids[4]}"]`)
+          await expect(last).toBeFocused()
+          await expect(last).toHaveAttribute('aria-selected', 'false')
           await expect(
-            page.locator(`[data-mm-tile="${ids[4]}"]`),
-          ).toHaveAttribute('aria-selected', 'true')
-          await expect(
-            page.locator(`[data-mm-tile="${ids[0]}"]`),
-          ).toHaveAttribute('aria-selected', 'false')
+            page.locator('[data-mm-tile][aria-selected="true"]'),
+          ).toHaveCount(0)
           await expect(fileName).toHaveAttribute('title', names[4] as string)
         })
       })

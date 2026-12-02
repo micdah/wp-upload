@@ -16,6 +16,10 @@ import type {
   FileBirdInfo,
   PluginStatus,
 } from '../../../../shared/library-api'
+import {
+  PLUGIN_FEATURES_MISSING_MESSAGE,
+  PLUGIN_FEATURES_OPTIONAL,
+} from '../../../../shared/plugin-api'
 import type { MediaUrls } from './fake/dto'
 import { generateDataset } from './fake/generate'
 import { FakeLibrary } from './fake/library'
@@ -153,12 +157,32 @@ export function isOffline(context: MockContext): boolean {
 /** The plugin status the scenario reports. */
 export function pluginStatus(context: MockContext): PluginStatus | null {
   const plugin = bootstrapByPluginState[context.settings.plugin].plugin
-  return (
-    plugin && {
-      ...plugin,
-      features: pluginFeatures(plugin.features, context.settings),
-    }
+  if (!plugin) {
+    return null
+  }
+  const features = pluginFeatures(plugin.features, context.settings)
+  const missingFeatures = PLUGIN_FEATURES_OPTIONAL.filter(
+    (feature) => !features.includes(feature),
   )
+  const usable = plugin.state === 'ok' || plugin.state === 'update-available'
+  if (missingFeatures.length === 0 || !usable) {
+    return { ...plugin, features }
+  }
+  // As the server reports missing optional features
+  // (server/src/routes/library/bootstrap.ts); a newer bundled plugin keeps
+  // its own message.
+  return {
+    ...plugin,
+    features,
+    missingFeatures,
+    ...(plugin.state === 'ok' && {
+      state: 'update-available',
+      message: PLUGIN_FEATURES_MISSING_MESSAGE.replace(
+        '{features}',
+        missingFeatures.join(', '),
+      ),
+    }),
+  }
 }
 
 /** The fixture's features; `no-facets-controls` plays a plugin from before D67. */
