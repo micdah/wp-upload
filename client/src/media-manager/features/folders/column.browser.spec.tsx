@@ -1,5 +1,6 @@
 import { act, screen, waitFor, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
+import { http } from 'msw'
 import { afterEach, describe, expect, it } from 'vitest'
 import { coreStore } from '../../core/state'
 import { failOnReactWarnings } from '../../test/consoleErrors'
@@ -219,6 +220,26 @@ describe('the folder column', () => {
     expect(document.activeElement).toBe(search)
     await user.keyboard('{Escape}')
     expect(document.activeElement).not.toBe(search)
+  })
+
+  it('points the search box at the tree only while the tree is there (axe)', async () => {
+    let release = () => {}
+    const held = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    await renderLibrary({
+      handlers: [
+        // Holds the tree, then falls through to the mock library.
+        http.get('*/api/library/folders', async () => {
+          await held
+        }),
+      ],
+    })
+    const search = await screen.findByRole('searchbox', { name: 'Find folder' })
+    expect(search.hasAttribute('aria-controls')).toBe(false)
+    release()
+    await screen.findByRole('tree', { name: 'Folders' })
+    expect(search.getAttribute('aria-controls')).toBe(tree().id)
   })
 
   it('reveals the folder of a deep link', async () => {

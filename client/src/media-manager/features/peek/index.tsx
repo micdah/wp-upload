@@ -114,7 +114,11 @@ export function register(): void {
         return
       }
       state.openOverlay('peek')
-      announce('Quick peek. Space or Esc closes it, Enter opens the item.')
+      announce(
+        urlStore().get().folder === 'trash'
+          ? 'Quick peek. Space or Esc closes it.'
+          : 'Quick peek. Space or Esc closes it, Enter opens the item.',
+      )
     },
   })
 }

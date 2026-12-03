@@ -533,3 +533,14 @@
     animation-duration: 3s;
   }
 }
+
+/* Pending upload tiles (D63, D76) sit above the collection's rows, centred
+   like the grid, and above its (transparent) top so their Retry is
+   reachable. */
+.pending {
+  position: absolute;
+  left: 0;
+  right: 0;
+  z-index: 1;
+  margin-inline: auto;
+}

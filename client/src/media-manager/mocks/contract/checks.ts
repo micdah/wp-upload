@@ -226,9 +226,21 @@ export function defineLibraryContract(target: ContractTarget): void {
       // server-api.md §3.3: W/"<rev>-<hash>"; the hash's alphabet is the
       // server's choice (it uses base64url).
       expect(etag).toMatch(/^W\/"\d+-[A-Za-z0-9_-]+"$/)
-      const revalidated = await call(target, 'collection', {
-        headers: { 'If-None-Match': etag ?? '' },
+      // The live site may change between the two calls (its own maintenance
+      // or WP-Cron bumps the rev): a 200 then carries a newer ETag, and that
+      // one must revalidate.
+      let current = etag ?? ''
+      let revalidated = await call(target, 'collection', {
+        headers: { 'If-None-Match': current },
       })
+      for (let retry = 0; retry < 3 && revalidated.status === 200; retry++) {
+        const next = revalidated.headers.get('ETag') ?? ''
+        expect(next).not.toBe(current)
+        current = next
+        revalidated = await call(target, 'collection', {
+          headers: { 'If-None-Match': current },
+        })
+      }
       expect(revalidated.status).toBe(304)
     })
 

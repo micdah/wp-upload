@@ -20,6 +20,7 @@ import {
   VideoIcon,
 } from '../../core/ui/icons'
 import { noSelectProps } from '../../core/ui/noSelect'
+import { useUrlState } from '../../core/url/useUrlState'
 import { PEEK_CARD_SIZE, peekSize, type Size, truncateMiddle } from './fit'
 import classes from './Peek.module.css'
 
@@ -119,6 +120,8 @@ function close(): void {
 export function Peek() {
   const focus = useCore((state) => state.focus)
   const { item } = useItem(focus)
+  // D88: in the Trash Enter opens nothing (a trashed item is read-only).
+  const inTrash = useUrlState((state) => state.folder === 'trash')
   const [ref, area] = useAreaSize()
   return (
     // biome-ignore lint/a11y/useKeyWithClickEvents: Space and Esc close it through the keymap
@@ -153,7 +156,13 @@ export function Peek() {
               <span className={classes.facts}>{peekFacts(item)}</span>
             )}
             <span className={classes.hints}>
-              <kbd>Space</kbd> close · <kbd>Enter</kbd> open · <kbd>←</kbd>
+              <kbd>Space</kbd> close ·{' '}
+              {!inTrash && (
+                <>
+                  <kbd>Enter</kbd> open ·{' '}
+                </>
+              )}
+              <kbd>←</kbd>
               <kbd>→</kbd> browse
             </span>
           </figcaption>

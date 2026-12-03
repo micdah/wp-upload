@@ -1,0 +1,226 @@
+/* The onboarding and plugin-state screens (prototype css/features/system.css,
+   .mm-onboarding). The screen itself scrolls when the card is taller than
+   the window; the page never does. */
+
+.screen {
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: 100dvh;
+  padding: var(--space-6) var(--space-4);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background:
+    radial-gradient(60% 50% at 50% 0%, var(--accent-subtle), transparent 70%),
+    var(--surface-app);
+  color: var(--text-1);
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  width: min(640px, 100%);
+  padding: var(--space-7);
+  border: 1px solid var(--line-1);
+  border-radius: var(--radius-lg);
+  background: var(--surface-panel);
+  box-shadow: var(--shadow-2, none);
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.plug {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border: 1px dashed var(--line-2);
+  border-radius: var(--radius-md);
+  color: var(--text-2);
+}
+
+.brand {
+  font-family: var(--font-brand);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.title {
+  margin: 0;
+  font-size: var(--fs-24);
+  font-weight: var(--fw-semibold);
+  line-height: 1.2;
+  text-wrap: balance;
+}
+
+/* Focus lands here on load for screen readers; it isn't a control. */
+.title:focus {
+  outline: none;
+}
+
+.lead {
+  margin: 0;
+  color: var(--text-2);
+  font-size: var(--fs-14);
+}
+
+.body {
+  margin: 0;
+  color: var(--text-2);
+  font-size: var(--fs-13);
+}
+
+.message {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border-left: 2px solid var(--line-2);
+  color: var(--text-2);
+  font-size: var(--fs-12);
+}
+
+.block {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.subhead {
+  margin: 0;
+  font-size: var(--fs-13);
+  font-weight: var(--fw-semibold);
+}
+
+.features {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-3) var(--space-5);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.features li {
+  display: flex;
+  gap: var(--space-3);
+  align-items: flex-start;
+}
+
+.featureIcon {
+  display: flex;
+  margin-top: 1px;
+  color: var(--text-accent);
+}
+
+.featureText,
+.stepText {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  font-size: var(--fs-13);
+}
+
+.featureText strong,
+.stepText strong {
+  font-weight: var(--fw-semibold);
+}
+
+.featureText > span,
+.stepText > span {
+  color: var(--text-2);
+  font-size: var(--fs-12);
+}
+
+.steps {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--line-1);
+  border-radius: var(--radius-md);
+  list-style: none;
+  counter-reset: step;
+}
+
+.steps li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  padding: var(--space-3) var(--space-4);
+  counter-increment: step;
+}
+
+.steps li + li {
+  border-top: 1px solid var(--line-1);
+}
+
+.steps li::before {
+  content: counter(step);
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border: 1px solid var(--line-2);
+  border-radius: 50%;
+  color: var(--text-2);
+  font-family: var(--font-mono);
+  font-size: var(--fs-12);
+}
+
+.stepAction {
+  flex: none;
+}
+
+.check {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+
+.check [data-checking] {
+  cursor: progress;
+}
+
+.status {
+  flex: 1 1 200px;
+  margin: 0;
+  color: var(--text-2);
+  font-size: var(--fs-12);
+}
+
+.status:empty {
+  display: none;
+}
+
+@media (max-width: 599px) {
+  .screen {
+    place-items: start center;
+    padding: var(--space-4) var(--space-3);
+  }
+
+  .card {
+    padding: var(--space-5) var(--space-4);
+  }
+
+  .features {
+    grid-template-columns: 1fr;
+  }
+
+  .steps li {
+    flex-wrap: wrap;
+  }
+
+  .stepAction {
+    flex-basis: 100%;
+    padding-inline-start: calc(24px + var(--space-4));
+  }
+}

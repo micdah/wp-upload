@@ -1,0 +1,369 @@
+/* The Trash view (prototype system.css `.mm-trash`, screens.md S13). It
+   fills the shell's grid layer; the tiles reuse the grid's rings and check
+   circle (Grid.module.css), square and desaturated until hovered or
+   selected. */
+
+.view {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  background: var(--surface-app);
+}
+
+.bar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-2);
+  height: var(--filterbar-h);
+  padding: 0 var(--space-3);
+  border-bottom: 1px solid var(--line-1);
+}
+
+.bar[data-selecting] {
+  box-shadow: inset 0 -2px 0 var(--accent);
+}
+
+.back {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius-sm);
+  color: var(--text-2);
+  touch-action: manipulation;
+}
+
+.back:hover {
+  background: var(--surface-hover);
+  color: var(--text-1);
+}
+
+.back:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+
+.title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  font-size: var(--fs-14);
+  font-weight: var(--fw-semibold);
+  white-space: nowrap;
+}
+
+.decor {
+  flex: none;
+}
+
+.count {
+  color: var(--text-2);
+  font-family: var(--font-mono);
+  font-size: var(--fs-11);
+  white-space: nowrap;
+}
+
+.spacer {
+  flex: 1;
+}
+
+.selected {
+  color: var(--text-accent);
+  font-size: var(--fs-13);
+  font-weight: var(--fw-semibold);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.barButton {
+  flex: none;
+  touch-action: manipulation;
+}
+
+.barButton[data-disabled] {
+  color: var(--text-3);
+  cursor: default;
+}
+
+.notice {
+  display: flex;
+  flex: none;
+  gap: var(--space-2);
+  align-items: flex-start;
+  max-width: 640px;
+  margin: var(--space-4) var(--space-4) 0;
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--surface-hover);
+  color: var(--text-2);
+  font-size: var(--fs-12);
+}
+
+.notice .decor {
+  margin-top: 1px;
+}
+
+.status,
+.empty {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  margin: 0;
+  padding: var(--space-8) var(--space-4);
+  color: var(--text-2);
+  text-align: center;
+}
+
+.empty p {
+  max-width: 360px;
+  margin: 0;
+}
+
+.emptyTitle {
+  margin: 0;
+  color: var(--text-1);
+  font-size: var(--fs-16);
+  font-weight: var(--fw-semibold);
+}
+
+/* The scroller ends at its edges and is the tiles' positioned ancestor
+   (M3 iPad lessons). */
+.scroller {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+  outline: none;
+  -webkit-touch-callout: none;
+}
+
+.grid {
+  position: relative;
+  margin-inline: 16px;
+}
+
+.row {
+  position: absolute;
+  right: 0;
+  left: 0;
+}
+
+.tile {
+  position: absolute;
+  top: 0;
+  overflow: hidden;
+  border-radius: var(--radius-tile);
+  background: var(--surface-tile);
+  cursor: default;
+  -webkit-touch-callout: none;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.media {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  color: var(--text-2);
+  pointer-events: none;
+  /* Trashed media reads as "set aside": quieter until hovered or selected. */
+  filter: saturate(0.4);
+  opacity: 0.8;
+  transition:
+    filter var(--dur-1) var(--ease-out),
+    opacity var(--dur-1) var(--ease-out),
+    transform var(--dur-2) var(--ease-standard);
+}
+
+.media img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+:where(.scroller:not([data-mm-pointer="touch"])) .tile:hover .media,
+.tile:focus-visible .media,
+.tile[aria-selected="true"] .media {
+  filter: none;
+  opacity: 1;
+}
+
+.tile[aria-selected="true"] .media {
+  transform: scale(var(--tile-selected-scale));
+  border-radius: var(--radius-tile-selected);
+}
+
+/* The check circle (as the grid's): on the focused tile, on all while
+   anything is selected, on hover with a mouse. */
+.check {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border: 1.5px solid rgb(255 255 255 / 0.85);
+  border-radius: 50%;
+  background: rgb(0 0 0 / 0.15);
+  color: transparent;
+  opacity: 0;
+  box-shadow:
+    0 0 0 1px rgb(0 0 0 / 0.25),
+    0 1px 3px rgb(0 0 0 / 0.3);
+  transition:
+    opacity var(--dur-1) var(--ease-out),
+    background var(--dur-1) var(--ease-out);
+}
+
+:where(.scroller:not([data-mm-pointer="touch"])) .tile:hover .check,
+.tile[data-focused] .check,
+.grid[data-has-selection] .check {
+  opacity: 1;
+}
+
+.check::before {
+  content: "";
+  position: absolute;
+  inset: -6px;
+}
+
+@media (any-pointer: coarse) {
+  .check {
+    touch-action: manipulation;
+  }
+
+  .check::before {
+    inset: -11px;
+  }
+}
+
+.check::after {
+  content: "";
+  width: 5px;
+  height: 9px;
+  margin-top: -2px;
+  border: solid currentColor;
+  border-width: 0 2.5px 2.5px 0;
+  transform: rotate(45deg);
+}
+
+.tile[aria-selected="true"] .check {
+  border-color: var(--select-ring);
+  background: var(--select-ring);
+  color: var(--text-on-select);
+  box-shadow: var(--glow-accent);
+}
+
+/* "N days left", bottom right; red at 3 days or less. Its text is CSS
+   content (the tile's name is its file name; the description says it). */
+.badge {
+  position: absolute;
+  right: 6px;
+  bottom: 6px;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: var(--radius-pill);
+  background: rgb(0 0 0 / 0.62);
+  color: #fff;
+  font-size: var(--fs-11);
+  font-weight: var(--fw-medium);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.badge::after {
+  content: attr(data-text);
+}
+
+.badge[data-urgent] {
+  background: var(--danger-fill);
+  color: var(--text-on-danger);
+}
+
+/* Rings, as the grid's: selection, the quiet focus (D72), keyboard focus. */
+.tile::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  border-radius: inherit;
+  box-shadow: var(--tile-ring, 0 0 0 0 transparent);
+  pointer-events: none;
+}
+
+.tile[aria-selected="true"] {
+  --tile-ring: inset 0 0 0 2px var(--select-ring);
+  background: var(--select-tint);
+}
+
+.tile[data-focused] {
+  --tile-ring:
+    inset 0 0 0 1px var(--focus-ring), inset 0 0 0 2px rgb(0 0 0 / 0.35);
+}
+
+.tile[aria-selected="true"][data-focused] {
+  --tile-ring:
+    inset 0 0 0 2px var(--select-ring), inset 0 0 0 3px var(--surface-app),
+    inset 0 0 0 4px var(--focus-ring);
+}
+
+.tile:focus-visible {
+  --tile-ring:
+    inset 0 0 0 2px var(--focus-ring), inset 0 0 0 3px rgb(0 0 0 / 0.5);
+  outline: none;
+}
+
+.tile[aria-selected="true"]:focus-visible {
+  --tile-ring:
+    inset 0 0 0 2px var(--select-ring), inset 0 0 0 4px var(--surface-app),
+    inset 0 0 0 6px var(--focus-ring);
+}
+
+/* Phones: the bar's actions become icon buttons (their labels stay as
+   accessible names), and the size total goes. */
+:global([data-viewport="phone"]) .barLabel {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+:global([data-viewport="phone"]) .barButton :global(.mantine-Button-section) {
+  margin: 0;
+}
+
+:global([data-viewport="phone"]) .count {
+  display: none;
+}
+
+:global([data-viewport="phone"]) .notice {
+  margin-inline: var(--space-3);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .media {
+    transition-duration: 1ms;
+  }
+}

@@ -2,6 +2,7 @@ import { Notifications, notifications } from '@mantine/notifications'
 import { act, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
 import { renderWithProviders } from '../../test/renderWithProviders'
+import { blocksSelectionAt } from './noSelect'
 import { canUndo, toast, undoLast } from './toast'
 
 // Against Mantine's real notifications store and <Notifications/>: Mantine
@@ -37,6 +38,30 @@ describe('toast() with Mantine', () => {
     })
     expect(await screen.findByText('Saved')).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Dismiss' })).toBeTruthy()
+  })
+
+  it('keeps selections off its buttons, not off its message', async () => {
+    renderWithProviders(<Notifications />)
+    act(() => {
+      toast({
+        message: 'Moved to Holidays',
+        undo: { run: () => {} },
+        action: { label: 'Show', run: () => {} },
+        autoClose: false,
+      })
+    })
+    const message = await screen.findByText('Moved to Holidays')
+    expect(
+      blocksSelectionAt(screen.getByRole('button', { name: 'Undo' })),
+    ).toBe(true)
+    expect(
+      blocksSelectionAt(screen.getByRole('button', { name: 'Show' })),
+    ).toBe(true)
+    expect(blocksSelectionAt(message)).toBe(false)
+    // The registry outlives the test: take the Undo back out.
+    await act(async () => {
+      await undoLast()
+    })
   })
 
   it('replaces an undo toast, and its Undo runs the new change', async () => {

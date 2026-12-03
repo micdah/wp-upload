@@ -9,6 +9,10 @@
 //   state changed while in detail, the entry we land on is then replaced with
 //   the new state.
 //
+// Guards (`guard()`) are asked before a change applies, Back/Forward
+// included: one may hold it and apply it later (the editor's "Discard your
+// edits?"). A held Back/Forward puts the URL the app still shows back.
+//
 // The store is environment-agnostic (history, location and popstate are
 // injected), so the policy is unit-tested without a browser.
 
@@ -46,6 +50,18 @@ export interface NavigateOptions {
   replace?: boolean
 }
 
+/** A URL change a guard is asked about (Back and Forward too). */
+export interface UrlChange {
+  from: UrlState
+  to: UrlState
+}
+
+/**
+ * Asked before the URL changes: true lets it go. False holds it; the guard
+ * may run `proceed` later, which applies it without asking again.
+ */
+export type UrlGuard = (change: UrlChange, proceed: () => void) => boolean
+
 export interface UrlStore {
   get(): UrlState
   subscribe(listener: () => void): () => void
@@ -59,6 +75,8 @@ export interface UrlStore {
   closeItem(): void
   /** The current entry is a detail entry this app pushed. */
   isPushedDetail(): boolean
+  /** Asks `guard` before every change from now on; returns its removal. */
+  guard(guard: UrlGuard): () => void
 }
 
 /** Our marker inside `history.state`; other keys there are preserved. */
@@ -119,6 +137,7 @@ export function createUrlStore(
 ): UrlStore {
   const documentId = options.documentId ?? DOCUMENT_ID
   const listeners = new Set<() => void>()
+  const guards = new Set<UrlGuard>()
   let cachedSearch: string | null = null
   let cachedState: UrlState | null = null
 
@@ -131,7 +150,22 @@ export function createUrlStore(
     queue: (() => void)[]
   } | null = null
 
+  // The entry the app shows: a held Back/Forward puts it back.
+  let shown = { search: env.location.search, entry: env.history.state }
+
+  function allowed(from: UrlState, to: UrlState, proceed: () => void) {
+    for (const guard of guards) {
+      if (!guard({ from, to }, proceed)) {
+        return false
+      }
+    }
+    return true
+  }
+
   function emit(): void {
+    // Also caches the state shown, the `from` of a later Back/Forward.
+    readLocation()
+    shown = { search: env.location.search, entry: env.history.state }
     for (const listener of listeners) {
       listener()
     }
@@ -198,13 +232,15 @@ export function createUrlStore(
   function navigate(
     patch: UrlPatch | ((current: UrlState) => UrlPatch),
     options: NavigateOptions = {},
+    guarded = true,
   ): void {
     if (pending !== null) {
-      // Show the result at once; it is written once Back has landed. The
-      // patch is resolved now, so a function patch applies exactly once.
+      // Show the result at once; it is written (and guards asked) once
+      // Back has landed. The patch is resolved now, so a function patch
+      // applies exactly once.
       const resolved =
         typeof patch === 'function' ? patch(pending.state) : patch
-      pending.queue.push(() => navigate(resolved, options))
+      pending.queue.push(() => navigate(resolved, options, guarded))
       pending.state = { ...pending.state, ...resolved }
       emit()
       return
@@ -217,6 +253,12 @@ export function createUrlStore(
     }
     const search = serializeUrlState(next, env.location.search)
     if (search === env.location.search) {
+      return
+    }
+    if (
+      guarded &&
+      !allowed(current, next, () => navigate(resolved, options, false))
+    ) {
       return
     }
     const entering = current.item === null && next.item !== null
@@ -237,6 +279,20 @@ export function createUrlStore(
   }
 
   env.onPopState(() => {
+    // Not our own history.back() (pending) landing: the browser's buttons.
+    if (pending === null && env.location.search !== shown.search) {
+      const from = cachedState
+      const to = readLocation()
+      if (from && !allowed(from, to, () => navigate(to, {}, false))) {
+        // Back from a detail entry we pushed pushes it again (the grid
+        // entry stays beneath); otherwise the entry it landed on is replaced.
+        const back = readMarker(shown.entry, documentId) !== null
+        write(back ? 'push' : 'replace', shown.search, shown.entry)
+        cachedSearch = shown.search
+        cachedState = from
+        return
+      }
+    }
     finishPending()
     emit()
   })
@@ -258,6 +314,12 @@ export function createUrlStore(
     },
     isPushedDetail() {
       return readMarker(env.history.state, documentId) !== null
+    },
+    guard(guard) {
+      guards.add(guard)
+      return () => {
+        guards.delete(guard)
+      }
     },
   }
 }

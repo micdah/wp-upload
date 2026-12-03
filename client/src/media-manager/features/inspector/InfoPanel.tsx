@@ -101,15 +101,19 @@ function ItemDetails({
 }) {
   const verdict = useCan('edit-meta', item)
   const { head, tail } = splitFileName(item.filename)
-  const lockReason = verdict.ok
-    ? null
-    : item.perms.edit
-      ? `${verdict.reason}.`
-      : 'You can view but not edit media uploaded by others (Author role).'
+  // D79: a trashed item is read-only until it is restored.
+  const trashed = item.trash !== null
+  const lockReason = trashed
+    ? trashNotice(item.trash?.daysLeft ?? null)
+    : verdict.ok
+      ? null
+      : item.perms.edit
+        ? `${verdict.reason}.`
+        : 'You can view but not edit media uploaded by others (Author role).'
   const full = item.view === 'full' ? item : null
   const fieldProps = {
     id: item.id,
-    locked: !item.perms.edit,
+    locked: !item.perms.edit || trashed,
     refused: !verdict.ok,
     detailMode,
   }
@@ -129,7 +133,10 @@ function ItemDetails({
         <p className={classes.sub}>{metaLine(item)}</p>
       </div>
       {lockReason && (
-        <p className={classes.lock} data-testid='lock-notice'>
+        <p
+          className={classes.lock}
+          data-testid={trashed ? 'trash-notice' : 'lock-notice'}
+        >
           <LockIcon size={16} aria-hidden className={classes.lockIcon} />
           <span>{lockReason}</span>
         </p>
@@ -165,6 +172,17 @@ function ItemDetails({
       )}
     </div>
   )
+}
+
+/** D79: "In the Trash · N days left. Restore it to edit it." */
+function trashNotice(daysLeft: number | null): string {
+  const left =
+    daysLeft === null
+      ? ''
+      : daysLeft <= 0
+        ? ' · deleted today'
+        : ` · ${daysLeft} ${daysLeft === 1 ? 'day' : 'days'} left`
+  return `In the Trash${left}. Restore it to edit it.`
 }
 
 const KIND_ICONS: Partial<Record<MediaKind, typeof FileIcon>> = {
@@ -217,14 +235,17 @@ function Preview({ item }: { item: AnyItem }) {
         <PlayIcon size={28} aria-hidden className={classes.previewPlay} />
       )}
       {edited && <span className={classes.editedBadge}>Edited</span>}
-      <UnstyledButton
-        className={classes.previewOpen}
-        onClick={() => {
-          void runCommand('detail.open', { id: item.id })
-        }}
-      >
-        Open
-      </UnstyledButton>
+      {/* Detail mode is the library's; a trashed item stays in the Trash (D79). */}
+      {item.trash === null && (
+        <UnstyledButton
+          className={classes.previewOpen}
+          onClick={() => {
+            void runCommand('detail.open', { id: item.id })
+          }}
+        >
+          Open
+        </UnstyledButton>
+      )}
     </div>
   )
 }

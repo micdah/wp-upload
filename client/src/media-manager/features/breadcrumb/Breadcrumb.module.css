@@ -1,0 +1,87 @@
+/* The toolbar's folder breadcrumb (D91, prototype components.css
+   `.breadcrumb`). It takes only the room the toolbar's other controls leave
+   (Shell.module.css keeps the centre from shrinking). */
+
+.nav {
+  display: flex;
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+/* Segments don't shrink, so an overflow says "collapse one more"
+   (Breadcrumb.tsx); squeezed, nothing is left to collapse and they shrink. */
+.list {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  list-style: none;
+  color: var(--text-2);
+  font-size: var(--fs-13);
+  white-space: nowrap;
+}
+
+.crumb {
+  display: flex;
+  flex: none;
+  align-items: center;
+  min-width: 0;
+}
+
+.list[data-squeezed] .crumb:not(.fixed) {
+  flex: 0 1 auto;
+}
+
+.separator {
+  flex: none;
+  color: var(--text-3);
+}
+
+.segment,
+.current {
+  min-width: 0;
+  height: 28px;
+  padding: 0 6px;
+  overflow: hidden;
+  border-radius: var(--radius-sm);
+  line-height: 28px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.segment {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.segment:hover,
+.segment[aria-expanded="true"] {
+  background: var(--surface-hover);
+  color: var(--text-1);
+}
+
+.more {
+  flex: none;
+}
+
+.current {
+  color: var(--text-1);
+  font-weight: var(--fw-semibold);
+}
+
+/* Inside the list's clipping: the ring sits on the inside edge. */
+.segment:focus-visible,
+.current:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+
+.item {
+  touch-action: manipulation;
+}

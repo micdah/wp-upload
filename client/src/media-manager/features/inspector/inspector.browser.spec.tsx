@@ -1,4 +1,4 @@
-import { act, screen, waitFor } from '@testing-library/react'
+import { act, screen, waitFor, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 import { HttpResponse, http } from 'msw'
 import type { ReactNode } from 'react'
@@ -203,6 +203,20 @@ describe('the Info panel', () => {
       expect(getComputedStyle(element as Element).userSelect).not.toBe('none')
       expect(blocksSelectionAt(element)).toBe(false)
     }
+    // The action rows are chrome: a double-tap on Download selects nothing.
+    const expectChrome = (row: HTMLElement) => {
+      expect(row.hasAttribute('data-mm-no-select')).toBe(true)
+      expect(getComputedStyle(row).userSelect).not.toBe('none')
+      const download = within(row).getByRole('button', { name: 'Download' })
+      expect(blocksSelectionAt(download)).toBe(true)
+      expect(getComputedStyle(download).userSelect).not.toBe('none')
+    }
+    expectChrome(await screen.findByTestId('item-actions'))
+    act(() => {
+      coreStore.getState().setSelection([1000, 1001])
+    })
+    expectChrome(await screen.findByTestId('batch-actions'))
+    expect(blocksSelectionAt(await titleField())).toBe(false)
   })
 
   it('hides the preview in detail mode and Alt text for non-images', async () => {

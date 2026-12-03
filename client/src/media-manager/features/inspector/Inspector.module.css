@@ -10,7 +10,10 @@
   flex: 1;
   flex-direction: column;
   min-width: 0;
+  /* Under the tabs in a phone's bottom sheet (column flex). */
+  min-height: 0;
   overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .header {

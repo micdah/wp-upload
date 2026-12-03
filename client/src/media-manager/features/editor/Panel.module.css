@@ -1,0 +1,403 @@
+/* The Edit panel (inspector.md §6 "The panel", "Other states", "File
+   maintenance"), from the prototype's features/inspector.css "Edit panel".
+   Tokens only. Lazy chunk. */
+
+.panel {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+.heading {
+  margin: 0;
+  color: var(--text-1);
+  font-size: var(--fs-14);
+  font-weight: var(--fw-semibold);
+}
+
+.sub {
+  margin: 2px 0 0;
+  color: var(--text-3);
+  font-size: var(--fs-12);
+  font-variant-numeric: tabular-nums;
+}
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.sectionTitle {
+  margin: 0;
+  padding: 0;
+  color: var(--text-3);
+  font-family: var(--font-display);
+  font-size: var(--fs-11);
+  font-weight: var(--fw-medium);
+  letter-spacing: var(--display-tracking);
+  text-transform: var(--display-transform);
+}
+
+.notice,
+.lock {
+  display: flex;
+  gap: var(--space-2);
+  margin: 0;
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--surface-hover);
+  color: var(--text-2);
+  font-size: var(--fs-12);
+}
+
+.notice svg,
+.lock svg {
+  flex: none;
+  margin-top: 1px;
+  color: var(--text-2);
+}
+
+.hint {
+  margin: 0;
+  color: var(--text-3);
+  font-size: var(--fs-11);
+}
+
+.hint[data-tone="warn"] {
+  color: var(--warn);
+}
+
+.chips {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+}
+
+.chip {
+  height: 28px;
+  padding: 0 var(--space-2);
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: var(--surface-hover);
+  color: var(--text-2);
+  font-family: var(--font-mono);
+  font-size: var(--fs-11);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.chip:hover:not(:disabled) {
+  color: var(--text-1);
+}
+
+.chip[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--accent-subtle);
+  color: var(--text-accent);
+}
+
+.chip:focus-visible,
+.tool:focus-visible,
+.iconButton:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
+}
+
+.chip:disabled,
+.tool:disabled,
+.iconButton:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.times {
+  color: var(--text-3);
+}
+
+.number {
+  flex: 1;
+  min-width: 0;
+}
+
+.number input {
+  font-family: var(--font-mono);
+  font-size: var(--fs-12);
+  font-variant-numeric: tabular-nums;
+}
+
+.numberLabel {
+  color: var(--text-3);
+  font-family: var(--font-mono);
+  font-size: var(--fs-11);
+}
+
+.iconButton {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--text-2);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.iconButton[aria-pressed="true"] {
+  border-color: var(--line-input);
+  background: var(--surface-active);
+  color: var(--text-1);
+}
+
+.lockMark {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 32px;
+  color: var(--text-3);
+}
+
+/* Rotate / flip: icon over a short label, four across. */
+.tools {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
+}
+
+.tool {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: var(--space-2) 0 6px;
+  border: 1px solid var(--line-2);
+  border-radius: var(--radius-sm);
+  background: var(--surface-raised);
+  color: var(--text-2);
+  font-size: var(--fs-11);
+  cursor: pointer;
+  touch-action: manipulation;
+  transition:
+    background var(--dur-1) var(--ease-out),
+    color var(--dur-1) var(--ease-out);
+}
+
+.tool:hover:not(:disabled) {
+  background: var(--surface-hover);
+  color: var(--text-1);
+}
+
+/* A flip that is on is a state, so it's neutral (like pressed toggles). */
+.tool[aria-pressed="true"] {
+  border-color: var(--line-input);
+  background: var(--surface-active);
+  color: var(--text-1);
+}
+
+.radios {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.radio {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  margin: 0 calc(var(--space-2) * -1);
+  padding: 6px var(--space-2);
+  border-radius: var(--radius-sm);
+  color: var(--text-1);
+  font-size: var(--fs-13);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.radio:hover {
+  background: var(--surface-hover);
+}
+
+.radio input {
+  margin: 3px 0 0;
+  accent-color: var(--select-ring);
+}
+
+.radioText {
+  display: flex;
+  flex-direction: column;
+}
+
+.radioHint {
+  color: var(--text-3);
+  font-size: var(--fs-11);
+}
+
+.footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.footer > button {
+  flex: none;
+}
+
+.footer > .hint {
+  text-align: right;
+}
+
+.file {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--line-1);
+}
+
+.maint {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+
+.blocked {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.zone {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  align-self: stretch;
+  padding: var(--space-3);
+  border: 1px dashed var(--line-input);
+  border-radius: var(--radius-md);
+  color: var(--text-2);
+  transition:
+    background var(--dur-1) var(--ease-out),
+    border-color var(--dur-1) var(--ease-out);
+}
+
+.zone > svg {
+  flex: none;
+  color: var(--text-3);
+}
+
+.zoneText {
+  display: flex;
+  flex-direction: column;
+  font-size: var(--fs-12);
+}
+
+.zoneText strong {
+  color: var(--text-1);
+  font-size: var(--fs-13);
+  font-weight: var(--fw-medium);
+}
+
+.zone[data-over] {
+  border-color: var(--accent);
+  background: var(--accent-subtle);
+}
+
+.zone[data-disabled] {
+  opacity: 0.5;
+}
+
+.link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-accent);
+  font: inherit;
+  font-weight: var(--fw-medium);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.link:disabled {
+  color: inherit;
+  cursor: not-allowed;
+}
+
+.task {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  align-self: stretch;
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--surface-hover);
+  color: var(--text-1);
+  font-size: var(--fs-12);
+}
+
+.taskRow {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.taskCount {
+  color: var(--text-3);
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-6) var(--space-2);
+  color: var(--text-2);
+  font-size: var(--fs-13);
+  text-align: center;
+}
+
+.empty p {
+  margin: 0;
+}
+
+.emptyArt {
+  color: var(--text-3);
+}
+
+.unavailable {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--text-3);
+  font-size: var(--fs-12);
+}
+
+.unavailable li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  text-decoration: line-through;
+  text-decoration-color: var(--line-2);
+}

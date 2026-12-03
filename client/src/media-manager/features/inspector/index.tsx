@@ -18,6 +18,7 @@ import { lazy, type ReactNode, Suspense, useEffect } from 'react'
 import type { MediaKind } from '../../../../../shared/library-api'
 import {
   currentItemTargets,
+  currentItemTargetsUnordered,
   getCurrentCollection,
   useInspectorTargets,
   useItem,
@@ -226,14 +227,15 @@ function unavailable(code: string, reason: string): Availability {
 
 /** `A` needs exactly one image-like target. */
 function focusAltAvailability(): Availability {
-  const targets = currentTargets()
-  if (targets.length === 0) {
+  const targets = currentItemTargetsUnordered()
+  if (targets.size === 0) {
     return unavailable('no-target', 'Select an image first')
   }
-  if (targets.length > 1) {
+  if (targets.size > 1) {
     return unavailable('several', 'Select a single image')
   }
-  const kind = kindOf(targets[0] as number)
+  const [id] = targets
+  const kind = kindOf(id as number)
   if (kind === null) {
     return unavailable('not-in-view', 'The item isn’t in the current view')
   }
@@ -270,25 +272,22 @@ let client: QueryClient | null = null
  * the server refuses per item what it must.
  */
 function editDetailsAvailability(): Availability {
-  const targets = currentTargets()
-  if (targets.length === 0) {
+  // Unordered and stopping at the first editable or unknown item: this runs
+  // on every store change, also with 50k selected.
+  const targets = currentItemTargetsUnordered()
+  if (targets.size === 0) {
     return unavailable('no-target', 'Select media first')
   }
   const general = can('edit-meta')
-  if (!general.ok) {
+  if (!general.ok || !client) {
     return general
   }
-  const known = client
-    ? targets.flatMap((id) => {
-        const item = client ? cachedItem(client, id) : null
-        return item ? [item] : []
-      })
-    : []
-  if (known.length < targets.length) {
-    return { ok: true }
-  }
   let refusal: Availability | null = null
-  for (const item of known) {
+  for (const id of targets) {
+    const item = cachedItem(client, id)
+    if (!item) {
+      return { ok: true }
+    }
     const result = can('edit-meta', item)
     if (result.ok) {
       return result

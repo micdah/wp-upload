@@ -3,7 +3,6 @@
 // all use the same ordered list).
 
 import { useEffect, useMemo } from 'react'
-import { useShallow } from 'zustand/shallow'
 import type {
   CollectionQuery,
   ItemView,
@@ -126,7 +125,10 @@ export function useItem<V extends ItemView = 'tile'>(
 }
 
 export interface Targets {
-  /** The selection in collection order (then hidden ones), or the focused item. */
+  /**
+   * The selection in collection order (then hidden ones), or the focused
+   * item. May be the collection's own id array: don't mutate it.
+   */
   ids: number[]
   source: 'selection' | 'focus' | 'none'
   /** Selected ids the current filters hide. */
@@ -147,26 +149,69 @@ export function currentItemTargets(): number[] {
   )
 }
 
+/**
+ * currentItemTargets() without the collection order, in O(1): for checks
+ * that run on every store change (`available()`), which must not walk a
+ * 50k selection in order (M4 select-all).
+ */
+export function currentItemTargetsUnordered(): ReadonlySet<number> {
+  const detailItem = urlStore().get().item
+  if (detailItem !== null) {
+    return new Set([detailItem])
+  }
+  const { selection, focus } = coreStore.getState()
+  if (selection.size > 0 || focus === null) {
+    return selection
+  }
+  return new Set([focus])
+}
+
 /** What actions and the inspector apply to (interaction-spec §1 "Targets"). */
 export function useTargets(): Targets {
   const { ids: order } = useCollection()
-  const selection = useCore(
-    useShallow((state) => ({
-      selection: state.selection,
-      anchor: state.anchor,
-      focus: state.focus,
-    })),
-  )
-  return useMemo(() => {
-    const ids = targetIds(selection, order)
-    const source =
-      selection.selection.size > 0
-        ? 'selection'
-        : selection.focus === null
-          ? 'none'
-          : 'focus'
-    return { ids, source, hidden: hiddenSelectedCount(selection, order) }
-  }, [selection, order])
+  const selection = useCore((state) => state.selection)
+  const focus = useCore((state) => state.focus)
+  return targetsOf(selection, focus, order)
+}
+
+let lastTargets: {
+  selection: ReadonlySet<number>
+  focus: number | null
+  order: readonly number[]
+  targets: Targets
+} | null = null
+
+/**
+ * useTargets()'s value, shared by every component that asks: each walk is
+ * O(N) in the selection, and with 50k selected several subscribers each
+ * walking it on select-all made long tasks (M4).
+ */
+function targetsOf(
+  selection: ReadonlySet<number>,
+  focus: number | null,
+  order: readonly number[],
+): Targets {
+  if (
+    lastTargets?.selection === selection &&
+    lastTargets.focus === focus &&
+    lastTargets.order === order
+  ) {
+    return lastTargets.targets
+  }
+  const state = { selection, anchor: null, focus }
+  const hidden = hiddenSelectedCount(state, order)
+  const targets: Targets = {
+    // Everything selected (select all): the order itself, not a 50k copy.
+    ids:
+      hidden === 0 && selection.size === order.length && order.length > 0
+        ? (order as number[])
+        : targetIds(state, order),
+    source:
+      selection.size > 0 ? 'selection' : focus === null ? 'none' : 'focus',
+    hidden,
+  }
+  lastTargets = { selection, focus, order, targets }
+  return targets
 }
 
 /**

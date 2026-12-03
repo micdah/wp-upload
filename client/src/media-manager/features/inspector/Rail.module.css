@@ -72,3 +72,16 @@
 .count::after {
   content: attr(data-count);
 }
+
+/* Phone (system.md §5): the bottom sheet's tabs, along its top. */
+@media (width < 600px) {
+  .rail,
+  .rail[data-open] {
+    flex-direction: row;
+    justify-content: center;
+    width: 100%;
+    padding: 0 var(--space-2) var(--space-1);
+    border-right: 0;
+    border-bottom: 1px solid var(--line-1);
+  }
+}

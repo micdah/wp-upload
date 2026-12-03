@@ -223,7 +223,12 @@ function CommandItem({
           <span className={classes.shortcut}>{shortcut}</span>
         ) : undefined
       }
-      color={danger ? 'red' : undefined}
+      // The theme's danger colour: Mantine's red fails AA on light menus.
+      style={
+        danger
+          ? ({ '--menu-item-color': 'var(--danger)' } as React.CSSProperties)
+          : undefined
+      }
       disabled={!command.enabled}
       onClick={() => command.run()}
     >

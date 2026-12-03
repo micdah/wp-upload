@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { createUrlStore } from './history'
+import { createUrlStore, type UrlChange } from './history'
 import { createMemoryHistory } from './memoryHistory'
 
 function setup(initial = 'https://example.com/wp-upload/?view=library') {
@@ -155,5 +155,144 @@ describe('URL history policy', () => {
     env.history.replaceState({ other: 1 }, '', '?view=library')
     store.navigate({ q: 'x' })
     expect(env.history.state).toEqual({ other: 1 })
+  })
+})
+
+describe('URL guards', () => {
+  function holdAll() {
+    let proceed: (() => void) | null = null
+    const guard = vi.fn((_change: UrlChange, next: () => void) => {
+      proceed = next
+      return false
+    })
+    return { guard, proceed: () => proceed?.() }
+  }
+
+  it('asks before a change; a held change applies later without asking again', () => {
+    const { env, store, listener } = setup()
+    const { guard, proceed } = holdAll()
+    store.guard(guard)
+    store.navigate({ folder: 12 })
+    expect(guard).toHaveBeenCalledWith(
+      expect.objectContaining({
+        from: expect.objectContaining({ folder: 'all' }),
+        to: expect.objectContaining({ folder: 12 }),
+      }),
+      expect.any(Function),
+    )
+    expect(store.get().folder).toBe('all')
+    expect(listener).not.toHaveBeenCalled()
+    proceed()
+    expect(guard).toHaveBeenCalledTimes(1)
+    expect(store.get().folder).toBe(12)
+    expect(env.entries()).toEqual({
+      searches: ['?view=library&folder=12'],
+      index: 0,
+    })
+  })
+
+  it('lets a change go when the guard allows it, and stops asking once removed', () => {
+    const { store } = setup()
+    const guard = vi.fn(() => true)
+    const remove = store.guard(guard)
+    store.navigate({ folder: 12 })
+    expect(store.get().folder).toBe(12)
+    remove()
+    store.navigate({ folder: 13 })
+    expect(guard).toHaveBeenCalledTimes(1)
+    expect(store.get().folder).toBe(13)
+  })
+
+  it('is not asked when nothing changes, nor for the Back that closing detail starts', () => {
+    const { env, store } = setup()
+    store.openItem(7)
+    const guard = vi.fn(() => true)
+    store.guard(guard)
+    store.navigate({ folder: 'all' })
+    expect(guard).not.toHaveBeenCalled()
+    store.closeItem()
+    env.flush()
+    expect(guard).toHaveBeenCalledTimes(1)
+    expect(store.get().item).toBeNull()
+  })
+
+  it('asks about a navigation made while closing detail once Back lands', () => {
+    const { env, store } = setup()
+    store.openItem(7)
+    store.closeItem()
+    const { guard, proceed } = holdAll()
+    store.guard(guard)
+    store.navigate({ folder: 12 })
+    expect(guard).not.toHaveBeenCalled()
+    env.flush()
+    expect(guard).toHaveBeenCalledTimes(1)
+    expect(store.get().folder).toBe('all')
+    proceed()
+    expect(store.get()).toMatchObject({ folder: 12, item: null })
+    expect(env.entries().searches[0]).toBe('?view=library&folder=12')
+  })
+
+  it('puts a held Back out of detail back, without a history loop, and applies it on proceed', () => {
+    const { env, store, listener } = setup()
+    store.openItem(7)
+    const { guard, proceed } = holdAll()
+    store.guard(guard)
+    listener.mockClear()
+    env.go(-1)
+    env.flush()
+    expect(guard).toHaveBeenCalledWith(
+      expect.objectContaining({
+        from: expect.objectContaining({ item: 7 }),
+        to: expect.objectContaining({ item: null }),
+      }),
+      expect.any(Function),
+    )
+    // The detail entry is back on top of the grid entry; the app never moved.
+    expect(env.entries()).toEqual({
+      searches: ['?view=library', '?view=library&item=7'],
+      index: 1,
+    })
+    expect(store.get().item).toBe(7)
+    expect(store.isPushedDetail()).toBe(true)
+    expect(listener).not.toHaveBeenCalled()
+
+    proceed()
+    env.flush()
+    expect(store.get().item).toBeNull()
+    expect(env.entries()).toEqual({
+      searches: ['?view=library', '?view=library&item=7'],
+      index: 0,
+    })
+    expect(guard).toHaveBeenCalledTimes(1)
+  })
+
+  it('puts a held Forward back by replacing the entry it landed on', () => {
+    const { env, store } = setup()
+    store.openItem(7)
+    store.closeItem()
+    env.flush()
+    const { guard, proceed } = holdAll()
+    store.guard(guard)
+    env.go(1)
+    env.flush()
+    expect(env.entries()).toEqual({
+      searches: ['?view=library', '?view=library'],
+      index: 1,
+    })
+    expect(store.get().item).toBeNull()
+    expect(store.isPushedDetail()).toBe(false)
+    proceed()
+    expect(store.get().item).toBe(7)
+    expect(store.isPushedDetail()).toBe(true)
+  })
+
+  it('lets Back and Forward through when the guard allows them', () => {
+    const { env, store } = setup()
+    store.openItem(7)
+    store.guard(() => true)
+    env.go(-1)
+    env.flush()
+    expect(store.get().item).toBeNull()
+    expect(env.entries().index).toBe(0)
   })
 })

@@ -1,15 +1,10 @@
-// The screens Boot shows for rare states (WordPress unreachable, the app
-// password rejected, the plugin missing or incompatible). Loaded lazily by
-// Boot, so they stay out of the initial media-manager chunk (plan §9).
+// The screens Boot shows when WordPress is unreachable or rejects the app
+// password. Loaded lazily by Boot, so they stay out of the initial
+// media-manager chunk (plan §9). The plugin's screens (onboarding, update,
+// forbidden) are the system feature's (features/system/screens).
 
-import { Anchor, Button, List, Stack, Text } from '@mantine/core'
-import type { PluginStatus } from '../../../../../shared/library-api'
-import {
-  LockIcon,
-  OfflineIcon,
-  PluginIcon,
-  RetryIcon,
-} from '../../core/ui/icons'
+import { Button, Text } from '@mantine/core'
+import { LockIcon, OfflineIcon, RetryIcon } from '../../core/ui/icons'
 import { StateScreen } from './StateScreen'
 import { RetryButton } from './screens'
 
@@ -75,89 +70,6 @@ export function AppPasswordRejectedScreen({
       {message && (
         <Text size='sm' c='dimmed'>
           {message}
-        </Text>
-      )}
-    </StateScreen>
-  )
-}
-
-const BLOCKED_TITLES: Record<string, string> = {
-  missing: 'Install the companion plugin',
-  forbidden: 'This app needs a WordPress Editor account',
-  outdated: 'Update the companion plugin',
-  'too-new': 'Update this app',
-}
-
-/**
- * A plugin state in which the app can't run (plan §2.6). A minimal screen
- * until the system feature (B4) supplies the real onboarding and
- * compatibility screens.
- */
-export function PluginBlockedScreen({
-  plugin,
-  onRetry,
-}: {
-  plugin: PluginStatus
-  onRetry: () => void
-}) {
-  const canDownload =
-    plugin.bundled !== null &&
-    (plugin.state === 'missing' || plugin.state === 'outdated')
-  const changes =
-    plugin.state === 'outdated' ? (plugin.bundled?.changelog ?? []) : []
-  return (
-    <StateScreen
-      wide
-      icon={<PluginIcon size={24} />}
-      title={
-        BLOCKED_TITLES[plugin.state] ?? 'The companion plugin needs attention'
-      }
-      actions={
-        <>
-          {canDownload && (
-            <Button component='a' href='api/library/plugin/download' download>
-              Download plugin {plugin.bundled?.version}
-            </Button>
-          )}
-          <RetryButton onRetry={onRetry} label='Check again' />
-        </>
-      }
-    >
-      {plugin.message && <Text size='sm'>{plugin.message}</Text>}
-      {plugin.state === 'missing' && (
-        <Text size='sm'>
-          Download the plugin, then in WordPress go to Plugins → Add New →
-          Upload Plugin and activate it. The same single file also works when
-          placed in <code>wp-content/mu-plugins</code>.
-        </Text>
-      )}
-      {changes.length > 0 && (
-        <Stack gap='xs'>
-          <Text size='sm' fw={600}>
-            What's new
-          </Text>
-          {changes.map((entry) => (
-            <Stack gap={2} key={entry.version}>
-              <Text size='sm'>
-                {entry.version} · {entry.date}
-              </Text>
-              <List size='sm'>
-                {entry.changes.map((change) => (
-                  <List.Item key={change}>{change}</List.Item>
-                ))}
-              </List>
-            </Stack>
-          ))}
-        </Stack>
-      )}
-      {plugin.state === 'forbidden' && (
-        <Text size='sm'>
-          The WordPress user this app signs in as lacks the{' '}
-          <code>upload_files</code> capability. Give it the Editor role and{' '}
-          <Anchor component='button' type='button' onClick={onRetry} size='sm'>
-            check again
-          </Anchor>
-          .
         </Text>
       )}
     </StateScreen>

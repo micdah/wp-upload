@@ -30,7 +30,7 @@ D19–D30 were recorded at Checkpoint 4 (M0). These add to D1–D11 in the [synt
 | D28 | **Biome excludes `docs/media-manager/design/**`**: the prototype is reference material, not shipped code |
 | D29 | **The contracts agent's 45 detailed decisions** (`tracks/contracts-handoff.md`, "Decisions taken") **are accepted as written.** Changes later go through the normal contract change-request process |
 | D30 | **Dev stack defaults accepted:** bind to 127.0.0.1 with `admin`/`admin` (`WPU_BIND_ADDRESS` can open it up), WordPress pinned to the exact 7.1.5 image, ports from 20000–27999 in 20-port blocks per worktree, PHPStan's composer from a digest-pinned `composer:2` image, and the built plugin at `plugin/dist/wp-upload-companion/wp-upload-companion.php` plus its zip |
-| D31 | **Bundle budget stays at 150 kB gzip** for the initial media-manager chunk (§9). M2 switches from Mantine's global stylesheet to per-component Mantine CSS (measured −25 kB), which makes room for the data layer, theme and fonts (M1 review) |
+| D31 | **Bundle budget stays at 150 kB gzip** for the initial media-manager chunk (§9). M2 switches from Mantine's global stylesheet to per-component Mantine CSS (measured −25 kB), which makes room for the data layer, theme and fonts (M1 review). *Number superseded by D89 (200 kB).* |
 | D32 | **No "view attachment page" link in v1:** `links.view` stays null, because core reports an attachment-page link even when the site has attachment pages off. An `attachmentPages` flag in `/info` can come later as an optional plugin feature (M1 review) |
 | D33 | **Bulk actions act on every selected item, including ones hidden by the current filters,** and the selection bar and confirms say so ("12 selected · 3 hidden by filters") |
 | D34 | **Detail stepping stops at both ends** (no wrap-around), with a nudge and the announcement "Last item in this view" |
@@ -81,10 +81,16 @@ D19–D30 were recorded at Checkpoint 4 (M0). These add to D1–D11 in the [synt
 | D79 | **The inspector for a trashed item:** Info is read-only, Usage shows as usual, Edit image is unavailable, and the actions are Restore and Delete permanently (wave B planning) |
 | D80 | **The Trash view uses D75's click model:** a click focuses; `X`, Cmd/Ctrl-click and Shift-click select. Amends system.md §2's "click, Space or Enter toggles a tile" (wave B planning) |
 | D81 | **`Backspace` and `Shift+Backspace` alias `Delete` and `Shift+Delete`,** because the Magic Keyboard has no forward Delete and `⌘⌫` breaks the layout rule (Mod only with a letter or Enter). Amends system.md §2 and §6 (wave B planning) |
-| D82 | **The bundle budget stays at 150 kB gzip** for the initial media-manager chunk (D31). Wave B's 1.28 kB of headroom is shared per track: B1 0.15, B2 0.30, B3 0.20, B4 0.20, B5 0.10, B6 0.30 kB. The orchestrator reclaims room at integration before any raise is considered (wave B planning) |
+| D82 | **The bundle budget stays at 150 kB gzip** for the initial media-manager chunk (D31). Wave B's 1.28 kB of headroom is shared per track: B1 0.15, B2 0.30, B3 0.20, B4 0.20, B5 0.10, B6 0.30 kB. The orchestrator reclaims room at integration before any raise is considered (wave B planning). *Superseded by D89.* |
 | D83 | **Dismissing the "update available" notice is remembered until the bundled plugin version changes;** the Author banner stays dismissed per session, as specified (wave B planning) |
 | D84 | **The media manager's upload builds on the old upload page's pipeline:** server-side upload jobs (file to the server's disk, then streamed to WordPress as multipart), the shared `UPLOAD_CONCURRENCY` budget, a user-configurable parallel-uploads setting, the browser transfer cap that keeps a connection free (#37), job polling, the lost-job and session-expired handling, and the duplicate check. B2 ports the old queue's logic with its tests instead of re-deriving it (wave B planning) |
 | D85 | **The old page's server-load display is not ported;** it goes with `/api/server-load` in M5. Uploads waiting for a server slot read "Waiting for the server…", the tray header counts them, and the parallel-uploads control names the server's limit (wave B planning) |
+| D86 | **The image editor asks before discarding** when a folder change (tree, breadcrumb, palette's Go to folder) or browser Back/Forward would leave it with unsaved edits: "Discard your edits?", as for an inspector tab change. A held Back/Forward is restored without a history loop. Implemented as a small guard on URL changes in `core/url` that the editor registers while its session is dirty (M4 integration) |
+| D87 | **The editor canvas covers the filter bar,** as in the design; the toolbar, folder column and detail keep B6's fade and inert, and the canvas still leaves the inspector sheet its room below 900 px (M4 integration) |
+| D88 | **M4 integration small decisions:** Delete with nothing targeted announces "Select media to delete first"; Shift+Delete in the Trash deletes permanently after a confirm; Space peeks at a trashed item, read-only; a logout clears the Author banner's dismissal; Log out lives in the phone's More menu; no `viewport-fit=cover` (B6 CR-2 declined); the forbidden screen doesn't name the user (B4 CR-2 declined) (M4 integration) |
+| D89 | **The initial media-manager chunk's hard budget is 200 kB gzip** (all initial media-manager files together). Rarely used UI (editor, Trash, onboarding, palette and sheet, upload tray, phone chrome) stays lazy, and the entry and the old page load no media-manager code. Simple, maintainable code beats sub-kB savings: no workarounds to save under about 1 kB. Supersedes D31's number and D82's per-track shares (M4 integration) |
+| D90 | **No palette button on touch;** the command palette is for keyboard users (M4 integration) |
+| D91 | **A desktop breadcrumb shows where you are, always:** the toolbar shows the current folder's path ("All files › Blog › 2026") at 600 px and wider, also while the folder column is open; ancestors are buttons that open them (URL replace, D16, through D86's guard), the current folder is `aria-current`; long paths collapse their middle behind a "…" menu; the phone keeps its compact breadcrumb (M4 integration) |
 
 The plan ends with a `final-reviewer` step that addresses the findings worth acting on (M5).
 
@@ -118,7 +124,7 @@ documents:
 - the prototype as the behavioural reference. It is **not** code to port, except a few pure algorithms
   listed below.
 
-The binding decisions are D1–D11 plus D1c and D12–D85 (§0). The app becomes **one UI**: the
+The binding decisions are D1–D11 plus D1c and D12–D91 (§0). The app becomes **one UI**: the
 media manager. It needs the companion plugin, and without it the user sees the onboarding screen.
 
 **Architecture in one paragraph:**
@@ -743,7 +749,7 @@ mode only (D15).
 | Collection payload | ≤ 250 kB gzip at 50k for the default sort; ≤ 300 kB for any sort (spike C5) |
 | Justified layout of 50k items | ≤ 50 ms |
 | Long tasks while scrolling | none over 50 ms |
-| Initial media-manager chunk | ≤ 150 kB gzip; editor, palette, sheet, trash and onboarding are nested lazy chunks |
+| Initial media-manager chunk | ≤ 200 kB gzip, all initial media-manager files together (D89; was 150 kB, D31); editor, palette, sheet, trash, onboarding, upload tray and phone chrome are lazy chunks; the entry and the old page load no media-manager code |
 | First tiles on the dev stack | ≤ 1.5 s |
 
 ## 10. Spikes (timeboxed; each ends in a one-page decision note)

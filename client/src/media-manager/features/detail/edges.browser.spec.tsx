@@ -247,11 +247,11 @@ describe('the More menu', () => {
       const item = within(menu).getByRole('menuitem', { name })
       return item.hasAttribute('disabled') || item.hasAttribute('data-disabled')
     }
-    // Move to folder is A3's (folders.move-to); deleting outside a folder is
-    // B3's, and the inspector (Edit image) is mocked out in this file.
+    // Move to folder is A3's (folders.move-to), Delete B3's; the inspector
+    // (Edit image) is mocked out in this file.
     expect(disabled(/^Move to folder/)).toBe(false)
     expect(disabled(/^Edit image/)).toBe(true)
-    expect(disabled(/^Delete/)).toBe(true)
+    expect(disabled(/^Delete/)).toBe(false)
     // Delete from the library is Shift+Delete.
     expect(
       within(menu).getByRole('menuitem', { name: /^Delete/ }).textContent,

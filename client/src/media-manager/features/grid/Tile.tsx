@@ -24,17 +24,10 @@ import { pictureFor } from '../../core/collection/renditions'
 import { useCommand } from '../../core/commands/useCommand'
 import { ownWriteRecently } from '../../core/data/itemWrites'
 import { useIsMediaDragged, useMediaDraggable } from '../../core/dnd'
+import { AltIcon, FileIcon, RetryIcon } from '../../core/ui/icons'
+import { KIND_ICONS } from '../../core/ui/kindIcons'
 import {
-  AltIcon,
-  ArchiveIcon,
-  AudioIcon,
-  FileIcon,
-  ImageIcon,
-  PdfIcon,
-  RetryIcon,
-  VideoIcon,
-} from '../../core/ui/icons'
-import {
+  type TileKey,
   type TileUploadState,
   useTileUploadState,
 } from '../../core/uploads/tileState'
@@ -73,16 +66,6 @@ export interface TileProps {
   /** Drag to a folder (FileBird is active). */
   canDrag: boolean
 }
-
-const KIND_ICONS = {
-  image: ImageIcon,
-  svg: ImageIcon,
-  video: VideoIcon,
-  audio: AudioIcon,
-  document: PdfIcon,
-  archive: ArchiveIcon,
-  other: FileIcon,
-} as const
 
 /** The check circle: a click on it toggles the tile (GridView). */
 export const CHECK_SELECTOR = '[data-mm-check]'
@@ -194,7 +177,7 @@ function Badges({ badges }: { badges: TileBadge[] }) {
   )
 }
 
-function RetryButton({ id }: { id: number }) {
+function RetryButton({ id }: { id: TileKey }) {
   const retry = useCommand('upload.retry', { key: id })
   return (
     <button
@@ -211,6 +194,10 @@ function RetryButton({ id }: { id: number }) {
         retry.run()
       }}
       onDoubleClick={(event) => event.stopPropagation()}
+      // A pending tile is never focused (D76); neither is its Retry.
+      onMouseDown={
+        typeof id === 'string' ? (event) => event.preventDefault() : undefined
+      }
     >
       <RetryIcon size={14} aria-hidden />
     </button>
@@ -218,7 +205,7 @@ function RetryButton({ id }: { id: number }) {
 }
 
 /** The ring or arc over an uploading tile, and Retry after a failure. */
-function UploadOverlay({ id, look }: { id: number; look: UploadLook }) {
+function UploadOverlay({ id, look }: { id: TileKey; look: UploadLook }) {
   if (look.phase === 'error') {
     return (
       <span className={classes.upload}>
@@ -377,3 +364,44 @@ function TileView({
 
 /** Re-renders only when its own props change (≈ 30 tiles are mounted). */
 export const Tile = memo(TileView)
+
+/**
+ * A pending upload's tile (D63, D76): the local picture or the type card,
+ * and the upload state (ring, progress, Retry). Visual only: no focus, no
+ * selection, no drag, outside the ARIA grid.
+ */
+export const PendingTile = memo(function PendingTile({
+  uploadKey,
+  kind,
+  name,
+  left,
+  width,
+}: {
+  uploadKey: string
+  kind: MediaKind
+  name: string
+  left: number
+  width: number
+}) {
+  const upload = useTileUploadState(uploadKey)
+  const look = uploadLook(upload)
+  const preview = upload?.previewUrl ?? null
+  return (
+    <div
+      className={classes.tile}
+      data-mm-pending={uploadKey}
+      data-upload={look?.phase}
+      style={{ left, width }}
+    >
+      {preview ? (
+        <FadeInImage src={preview} checker={null} />
+      ) : (
+        <>
+          <div className={classes.media} />
+          <TypeCard kind={kind} name={name} />
+        </>
+      )}
+      {look && <UploadOverlay id={uploadKey} look={look} />}
+    </div>
+  )
+})

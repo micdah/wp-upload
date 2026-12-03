@@ -14,6 +14,7 @@
 
 import { lazy, Suspense, useEffect } from 'react'
 import { useCore } from '../../core/state'
+import { useUrlState } from '../../core/url/useUrlState'
 
 /** The bar shows from this many selected items. */
 export const SELECTION_BAR_MIN = 2
@@ -37,7 +38,9 @@ export function SelectionBar() {
     }
   }, [])
   const count = useCore((state) => state.selection.size)
-  if (count < SELECTION_BAR_MIN) {
+  // The Trash has its own bar (B3).
+  const inTrash = useUrlState((state) => state.folder === 'trash')
+  if (count < SELECTION_BAR_MIN || inTrash) {
     return null
   }
   return (

@@ -1,0 +1,10 @@
+/* Toasts stack above the upload tray, which shares their corner (and the
+   bottom edge on a phone). The tray sets --mm-tray-h on <html> while it
+   shows (features/upload/Tray.tsx). */
+.root[data-position^="bottom"] {
+  bottom: max(
+    var(--mantine-spacing-md),
+    calc(var(--mm-tray-h, 0px) + var(--space-2))
+  );
+  transition: bottom var(--dur-2) var(--ease-out);
+}

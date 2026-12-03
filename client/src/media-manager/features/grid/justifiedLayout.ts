@@ -330,6 +330,8 @@ export function withPinnedIndex(
 export interface ScrollAnchor {
   index: number
   offset: number
+  /** The viewport's height when the anchor was captured. */
+  viewportHeight: number
 }
 
 /**
@@ -354,25 +356,40 @@ export function captureScrollAnchor(
     const top = layout.rowTop[row] as number
     const bottom = top + (layout.rowHeight[row] as number)
     if (bottom > scrollTop && top < scrollTop + viewportHeight) {
-      return { index: focusedIndex, offset: top - scrollTop }
+      return { index: focusedIndex, offset: top - scrollTop, viewportHeight }
     }
   }
   const row = firstRowBelow(layout, scrollTop)
   return {
     index: layout.rowStart[row] as number,
     offset: (layout.rowTop[row] as number) - scrollTop,
+    viewportHeight,
   }
 }
 
-/** The scroll offset that puts the anchor's item back where it was. */
+/**
+ * The scroll offset that puts the anchor's item back where it was. If the
+ * viewport is now shorter than at capture (an iPad rotating), the anchor's
+ * row is kept inside it, or it would end up below the fold. Otherwise (a
+ * density step, a refetch) the offset is kept as it was.
+ */
 export function scrollTopForAnchor(
   layout: JustifiedLayout,
   anchor: ScrollAnchor,
+  viewportHeight?: number,
 ): number {
   if (layout.rowCount === 0) return 0
   const index = Math.min(anchor.index, layout.count - 1)
-  const top = layout.rowTop[rowOfItem(layout, index)] as number
-  return Math.max(0, top - anchor.offset)
+  const row = rowOfItem(layout, index)
+  const top = layout.rowTop[row] as number
+  const offset =
+    viewportHeight === undefined || viewportHeight >= anchor.viewportHeight
+      ? anchor.offset
+      : Math.min(
+          anchor.offset,
+          Math.max(0, viewportHeight - (layout.rowHeight[row] as number)),
+        )
+  return Math.max(0, top - offset)
 }
 
 /**

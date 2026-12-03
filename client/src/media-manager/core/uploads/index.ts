@@ -1,4 +1,14 @@
 export {
+  addPendingRows,
+  getPendingRows,
+  type PendingRow,
+  type PendingView,
+  pendingRowsIn,
+  removePendingRows,
+  resizePendingRow,
+  usePendingRows,
+} from './pending'
+export {
   getTileUploadState,
   rekeyTileUploadState,
   setTileUploadState,

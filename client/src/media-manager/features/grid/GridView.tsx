@@ -39,6 +39,7 @@ import {
   useState,
 } from 'react'
 import { flushSync } from 'react-dom'
+import { MEDIA_KINDS, ROW_STRIDE } from '../../../../../shared/library-api'
 import { registerCenter } from '../../core/collection/centerApi'
 import { type CollectionView, useCollection } from '../../core/collection/hooks'
 import { runCommand } from '../../core/commands/registry'
@@ -49,6 +50,11 @@ import { noSelectProps } from '../../core/ui/noSelect'
 import { usePointerKind } from '../../core/ui/pointerKind'
 import { pressedInside, pressPointerType } from '../../core/ui/pressTarget'
 import { isDoubleTap, type TapSample } from '../../core/ui/taps'
+import {
+  type PendingRow,
+  pendingRowsIn,
+  usePendingRows,
+} from '../../core/uploads/pending'
 import { urlStore, useUrlState } from '../../core/url/useUrlState'
 import { setGridController } from './controller'
 import { flashTiles } from './flash'
@@ -65,7 +71,7 @@ import {
   scrollTopToReveal,
   withPinnedIndex,
 } from './justifiedLayout'
-import { CHECK_SELECTOR, Tile } from './Tile'
+import { CHECK_SELECTOR, PendingTile, Tile } from './Tile'
 
 /** Space around the grid inside the scroller, in px (prototype `.grid`). */
 const PADDING_X = 16
@@ -108,19 +114,47 @@ function pointerTypeOf(event: MouseEvent): string {
   })
 }
 
+/** Pending uploads this view will contain (D76), laid out before the first row. */
+function usePendingInView(): readonly PendingRow[] {
+  const rows = usePendingRows()
+  const folder = useUrlState((state) => state.folder)
+  const type = useUrlState((state) => state.type)
+  const q = useUrlState((state) => state.q)
+  return useMemo(
+    () => pendingRowsIn(rows, { folder, type, q }),
+    [rows, folder, type, q],
+  )
+}
+
 export function GridView() {
   usePrefetchGridParts()
   const collection = useCollection()
+  const pending = usePendingInView()
   if (collection.status === 'pending') {
     return <GridSkeleton />
   }
   if (collection.status === 'error' && collection.total === 0) {
     return <GridError />
   }
-  if (collection.total === 0 && !collection.isPlaceholder) {
+  if (
+    collection.total === 0 &&
+    !collection.isPlaceholder &&
+    pending.length === 0
+  ) {
     return <GridEmpty />
   }
-  return <JustifiedGrid collection={collection} />
+  return <JustifiedGrid collection={collection} pending={pending} />
+}
+
+/** The pending rows as layout rows (`[id, width, height, kindCode]`). */
+function pendingLayoutRows(pending: readonly PendingRow[]): Float64Array {
+  const rows = new Float64Array(pending.length * ROW_STRIDE)
+  pending.forEach((row, index) => {
+    rows[index * ROW_STRIDE + 1] = row.width
+    rows[index * ROW_STRIDE + 2] = row.height
+    rows[index * ROW_STRIDE + 3] = MEDIA_KINDS.indexOf(row.kind)
+  })
+  return rows
 }
 
 function GridSkeleton() {
@@ -238,7 +272,13 @@ function fullyInside(element: Element, scroller: Element): boolean {
   )
 }
 
-function JustifiedGrid({ collection }: { collection: CollectionView }) {
+function JustifiedGrid({
+  collection,
+  pending,
+}: {
+  collection: CollectionView
+  pending: readonly PendingRow[]
+}) {
   const { rows } = collection
   const scrollRef = useRef<HTMLDivElement>(null)
   usePointerKind(scrollRef)
@@ -285,6 +325,25 @@ function JustifiedGrid({ collection }: { collection: CollectionView }) {
       }),
     [rows, width, targetHeight, layoutMode],
   )
+  // Pending uploads (D63, D76): their own rows above the collection's, in
+  // the same layout, outside the ARIA grid, selection and focus. The
+  // collection starts below them (`start`, the top of its row 0).
+  const pendingLayout = useMemo(
+    () =>
+      pending.length === 0
+        ? null
+        : computeJustifiedLayout(pendingLayoutRows(pending), {
+            containerWidth: width,
+            targetHeight,
+            gap: GRID_GAP,
+            square: layoutMode === 'square',
+          }),
+    [pending, width, targetHeight, layoutMode],
+  )
+  const start =
+    PADDING_TOP + (pendingLayout ? pendingLayout.totalHeight + GRID_GAP : 0)
+  const startRef = useRef(start)
+  startRef.current = start
 
   const focusIndex = focus === null ? -1 : rows.indexOf(focus)
   const focusedRow = focusIndex < 0 ? null : rowOfItem(layout, focusIndex)
@@ -311,7 +370,7 @@ function JustifiedGrid({ collection }: { collection: CollectionView }) {
     estimateSize: (row) =>
       (layout.rowHeight[row] as number) +
       (row < layout.rowCount - 1 ? layout.gap : 0),
-    paddingStart: PADDING_TOP,
+    paddingStart: start,
     paddingEnd: PADDING_BOTTOM,
     overscan: 3,
     rangeExtractor,
@@ -328,7 +387,7 @@ function JustifiedGrid({ collection }: { collection: CollectionView }) {
     if (!element) return
     anchorRef.current = captureScrollAnchor(
       shownLayoutRef.current,
-      element.scrollTop - PADDING_TOP,
+      element.scrollTop - startRef.current,
       viewportHeightRef.current,
       focusIndexRef.current < 0 ? null : focusIndexRef.current,
     )
@@ -381,7 +440,8 @@ function JustifiedGrid({ collection }: { collection: CollectionView }) {
     if (element) {
       element.scrollTop =
         sameQuery && anchor
-          ? scrollTopForAnchor(layout, anchor) + PADDING_TOP
+          ? scrollTopForAnchor(layout, anchor, element.clientHeight) +
+            startRef.current
           : 0
       notifyScrollSoon(element)
     }
@@ -389,6 +449,20 @@ function JustifiedGrid({ collection }: { collection: CollectionView }) {
       element?.contains(document.activeElement) === true ||
       document.activeElement === document.body
   }, [layout, queryKey, virtualizer])
+
+  // Pending uploads came or went above the collection: what is on screen
+  // stays put; at the very top, new uploads come into view.
+  const shownStartRef = useRef(start)
+  useLayoutEffect(() => {
+    const delta = start - shownStartRef.current
+    shownStartRef.current = start
+    const element = scrollRef.current
+    if (delta === 0 || !element) return
+    if (element.scrollTop > 0) {
+      element.scrollTop = Math.max(0, element.scrollTop + delta)
+    }
+    notifyScrollSoon(element)
+  }, [start])
 
   // --- Following focus (keyboard moves, detail stepping: C2) -------------
   const focusDomRef = useRef(false)
@@ -399,10 +473,10 @@ function JustifiedGrid({ collection }: { collection: CollectionView }) {
       const top = scrollTopToReveal(
         layout,
         row,
-        element.scrollTop - PADDING_TOP,
+        element.scrollTop - startRef.current,
         element.clientHeight - PADDING_TOP - PADDING_BOTTOM,
       )
-      const next = top + PADDING_TOP
+      const next = top + startRef.current
       if (Math.abs(next - element.scrollTop) > 0.5) {
         element.scrollTop = next
         notifyScrollSoon(element)
@@ -523,10 +597,10 @@ function JustifiedGrid({ collection }: { collection: CollectionView }) {
           const top = scrollTopToReveal(
             currentLayout,
             row,
-            scroller.scrollTop - PADDING_TOP,
+            scroller.scrollTop - startRef.current,
             scroller.clientHeight - PADDING_TOP - PADDING_BOTTOM,
           )
-          scroller.scrollTop = top + PADDING_TOP
+          scroller.scrollTop = top + startRef.current
           notifyScroll(scroller)
           return Promise.resolve(tileElement(id))
         },
@@ -676,7 +750,7 @@ function JustifiedGrid({ collection }: { collection: CollectionView }) {
         // selection and the focused item (D68).
         if (
           event.target instanceof Element &&
-          !event.target.closest('[data-mm-tile]') &&
+          !event.target.closest('[data-mm-tile], [data-mm-pending-rows]') &&
           !event.shiftKey &&
           !event.metaKey &&
           !event.ctrlKey
@@ -685,6 +759,14 @@ function JustifiedGrid({ collection }: { collection: CollectionView }) {
         }
       }}
     >
+      {pendingLayout && (
+        <PendingRows
+          layout={pendingLayout}
+          pending={pending}
+          scrollTop={virtualizer.scrollOffset ?? 0}
+          viewportHeight={viewportHeightRef.current}
+        />
+      )}
       {/* biome-ignore lint/a11y/useSemanticElements: an absolutely positioned ARIA grid, not a table */}
       <div
         role='grid'
@@ -748,6 +830,79 @@ function JustifiedGrid({ collection }: { collection: CollectionView }) {
           )
         })}
       </div>
+    </div>
+  )
+}
+
+/**
+ * The pending upload tiles (D76): visual only, outside the ARIA grid (the
+ * tray is their keyboard surface and the live region speaks for them).
+ * Only the rows near the viewport render.
+ */
+function PendingRows({
+  layout,
+  pending,
+  scrollTop,
+  viewportHeight,
+}: {
+  layout: JustifiedLayout
+  pending: readonly PendingRow[]
+  scrollTop: number
+  viewportHeight: number
+}) {
+  const rows = []
+  for (let row = 0; row < layout.rowCount; row++) {
+    const top = (layout.rowTop[row] as number) + PADDING_TOP
+    const height = layout.rowHeight[row] as number
+    if (
+      top > scrollTop + viewportHeight + 400 ||
+      top + height < scrollTop - 400
+    )
+      continue
+    const tiles = []
+    for (
+      let index = layout.rowStart[row] as number;
+      index < (layout.rowStart[row + 1] as number);
+      index++
+    ) {
+      const entry = pending[index] as PendingRow
+      tiles.push(
+        <PendingTile
+          key={entry.key}
+          uploadKey={entry.key}
+          kind={entry.kind}
+          name={entry.name}
+          left={layout.itemX[index] as number}
+          width={layout.itemWidth[index] as number}
+        />,
+      )
+    }
+    rows.push(
+      <div
+        key={row}
+        className={classes.row}
+        style={{
+          top: layout.rowTop[row],
+          height,
+          width: layout.containerWidth,
+        }}
+      >
+        {tiles}
+      </div>,
+    )
+  }
+  return (
+    <div
+      className={classes.pending}
+      data-mm-pending-rows=''
+      aria-hidden
+      style={{
+        top: PADDING_TOP,
+        width: layout.containerWidth,
+        height: layout.totalHeight,
+      }}
+    >
+      {rows}
     </div>
   )
 }

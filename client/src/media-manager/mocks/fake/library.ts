@@ -1131,7 +1131,12 @@ export class FakeLibrary {
           checked.editedAt = this.now()
           checked.undoable = true
           checked.restorable = true
-          this.finishImageChange(checked, dims.width, dims.height)
+          // Only the thumbnail changes with applyTo: 'thumbnail' (§5.11).
+          if (request.applyTo === 'thumbnail') {
+            this.finishImageChange(checked, checked.width, checked.height)
+          } else {
+            this.finishImageChange(checked, dims.width, dims.height)
+          }
           return { state: 'succeeded', result: this.imageResult(checked) }
         },
       },
@@ -1264,7 +1269,7 @@ export class FakeLibrary {
             if (!item) {
               return { id, ok: false, error: itemErrors.notFound(id) }
             }
-            if (item.kind !== 'image') {
+            if (item.kind !== 'image' && item.mime !== 'application/pdf') {
               return { id, ok: false, error: itemErrors.unsupported(item.mime) }
             }
             if (!canEdit(this.viewer, item)) {

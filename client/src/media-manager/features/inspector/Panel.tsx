@@ -3,7 +3,7 @@
 // body: Info for 0 / 1 / N targets, the Edit tab (the editor's panel, or
 // its stub), and Usage.
 
-import { useEffect, useId, useMemo } from 'react'
+import { useDeferredValue, useEffect, useId, useMemo } from 'react'
 import { useInspectorTargets } from '../../core/collection/hooks'
 import type { InspectorTab } from '../../core/state/store'
 import { useUrlState } from '../../core/url/useUrlState'
@@ -38,7 +38,12 @@ const TITLES: Record<InspectorTab, string> = {
 
 export function Panel({ tab }: { tab: InspectorTab }) {
   // In detail mode the item on stage, even with several selected (D52).
-  const targets = useInspectorTargets()
+  const current = useInspectorTargets()
+  // Several items render in a transition: the batch panel walks the
+  // selection, and on select all at 50k it must not hold up the keypress
+  // (M4). One item shows at once.
+  const deferred = useDeferredValue(current)
+  const targets = current.ids.length > 1 ? deferred : current
   const detailMode = useUrlState((state) => state.item !== null)
   const headingId = useId()
   const count = targets.ids.length
@@ -72,6 +77,35 @@ export function Panel({ tab }: { tab: InspectorTab }) {
       bridge.requestFocus(null)
     }
   }, [single])
+  // The same element while the targets stay: when a batch is still
+  // rendering in its transition, the urgent pass skips the body.
+  const ids = targets.ids
+  const hidden = targets.hidden
+  const body = useMemo(
+    () => (
+      <div className={classes.body}>
+        {tab === 'info' ? (
+          count === 0 ? (
+            <NothingSelected />
+          ) : single === null ? (
+            <BatchPanel ids={ids} hidden={hidden} />
+          ) : (
+            <SingleItem
+              key={single}
+              id={single}
+              detailMode={detailMode}
+              extras={itemExtras}
+            />
+          )
+        ) : tab === 'edit' ? (
+          <EditPanel ids={ids} />
+        ) : (
+          <UsagePanel ids={ids} hidden={hidden} />
+        )}
+      </div>
+    ),
+    [tab, count, single, ids, hidden, detailMode],
+  )
   const note = unsaved
     ? 'Unsaved changes'
     : count > 1
@@ -93,26 +127,7 @@ export function Panel({ tab }: { tab: InspectorTab }) {
           </span>
         )}
       </header>
-      <div className={classes.body}>
-        {tab === 'info' ? (
-          count === 0 ? (
-            <NothingSelected />
-          ) : single === null ? (
-            <BatchPanel ids={targets.ids} hidden={targets.hidden} />
-          ) : (
-            <SingleItem
-              key={single}
-              id={single}
-              detailMode={detailMode}
-              extras={itemExtras}
-            />
-          )
-        ) : tab === 'edit' ? (
-          <EditPanel ids={targets.ids} />
-        ) : (
-          <UsagePanel ids={targets.ids} hidden={targets.hidden} />
-        )}
-      </div>
+      {body}
     </section>
   )
 }

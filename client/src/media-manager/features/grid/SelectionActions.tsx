@@ -2,13 +2,12 @@
 // fetched when the browser is idle.
 
 import { Button, Tooltip } from '@mantine/core'
-import { type ReactNode, useEffect, useMemo, useRef } from 'react'
+import { type ReactNode, useEffect, useRef } from 'react'
 import { centerApi } from '../../core/collection/centerApi'
-import { useCollection } from '../../core/collection/hooks'
+import { useTargets } from '../../core/collection/hooks'
 import type { CommandArgs, CommandName } from '../../core/commands/registry'
 import { useCommand } from '../../core/commands/useCommand'
 import { coreStore, useCore } from '../../core/state'
-import { hiddenSelectedCount } from '../../core/state/selection'
 import {
   CloseIcon,
   DeleteIcon,
@@ -16,6 +15,7 @@ import {
   EditIcon,
   FolderIcon,
 } from '../../core/ui/icons'
+import { DeleteButton } from '../trash/DeleteButton'
 import classes from './SelectionBar.module.css'
 
 interface ActionProps<K extends CommandName> {
@@ -79,11 +79,9 @@ function clearSelection(): void {
 }
 
 export function Bar({ count }: { count: number }) {
-  const selection = useCore((state) => state.selection)
   const hasFolders = useCore((state) =>
     Boolean(state.bootstrap?.site?.filebird?.active),
   )
-  const { ids } = useCollection()
   // Focus inside the bar when it goes away (Esc on a button, an action that
   // empties the selection) would fall to <body>: give it back to the grid.
   const focusInside = useRef(false)
@@ -100,10 +98,8 @@ export function Bar({ count }: { count: number }) {
     },
     [],
   )
-  const hidden = useMemo(
-    () => hiddenSelectedCount({ selection, anchor: null, focus: null }, ids),
-    [selection, ids],
-  )
+  // Shared with the inspector's targets: one walk of the selection.
+  const { hidden } = useTargets()
   return (
     // biome-ignore lint/a11y/useSemanticElements: a group of actions, not a fieldset
     <div
@@ -159,12 +155,33 @@ export function Bar({ count }: { count: number }) {
         icon={<DownloadIcon size={16} aria-hidden />}
       />
       <span className={classes.barSpacer} />
-      <ActionButton
-        command='items.delete'
-        label='Delete'
-        danger
-        icon={<DeleteIcon size={16} aria-hidden />}
-      />
+      <DeleteButton>
+        {(trigger) => (
+          <Tooltip
+            label={trigger.enabled ? 'Delete' : `Delete: ${trigger.reason}`}
+            openDelay={400}
+            withinPortal
+            events={{ hover: true, focus: true, touch: false }}
+          >
+            {trigger.target(
+              <Button
+                type='button'
+                variant='subtle'
+                color='gray'
+                size='compact-sm'
+                leftSection={<DeleteIcon size={16} aria-hidden />}
+                className={classes.barAction}
+                data-danger
+                aria-disabled={!trigger.enabled || undefined}
+                data-disabled={!trigger.enabled || undefined}
+                {...trigger.buttonProps}
+              >
+                Delete
+              </Button>,
+            )}
+          </Tooltip>
+        )}
+      </DeleteButton>
     </div>
   )
 }

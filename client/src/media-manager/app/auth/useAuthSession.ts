@@ -44,13 +44,21 @@ export interface AuthSession {
 }
 
 export interface AuthSessionOptions {
+  /**
+   * Before the logout request, while still logged in; the request waits
+   * until it settles (and is sent even if it rejects).
+   */
+  beforeLogout?: () => Promise<void>
   /** After a confirmed logout, e.g. to drop the library data. */
   onLoggedOut?: () => void
 }
 
 export function useAuthSession(options: AuthSessionOptions = {}): AuthSession {
+  const beforeLogoutRef = useRef(options.beforeLogout)
+  beforeLogoutRef.current = options.beforeLogout
   const onLoggedOutRef = useRef(options.onLoggedOut)
   onLoggedOutRef.current = options.onLoggedOut
+  const loggingOutRef = useRef(false)
   const [auth, setAuth] = useState<AuthState>({ status: 'checking' })
   const [sessionLost, setSessionLost] = useState(false)
   const [logoutFailed, setLogoutFailed] = useState(false)
@@ -120,8 +128,15 @@ export function useAuthSession(options: AuthSessionOptions = {}): AuthSession {
   }, [])
 
   const logout = useCallback(() => {
+    // A second click while the first logout is under way.
+    if (loggingOutRef.current) {
+      return
+    }
+    loggingOutRef.current = true
     setLogoutFailed(false)
-    logoutRequest()
+    Promise.resolve(beforeLogoutRef.current?.())
+      .catch(() => {})
+      .then(() => logoutRequest())
       .then(() => {
         sessionGate.abandon()
         onLoggedOutRef.current?.()
@@ -129,6 +144,9 @@ export function useAuthSession(options: AuthSessionOptions = {}): AuthSession {
         setAuth({ status: 'anonymous' })
       })
       .catch(() => setLogoutFailed(true))
+      .finally(() => {
+        loggingOutRef.current = false
+      })
   }, [])
 
   const dismissLogoutFailed = useCallback(() => setLogoutFailed(false), [])

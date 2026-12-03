@@ -75,3 +75,33 @@ header:has(.selectionBar) > :not(:has(.selectionBar)),
 .barSpacer {
   flex: 1;
 }
+
+/* Phone (system.md §5): the actions are icon buttons; their text stays
+   their accessible name. */
+@media (width < 600px) {
+  .selectionBar {
+    padding-inline: var(--space-1) var(--space-2);
+  }
+
+  .barCount {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .barAction {
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    font-size: 0;
+  }
+
+  .barAction :global(.mantine-Button-section) {
+    margin: 0;
+  }
+
+  .barSpacer {
+    display: none;
+  }
+}

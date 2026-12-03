@@ -2,6 +2,7 @@ export { type CenterApi, centerApi, registerCenter } from './centerApi'
 export {
   type CollectionView,
   currentItemTargets,
+  currentItemTargetsUnordered,
   getCurrentCollection,
   type ItemResult,
   type Targets,

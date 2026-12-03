@@ -11,6 +11,7 @@ import { notifications } from '@mantine/notifications'
 import type { ReactNode } from 'react'
 import { notifyCommandsChanged } from '../commands/registry'
 import { announce } from './announce'
+import { noSelectProps } from './noSelect'
 import { createUndoRegistry } from './undoRegistry'
 
 export type ToastTone = 'info' | 'success' | 'warning' | 'error'
@@ -128,7 +129,7 @@ function body(id: string, options: ToastOptions): ReactNode {
       <Text size='sm' component='div'>
         {options.message}
       </Text>
-      <Group gap={4} wrap='nowrap'>
+      <Group gap={4} wrap='nowrap' {...noSelectProps}>
         {options.action && (
           <Button
             type='button'

@@ -199,10 +199,14 @@ function itemDenial(
     )
   }
   if (IMAGE_ACTIONS.has(action)) {
+    // The plugin regenerates a PDF's preview too (plugin-api §5.14).
+    const pdfPreview =
+      action === 'regenerate' && item.mime === 'application/pdf'
     const editable =
-      (item.kind === undefined || item.kind === 'image') &&
-      (item.mime === undefined ||
-        (site?.imageEditor.mimes.includes(item.mime) ?? false))
+      pdfPreview ||
+      ((item.kind === undefined || item.kind === 'image') &&
+        (item.mime === undefined ||
+          (site?.imageEditor.mimes.includes(item.mime) ?? false)))
     if (!editable) {
       return deny('unsupported-type', "This file type can't be edited here")
     }

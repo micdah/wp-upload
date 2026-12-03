@@ -21,6 +21,8 @@ describe('batchKey', () => {
     expect(batchKey([1003, 1002, 1001])).toBe(key)
     expect(batchKey([1001, 1002])).not.toBe(key)
     expect(batchKey([1001, 1002, 1003, 1003])).not.toBe(key)
+    // Same count and sum of ids.
+    expect(batchKey([1000, 1002, 1004])).not.toBe(key)
   })
 
   it('starts with the count', () => {
