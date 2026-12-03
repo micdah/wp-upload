@@ -1,14 +1,29 @@
-// Stub entry for the `editor` feature: in-place image editing.
-// Owned by track B1 (docs/media-manager/implementation-plan.md §7).
-// The shell imports these exports directly: keep their names and replace
-// the bodies. register() wires commands, key bindings and palette sources.
+// The `editor` feature (track B1): in-place image editing (inspector.md §6).
+// The shell mounts EditorOverlay; the app calls register() at start-up.
+//
+// This entry is in the initial chunk, so it is only wiring (D31). The
+// rest is one lazy chunk (lazy.tsx), fetched when the shell mounts the
+// overlay: the Edit tab's body, the canvas, and the palette commands.
 
-export function EditPanel() {
-  return null
-}
+import { lazy, Suspense } from 'react'
+// Not from the inspector's index: many specs mock that wholesale.
+import { registerEditPanel } from '../inspector/bridge'
+
+/**
+ * The Edit tab's body with `ids`, the editor layer without. As the Edit tab,
+ * it suspends inside the inspector panel's own Suspense (the chunk is
+ * usually in by then: the shell mounts EditorOverlay at start-up).
+ */
+export const EditPanel = lazy(() => import('./lazy'))
 
 export function EditorOverlay() {
-  return null
+  return (
+    <Suspense fallback={null}>
+      <EditPanel />
+    </Suspense>
+  )
 }
 
-export function register(): void {}
+export function register(): void {
+  registerEditPanel(EditPanel)
+}

@@ -261,19 +261,26 @@ export function isExpandedComboboxTrigger(
   )
 }
 
+/** The element a key event happened at: its target, else the focus. */
+export function keyEventElement(
+  target: EventTarget | null,
+  doc: Document = document,
+): Element | null {
+  return target instanceof Element &&
+    target !== doc.body &&
+    target !== doc.documentElement
+    ? target
+    : doc.activeElement instanceof Element
+      ? doc.activeElement
+      : null
+}
+
 /** Reads the focus context for a key event's target. */
 export function readFocusContext(
   target: EventTarget | null,
   doc: Document = document,
 ): FocusContext {
-  const element =
-    target instanceof Element &&
-    target !== doc.body &&
-    target !== doc.documentElement
-      ? target
-      : doc.activeElement instanceof Element
-        ? doc.activeElement
-        : null
+  const element = keyEventElement(target, doc)
   const attribute = (name: string) => element?.getAttribute(name) ?? null
   return {
     textField: isTextField(element),

@@ -1,0 +1,131 @@
+/* The `?` sheet (system.md §4), after the prototype's `.mm-sheet*` rules.
+   Tokens only. Lazy chunk. Nothing here is `user-select: none`. */
+
+.content {
+  display: flex;
+  flex-direction: column;
+  max-height: min(820px, calc(100dvh - 48px));
+}
+
+.content[data-full-screen] {
+  max-height: none;
+}
+
+.header {
+  gap: var(--space-2);
+  border-bottom: 1px solid var(--line-1);
+}
+
+.title {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--fs-16);
+  font-weight: var(--fw-semibold);
+}
+
+/* A positioned scroller, so `.srOnly` text inside can't escape it (iPad). */
+.body {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  padding: var(--space-4);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* Inside the scroller, so the columns grow down instead of overflowing
+   sideways into more columns. */
+.columns {
+  columns: 2;
+  column-gap: var(--space-6);
+}
+
+.body:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+
+.group {
+  break-inside: avoid;
+  margin-bottom: var(--space-4);
+}
+
+.groupTitle {
+  margin: 0 0 var(--space-2);
+  color: var(--text-3);
+  font-family: var(--font-display);
+  font-size: var(--fs-11);
+  font-weight: var(--fw-medium);
+  letter-spacing: var(--display-tracking);
+  text-transform: var(--display-transform);
+}
+
+.list {
+  margin: 0;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-height: 28px;
+  padding: var(--space-1) 0;
+  border-bottom: 1px solid var(--line-1);
+}
+
+.label {
+  min-width: 0;
+  color: var(--text-1);
+  font-size: var(--fs-13);
+}
+
+.mode {
+  color: var(--text-3);
+  font-size: var(--fs-11);
+}
+
+.keys {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-1);
+  margin: 0;
+}
+
+.or {
+  color: var(--text-3);
+  font-size: var(--fs-11);
+}
+
+.gesture {
+  margin: 0;
+  color: var(--text-2);
+  font-size: var(--fs-12);
+  text-align: right;
+}
+
+.foot {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  border-top: 1px solid var(--line-1);
+  color: var(--text-2);
+  font-size: var(--fs-12);
+}
+
+.foot > svg {
+  flex: none;
+  margin-top: 2px;
+}
+
+/* One column below 600 px (phones). */
+@media (max-width: 599px) {
+  .columns {
+    columns: 1;
+  }
+}

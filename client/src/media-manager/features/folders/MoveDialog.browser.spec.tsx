@@ -1,6 +1,7 @@
 import { notifications } from '@mantine/notifications'
 import { act, screen, waitFor, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
+import { http } from 'msw'
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { runCommand } from '../../core/commands/registry'
 import { coreStore } from '../../core/state'
@@ -8,7 +9,7 @@ import { failOnReactWarnings } from '../../test/consoleErrors'
 import {
   cleanupLibrary,
   type RenderedLibrary,
-  renderLibrary,
+  renderLibrary as renderApp,
 } from '../../test/renderLibrary'
 import { openMoveRequest, resetFolderUi } from './store'
 
@@ -50,6 +51,24 @@ function tiles(): HTMLElement[] {
   return screen.getAllByRole('gridcell')
 }
 
+/**
+ * The library once its rendered tiles have hydrated. The dialog reads the
+ * targets' folders (Current, "From …") from the item cache when it opens; a
+ * tile still labelled "Loading" has none yet, which under load made the
+ * Current lookups flaky.
+ */
+async function renderLibrary(
+  ...options: Parameters<typeof renderApp>
+): Promise<RenderedLibrary> {
+  const library = await renderApp(...options)
+  await waitFor(() =>
+    expect(
+      tiles().filter((tile) => tile.getAttribute('aria-label') === 'Loading'),
+    ).toEqual([]),
+  )
+  return library
+}
+
 function tileOf(id: number): HTMLElement {
   const tile = document.querySelector<HTMLElement>(`[data-mm-tile="${id}"]`)
   if (!tile) throw new Error(`tile ${id} isn't rendered`)
@@ -73,6 +92,14 @@ function tileIn(library: RenderedLibrary, folder: number): number {
     .find((tileId) => folderOf(library, tileId) === folder)
   if (id === undefined) throw new Error(`no rendered tile in folder ${folder}`)
   return id
+}
+
+function folderName(library: RenderedLibrary, folder: number): string {
+  const entry = library.mock.library
+    .folderTree()
+    .folders.find((candidate) => candidate.id === folder)
+  if (!entry) throw new Error(`no folder ${folder}`)
+  return entry.name
 }
 
 function titleOf(library: RenderedLibrary, id: number): string {
@@ -167,6 +194,45 @@ describe('Move to… for media', () => {
         .getByText(/choose ·/)
         .closest('[aria-hidden="true"]'),
     ).not.toBeNull()
+  })
+
+  it('shows Current and From once an unloaded target loads', async () => {
+    const user = userEvent.setup()
+    let release!: () => void
+    const held = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    // A resolver that returns nothing falls through to the fake.
+    const library = await renderApp({
+      handlers: [
+        http.get('*/api/library/items', async () => {
+          await held
+        }),
+      ],
+    })
+    const tile = tiles()[0] as HTMLElement
+    expect(tile.getAttribute('aria-label')).toBe('Loading')
+    const id = idOf(tile)
+    const folder = folderOf(library, id)
+    const name =
+      folder === null ? 'Uncategorized' : `“${folderName(library, folder)}”`
+    await user.click(tile)
+    const dialog = await openWithM(user)
+    const subtitle = () =>
+      document.getElementById(dialog.getAttribute('aria-describedby') ?? '')
+        ?.textContent ?? ''
+    expect(
+      within(dialog).queryByRole('option', { name: /Current$/ }),
+    ).toBeNull()
+    expect(subtitle()).not.toContain('From')
+
+    release()
+    await waitFor(() =>
+      expect(
+        within(dialog).getByRole('option', { name: /Current$/ }).textContent,
+      ).toMatch(/Current$/),
+    )
+    expect(subtitle().startsWith(`From ${name}.`)).toBe(true)
   })
 
   it('searches, moves with Enter and shows the toast with Undo', async () => {

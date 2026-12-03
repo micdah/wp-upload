@@ -1,0 +1,101 @@
+/* The permanent-delete confirm's body and the Delete menu
+   (prototype system.css `.mm-confirm`, `.mm-thumbs`, `.mm-usage`). */
+
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.text {
+  margin: 0;
+  color: var(--text-2);
+  font-size: var(--fs-13);
+}
+
+.thumbs {
+  display: flex;
+  gap: 6px;
+}
+
+.thumbs > * {
+  width: 44px;
+  height: 44px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-tile);
+  object-fit: cover;
+}
+
+.thumbFile,
+.thumbMore {
+  display: grid;
+  place-items: center;
+  color: var(--text-2);
+  font-family: var(--font-mono);
+  font-size: var(--fs-12);
+}
+
+.notice {
+  display: flex;
+  gap: var(--space-2);
+  margin: 0;
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--surface-hover);
+  color: var(--text-1);
+  font-size: var(--fs-13);
+}
+
+.notice[data-tone="danger"] {
+  background: var(--danger-subtle);
+}
+
+.icon {
+  flex: none;
+  margin-top: 2px;
+  color: var(--text-2);
+}
+
+.notice[data-tone="danger"] .icon {
+  color: var(--danger);
+}
+
+.notice strong {
+  font-weight: var(--fw-semibold);
+}
+
+.usage {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: var(--space-2) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.usage li {
+  display: flex;
+  gap: var(--space-2);
+  align-items: baseline;
+  min-width: 0;
+}
+
+.usageTitle {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.usageMeta {
+  flex: none;
+  color: var(--text-2);
+  font-size: var(--fs-12);
+}
+
+.incomplete {
+  display: block;
+  margin-top: var(--space-2);
+  color: var(--text-2);
+  font-size: var(--fs-12);
+}

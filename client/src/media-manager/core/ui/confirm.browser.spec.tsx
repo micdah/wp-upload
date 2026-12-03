@@ -8,6 +8,7 @@ import {
   confirm,
   pendingConfirm,
 } from './confirm'
+import { blocksSelectionAt } from './noSelect'
 
 // The dialog is a lazy chunk (the initial chunk's budget, D31): <ConfirmHost/>
 // still shows it, and its buttons answer.
@@ -34,6 +35,13 @@ describe('<ConfirmHost/>', () => {
       name: 'Delete 3 items?',
     })
     expect(dialog.textContent).toContain('They go to the Trash.')
+    // The buttons are chrome; the text can still be selected and copied.
+    expect(
+      blocksSelectionAt(screen.getByRole('button', { name: 'Delete' })),
+    ).toBe(true)
+    expect(blocksSelectionAt(screen.getByText('They go to the Trash.'))).toBe(
+      false,
+    )
     await userEvent.click(screen.getByRole('button', { name: 'Delete' }))
     await expect(answer).resolves.toBe(true)
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())

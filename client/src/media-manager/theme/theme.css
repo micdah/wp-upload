@@ -116,3 +116,20 @@
 :where(:root) :where(input, textarea, [contenteditable="true"]) {
   -webkit-touch-callout: default;
 }
+
+/*
+ * Mantine makes its buttons and menu items `user-select: none` (above: on
+ * iPadOS a trackpad click on them then doesn't hand the page the keyboard).
+ * Unlayered, so it beats Mantine's layer; zero specificity, so a module's
+ * own value wins.
+ */
+:where(:root)
+:where(
+  .mantine-Button-root,
+  .mantine-ActionIcon-root,
+  .mantine-CloseButton-root,
+  .mantine-Menu-item
+) {
+  -webkit-user-select: text;
+  user-select: text;
+}

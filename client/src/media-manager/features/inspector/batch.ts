@@ -55,18 +55,33 @@ import { type FieldName, fieldEntry, inspectorStore } from './store'
 type AnyItem = LibraryItemTile | LibraryItemFull
 
 /**
- * A short, stable key for a set of ids (FNV-1a over them sorted, plus the
- * count). Order doesn't count: a filter that only reorders the selection
- * (hidden ones go last) is still the same batch, and its fields stay.
+ * A short, stable key for a set of ids: the count plus two order-independent
+ * sums of the mixed ids. Order doesn't count: a filter that only reorders
+ * the selection (hidden ones go last) is still the same batch, and its
+ * fields stay. No sort, and cached per array: it runs on render, also with
+ * 50k selected.
  */
 export function batchKey(ids: readonly number[]): string {
-  let hash = 0x811c9dc5
-  for (const id of [...ids].sort((a, b) => a - b)) {
-    hash ^= id
-    hash = Math.imul(hash, 0x01000193) >>> 0
+  const cached = batchKeys.get(ids)
+  if (cached !== undefined) {
+    return cached
   }
-  return `${ids.length}-${hash.toString(36)}`
+  let sum = 0
+  let xor = 0
+  for (const id of ids) {
+    // murmur3's finaliser, so neighbouring ids differ in every bit.
+    let hash = Math.imul(id ^ (id >>> 16), 0x85ebca6b)
+    hash = Math.imul(hash ^ (hash >>> 13), 0xc2b2ae35)
+    hash ^= hash >>> 16
+    sum = (sum + hash) >>> 0
+    xor = (xor ^ Math.imul(hash, 0x01000193)) >>> 0
+  }
+  const key = `${ids.length}-${sum.toString(36).padStart(7, '0')}${xor.toString(36)}`
+  batchKeys.set(ids, key)
+  return key
 }
+
+const batchKeys = new WeakMap<readonly number[], string>()
 
 export function batchFieldKey(key: string, field: FieldName): string {
   return `batch:${key}:${field}`

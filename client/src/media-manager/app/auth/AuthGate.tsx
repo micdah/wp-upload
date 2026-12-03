@@ -15,6 +15,7 @@ import type { Session } from '../../../lib/api'
 import { implementCommand } from '../../core/commands/registry'
 import { clearLibraryData } from '../../core/data/client'
 import { resetSession } from '../../core/state'
+import { runBeforeLogout } from '../../core/state/sessionReset'
 import { LoadingHairline } from '../screens/StateScreen'
 import { ServerUnreachableScreen } from '../screens/screens'
 import { useAuthSession } from './useAuthSession'
@@ -25,6 +26,11 @@ import { useAuthSession } from './useAuthSession'
 const LoginScreen = lazy(() => import('./LoginScreen'))
 const loadSessionDialogs = () => import('./SessionDialogs')
 const SessionDialogs = lazy(loadSessionDialogs)
+
+/** How long a logout waits for the pre-logout hooks (beforeLogout). */
+export const BEFORE_LOGOUT_TIMEOUT_MS = 3000
+
+const runBeforeLogoutHooks = () => runBeforeLogout(BEFORE_LOGOUT_TIMEOUT_MS)
 
 /**
  * Fetches the session dialogs' chunk when the browser has a moment, so the
@@ -63,8 +69,10 @@ export function AuthGate({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient()
   // A logout drops the library data and every session-scoped state
   // (selection, feature drafts), so the next login never sees the previous
-  // user's (M2 glue 4).
+  // user's (M2 glue 4). Every logout path (the account menu, the
+  // session.logout command) is this one `logout`.
   const auth = useAuthSession({
+    beforeLogout: runBeforeLogoutHooks,
     onLoggedOut: () => {
       resetSession()
       clearLibraryData(queryClient)

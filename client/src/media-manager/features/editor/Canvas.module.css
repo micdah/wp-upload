@@ -1,0 +1,451 @@
+/* The image editor's canvas (inspector.md §6), from the prototype's
+   features/inspector.css "Image editor canvas". Tokens only. Lazy chunk. */
+
+.editor {
+  --editor-line: rgb(255 255 255 / 0.92); /* crop lines sit on photos */
+  --editor-shade: rgb(0 0 0 / 0.62);
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--surface-stage);
+  animation: editor-in var(--dur-3) var(--ease-out);
+}
+
+@keyframes editor-in {
+  from {
+    opacity: 0;
+  }
+}
+
+.bar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--filterbar-h);
+  padding: 0 var(--space-3);
+  border-bottom: 1px solid var(--line-1);
+  background: var(--surface-panel);
+}
+
+.bar button {
+  touch-action: manipulation;
+}
+
+/* A disabled Undo or Redo is quiet, not a filled box. */
+.bar .barIcon:disabled,
+.bar .barIcon[data-disabled] {
+  border-color: transparent;
+  background: transparent;
+  opacity: 0.4;
+}
+
+.title {
+  display: flex;
+  flex: 1;
+  align-items: baseline;
+  gap: var(--space-3);
+  min-width: 0;
+  margin-left: var(--space-2);
+}
+
+.name {
+  overflow: hidden;
+  color: var(--text-1);
+  font-weight: var(--fw-medium);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dims {
+  flex: none;
+  color: var(--text-3);
+  font-family: var(--font-mono);
+  font-size: var(--fs-11);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.divider {
+  width: 1px;
+  height: 20px;
+  margin: 0 var(--space-1);
+  background: var(--line-2);
+}
+
+.stage {
+  position: relative;
+  display: grid;
+  flex: 1;
+  place-items: center;
+  min-height: 0;
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
+.frame {
+  position: relative;
+  transition:
+    width var(--dur-2) var(--ease-standard),
+    height var(--dur-2) var(--ease-standard),
+    opacity var(--dur-2) var(--ease-out);
+}
+
+.image {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  max-width: none;
+  background: var(--surface-tile);
+  pointer-events: none;
+  transition:
+    transform var(--dur-3) var(--ease-standard),
+    width var(--dur-2) var(--ease-standard),
+    height var(--dur-2) var(--ease-standard);
+}
+
+/* Dim outside the crop: a hole whose huge shadow covers the rest. */
+.shade {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.hole {
+  position: absolute;
+  box-shadow: 0 0 0 100vmax var(--editor-shade);
+}
+
+.crop {
+  position: absolute;
+  box-shadow:
+    inset 0 0 0 1px var(--editor-line),
+    0 0 0 1px rgb(0 0 0 / 0.35);
+  cursor: move;
+  touch-action: none;
+}
+
+.editor[data-ready] :is(.crop, .hole) {
+  transition:
+    left var(--dur-2) var(--ease-standard),
+    top var(--dur-2) var(--ease-standard),
+    width var(--dur-2) var(--ease-standard),
+    height var(--dur-2) var(--ease-standard);
+}
+
+/* Dragging and nudging follow the pointer and the keys exactly. */
+.editor[data-dragging] :is(.crop, .hole, .frame, .image) {
+  transition: none;
+}
+
+.crop:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 3px;
+}
+
+/* Rule of thirds: faint at rest, clear while dragging. */
+.grid {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(
+      to right,
+      transparent calc(100% / 3 - 0.5px),
+      var(--editor-line) calc(100% / 3 - 0.5px),
+      var(--editor-line) calc(100% / 3 + 0.5px),
+      transparent calc(100% / 3 + 0.5px),
+      transparent calc(200% / 3 - 0.5px),
+      var(--editor-line) calc(200% / 3 - 0.5px),
+      var(--editor-line) calc(200% / 3 + 0.5px),
+      transparent calc(200% / 3 + 0.5px)
+    ),
+    linear-gradient(
+      to bottom,
+      transparent calc(100% / 3 - 0.5px),
+      var(--editor-line) calc(100% / 3 - 0.5px),
+      var(--editor-line) calc(100% / 3 + 0.5px),
+      transparent calc(100% / 3 + 0.5px),
+      transparent calc(200% / 3 - 0.5px),
+      var(--editor-line) calc(200% / 3 - 0.5px),
+      var(--editor-line) calc(200% / 3 + 0.5px),
+      transparent calc(200% / 3 + 0.5px)
+    );
+  opacity: 0.35;
+  pointer-events: none;
+  transition: opacity var(--dur-1) var(--ease-out);
+}
+
+.editor[data-dragging] .grid,
+.crop:focus-visible .grid {
+  opacity: 0.8;
+}
+
+/* Handles: L-shaped corner brackets and short edge bars, with a generous
+   invisible hit area (larger for fingers). */
+.handle {
+  --hit: 32px;
+  position: absolute;
+  width: var(--hit);
+  height: var(--hit);
+  margin: calc(var(--hit) / -2) 0 0 calc(var(--hit) / -2);
+  touch-action: none;
+}
+
+@media (pointer: coarse) {
+  .handle {
+    --hit: 44px;
+  }
+}
+
+.handle::before {
+  content: "";
+  position: absolute;
+  filter: drop-shadow(0 0 1px rgb(0 0 0 / 0.6));
+}
+
+.handle[data-handle="nw"] {
+  left: 0;
+  top: 0;
+  cursor: nwse-resize;
+}
+
+.handle[data-handle="ne"] {
+  left: 100%;
+  top: 0;
+  cursor: nesw-resize;
+}
+
+.handle[data-handle="se"] {
+  left: 100%;
+  top: 100%;
+  cursor: nwse-resize;
+}
+
+.handle[data-handle="sw"] {
+  left: 0;
+  top: 100%;
+  cursor: nesw-resize;
+}
+
+.handle[data-handle="n"] {
+  left: 50%;
+  top: 0;
+  cursor: ns-resize;
+}
+
+.handle[data-handle="s"] {
+  left: 50%;
+  top: 100%;
+  cursor: ns-resize;
+}
+
+.handle[data-handle="e"] {
+  left: 100%;
+  top: 50%;
+  cursor: ew-resize;
+}
+
+.handle[data-handle="w"] {
+  left: 0;
+  top: 50%;
+  cursor: ew-resize;
+}
+
+/* Corner brackets: two 3 px bars meeting at the crop corner. */
+.handle:is(
+  [data-handle="nw"],
+  [data-handle="ne"],
+  [data-handle="se"],
+  [data-handle="sw"]
+)::before {
+  width: 18px;
+  height: 18px;
+  border: 0 solid var(--editor-line);
+}
+
+.handle[data-handle="nw"]::before {
+  left: calc(var(--hit) / 2 - 2px);
+  top: calc(var(--hit) / 2 - 2px);
+  border-width: 3px 0 0 3px;
+}
+
+.handle[data-handle="ne"]::before {
+  right: calc(var(--hit) / 2 - 2px);
+  top: calc(var(--hit) / 2 - 2px);
+  border-width: 3px 3px 0 0;
+}
+
+.handle[data-handle="se"]::before {
+  right: calc(var(--hit) / 2 - 2px);
+  bottom: calc(var(--hit) / 2 - 2px);
+  border-width: 0 3px 3px 0;
+}
+
+.handle[data-handle="sw"]::before {
+  left: calc(var(--hit) / 2 - 2px);
+  bottom: calc(var(--hit) / 2 - 2px);
+  border-width: 0 0 3px 3px;
+}
+
+.handle:is([data-handle="n"], [data-handle="s"])::before {
+  left: calc(var(--hit) / 2 - 10px);
+  top: calc(var(--hit) / 2 - 2px);
+  width: 20px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--editor-line);
+}
+
+.handle:is([data-handle="e"], [data-handle="w"])::before {
+  left: calc(var(--hit) / 2 - 2px);
+  top: calc(var(--hit) / 2 - 10px);
+  width: 4px;
+  height: 20px;
+  border-radius: 2px;
+  background: var(--editor-line);
+}
+
+/* The live size while dragging or focused. */
+.size {
+  position: absolute;
+  left: 50%;
+  top: calc(100% + 10px);
+  padding: 2px var(--space-2);
+  border-radius: var(--radius-pill);
+  background: rgb(0 0 0 / 0.7);
+  color: #fff;
+  font-family: var(--font-mono);
+  font-size: var(--fs-11);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  transform: translateX(-50%);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--dur-1) var(--ease-out);
+}
+
+.editor[data-dragging] .size,
+.crop:focus-visible .size {
+  opacity: 1;
+}
+
+.help {
+  flex: none;
+  margin: 0;
+  padding: var(--space-2) var(--space-4) var(--space-3);
+  color: var(--text-2);
+  font-size: var(--fs-11);
+  text-align: center;
+}
+
+.help kbd {
+  padding: 0 4px;
+  border: 1px solid var(--line-2);
+  border-radius: var(--radius-xs);
+  font-family: var(--font-mono);
+  font-size: 10px;
+}
+
+/* Saving: the picture steps back behind the card. */
+.editor[data-saving] .frame {
+  opacity: 0.5;
+}
+
+.editor[data-saving] .crop {
+  pointer-events: none;
+}
+
+.status {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: var(--space-6);
+  pointer-events: none;
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  width: min(360px, 100%);
+  padding: var(--space-4) var(--space-5);
+  border: 1px solid var(--line-2);
+  border-radius: var(--radius-lg);
+  background: var(--surface-overlay);
+  box-shadow: var(--shadow-3);
+  color: var(--text-2);
+  font-size: var(--fs-12);
+  pointer-events: auto;
+}
+
+.cardTitle {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  color: var(--text-1);
+  font-size: var(--fs-14);
+  font-weight: var(--fw-semibold);
+}
+
+.cardTitle[data-tone="error"] svg {
+  color: var(--danger);
+}
+
+.cardText {
+  margin: 0;
+}
+
+.actions {
+  display: flex;
+  gap: var(--space-2);
+  margin-top: var(--space-1);
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@media (max-width: 599px) {
+  .bar {
+    flex-wrap: wrap;
+    padding: var(--space-1) var(--space-2);
+  }
+
+  .title {
+    order: 5;
+    flex-basis: 100%;
+    margin: 0 0 var(--space-1);
+  }
+
+  .help {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .frame,
+  .image,
+  .editor[data-ready] :is(.crop, .hole) {
+    transition: none;
+  }
+}
+
+/* Below 900 px the inspector is a sheet over the centre (no scrim while
+   editing, B6): the canvas leaves room for it. The centre already stops
+   short of the empty rail column. */
+:global([data-mm-app][data-viewport="narrow"][data-inspector="open"]) .editor {
+  right: calc(min(360px, 92vw) - var(--rail-w));
+}
+
+:global([data-mm-app][data-viewport="phone"][data-inspector="open"]) .editor {
+  bottom: 72dvh;
+}

@@ -1,0 +1,11 @@
+/* The Delete menu's key hints. */
+.shortcut {
+  color: var(--text-2);
+  font-family: var(--font-mono);
+  font-size: var(--fs-11);
+}
+
+/* The library choice: the theme's danger colour (AA in both schemes). */
+.danger {
+  --menu-item-color: var(--danger);
+}

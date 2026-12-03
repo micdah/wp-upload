@@ -1,0 +1,51 @@
+/* The full-window drop overlay (prototype components.css `.drop-overlay`).
+   No pointer events: drags keep reaching what is under it, so local drop
+   zones (B1's Replace) still see them. */
+
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-drop-overlay);
+  display: grid;
+  place-items: center;
+  padding: var(--space-6);
+  background: var(--scrim);
+  backdrop-filter: blur(2px);
+  pointer-events: none;
+  --drop-tone: var(--accent);
+}
+
+.overlay[data-blocked] {
+  --drop-tone: var(--warn);
+}
+
+.target {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  width: 100%;
+  height: 100%;
+  padding: var(--space-6);
+  border: 2px dashed var(--drop-tone);
+  border-radius: var(--radius-lg, 12px);
+  background: var(--surface-overlay);
+  color: var(--text-1);
+  text-align: center;
+}
+
+.target > svg {
+  color: var(--drop-tone);
+}
+
+.title {
+  font-size: var(--fs-20, 20px);
+  font-weight: var(--fw-semibold);
+}
+
+.hint {
+  max-width: 48ch;
+  color: var(--text-2);
+  font-size: var(--fs-13);
+}

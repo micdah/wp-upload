@@ -5,6 +5,7 @@
 import { Button, Group, Modal, Stack, Text, TextInput } from '@mantine/core'
 import { useState } from 'react'
 import { type ConfirmRequest, settleConfirm } from './confirm'
+import { noSelectProps } from './noSelect'
 
 /** The open confirm request as a Mantine Modal. */
 export default function ConfirmDialog({
@@ -56,7 +57,7 @@ export default function ConfirmDialog({
               data-autofocus
             />
           )}
-          <Group justify='flex-end' gap='sm'>
+          <Group justify='flex-end' gap='sm' {...noSelectProps}>
             <Button
               type='button'
               variant='default'

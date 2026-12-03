@@ -26,9 +26,9 @@ import { useCan } from '../../core/perms'
 import { coreStore } from '../../core/state'
 import { plural } from '../../core/ui/announce'
 import { FileIcon, LockIcon, NoticeIcon } from '../../core/ui/icons'
+import { useUrlState } from '../../core/url/useUrlState'
 import { displayValue, edit, revert, statusOf } from './autosave'
 import {
-  applicableIds,
   BATCH_HYDRATE_LIMIT,
   batchFieldKey,
   batchKey,
@@ -40,7 +40,7 @@ import {
 } from './batch'
 import { bridgeStore, useBridge } from './bridge'
 import { FIELD_LABELS } from './controller'
-import { formatBytes } from './format'
+import { formatBytes, isImageLike } from './format'
 import classes from './Inspector.module.css'
 import { BatchActions } from './info'
 import { FieldStatus, isSingleLine } from './MetaField'
@@ -66,38 +66,54 @@ export function BatchPanel({
   const hydrated = useItemChunks(chunks, 'full')
   const { rows } = useCollection()
   const items = hydrated.items
-  // Kinds from the loaded items, else from the collection rows on screen.
-  const kindOf = (id: number): MediaKind | null => {
-    const kind = items.get(id)?.kind
-    if (kind) {
-      return kind
-    }
-    const index = rows.indexOf(id)
-    return index >= 0 ? rows.kindAt(index) : null
-  }
   const count = ids.length
   // Past the limit, values and permissions are known for the first 1,000
   // only: fields show "Mixed values" and the panel says what it counted.
   const over = count > BATCH_HYDRATE_LIMIT
   const loaded = [...items.values()]
   const bytes = loaded.reduce((sum, item) => sum + (item.filesize ?? 0), 0)
-  const imageIds = applicableIds(ids, 'alt', kindOf)
-  const unknownKinds = ids.filter((id) => kindOf(id) === null).length
-  const others = count - imageIds.length - unknownKinds
-  const missingAlt = imageIds.filter(
-    (id) => items.get(id)?.alt.trim() === '',
-  ).length
+  // One pass over the selection when it or the items change, and no 50k
+  // array past the limit (alt values are only shared below it): select all
+  // must stay under a long task (M4).
+  const { imageIds, images, unknownKinds, missingAlt } = useMemo(() => {
+    let images = 0
+    let unknown = 0
+    let missing = 0
+    const imageIds: number[] = []
+    for (const id of ids) {
+      // Kinds from the loaded items, else from the collection rows on screen.
+      const item = items.get(id)
+      const index = item?.kind ? -1 : rows.indexOf(id)
+      const kind: MediaKind | null =
+        item?.kind || (index >= 0 ? rows.kindAt(index) : null)
+      if (kind === null) {
+        unknown += 1
+      } else if (isImageLike(kind)) {
+        images += 1
+        if (!over) imageIds.push(id)
+        if (item?.alt.trim() === '') missing += 1
+      }
+    }
+    return { imageIds, images, unknownKinds: unknown, missingAlt: missing }
+  }, [ids, items, rows, over])
+  const others = count - images - unknownKinds
   // Ownership, not can(): offline is said once, below, not per item.
   const editable = loaded.filter((item) => item.perms.edit).length
   const foreign = loaded.length - editable
   const deletable = over || loaded.some((item) => item.perms.delete)
   const verdict = useCan('edit-meta')
   const allForeign = !over && loaded.length > 0 && foreign === loaded.length
-  const locked = allForeign
+  // D79: items in the Trash are read-only until restored.
+  const inTrashView = useUrlState((state) => state.folder === 'trash')
+  const trashed = inTrashView || loaded.some((item) => item.trash !== null)
+  const locked = allForeign || trashed
   const refused = !verdict.ok
   const shared = (field: FieldName, among: readonly number[] = ids) => {
-    const value = sharedValue(among, (id) => items.get(id)?.[field])
-    return over ? { ...value, current: '', mixed: true, partial: true } : value
+    if (over) {
+      // Only the first 1,000 are loaded: Mixed, without walking them all.
+      return { current: '', mixed: true, distinct: 0, partial: true }
+    }
+    return sharedValue(among, (id) => items.get(id)?.[field])
   }
 
   return (
@@ -110,7 +126,7 @@ export function BatchPanel({
         <p className={classes.sub}>
           {[
             !over && bytes > 0 ? formatBytes(bytes) : null,
-            describeKinds(imageIds.length, others, unknownKinds),
+            describeKinds(images, others, unknownKinds),
           ]
             .filter(Boolean)
             .join(' · ')}
@@ -128,7 +144,12 @@ export function BatchPanel({
             ` Values and permissions are shown for the first ${BATCH_HYDRATE_LIMIT.toLocaleString('en')} items.`}
         </span>
       </p>
-      {allForeign ? (
+      {trashed ? (
+        <p className={classes.lock} data-testid='trash-notice'>
+          <LockIcon size={16} aria-hidden className={classes.lockIcon} />
+          <span>In the Trash. Restore them to edit them.</span>
+        </p>
+      ) : allForeign ? (
         <p className={classes.lock} data-testid='lock-notice'>
           <LockIcon size={16} aria-hidden className={classes.lockIcon} />
           <span>
@@ -147,7 +168,7 @@ export function BatchPanel({
           </p>
         )
       )}
-      {!verdict.ok && !allForeign && (
+      {!verdict.ok && !allForeign && !trashed && (
         <p className={classes.notice}>{verdict.reason}.</p>
       )}
       <BatchField
@@ -158,7 +179,7 @@ export function BatchPanel({
         locked={locked}
         refused={refused}
       />
-      {(imageIds.length > 0 || unknownKinds > 0) && (
+      {(images > 0 || unknownKinds > 0) && (
         <BatchField
           key={`${key}:alt`}
           batch={key}
@@ -166,13 +187,11 @@ export function BatchPanel({
           shared={shared('alt', imageIds)}
           locked={locked}
           refused={refused}
-          suffix={
-            unknownKinds > 0 ? 'images only' : plural(imageIds.length, 'image')
-          }
+          suffix={unknownKinds > 0 ? 'images only' : plural(images, 'image')}
         />
       )}
       {missingAlt > 0 && !locked && (
-        <BatchAltWarning missing={missingAlt} images={imageIds.length} />
+        <BatchAltWarning missing={missingAlt} images={images} />
       )}
       <BatchField
         key={`${key}:caption`}
@@ -190,7 +209,10 @@ export function BatchPanel({
         locked={locked}
         refused={refused}
       />
-      <BatchActions deletable={deletable} />
+      <BatchActions
+        deletable={deletable || (trashed && loaded.length === 0)}
+        trashed={trashed}
+      />
     </div>
   )
 }

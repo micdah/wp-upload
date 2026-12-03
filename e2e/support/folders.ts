@@ -269,7 +269,20 @@ export function defineFolderTests(options: FolderOptions): void {
           await page.keyboard.press('Delete')
           const dialog = page.getByRole('dialog')
           await expect(dialog.getByText(`Delete “${name}”?`)).toBeVisible()
-          await axe(page, testInfo, options, colorScheme)
+          // A toast still showing from the rename sits under the dialog's
+          // overlay, where axe measures its text against the dimmed page.
+          await axe(
+            page,
+            testInfo,
+            {
+              ...options,
+              axeExclude: [
+                ...(options.axeExclude ?? []),
+                '.mantine-Notifications-root',
+              ],
+            },
+            colorScheme,
+          )
           await dialog.getByRole('button', { name: 'Delete folder' }).click()
           await expect(toast(page, `Deleted “${name}”`)).toBeVisible()
           await expect(row(page, name)).toHaveCount(0)

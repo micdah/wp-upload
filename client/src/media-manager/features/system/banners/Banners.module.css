@@ -1,0 +1,183 @@
+/* The banners row (prototype css/features/system.css: .mm-banner,
+   .mm-hairline). Full width under the toolbar; empty, it takes no space. */
+
+.row {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.row:has(.banner) {
+  padding: var(--space-2) var(--space-4) 0;
+}
+
+.banner {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-3);
+  border: 1px solid var(--line-1);
+  border-radius: var(--radius-md);
+  background: var(--surface-panel);
+  color: var(--text-2);
+  font-size: var(--fs-12);
+}
+
+.banner[data-tone="warn"] {
+  border-color: color-mix(in srgb, var(--warn) 35%, transparent);
+  background: var(--warn-subtle);
+  color: var(--text-1);
+}
+
+.icon {
+  display: flex;
+  flex: none;
+  align-self: flex-start;
+  margin-top: 2px;
+  color: var(--text-3);
+}
+
+.banner[data-tone="warn"] .icon {
+  color: var(--warn);
+}
+
+.body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.text {
+  margin: 0;
+  line-height: 1.45;
+}
+
+.text strong {
+  color: var(--text-1);
+  font-weight: var(--fw-semibold);
+}
+
+.actions {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
+/* The row is a data-mm-no-select region (theme.css). */
+.actions :is(a, button) {
+  touch-action: manipulation;
+}
+
+.meta {
+  color: var(--text-2);
+  font-family: var(--font-mono);
+  font-size: var(--fs-11);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.meta:empty {
+  display: none;
+}
+
+.changes {
+  max-height: 40dvh;
+  padding-top: var(--space-1);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  /* Contains its own absolutely positioned descendants (m3f-click §11). */
+  position: relative;
+}
+
+/* Over the top edge of the row; with no banners, over the top of the
+   folders and centre below it. */
+.hairline {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: var(--z-toolbar);
+  height: 2px;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.hairlineBar {
+  width: 30%;
+  height: 100%;
+  background: var(--accent);
+  box-shadow: var(--glow-accent);
+  animation: slide 1.4s var(--ease-standard) infinite;
+}
+
+@keyframes slide {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(340%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hairlineBar {
+    width: 100%;
+    animation: none;
+    opacity: 0.6;
+  }
+}
+
+.more {
+  display: none;
+}
+
+.moreCount {
+  min-width: 16px;
+  padding: 0 4px;
+  border-radius: var(--radius-pill);
+  background: var(--surface-raised);
+  color: var(--text-1);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+/* Phone: the text takes the full width; the actions wrap under it. Only the
+   first banner shows until "More notices" opens the rest, so the grid keeps
+   its height. */
+@media (width < 600px) {
+  .row:has(.banner) {
+    padding: var(--space-2) var(--space-2) 0;
+  }
+
+  /* A data-mm-no-select region (theme.css). */
+  .more {
+    display: flex;
+    justify-content: flex-end;
+  }
+
+  .more button {
+    touch-action: manipulation;
+  }
+
+  .banner {
+    flex-wrap: wrap;
+    row-gap: var(--space-1);
+  }
+
+  .row:not([data-expanded]) .banner ~ .banner {
+    display: none;
+  }
+
+  .body {
+    flex-basis: calc(100% - 18px - var(--space-3));
+  }
+
+  .actions {
+    flex: 1 1 100%;
+  }
+}

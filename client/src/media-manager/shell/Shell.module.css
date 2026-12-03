@@ -81,6 +81,20 @@
   min-width: 0;
 }
 
+/* The folder breadcrumb (D91) gets only what the centre's controls leave;
+   below 1200 px it gets the wordmark's room too (900 px left it ~60 px). */
+@media (width >= 600px) {
+  .toolbarCenter {
+    flex: 1 0 auto;
+  }
+}
+
+@media (width < 1200px) {
+  .brand {
+    display: none;
+  }
+}
+
 .banners {
   grid-area: banners;
   min-width: 0;
@@ -107,6 +121,13 @@
   flex-direction: column;
   min-width: 0;
   min-height: 0;
+}
+
+/* The filter bar's wrapper, so the editor and a phone's detail can make it
+   inert. */
+.filters {
+  flex: none;
+  min-width: 0;
 }
 
 /* The centre stack: the grid with overlay layers above it. Layers take no
@@ -203,10 +224,20 @@
   inset: var(--toolbar-h) 0 0;
   z-index: calc(var(--z-drawer, 10) - 1);
   background: rgb(0 0 0 / 0.4);
+  touch-action: manipulation;
 }
 
-/* < 900 px: the folder column is a drawer, the inspector an overlay sheet. */
-@media (max-width: 899px) {
+/* The editor (inspector.md §6): the chrome around the canvas fades and is
+   inert (Shell.tsx); the inspector stays live. */
+.app[data-overlay="editor"] :is(.toolbar, .folders, .filters) {
+  opacity: 0.45;
+  transition: opacity var(--dur-2, 150ms) ease-out;
+}
+
+/* < 900 px: the folder column is a drawer, the inspector an overlay sheet;
+   the toolbar drops (in their modules) the density slider and the search
+   field until its button is pressed. */
+@media (width < 900px) {
   .app,
   .app[data-folders="closed"],
   .app[data-inspector="closed"] {
@@ -223,6 +254,7 @@
     box-shadow: var(--shadow-3, var(--mantine-shadow-lg));
     transform: translateX(-100%);
     transition: transform var(--dur-2, 150ms) ease-out;
+    overscroll-behavior: contain;
   }
 
   .app[data-folders="open"] .folders {
@@ -237,6 +269,55 @@
     width: min(360px, 92vw);
     z-index: var(--z-drawer, 10);
     box-shadow: var(--shadow-3, var(--mantine-shadow-lg));
+    overscroll-behavior: contain;
+  }
+}
+
+/* < 600 px (system.md §5): no rail; the inspector is a bottom sheet with a
+   grab handle (features/phone) and its tabs along the top; detail and the
+   editor are full screen under the scrim and sheet. */
+@media (width < 600px) {
+  .toolbar {
+    padding-inline: var(--space-2);
+  }
+
+  .app,
+  .app[data-folders="closed"],
+  .app[data-inspector="closed"] {
+    grid-template-columns: 0 minmax(0, 1fr) 0;
+  }
+
+  .app[data-inspector="closed"] .inspector {
+    display: none;
+  }
+
+  .app[data-inspector="open"] .inspector {
+    inset: auto 0 0;
+    width: auto;
+    height: 72dvh;
+    flex-direction: column;
+    border: 0;
+    border-top: 1px solid var(--line-2);
+    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+    transition: transform var(--dur-2) var(--ease-out);
+    /* --dur-2: 1 ms under reduced motion. */
+    animation: sheet-up var(--dur-2) var(--ease-out);
+  }
+
+  .app[data-detail="open"] .scrim {
+    inset: 0;
+  }
+
+  .layer:is([data-mm-layer="detail"], [data-mm-layer="editor"]) {
+    position: fixed;
+    inset: 0;
+    z-index: calc(var(--z-drawer) - 2);
+  }
+}
+
+@keyframes sheet-up {
+  from {
+    transform: translateY(100%);
   }
 }
 

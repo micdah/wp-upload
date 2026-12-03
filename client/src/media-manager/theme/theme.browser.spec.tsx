@@ -1,4 +1,4 @@
-import { Button, TextInput } from '@mantine/core'
+import { ActionIcon, Button, CloseButton, Menu, TextInput } from '@mantine/core'
 import { render } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { MediaManagerThemeProvider } from './MediaManagerThemeProvider'
@@ -178,6 +178,35 @@ describe.each(['dark', 'light'] as const)('the %s scheme', (scheme) => {
       resolveToken('--surface-app'),
     )
     expect(resolveColour(body.color)).toEqual(resolveToken('--text-1'))
+  })
+})
+
+describe('Mantine controls (iPad)', () => {
+  it('are never user-select: none', () => {
+    const { getByTestId, getByRole } = render(
+      <MediaManagerThemeProvider forceColorScheme='light'>
+        <Button data-testid='button'>Upload</Button>
+        <ActionIcon data-testid='icon' aria-label='More' />
+        <CloseButton data-testid='close' aria-label='Close' />
+        <Menu opened withinPortal={false}>
+          <Menu.Target>
+            <button type='button'>Open</button>
+          </Menu.Target>
+          <Menu.Dropdown>
+            <Menu.Item>Rename</Menu.Item>
+          </Menu.Dropdown>
+        </Menu>
+      </MediaManagerThemeProvider>,
+    )
+    const controls = [
+      getByTestId('button'),
+      getByTestId('icon'),
+      getByTestId('close'),
+      getByRole('menuitem', { name: 'Rename' }),
+    ]
+    for (const control of controls) {
+      expect(getComputedStyle(control).userSelect).toBe('text')
+    }
   })
 })
 

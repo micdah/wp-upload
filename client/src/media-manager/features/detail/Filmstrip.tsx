@@ -49,15 +49,8 @@ import { alignedChunks, useItemChunks } from '../../core/data/items'
 import { useIsMediaDragged, useMediaDraggable } from '../../core/dnd'
 import { coreStore, useCore } from '../../core/state'
 import { announce, plural } from '../../core/ui/announce'
-import {
-  ArchiveIcon,
-  AudioIcon,
-  CheckIcon,
-  FileIcon,
-  ImageIcon,
-  PdfIcon,
-  VideoIcon,
-} from '../../core/ui/icons'
+import { CheckIcon, FileIcon } from '../../core/ui/icons'
+import { KIND_ICONS } from '../../core/ui/kindIcons'
 import { prefersReducedMotion } from '../../core/ui/morph'
 import { noSelectProps } from '../../core/ui/noSelect'
 import { usePointerKind } from '../../core/ui/pointerKind'
@@ -78,16 +71,6 @@ const GAP = 4
 const OVERSCAN = 8
 /** A jump further than this many strip widths scrolls at once, not smoothly. */
 const SMOOTH_LIMIT = 3
-
-const KIND_ICONS = {
-  image: ImageIcon,
-  svg: ImageIcon,
-  video: VideoIcon,
-  audio: AudioIcon,
-  document: PdfIcon,
-  archive: ArchiveIcon,
-  other: FileIcon,
-} as const
 
 function pixelRatio(): number {
   return window.devicePixelRatio || 1

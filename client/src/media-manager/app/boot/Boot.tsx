@@ -8,23 +8,20 @@ import {
   type PluginState,
 } from '../../../../../shared/library-api'
 import { coreStore, useCore } from '../../core/state'
-import { Onboarding } from '../../features/system'
+import { Onboarding, PluginStateScreen } from '../../features/system'
 import { Shell } from '../../shell/Shell'
 import { LoadingHairline } from '../screens/StateScreen'
 import { ServerUnreachableScreen } from '../screens/screens'
-import classes from './Boot.module.css'
 import { useBootstrap } from './useBootstrap'
 
 // Rare states: their screens load on demand (plan §9's initial-chunk budget).
+// The plugin's screens are the system feature's own lazy chunk.
 const loadBootScreens = () => import('../screens/bootScreens')
 const WordPressUnreachableScreen = lazy(() =>
   loadBootScreens().then((m) => ({ default: m.WordPressUnreachableScreen })),
 )
 const AppPasswordRejectedScreen = lazy(() =>
   loadBootScreens().then((m) => ({ default: m.AppPasswordRejectedScreen })),
-)
-const PluginBlockedScreen = lazy(() =>
-  loadBootScreens().then((m) => ({ default: m.PluginBlockedScreen })),
 )
 
 export function isUsablePluginState(state: PluginState): boolean {
@@ -52,6 +49,11 @@ function BootState() {
 
   const retry = () => {
     void refetch()
+  }
+  // The plugin screens' Check again: the state bootstrap reports now.
+  const checkPlugin = async (): Promise<PluginState | null> => {
+    const result = await refetch()
+    return result.isError ? null : (result.data?.plugin?.state ?? null)
   }
 
   if (status === 'pending') {
@@ -82,21 +84,14 @@ function BootState() {
     return <ServerUnreachableScreen onRetry={retry} />
   }
   if (plugin.state === 'missing') {
-    // The system feature's onboarding screen; until it renders something,
-    // the minimal fallback next to it shows (hidden by CSS once it does).
-    return (
-      <>
-        <div className={classes.onboarding}>
-          <Onboarding />
-        </div>
-        <div className={classes.fallback}>
-          <PluginBlockedScreen plugin={plugin} onRetry={retry} />
-        </div>
-      </>
-    )
+    return <Onboarding plugin={plugin} onCheck={checkPlugin} />
   }
-  if (!isUsablePluginState(plugin.state) || !bootstrap.site) {
-    return <PluginBlockedScreen plugin={plugin} onRetry={retry} />
+  if (!isUsablePluginState(plugin.state)) {
+    return <PluginStateScreen plugin={plugin} onCheck={checkPlugin} />
+  }
+  if (!bootstrap.site) {
+    // A usable plugin always comes with `site` (server-api.md §7.1).
+    return <ServerUnreachableScreen onRetry={retry} />
   }
   if (stored === null) {
     // The first pass, before the layout effect above has run: the shell's

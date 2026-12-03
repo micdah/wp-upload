@@ -103,6 +103,73 @@ describe('core store', () => {
     expect(store.getState().panels.inspectorOpen).toBe(true)
   })
 
+  it('asks the Edit tab’s leave guard before leaving it, and leaves when it proceeds', () => {
+    const store = createCoreStore({ storage: null })
+    const actions = store.getState()
+    actions.selectInspectorTab('edit')
+    const asked: (() => void)[] = []
+    actions.setEditLeaveGuard((proceed) => {
+      asked.push(proceed)
+      return false
+    })
+    const tab = () => store.getState().panels.inspectorTab
+    const open = () => isInspectorOpen(store.getState())
+
+    // Another tab, the Edit tab again (collapse), closing, toggling: kept.
+    actions.selectInspectorTab('info')
+    actions.selectInspectorTab('edit')
+    actions.setInspectorOpen(false)
+    actions.toggleInspector()
+    expect(asked).toHaveLength(4)
+    expect(tab()).toBe('edit')
+    expect(open()).toBe(true)
+    // Opening what is open isn't leaving.
+    actions.setInspectorOpen(true)
+    expect(asked).toHaveLength(4)
+
+    // "Discard edits": the kept action runs, without asking again.
+    asked[0]?.()
+    expect(tab()).toBe('info')
+    expect(open()).toBe(true)
+    expect(asked).toHaveLength(4)
+
+    // Off the Edit tab the guard isn't asked.
+    actions.selectInspectorTab('usage')
+    actions.setInspectorOpen(false)
+    expect(asked).toHaveLength(4)
+    expect(open()).toBe(false)
+
+    // A guard that lets go, and no guard.
+    actions.selectInspectorTab('edit')
+    actions.setEditLeaveGuard(() => true)
+    actions.selectInspectorTab('info')
+    expect(tab()).toBe('info')
+    actions.selectInspectorTab('edit')
+    actions.setEditLeaveGuard(null)
+    actions.toggleInspector()
+    expect(open()).toBe(false)
+  })
+
+  it('keeps the Edit tab open across a viewport change while a guard is set', () => {
+    const store = createCoreStore({ storage: null })
+    const actions = store.getState()
+    actions.selectInspectorTab('edit')
+    actions.setEditLeaveGuard(() => false)
+    actions.setViewport('narrow')
+    expect(isInspectorOpen(store.getState())).toBe(true)
+    actions.setViewport('wide')
+    expect(isInspectorOpen(store.getState())).toBe(true)
+    // Without a guard each mode keeps its own state.
+    actions.setEditLeaveGuard(null)
+    actions.setViewport('phone')
+    expect(isInspectorOpen(store.getState())).toBe(true)
+    actions.setInspectorOpen(false)
+    actions.setViewport('wide')
+    expect(isInspectorOpen(store.getState())).toBe(true)
+    actions.setViewport('narrow')
+    expect(isInspectorOpen(store.getState())).toBe(false)
+  })
+
   it('steps zoom within Fit, 50, 100, 200 %', () => {
     const store = createCoreStore({ storage: null })
     const actions = store.getState()

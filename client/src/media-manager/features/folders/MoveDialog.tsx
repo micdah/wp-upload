@@ -15,11 +15,16 @@
 // moved items leave the folder being viewed: the M → Enter → M triage flow).
 
 import { Button, Kbd, Modal, TextInput } from '@mantine/core'
-import { useQueryClient } from '@tanstack/react-query'
+import {
+  hashKey,
+  type QueryClient,
+  useQueryClient,
+} from '@tanstack/react-query'
 import {
   type CSSProperties,
   type KeyboardEvent,
   type ReactNode,
+  useEffect,
   useId,
   useLayoutEffect,
   useMemo,
@@ -29,6 +34,7 @@ import { useStore } from 'zustand'
 import type { FolderTree } from '../../../../../shared/library-api'
 import { useFolderTree } from '../../core/data/folderTree'
 import { cachedItem } from '../../core/data/items'
+import { libraryKeys } from '../../core/data/keys'
 import {
   FolderIcon,
   FolderPlusIcon,
@@ -149,23 +155,96 @@ export function MoveDialogHost() {
 
 // ---- Dialog -----------------------------------------------------------------------
 
+const NO_IDS: readonly number[] = []
+
+function readItems(
+  queryClient: QueryClient,
+  ids: readonly number[],
+): (MoveItemInfo | null)[] {
+  return ids.map((id) => {
+    const item = cachedItem(queryClient, id)
+    return item
+      ? { title: item.title, filename: item.filename, folder: item.folder }
+      : null
+  })
+}
+
+function sameItems(
+  a: readonly (MoveItemInfo | null)[],
+  b: readonly (MoveItemInfo | null)[],
+): boolean {
+  return (
+    a.length === b.length &&
+    a.every((item, i) => {
+      const other = b[i] ?? null
+      if (item === null || other === null) {
+        return item === other
+      }
+      return (
+        item.title === other.title &&
+        item.filename === other.filename &&
+        item.folder === other.folder
+      )
+    })
+  )
+}
+
+/**
+ * The targets' cached items, kept up to date: a tile that hadn't loaded when
+ * M was pressed gets its Current and From once it does. Reads the cache only.
+ */
+function useTargetItems(
+  ids: readonly number[],
+): readonly (MoveItemInfo | null)[] {
+  const queryClient = useQueryClient()
+  const [items, setItems] = useState(() => readItems(queryClient, ids))
+  useEffect(() => {
+    const hashes = new Set(
+      ids.flatMap((id) => [
+        hashKey(libraryKeys.item('full', id)),
+        hashKey(libraryKeys.item('tile', id)),
+      ]),
+    )
+    let scheduled = false
+    let live = true
+    // One read for a burst of events (a chunk seeds its items one by one).
+    const refresh = () => {
+      if (scheduled) return
+      scheduled = true
+      queueMicrotask(() => {
+        scheduled = false
+        if (!live) return
+        const next = readItems(queryClient, ids)
+        setItems((before) => (sameItems(before, next) ? before : next))
+      })
+    }
+    const unsubscribe = queryClient.getQueryCache().subscribe((event) => {
+      if (event.type === 'updated' && hashes.has(event.query.queryHash)) {
+        refresh()
+      }
+    })
+    // What arrived between the first render and now.
+    refresh()
+    return () => {
+      live = false
+      unsubscribe()
+    }
+  }, [queryClient, ids])
+  return items
+}
+
 function useDescription(
   request: MoveRequest,
   index: ReturnType<typeof indexFolders>,
 ): MoveDescription {
-  const queryClient = useQueryClient()
+  const ids = request.kind === 'folder' ? NO_IDS : request.ids
+  const items = useTargetItems(ids)
   return useMemo(() => {
     if (request.kind === 'folder') {
       return describeFolderMove(index, request.folderId)
     }
-    const items = request.ids.map((id): MoveItemInfo | null => {
-      const item = cachedItem(queryClient, id)
-      return item
-        ? { title: item.title, filename: item.filename, folder: item.folder }
-        : null
-    })
     return describeItemsMove(index, request.ids, items)
-  }, [request, index, queryClient])
+  }, [request, index, items])
 }
 
 function MoveDialog({

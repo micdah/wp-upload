@@ -58,14 +58,9 @@ function viewedFolder(): number | null {
   return typeof folder === 'number' && folder > 0 ? folder : null
 }
 
-/** `items.delete` is B3's for library delete; here only the in-folder case. */
-function removeAvailability(fromLibrary: boolean): Availability {
-  if (fromLibrary || viewedFolder() === null) {
-    return {
-      ok: false,
-      code: 'not-implemented',
-      reason: 'Not available yet',
-    }
+function removeAvailability(): Availability {
+  if (viewedFolder() === null) {
+    return { ok: false, code: 'no-folder', reason: 'Only inside a folder' }
   }
   return OK
 }
@@ -112,7 +107,7 @@ export function register(): void {
   implementCommand(
     'folders.remove-from-folder',
     {
-      available: () => removeAvailability(false),
+      available: removeAvailability,
       run: async () => {
         const actions = await loadActions()
         await actions.removeTargetsFromFolder()
@@ -120,16 +115,6 @@ export function register(): void {
     },
     { label: 'Remove from folder', group: 'Folders' },
   )
-  // Track B3 takes this command over in M4 (library delete and the Trash),
-  // keeping the in-folder case: run `folders.remove-from-folder` there.
-  implementCommand('items.delete', {
-    available: (args) => removeAvailability(args?.fromLibrary ?? false),
-    run: async (args) => {
-      const actions = await loadActions()
-      await actions.removeTargetsFromFolder(args?.ids)
-    },
-  })
-
   implementCommand(
     'folders.expand-all',
     {

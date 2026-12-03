@@ -1,10 +1,50 @@
-// Stub entry for the `phone` feature: phone and tablet layouts.
-// Owned by track B6 (docs/media-manager/implementation-plan.md §7).
-// The shell imports these exports directly: keep their names and replace
-// the bodies. register() wires commands, key bindings and palette sources.
+// The `phone` feature (track B6): the phone chrome below 600 px (system.md
+// §5). Its parts are one lazy chunk (chrome.tsx) that loads only at phone
+// width; each export here renders nothing at any other width. The tablet
+// and phone layouts themselves are breakpoint CSS next to what they lay out.
+// The shell imports these exports directly: keep their names.
 
+import { type ComponentType, lazy, Suspense } from 'react'
+import { useCore, viewportForWidth } from '../../core/state'
+import type { Chrome } from './chrome'
+
+let chrome: Promise<Chrome> | null = null
+
+function load(): Promise<Chrome> {
+  chrome ??= import('./chrome').then((module) => module.chrome)
+  return chrome
+}
+
+function phoneOnly(part: keyof Chrome): ComponentType {
+  const Part = lazy(() => load().then((parts) => ({ default: parts[part] })))
+  return function PhoneOnly() {
+    const phone = useCore((state) => state.viewport === 'phone')
+    return phone ? (
+      <Suspense fallback={null}>
+        <Part />
+      </Suspense>
+    ) : null
+  }
+}
+
+/** The toolbar's brand mark and current folder, after the (hidden) wordmark. */
+export const PhoneBreadcrumb = phoneOnly('Breadcrumb')
+/** The toolbar's More menu, last in the toolbar. */
+export const PhoneMoreMenu = phoneOnly('MoreMenu')
+/** The inspector sheet's grab handle, first in the sheet. */
+export const SheetHandle = phoneOnly('SheetHandle')
+
+/** The shell's mount point for phone-wide chrome; nothing needs it yet. */
 export function PhoneChrome() {
   return null
 }
 
-export function register(): void {}
+/** Fetches the chunk at start-up on a phone, before the shell asks for it. */
+export function register(): void {
+  if (
+    typeof window !== 'undefined' &&
+    viewportForWidth(window.innerWidth) === 'phone'
+  ) {
+    void load()
+  }
+}

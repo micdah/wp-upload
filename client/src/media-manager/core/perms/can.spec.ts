@@ -155,6 +155,14 @@ describe('can()', () => {
         check(bootstrapOk, 'regenerate', { ...editable, sizesPending: true }),
       ),
     ).toBe('processing')
+    // A PDF's preview regenerates (plugin-api §5.14); it isn't editable.
+    const pdf = {
+      ...editable,
+      kind: 'document',
+      mime: 'application/pdf',
+    } as const
+    expect(check(bootstrapOk, 'regenerate', pdf)).toEqual({ ok: true })
+    expect(code(check(bootstrapOk, 'edit-image', pdf))).toBe('unsupported-type')
   })
 
   it('features missing from the plugin say which plugin is needed', () => {

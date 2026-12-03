@@ -89,3 +89,17 @@
   outline-offset: 2px;
   border-radius: var(--radius-xs);
 }
+
+/* system.md §5: tablets drop the density slider; on a phone the layout
+   toggle and thumbnail size are in the More menu (features/phone). */
+@media (width < 900px) {
+  .density {
+    display: none;
+  }
+}
+
+@media (width < 600px) {
+  .viewControls {
+    display: none;
+  }
+}

@@ -285,3 +285,64 @@
   background: var(--surface-hover);
   color: var(--text-1);
 }
+
+/* Below 900 px (system.md §5) search is a button that expands the box over
+   the toolbar (its positioned ancestor), with a Close button; on a phone the
+   sort menu moves into the More menu, the bar loses its summary, and only
+   the chips scroll sideways. */
+.searchBox {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.searchToggle,
+.searchClose {
+  display: none;
+  touch-action: manipulation;
+}
+
+.searchToggle[data-active] {
+  color: var(--text-accent);
+}
+
+@media (width < 900px) {
+  .searchBox:not([data-open]) .searchToggle,
+  .searchBox[data-open] .searchClose {
+    display: inline-flex;
+  }
+
+  .searchBox:not([data-open]) .search {
+    display: none;
+  }
+
+  .searchBox[data-open] {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    padding-inline: var(--space-2);
+    background: var(--surface-panel);
+  }
+
+  .searchBox[data-open] .search {
+    flex: 1;
+  }
+
+  /* What the open box covers leaves the tab order, as under the selection
+     bar. */
+  header:has(.searchBox[data-open]) > :not(:has(.searchBox)),
+  .searchBox[data-open] ~ * {
+    visibility: hidden;
+  }
+}
+
+@media (width < 600px) {
+  .sortButton,
+  .summary {
+    display: none;
+  }
+
+  .bar {
+    padding-inline: var(--space-2);
+  }
+}

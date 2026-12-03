@@ -231,7 +231,7 @@ describe('lookups and neighbours', () => {
     const focusedTop = wide.rowTop[rowOfItem(wide, focused)] as number
     const scrollTop = focusedTop - 120
     const anchor = captureScrollAnchor(wide, scrollTop, 800, focused)
-    expect(anchor).toEqual({ index: focused, offset: 120 })
+    expect(anchor).toEqual({ index: focused, offset: 120, viewportHeight: 800 })
     const restored = scrollTopForAnchor(
       narrow,
       anchor as NonNullable<typeof anchor>,
@@ -242,7 +242,47 @@ describe('lookups and neighbours', () => {
 
     // A focused item far away doesn't anchor: the first visible row does.
     const away = captureScrollAnchor(wide, 0, 800, focused)
-    expect(away).toEqual({ index: 0, offset: 0 })
+    expect(away).toEqual({ index: 0, offset: 0, viewportHeight: 800 })
+  })
+
+  it('keeps the anchor row inside a viewport that got shorter since capture', () => {
+    const rows = syntheticCollectionRows(5000)
+    const layout = computeJustifiedLayout(rows, {
+      containerWidth: 700,
+      targetHeight: 200,
+      gap: 2,
+    })
+    const focused = 2345
+    const row = rowOfItem(layout, focused)
+    const top = layout.rowTop[row] as number
+    const height = layout.rowHeight[row] as number
+    // Its row partly below the fold of an 800 px viewport.
+    const low = { index: focused, offset: 700, viewportHeight: 800 }
+    expect(top - scrollTopForAnchor(layout, low)).toBe(700)
+    expect(top - scrollTopForAnchor(layout, low, 500)).toBeCloseTo(500 - height)
+  })
+
+  it('keeps the offset when the viewport is as tall as at capture, or taller', () => {
+    const rows = syntheticCollectionRows(5000)
+    const options = { containerWidth: 1200, gap: 2 }
+    const before = computeJustifiedLayout(rows, {
+      ...options,
+      targetHeight: 200,
+    })
+    // A density step: the same viewport, rows of another height.
+    const after = computeJustifiedLayout(rows, {
+      ...options,
+      targetHeight: 260,
+    })
+    const focused = 2345
+    const focusedTop = before.rowTop[rowOfItem(before, focused)] as number
+    // The focused row starts 700 px down an 800 px viewport: partly below it.
+    const anchor = captureScrollAnchor(before, focusedTop - 700, 800, focused)
+    expect(anchor).toEqual({ index: focused, offset: 700, viewportHeight: 800 })
+    const anchored = anchor as NonNullable<typeof anchor>
+    const afterTop = after.rowTop[rowOfItem(after, focused)] as number
+    expect(afterTop - scrollTopForAnchor(after, anchored, 800)).toBe(700)
+    expect(afterTop - scrollTopForAnchor(after, anchored, 900)).toBe(700)
   })
 })
 

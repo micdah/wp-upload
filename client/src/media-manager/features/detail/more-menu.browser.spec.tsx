@@ -46,10 +46,14 @@ vi.mock('../inspector', () => ({
   InspectorPanel: () => null,
   register: () => {},
 }))
-// The folders feature implements folders.move-to and items.delete; the spies
-// below take their place.
+// The folders feature implements folders.move-to, the trash feature
+// items.delete; the spies below take their place.
 vi.mock('../folders', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../folders')>()),
+  register: () => {},
+}))
+vi.mock('../trash', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../trash')>()),
   register: () => {},
 }))
 

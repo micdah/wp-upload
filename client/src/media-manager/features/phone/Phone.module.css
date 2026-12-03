@@ -1,0 +1,84 @@
+/* The phone chrome (system.md §5, prototype features/system.css): the
+   toolbar's brand mark and breadcrumb, the More menu, the sheet's handle.
+   Lazy, with chrome.tsx. */
+
+.crumb {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  color: var(--text-2);
+  font-size: var(--fs-13);
+  white-space: nowrap;
+}
+
+.mark {
+  flex: none;
+  width: 20px;
+  height: 20px;
+}
+
+/* The parents give way first; the current folder keeps what it can. */
+.path {
+  display: flex;
+  min-width: 0;
+  white-space: pre;
+}
+
+.parents {
+  flex: 0 1000 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.current {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text-1);
+  font-weight: var(--fw-semibold);
+  text-overflow: ellipsis;
+}
+
+.button,
+.item {
+  touch-action: manipulation;
+}
+
+.check {
+  visibility: hidden;
+}
+
+.check[data-shown] {
+  visibility: visible;
+}
+
+/* The sheet's grab handle: the only drag surface on the sheet. */
+.handle {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 100%;
+  /* WCAG 2.2's 24 px target. */
+  height: 24px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: grab;
+  touch-action: none;
+  -webkit-touch-callout: none;
+}
+
+.handle:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+
+.grip {
+  width: 36px;
+  height: 4px;
+  border-radius: var(--radius-pill);
+  background: var(--line-2);
+}

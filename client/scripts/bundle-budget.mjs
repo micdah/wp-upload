@@ -5,10 +5,11 @@
 //
 //   1. The initial media-manager chunk — MediaManagerApp's chunk plus every
 //      chunk and stylesheet it loads statically, minus what the entry already
-//      loaded — is at most 150 kB gzip. The editor, palette, sheet, trash and
+//      loaded — is at most 200 kB gzip (D89). The editor, palette, sheet, trash and
 //      onboarding are meant to be nested lazy chunks, so they don't count.
-//   2. No media-manager module is in the entry chunk (or anything the entry
-//      loads statically): the old upload page must not pay for it.
+//   2. No media-manager module is in the entry chunk or the old upload page's
+//      lazy chunk (or anything either loads statically): the old page must
+//      not pay for it.
 //   3. The entry chunk grows by at most 5 kB gzip over the M0 baseline.
 //   4. No mock code (MSW, client/src/media-manager/mocks) is in the build.
 //
@@ -30,8 +31,8 @@ import { build } from 'vite'
 
 const KB = 1000
 
-/** Plan §9: the initial media-manager chunk, JS plus CSS. */
-const MEDIA_MANAGER_INITIAL_BUDGET = 150 * KB
+/** Plan §9, D89: the initial media-manager chunk, JS plus CSS. */
+const MEDIA_MANAGER_INITIAL_BUDGET = 200 * KB
 
 /** Plan §9 / F3 brief: how much the entry chunk may grow over the baseline. */
 const ENTRY_GROWTH_BUDGET = 5 * KB
@@ -46,7 +47,10 @@ const ENTRY_BASELINE = 69_101
 /** The media manager's lazy entry module, relative to client/. */
 const MEDIA_MANAGER_ENTRY = 'src/media-manager/app/MediaManagerApp.tsx'
 
-/** Source paths that must never reach the entry chunk. */
+/** The old upload page's lazy entry module, relative to client/. */
+const LEGACY_ENTRY = 'src/legacy/LegacyApp.tsx'
+
+/** Source paths that must never reach the entry chunk or the old page. */
 const MEDIA_MANAGER_SOURCE = 'src/media-manager/'
 
 /** Modules that must never be in a production build. */
@@ -144,13 +148,23 @@ function findEntryChunk(output) {
   return entries[0]
 }
 
-function findMediaManagerChunk(output) {
+function mediaManagerModulesIn(chunkFileNames, byFileName) {
+  return [...chunkFileNames].flatMap((fileName) =>
+    byFileName
+      .get(fileName)
+      .moduleIds.map(relativeModuleId)
+      .filter((moduleId) => moduleId.startsWith(MEDIA_MANAGER_SOURCE)),
+  )
+}
+
+// The chunk import() loads for a lazy entry module.
+function findLazyChunk(output, entryModule) {
   return output.find(
     (item) =>
       item.type === 'chunk' &&
       item.isDynamicEntry &&
       item.facadeModuleId &&
-      relativeModuleId(item.facadeModuleId) === MEDIA_MANAGER_ENTRY,
+      relativeModuleId(item.facadeModuleId) === entryModule,
   )
 }
 
@@ -173,19 +187,31 @@ export async function checkBundleBudget() {
     )
   }
 
-  const mediaManagerInEntry = [...entryChunks].flatMap((fileName) =>
-    byFileName
-      .get(fileName)
-      .moduleIds.map(relativeModuleId)
-      .filter((moduleId) => moduleId.startsWith(MEDIA_MANAGER_SOURCE)),
-  )
+  const mediaManagerInEntry = mediaManagerModulesIn(entryChunks, byFileName)
   if (mediaManagerInEntry.length > 0) {
     violations.push(
       `Media-manager code is in the entry chunk: ${mediaManagerInEntry.join(', ')}`,
     )
   }
 
-  const mediaManagerChunk = findMediaManagerChunk(output)
+  const legacyChunk = findLazyChunk(output, LEGACY_ENTRY)
+  if (!legacyChunk) {
+    violations.push(
+      `No lazy chunk has ${LEGACY_ENTRY} as its entry; is it still loaded with import()?`,
+    )
+  } else {
+    const mediaManagerInLegacy = mediaManagerModulesIn(
+      staticClosure(legacyChunk, byFileName),
+      byFileName,
+    )
+    if (mediaManagerInLegacy.length > 0) {
+      violations.push(
+        `Media-manager code is in the old upload page's chunks: ${mediaManagerInLegacy.join(', ')}`,
+      )
+    }
+  }
+
+  const mediaManagerChunk = findLazyChunk(output, MEDIA_MANAGER_ENTRY)
   let mediaManagerFiles = new Set()
   let mediaManagerBytes = 0
   if (!mediaManagerChunk) {

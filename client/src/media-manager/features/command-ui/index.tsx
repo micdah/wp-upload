@@ -1,10 +1,36 @@
-// Stub entry for the `command-ui` feature: the shortcut sheet (?) and command palette (Mod+K).
-// Owned by track B5 (docs/media-manager/implementation-plan.md §7).
-// The shell imports these exports directly: keep their names and replace
-// the bodies. register() wires commands, key bindings and palette sources.
+// The `command-ui` feature (track B5, system.md §4): the `?` shortcut sheet and
+// the Mod+K command palette. The shell renders <CommandLayer/> once. This file
+// only implements the two commands; both dialogs are one lazy chunk
+// (Dialogs.tsx).
+
+import { lazy, Suspense, useEffect, useState } from 'react'
+import { implementCommand } from '../../core/commands/registry'
+
+export type Shown = 'sheet' | 'palette'
+
+const load = () => import('./Dialogs')
+const Dialogs = lazy(load)
+
+let show: (dialog: Shown) => void = () => {}
 
 export function CommandLayer() {
-  return null
+  const [open, setOpen] = useState<Shown | null>(null)
+  show = setOpen
+  // Loaded when idle, so the first ⌘K or ? opens at once: keys typed before
+  // the dialog exists would reach the keymap.
+  useEffect(() => {
+    ;(window.requestIdleCallback ?? setTimeout)(load)
+  }, [])
+  return (
+    open && (
+      <Suspense>
+        <Dialogs open={open} set={setOpen} />
+      </Suspense>
+    )
+  )
 }
 
-export function register(): void {}
+export function register(): void {
+  implementCommand('help.shortcuts', { run: () => show('sheet') })
+  implementCommand('palette.open', { run: () => show('palette') })
+}

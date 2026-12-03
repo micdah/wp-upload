@@ -8,11 +8,15 @@
 //
 //     onSessionReset(() => myStore.setState(INITIAL))
 //
-// AuthGate calls resetSession() after a confirmed logout.
+// AuthGate calls resetSession() after a confirmed logout. Work that needs
+// the session itself (cancelling server jobs) registers with beforeLogout()
+// instead: AuthGate runs those before it sends the logout request.
 
 type Reset = () => void
+type BeforeLogout = () => Promise<void> | void
 
 const resets = new Set<Reset>()
+const beforeLogoutHooks = new Set<BeforeLogout>()
 
 /** Runs `reset` on every logout; returns the unregister function. */
 export function onSessionReset(reset: Reset): () => void {
@@ -31,4 +35,37 @@ export function resetSession(): void {
       console.error('A session reset failed', error)
     }
   }
+}
+
+/**
+ * Runs `hook` on every logout, before the logout request, while the user is
+ * still logged in. Logout waits for it, up to runBeforeLogout's timeout.
+ * Returns the unregister function.
+ */
+export function beforeLogout(hook: BeforeLogout): () => void {
+  beforeLogoutHooks.add(hook)
+  return () => {
+    beforeLogoutHooks.delete(hook)
+  }
+}
+
+/**
+ * Runs every pre-logout hook. Settles once all have, or after `timeoutMs`;
+ * never rejects (a failing hook is logged).
+ */
+export function runBeforeLogout(timeoutMs: number): Promise<void> {
+  const runs = [...beforeLogoutHooks].map(async (hook) => {
+    try {
+      await hook()
+    } catch (error) {
+      console.error('A pre-logout hook failed', error)
+    }
+  })
+  return new Promise((resolve) => {
+    const timer = setTimeout(resolve, timeoutMs)
+    void Promise.all(runs).then(() => {
+      clearTimeout(timer)
+      resolve()
+    })
+  })
 }

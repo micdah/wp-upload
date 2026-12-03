@@ -58,17 +58,17 @@ describe('the selection bar', () => {
     expect(screen.queryByRole('searchbox', { name: 'Search media' })).toBeNull()
     expect(screen.queryByRole('button', { name: /^Sort/ })).toBeNull()
 
-    // Move to folder is A3's (folders.move-to). Edit details is the
-    // inspector's, mocked out in this file; B3 downloads and deletes.
+    // Move to folder is A3's (folders.move-to), Download and Delete B3's.
+    // Edit details is the inspector's, mocked out in this file.
+    for (const name of ['Move to folder', 'Download', 'Delete']) {
+      const button = within(bar).getByRole('button', { name })
+      expect(button.getAttribute('aria-disabled')).not.toBe('true')
+    }
     expect(
       within(bar)
-        .getByRole('button', { name: 'Move to folder' })
+        .getByRole('button', { name: 'Edit details' })
         .getAttribute('aria-disabled'),
-    ).not.toBe('true')
-    for (const name of ['Edit details', 'Download', 'Delete']) {
-      const button = within(bar).getByRole('button', { name })
-      expect(button.getAttribute('aria-disabled')).toBe('true')
-    }
+    ).toBe('true')
   })
 
   it('says how many selected items the filters hide (D33)', async () => {
@@ -214,8 +214,8 @@ describe('empty states', () => {
       }),
     ).toBeTruthy()
     const upload = screen.getByRole('button', { name: 'Upload files' })
-    // B2 implements upload.pick.
-    expect(upload.getAttribute('aria-disabled')).toBe('true')
+    // B2 implements upload.pick: available on a library that takes uploads.
+    expect(upload.getAttribute('aria-disabled')).toBeNull()
     expect(document.querySelector('[data-drop]')).not.toBeNull()
   })
 
@@ -229,7 +229,8 @@ describe('empty states', () => {
     expect(
       await screen.findByRole('heading', { name: 'This folder is empty' }),
     ).toBeTruthy()
-    expect(screen.getByRole('button', { name: 'Upload' })).toBeTruthy()
+    // The empty state's Upload, besides the toolbar's (B2).
+    expect(screen.getAllByRole('button', { name: 'Upload' })).toHaveLength(2)
   })
 
   it('shows skeleton rows while the first collection loads, never a spinner', async () => {

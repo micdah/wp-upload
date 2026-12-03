@@ -210,6 +210,7 @@ export function Column() {
 
       <SearchBox
         value={search}
+        treeRendered={tree !== undefined}
         onOpenFirstMatch={() => {
           const match = items.find(
             (entry) => entry.kind === 'folder' && entry.match,
@@ -334,10 +335,13 @@ export function Column() {
 /** Find folder (folders.md §8): Esc clears, then leaves; ↓ enters the tree. */
 function SearchBox({
   value,
+  treeRendered,
   onOpenFirstMatch,
   onEnterTree,
 }: {
   value: string
+  /** aria-controls may only name an element that exists (axe). */
+  treeRendered: boolean
   onOpenFirstMatch(): void
   onEnterTree(): void
 }) {
@@ -364,7 +368,7 @@ function SearchBox({
         name='folder-search'
         placeholder='Find folder'
         aria-label='Find folder'
-        aria-controls={TREE_ID}
+        aria-controls={treeRendered ? TREE_ID : undefined}
         autoComplete='off'
         spellCheck={false}
         leftSection={<SearchIcon size={14} aria-hidden />}

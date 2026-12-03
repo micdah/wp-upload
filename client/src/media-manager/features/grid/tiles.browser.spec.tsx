@@ -458,9 +458,9 @@ describe('the upload state on tiles', () => {
     setUpload(id, { phase: 'error', error: 'Timed out' })
     expect(badgesOf(tile)[0]).toBe('Failed')
     const retry = screen.getByRole('button', { name: 'Retry upload' })
-    // B2 implements upload.retry; until then it says so.
+    // upload.retry (B2) only retries an upload its queue holds.
     expect(retry.getAttribute('aria-disabled')).toBe('true')
-    expect(retry.title).toContain('Not available yet')
+    expect(retry.title).toContain('Nothing to retry')
     // Retry doesn't select the tile.
     const before = [...coreStore.getState().selection]
     await userEvent.setup().click(retry)

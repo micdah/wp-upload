@@ -95,6 +95,14 @@ export interface PanelsState {
   inspectorTab: InspectorTab
 }
 
+/**
+ * Asked before the inspector leaves the Edit tab (another tab, or
+ * collapsing it): true lets it go now. False keeps it; the guard may run
+ * `proceed` later (e.g. after "Discard your edits?"), which leaves without
+ * asking again. The image editor (B1) sets it while it has a session.
+ */
+export type InspectorLeaveGuard = (proceed: () => void) => boolean
+
 export interface Connectivity {
   state: 'online' | 'offline'
   /** When it went offline (ms since epoch); null while online. */
@@ -125,6 +133,7 @@ export interface CoreState extends selection.SelectionState {
   viewport: Viewport
   connectivity: Connectivity
   bootstrap: Bootstrap | null
+  editLeaveGuard: InspectorLeaveGuard | null
 }
 
 export interface CoreActions {
@@ -176,6 +185,8 @@ export interface CoreActions {
   toggleInspector(): void
   /** Rail click: open that tab, or collapse when it is the open tab. */
   selectInspectorTab(tab: InspectorTab): void
+  /** Consulted before leaving the Edit tab; null removes it. */
+  setEditLeaveGuard(guard: InspectorLeaveGuard | null): void
   setViewport(viewport: Viewport): void
 
   setConnectivity(state: 'online' | 'offline', reason?: string | null): void
@@ -302,6 +313,27 @@ export function createCoreStore(
             set({ compactInspectorOpen: open })
           }
         }
+        // `leave` runs unless it leaves the open Edit tab and the guard
+        // keeps it (the guard may run it later itself).
+        const leavingEdit = (leave: () => void, staysOnEdit: boolean) => {
+          const state = get()
+          const guard = state.editLeaveGuard
+          const onEdit =
+            isInspectorOpen(state) && state.panels.inspectorTab === 'edit'
+          if (guard && onEdit && !staysOnEdit && !guard(leave)) {
+            return
+          }
+          leave()
+        }
+        const selectTab = (tab: InspectorTab) => {
+          const state = get()
+          if (isInspectorOpen(state) && state.panels.inspectorTab === tab) {
+            setInspector(false)
+            return
+          }
+          set({ panels: { ...get().panels, inspectorTab: tab } })
+          setInspector(true)
+        }
         return {
           ...selection.EMPTY_SELECTION,
           focusBeforeEscape: null,
@@ -313,6 +345,7 @@ export function createCoreStore(
           viewport: 'wide',
           connectivity: { state: 'online', since: null, reason: null },
           bootstrap: null,
+          editLeaveGuard: null,
 
           selectOnly: (id) =>
             setSelectionState(selection.selectOnly(pickSelection(get()), id)),
@@ -394,21 +427,29 @@ export function createCoreStore(
             const { panels } = get()
             set({ panels: { ...panels, folderWidth: clampFolderWidth(width) } })
           },
-          setInspectorOpen: setInspector,
-          toggleInspector: () => setInspector(!isInspectorOpen(get())),
-          selectInspectorTab: (tab) => {
+          setInspectorOpen: (open) =>
+            leavingEdit(() => setInspector(open), open),
+          toggleInspector: () => {
+            const open = !isInspectorOpen(get())
+            leavingEdit(() => setInspector(open), open)
+          },
+          // On the open Edit tab, any tab leaves it (Edit itself collapses).
+          selectInspectorTab: (tab) => leavingEdit(() => selectTab(tab), false),
+          setEditLeaveGuard: (guard) => set({ editLeaveGuard: guard }),
+          setViewport: (viewport) => {
             const state = get()
-            const open = isInspectorOpen(state)
-            if (open && state.panels.inspectorTab === tab) {
-              setInspector(false)
+            if (state.viewport === viewport) {
               return
             }
-            set({ panels: { ...get().panels, inspectorTab: tab } })
-            setInspector(true)
-          },
-          setViewport: (viewport) => {
-            if (get().viewport !== viewport) {
-              set({ viewport })
+            // Wide and compact keep separate open flags; a session in the
+            // Edit tab mustn't be dropped by a rotation or a resize.
+            const keepEdit =
+              state.editLeaveGuard !== null &&
+              isInspectorOpen(state) &&
+              state.panels.inspectorTab === 'edit'
+            set({ viewport })
+            if (keepEdit && !isInspectorOpen(get())) {
+              setInspector(true)
             }
           },
 
