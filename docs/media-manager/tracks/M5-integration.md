@@ -276,4 +276,170 @@ ignored proxy) and H7 (names), H2's P8, the lazy-chunk waits for H5.
 - 5a3d060 fix: the delete confirm names places the user can't view instead of an empty list
 - 5453d65 test: the mock library hides others' unpublished posts as core's read_post does
 - 34f3063 docs: record D105 and D106 (M5 integration)
-- (this update)
+- e71f395 docs: M5 integration note for D105, D106 and the review fixes
+
+# M5 batch 2 integration (H4, H3)
+
+Batch 2 of M5: [H4](H4-handoff.md) made the accessibility pass, [H3](H3-handoff.md) ran the live matrix and closed
+the live-verification list. Integrated on `mm/m5-int2`, branched from `mm/m5-int` at `e71f395` (batch 1, draft
+PR #51). Not pushed.
+
+## B1. Merges
+
+| Order | Branch (head) | Conflicts |
+|---|---|---|
+| 1 | `mm/h4` (d011334) | none |
+| 2 | `mm/h3` (85a82bb) | none |
+
+**Accessible names.** H4's changes (the wordmark is the `h1` "Media", the folder column's title the `h2` "Folders",
+the login and connection screens inside `main`) and H3's dependencies (H3 handoff §9) agree: H3's support files use
+roles and names (`complementary "Folders"`, `tree "Folders"`, `grid "Media"`, dialog headings), none of the text or
+`span` selectors H4 replaced. `b4-system.ts`'s `screenTitle()` (the page's one `h1`) is only used on system screens,
+where the library isn't rendered. H4's edit to `e2e/support/b6-responsive.ts` (read the wordmark as the heading,
+its 1 px box below 1200 px) is used only by the mock responsive spec. H3's six live files ran against the merged
+markup first: 12 of 13 passed; the 13th was the per-user switch test, already edited for the CR below.
+
+## B2. Change requests
+
+| CR | Commit | What |
+|---|---|---|
+| H3 CR-1 | d091f75 | `toastFolderError` refetches the active rev query (`cancelRefetch: false`) after a `wpu_filebird_per_user` or `wpu_filebird_inactive` refusal, H3's exact diff. **Test:** `failures.browser.spec.tsx` "a create refused for per-user mode turns the column read-only at once, without waiting for the next poll" (the fake switches to per-user and moves its rev on; the notice must show without a focus or 15 s poll). **Proven to fail without the fix.** |
+| H3 CR-1, live | d091f75 | `folders-per-user.spec.ts` "refuses a new folder…" no longer calls `pollRevNow`: H3's handoff says it was there only for this. It now asserts the refusal made the app poll (a held `/rev` request exists) and releases it; the notice must follow within 5 s. **Without the client fix it fails** (no held poll). The release order changed too: the held routes are continued first, then unrouted. `page.unroute` already lets a pending held route through, so continuing it afterwards threw "Route is already handled!" — H3's old order only worked because nothing was held then. 4 of 4 with `--repeat-each=4` |
+| H4 CR-1 | dcee326 | `emptyTrashNow()` reads the summary with `fetchQuery` (H4's diff). **Test:** `trashView.browser.spec.tsx` "Empty trash right after a permanent delete counts only what is left": the summary's refetch after the delete is held (an MSW handler awaiting a promise), Empty trash is chosen, then the refetch is released; the confirm must say "Delete the 1 item in the Trash permanently?". **Proven to fail without the fix** (it said "all 2"). Without holding the refetch the test passed either way, which is why the bug needed the keyboard-only e2e's timing to show |
+
+## B3. Owner decisions (M5 accessibility)
+
+Recorded in plan §0 and HANDOFF §4 (9bc68e1); H4's conformance table (H4 handoff §10) updated: 2.1.1, 2.2.1, 2.5.7
+and 2.5.8 now Pass, 2.1.4 an accepted exception, 2.4.3 notes D110; §11 records which question each decision answers.
+
+### D107: single-key shortcuts stay for 1.0
+
+No code change. WCAG 2.1.4 is an accepted exception in the conformance table.
+
+### D108: drag-free alternatives (0a9affd)
+
+| Action | Change | Tests |
+|---|---|---|
+| Folder order | "Move up" and "Move down" in the folder menu (right-click and the ContextMenu key open the same menu), after Move to…. `siblingStep()` in `folders/model.ts` gives the `{ parent, position }` one place up or down; `moveFolderStep()` runs it through `moveFolderTo`, the drag's path, so the toast and Undo are the drag's ("Moved "…" up"). Off, with the reason under the label (the detail More menu's pattern), at either end ("Already at the top", "Already at the bottom") and while Pro sorts by name ("Folders are sorted by name") | unit `model.spec.ts` "siblingStep…"; browser `operations.browser.spec.tsx` "moves a folder one place among its siblings, with Undo, keeping focus on it", "is off at either end, saying why, and while folders are sorted by name", "works from the keyboard: the ContextMenu key, arrows and Enter"; keyboard-only e2e folders flow (Move up on Brand's last child, `aria-posinset` 3 → 2) |
+| Column width | "Column width: narrow / default / wide" (220, 280, 400 px) as radio items in Folder options, through `setFolderWidth`, so they persist exactly like a dragged width; the matching one is checked, none after a drag to another width. Hidden below 900 px, where the column is a drawer. The resizer is unchanged | browser `column.browser.spec.tsx` "sets its width from Folder options, remembered like a dragged width"; keyboard-only e2e "the folder column's width from Folder options" |
+| Crop position | X and Y fields ("Crop left edge in pixels", "Crop top edge in pixels") in a row under W × H, aligned with them. `setCropPosition()` keeps the size and clamps the box inside the picture, recorded for Undo. The shared `NumberField` gained `min` (0 here, 1 for sizes) and ignores an emptied field (before, an empty W read as 0 and was dropped by the ≥ 1 check; with `min` 0 it would have applied) | unit `session.spec.ts` "moves the crop to a typed position…"; browser `editor.browser.spec.tsx` "moves the crop to a typed X and Y, inside the picture, and Esc drops the draft"; keyboard-only e2e editor flow (X by keys, Esc back to the crop box) |
+
+### D109: Undo outlives its toast (1922674)
+
+- **Registry** (`core/ui/undoRegistry.ts`): `close(key)` keeps the entry if it is the newest, else drops it; `push`
+  drops a kept (closed) entry first, so the next undoable change replaces it. Each entry carries its `done`
+  message (the separate map in `toast.tsx` is gone). `clear()` runs on logout (`onSessionReset`) and, in the
+  browser test setup, after every test: the kept entry would otherwise reach the next test.
+- **Timer:** Mantine 9 pauses a toast on hover but on focus only in its stacked layout. The toast backend passes
+  `onFocusCapture` / `onBlurCapture` to the notification and switches its `autoClose` off while focus is inside,
+  back on when focus leaves the toast.
+- **Palette:** `undo.last` is listed as "Undo: <the toast's message>" (`lastUndoLabel()`), "Undo the last change"
+  when the message wasn't text. The `?` sheet keeps the generic label.
+- **Keys:** unchanged binding (Ctrl/Cmd+Z, `event.key` `z`); the US/DK matrix gained Cmd+Z, and a text-field case
+  confirms Ctrl+Z is left to the field.
+- **Tests:** `undo.spec.ts` (registry "keeps the newest entry after its toast closes, until the next one";
+  toast "the newest change stays undoable after its toast closes, until the next undoable change", replacing "a
+  toast that closed can no longer be undone"), `toast.browser.spec.tsx` "pauses while it has focus…" and "pauses
+  while it is hovered" (the real mouse is moved off the toast first: one that appears under the resting pointer
+  counts as hovered, which made the first version pass or fail by position; mutation-checked: without the focus
+  handler the focus test fails), `commandUi.browser.spec.tsx` "Undo after its toast has closed" › "Ctrl+Z still
+  reverts the last change" and "the palette names it and reverts it" (a real move, its toast dismissed),
+  `runtime.browser.spec.tsx` (availability after close), `sources.spec.ts`, `keymap.spec.ts`.
+
+### D110: Esc out of an inspector field (febe0d1)
+
+- `returnFocusToCenter()` moved from the folder feature to `core/ui/focusCenter.ts` and gained the editor case:
+  the crop box while the editor is open, else the detail stage, else the grid's focused tile, else the grid.
+- The keymap's Esc-blur returns focus there when the field was inside the inspector (`data-mm-inspector` on the
+  aside); `MetaField` and the batch panel, which handle Esc themselves, call it after leaving. The first Esc on
+  unsaved text still reverts and stays (read "after any revert it already does" as keeping that step); the
+  `detailMode` prop that only served the old Esc went.
+- Under the inspector sheet below 900 px the centre is under the scrim (inert), so the field is only left.
+- **Tests:** new `features/inspector/fieldEscape.browser.spec.tsx` (grid tile after a revert, the batch panel,
+  detail stage); the editor X/Y spec and the keyboard-only editor step check the crop box. Mutation-checked:
+  with the helper a no-op all four fail.
+
+## B4. Gate
+
+Run once at the end, at 5678d9e, after a first full run found the stale menu count below.
+
+| Step | Result | Wall |
+|---|---|---|
+| `npm ci` | ok, 0 vulnerabilities | 5 s |
+| `dev/run test all` | all 9 suites passed: lint 1 s, typecheck 3 s, plugin-static 17 s, unit 83 s (server 796, client 1847 tests), plugin-contract 318 s (plugin 240 s, oldest 275 s, mu-plugin 168 s, all passed), server-live 30 s (58 tests), e2e-mock 178 s (178 passed), e2e-live 223 s (36 passed, 1 skipped as before; shards 135, 140 and 122 s) | 442 s |
+| `npm run budget -w client` | within budget (B5) | < 1 s |
+| ci.yml host steps: `npm run check`, `typecheck -w client`, `build`, `typecheck -w server`, `test -w server` | all ok; server 796 tests | 7 s |
+| ci.yml Docker steps: `docker build` of the worktree, run with ci.yml's env | `/healthz` 200, `/` 200, `/api/status` 401 without `WWW-Authenticate`, login 200, then `/api/status` 200 | 7 s |
+| `dev/run down` | done, volumes kept | — |
+
+No perf tier: nothing in the grid, the collection, the Move dialog or the upload pipeline changed. No plugin
+change, so no `WPU_VERSION` bump or `version-bump` run (still `1.0.0-dev.8`).
+
+**The first full run** (at 9bc68e1, 471 s) failed one test twice, in e2e-mock and e2e-live: `e2e/support/folders.ts`
+counted 4 items in the folder menu, which now has 6. Fixed in 5678d9e; `a3-folders` passed in both projects
+before the final run. Everything else passed.
+
+**Targeted runs while working:** H3's six live files after the merges; the per-user live file with `--repeat-each`
+(3 runs failing as above, then 4 of 4); the per-user switch without the client fix (fails); the whole client suite
+twice; H4's five mock files with the new keyboard steps (43 passed); `a3-folders` mock and live.
+
+**Test-runner note, not a test failure:** in about 30 targeted `vitest --project browser` runs today, 7 failed to
+start a spec file ("The iframe … did not become ready within 60000ms"), then the same files ran fine. It hit
+`trashView`, `operations`, `commandUi` and `toast` specs, alone and in pairs, with and without dev stacks running;
+the network-namespace isolation was active (its probe passes here), and Vite's dependency log showed no
+re-optimisation in the runs I traced. I couldn't reproduce it on demand, so its cause is open. H4 saw the same
+("failed to import test/setup/browser.ts right after a file edit"). The full client runs (the gate's included)
+never hit it. For H5 (test infrastructure).
+
+## B5. Bundle
+
+| | `mm/m5-int` | `mm/h4` | `mm/m5-int2` |
+|---|---|---|---|
+| Entry chunk (gzip) | 69.83 kB | 69.83 kB | 69.85 kB (budget 74.10) |
+| Initial media manager (gzip) | 167.38 kB | 167.53 kB | 167.85 kB (budget 200) |
+
+The +0.32 kB over H4 is the toast, undo and Esc changes in core (initial); the folder and editor changes are
+lazy.
+
+## B6. For the owner
+
+1. **Undo after the toast** reverts the newest change only. Two quick changes, then both toasts close: Ctrl+Z
+   undoes the second; the first's Undo went with its toast. A logout forgets it.
+2. **"Undo: …" in the palette** repeats the toast's message ("Undo: Moved 1 item to "Press kit""), which reads
+   a little odd in the past tense but says exactly which change.
+3. **The width presets** are 220, 280 and 400 px; the maximum drag width stays 480.
+4. **Move up / Move down are disabled, not hidden,** while Pro sorts folders by name, with the reason under the
+   label (H4 suggested hiding them).
+5. **Esc in an inspector field** keeps its two steps when there is unsaved text: revert, then leave.
+6. Carried forward: the browser runner's start-up failures (B4) for H5; H3's per-file live durations for H5's
+   shard balancing (H3 handoff §6); H4's open question 6 needs nothing.
+
+## B7. What to check on the iPad
+
+- **VoiceOver script:** H4's handoff §9, `docs/media-manager/tracks/H4-handoff.md` (33 steps, iPad Pro with the
+  Magic Keyboard and touch). The folder menu in steps 19–20 now also lists Move up and Move down; Move to… is still the third item.
+- H4's list (§8): Tab rings everywhere and nothing hidden under the tray or toasts, focus after each dialog,
+  Tab out of the upload tray, a field scrolling above a toast.
+- **Move up / Move down:** right-click (two-finger click on the trackpad) a folder; Move up reorders it with an
+  Undo toast; on the first and last folder the item is dimmed with "Already at the top/bottom" under it.
+- **Column width:** Folder options (⋯) › Column width: narrow / default / wide; reload, the width stays; dragging
+  the resizer still works.
+- **Crop X and Y:** Edit image, type X and Y under W × H; the box moves and stays inside the picture; Esc in a
+  field drops the typing and puts the keyboard on the crop box.
+- **Undo:** move an item, let the toast close (or dismiss it), then Cmd+Z, or Cmd+K and type "undo"; Tab onto a
+  toast's Undo button and wait: the toast stays.
+- **Esc in a field:** Tab into Title, Esc: the ring is back on the tile. In detail: on the stage.
+- H3: nothing visible; optionally the variants on the local test stack (H3 handoff §12).
+
+## B8. Commits on `mm/m5-int2`
+
+- f5670ff chore: merge mm/h4 (accessibility pass)
+- 16ec7b8 chore: merge mm/h3 (live matrix and live verification)
+- d091f75 fix(folders): poll the rev at once after a refusal for FileBird's setup
+- dcee326 fix(trash): Empty trash counts what is left after a delete or restore
+- febe0d1 feat(inspector): Esc out of a field gives the keyboard back to the grid's tile or the stage
+- 1922674 feat: the last change stays undoable after its toast closes, and a focused toast waits
+- 0a9affd feat: reorder folders, set the column width and place the crop without dragging
+- 9bc68e1 docs: record D107-D110 (M5 accessibility) and update the WCAG conformance table
+- 5678d9e test: the folder menu flow counts Move up and Move down
+- (this note)
