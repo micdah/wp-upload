@@ -1,3 +1,5 @@
+import { createServer } from 'node:http'
+import type { AddressInfo } from 'node:net'
 import { Readable } from 'node:stream'
 import { gzipSync } from 'node:zlib'
 import { AxiosError, AxiosHeaders, type AxiosRequestConfig } from 'axios'
@@ -18,7 +20,7 @@ import {
   timeoutError,
   wpMediaFor,
 } from '../../lib/library/specSupport.ts'
-import { fileAxios, MAX_FILE_REDIRECTS } from './download.ts'
+import { fileAxios, isPublicAddress, MAX_FILE_REDIRECTS } from './download.ts'
 
 afterEach(async () => {
   await resetLibrary()
@@ -206,6 +208,74 @@ describe('GET items/:id/download', () => {
     const res = await request(libraryApp()).get(path)
     expect(res.status).toBe(status)
     expect(res.body.code).toBe(code)
+  })
+})
+
+describe('file hosts a download may reach', () => {
+  it.each([
+    ['93.184.216.34', true],
+    ['2606:4700::1111', true],
+    ['127.0.0.1', false],
+    ['10.1.2.3', false],
+    ['172.20.0.1', false],
+    ['192.168.1.10', false],
+    ['169.254.169.254', false],
+    ['100.64.0.1', false],
+    ['0.0.0.0', false],
+    ['224.0.0.1', false],
+    ['::1', false],
+    ['fd00::1', false],
+    ['fe80::1', false],
+    ['::ffff:127.0.0.1', false],
+    ['example.com', false],
+  ])('%s is public: %s', (address, expected) => {
+    expect(isPublicAddress(address)).toBe(expected)
+  })
+
+  it('fetches from WordPress’s own host wherever it is, but follows no redirect into a private network', async () => {
+    const hits: string[] = []
+    const server = createServer((req, res) => {
+      hits.push(req.url ?? '')
+      const port = (server.address() as AddressInfo).port
+      const redirects: Record<string, string> = {
+        '/by-name.jpg': `http://localhost:${port}/secret`,
+        '/by-address.jpg': 'http://169.254.169.254/latest/meta-data/',
+        '/same-host.jpg': `http://127.0.0.1:${port}/file.jpg`,
+      }
+      const location = redirects[req.url ?? '']
+      if (location) {
+        res.writeHead(302, { Location: location })
+        res.end()
+        return
+      }
+      res.end(req.url === '/file.jpg' ? 'file' : 'secret')
+    })
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
+    const port = (server.address() as AddressInfo).port
+    let path = ''
+    fakeLibrary({
+      'GET /wp-json/wp/v2/media': () => [
+        {
+          ...wpMediaFor(fixture(1000)),
+          source_url: `http://127.0.0.1:${port}${path}`,
+        },
+      ],
+    })
+    const download = async (file: string) => {
+      path = file
+      return request(libraryApp()).get('/items/1000/download')
+    }
+    try {
+      const direct = await download('/file.jpg')
+      expect(direct.status).toBe(200)
+      expect(direct.body.toString()).toBe('file')
+      expect((await download('/same-host.jpg')).status).toBe(200)
+      expect((await download('/by-name.jpg')).status).toBe(502)
+      expect((await download('/by-address.jpg')).status).toBe(502)
+      expect(hits).not.toContain('/secret')
+    } finally {
+      server.close()
+    }
   })
 })
 
