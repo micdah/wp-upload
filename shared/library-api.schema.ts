@@ -396,6 +396,7 @@ export const LibraryItemFullSchema = z.object({
   description: z.string(),
   author: z.object({ id: count, name: z.string() }),
   attachedTo: PostRefSchema.nullable(),
+  attachedToUnreadable: z.boolean(),
   original: OriginalFileSchema.nullable(),
   sizes: z.array(NamedSizeSchema),
   exif: ExifInfoSchema.nullable(),

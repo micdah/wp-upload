@@ -331,22 +331,11 @@ function canReadPost(context: DtoContext, post: FakePost): boolean {
 }
 
 /**
- * A post as the viewer may see it: `editUrl` only when they can edit it,
- * `viewUrl` only when it is public. Others' private posts are anonymised.
+ * A post the viewer can read, as they may see it: `editUrl` only when they
+ * can edit it, `viewUrl` only when it is public.
  */
 export function postRef(context: DtoContext, post: FakePost): PostRef {
   const { siteUrl } = context.urls
-  if (!canReadPost(context, post)) {
-    return {
-      postId: post.id,
-      postType: post.type,
-      postTypeLabel: postTypeLabel(post.type),
-      title: 'Private post',
-      status: post.status,
-      editUrl: null,
-      viewUrl: null,
-    }
-  }
   return {
     postId: post.id,
     postType: post.type,
@@ -467,7 +456,12 @@ export function toFullDto(
       id: item.authorId,
       name: author?.name ?? `User ${item.authorId}`,
     },
-    attachedTo: attached ? postRef(context, attached) : null,
+    attachedTo:
+      attached && canReadPost(context, attached)
+        ? postRef(context, attached)
+        : null,
+    attachedToUnreadable:
+      attached !== undefined && !canReadPost(context, attached),
     original: item.original
       ? {
           url: `${urls.mediaBase}${item.id}/original/${encodeURIComponent(item.filename)}`,
