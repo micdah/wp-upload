@@ -358,17 +358,21 @@ describe.skipIf(!wpEvalAvailable)(
       const leftovers = wpEval(
         `deactivate_plugins( '${file}' ); uninstall_plugin( '${file}' ); global $wpdb; echo json_encode( array( 'tables' => $wpdb->get_col( "SHOW TABLES LIKE '%wpu_media_index%'" ), 'options' => $wpdb->get_col( "SELECT option_name FROM {$wpdb->options} WHERE option_name LIKE 'wpu\\\\_%' AND option_name NOT LIKE 'wpu\\\\_dev\\\\_%'" ), 'meta' => $wpdb->get_col( "SELECT DISTINCT meta_key FROM {$wpdb->postmeta} WHERE meta_key LIKE '\\\\_wpu\\\\_%'" ) ) );`,
       )
-      expect(JSON.parse(leftovers)).toEqual({
-        tables: [],
-        options: [],
-        meta: [],
-      })
-      // The undo backups go (nothing would ever delete them now); the item's file stays.
-      const exists = wpEvalJson(
-        `echo wp_json_encode( array_map( 'file_exists', ${JSON.stringify([files.current, ...files.backups])} ) );`,
-      ) as boolean[]
-      expect(exists).toEqual([true, ...files.backups.map(() => false)])
-      wpEval(`activate_plugin( '${file}' );`)
+      try {
+        expect(JSON.parse(leftovers)).toEqual({
+          tables: [],
+          options: [],
+          meta: [],
+        })
+        // The undo backups go (nothing would ever delete them now); the item's file stays.
+        const exists = wpEvalJson(
+          `echo wp_json_encode( array_map( 'file_exists', ${JSON.stringify([files.current, ...files.backups])} ) );`,
+        ) as boolean[]
+        expect(exists).toEqual([true, ...files.backups.map(() => false)])
+      } finally {
+        // Reinstalled even when a check failed, so the specs after this one find the plugin.
+        wpEval(`activate_plugin( '${file}' );`)
+      }
       const reinstalled = await info()
       expect(reinstalled.index.media.state).toBe('building')
       await ensureMediaIndexReady()
