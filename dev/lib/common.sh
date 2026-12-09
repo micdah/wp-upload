@@ -20,13 +20,11 @@ OLDEST_PLUGIN_BUILD_ROOT="$DEV_DIR/.build/plugin-oldest"
 # Why: local runs and CI must use exactly the same software (plan §5.3). Container images are
 # pinned in dev/compose*.yml; these are the pins dev/run itself needs.
 EXPECTED_WORDPRESS_VERSION="7.1.5"
+# wordpress.org plugins by slug and version. Their files are verified against wordpress.org's
+# per-file checksums for that version (download_verified_plugin_zip in dev/lib/wordpress.sh).
 FILEBIRD_VERSION="6.5.9"
-FILEBIRD_ZIP_SHA256="a4192f265a396ce28610f796d347cea0f50b3069c889d4269d1a97f374d07cc2"
-FILEBIRD_ZIP_URL="https://downloads.wordpress.org/plugin/filebird.${FILEBIRD_VERSION}.zip"
 # D22: the usage index reads Visual Portfolio galleries; spike X10 confirms where they live.
 VISUAL_PORTFOLIO_VERSION="3.11.0"
-VISUAL_PORTFOLIO_ZIP_SHA256="27bd3caa9c7b6954d384322c47f2ca6bd404982fbc44aea27e5fb858606580dc"
-VISUAL_PORTFOLIO_ZIP_URL="https://downloads.wordpress.org/plugin/visual-portfolio.${VISUAL_PORTFOLIO_VERSION}.zip"
 # The oldest companion-plugin release the app must still work with (plan §2.6) isn't pinned
 # here: plugin-contract derives it from the server's PLUGIN_API_REQUIRED (D48(4), see
 # oldest_supported_plugin_ref in dev/lib/suites.sh), so raising minMinor raises it too.
