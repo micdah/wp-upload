@@ -5,13 +5,20 @@
 //   notification itself gets no live role, so it isn't read twice).
 // - A toast with `undo` registers in the undo registry: its Undo button and
 //   Ctrl/Cmd+Z (undoLast) both run it, once. The newest stays undoable with
-//   Ctrl/Cmd+Z and the palette after its toast closes, until the next one.
+//   Ctrl/Cmd+Z and the palette after its toast closes, until the next one,
+//   or until a later write, ours or someone else's, reaches its targets.
 // - A toast's timer pauses while it is hovered or has focus.
 
 import { Button, Group, Text } from '@mantine/core'
 import { notifications } from '@mantine/notifications'
 import type { FocusEvent, ReactNode } from 'react'
 import { notifyCommandsChanged } from '../commands/registry'
+import { subscribeLibraryChanges } from '../data/invalidate'
+import {
+  changeTouches,
+  targetsFingerprint,
+  type UndoTargets,
+} from '../data/undoTargets'
 import { onSessionReset } from '../state/sessionReset'
 import { announce } from './announce'
 import { noSelectProps } from './noSelect'
@@ -19,11 +26,22 @@ import { createUndoRegistry } from './undoRegistry'
 
 export type ToastTone = 'info' | 'success' | 'warning' | 'error'
 
+/** What an undo that did only part of its work says instead of `done`. */
+export interface UndoReport {
+  message: string
+  tone?: ToastTone
+}
+
 export interface ToastUndo {
-  /** Reverts the change. A rejected promise shows "Couldn't undo". */
+  /**
+   * Reverts the change. A rejected promise shows "Couldn't undo"; one that
+   * resolves with an UndoReport shows that instead of `done`.
+   */
   run: () => unknown
   /** Shown and announced after a successful undo. Default: "Undone". */
   done?: string
+  /** The items and folders it writes to. */
+  targets?: UndoTargets
 }
 
 export interface ToastAction {
@@ -183,6 +201,7 @@ export function toast(options: ToastOptions): ToastHandle {
       label,
       run: options.undo.run,
       done: options.undo.done ?? 'Undone',
+      targets: options.undo.targets,
     })
     notifyCommandsChanged()
   } else {
@@ -219,18 +238,65 @@ async function runUndo(
     return false
   }
   notifyCommandsChanged()
-  const done = entry.done
   backend.hide(entry.key)
+  let result: unknown
   try {
-    await entry.run()
+    result = await entry.run()
   } catch (error) {
     const reason = error instanceof Error ? error.message : String(error)
     toast({ message: `Couldn't undo: ${reason}`, tone: 'error' })
     return false
   }
-  toast({ message: done, tone: 'success' })
+  const report = isUndoReport(result) ? result : null
+  toast({
+    message: report?.message ?? entry.done,
+    tone: report?.tone ?? 'success',
+  })
   return true
 }
+
+function isUndoReport(value: unknown): value is UndoReport {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    typeof (value as UndoReport).message === 'string'
+  )
+}
+
+/** Drops the Undo kept after its toast closed, if `entry` is still it. */
+function retire(key: string): void {
+  if (registry.kept()?.key === key) {
+    registry.remove(key)
+    notifyCommandsChanged()
+  }
+}
+
+// A kept Undo would write back over whatever changed its targets since: our
+// own later writes retire it at once, someone else's once the refetch shows
+// different values.
+subscribeLibraryChanges((queryClient, change, settled) => {
+  const kept = registry.kept()
+  if (!kept) {
+    return
+  }
+  if (change.kind !== 'external') {
+    if (!kept.targets || changeTouches(change, kept.targets)) {
+      retire(kept.key)
+    }
+    return
+  }
+  const targets = kept.targets
+  if (!targets) {
+    retire(kept.key)
+    return
+  }
+  const before = targetsFingerprint(queryClient, targets)
+  void settled.then(() => {
+    if (targetsFingerprint(queryClient, targets) !== before) {
+      retire(kept.key)
+    }
+  })
+})
 
 /** Undoes the newest undoable change (Ctrl/Cmd+Z), its toast shown or not. */
 export function undoLast(): Promise<boolean> {

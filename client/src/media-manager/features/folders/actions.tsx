@@ -27,11 +27,16 @@ import {
 } from '../../core/data/folders'
 import { cachedItem } from '../../core/data/items'
 import { libraryKeys } from '../../core/data/keys'
+import {
+  allChangedSince,
+  changedSince,
+  readCurrentFolderTree,
+} from '../../core/data/undoTargets'
 import { can, type PermAction } from '../../core/perms'
 import { coreStore, isCompactViewport } from '../../core/state'
 import { announce, plural } from '../../core/ui/announce'
 import { confirm } from '../../core/ui/confirm'
-import { toast } from '../../core/ui/toast'
+import { toast, type UndoReport } from '../../core/ui/toast'
 import { urlStore } from '../../core/url/useUrlState'
 import {
   ancestorsOf,
@@ -514,8 +519,9 @@ async function commitRename(
         ? `${quoted(name)} is taken here, so it’s now ${quoted(final)}`
         : `Renamed to ${quoted(final)}`,
       undo: {
-        run: () => undoRename(id, previous),
+        run: () => undoRename(id, previous, final),
         done: `Renamed back to ${quoted(previous)}`,
+        targets: { folders: [id] },
       },
     })
   } catch (error) {
@@ -526,11 +532,25 @@ async function commitRename(
   }
 }
 
-async function undoRename(id: number, previous: string): Promise<void> {
+/** A folder as FileBird has it now; undefined once it is gone. */
+async function readCurrentFolder(queryClient: QueryClient, id: number) {
+  const tree = await readCurrentFolderTree(queryClient)
+  return tree.folders.find((folder) => folder.id === id)
+}
+
+async function undoRename(
+  id: number,
+  previous: string,
+  renamed: string,
+): Promise<void> {
   assertFolderChange('folder-rename')
   const queryClient = client()
   if (!queryClient) {
     return
+  }
+  const now = await readCurrentFolder(queryClient, id)
+  if (now?.name !== renamed) {
+    throw new FolderActionError(`${quoted(renamed)} was changed since`)
   }
   await undoRequest(() =>
     updateFolder(
@@ -792,13 +812,29 @@ export async function moveItemsTo(
     message: `${message}${skipped}`,
     tone: outcome.error === null ? 'info' : 'warning',
     undo: {
-      run: async () => {
+      run: async (): Promise<UndoReport | undefined> => {
         assertFolderChange('move-to-folder')
-        await undoRequest(() =>
-          restoreItemFolders(queryClient, outcome.previous, folder),
-        )
+        let result = { restored: 0, skipped: 0 }
+        await undoRequest(async () => {
+          result = await restoreItemFolders(
+            queryClient,
+            outcome.previous,
+            folder,
+          )
+        })
+        if (result.skipped === 0) {
+          return undefined
+        }
+        if (result.restored === 0) {
+          throw new FolderActionError(allChangedSince(result.skipped))
+        }
+        return {
+          message: `Moved ${result.restored} of ${what} back; ${changedSince(result.skipped)}`,
+          tone: 'warning',
+        }
       },
       done: `Moved ${what} back`,
+      targets: { items: outcome.movedIds },
     },
   })
   if (outcome.error !== null) {
@@ -893,12 +929,19 @@ export async function moveFolderTo(
     undo: {
       run: async () => {
         assertFolderChange('folder-move')
+        // Its place among siblings shifts with theirs; its parent doesn't.
+        const tree = await readCurrentFolderTree(queryClient)
+        const now = currentPlacement(indexFolders(tree.folders), id)
+        if (now?.parent !== move.parent) {
+          throw new FolderActionError(`${quoted(folder.name)} was moved since`)
+        }
         await undoRequest(() =>
           updateFolder(queryClient, id, before, movedFolders(id, before)),
         )
         flashRow(id)
       },
       done: `Moved ${quoted(folder.name)} back`,
+      targets: { folders: [id] },
     },
   })
 }

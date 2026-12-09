@@ -14,8 +14,14 @@ import { isLibraryError } from '../../../core/data/errors'
 import {
   attachItem,
   attachItems,
+  stillAsLeft,
   undoAttachItems,
 } from '../../../core/data/inspector'
+import {
+  allChangedSince,
+  changedSince,
+  readCurrentItems,
+} from '../../../core/data/undoTargets'
 import { plural } from '../../../core/ui/announce'
 import { toast } from '../../../core/ui/toast'
 
@@ -63,15 +69,22 @@ export async function changeAttachment(
     message,
     undo: {
       // A parent the user can't read isn't in the cache: Undo sends the id
-      // the server reported and waits for the refetch to show it.
-      run: () =>
-        attachItem(
+      // the server reported and waits for the refetch to show it. Attached
+      // elsewhere since, it is left alone.
+      run: async () => {
+        const { items } = await readCurrentItems(queryClient, [item.id])
+        if (!stillAsLeft(items.get(item.id), { post: post?.postId ?? null })) {
+          throw new Error(`“${item.title}” was changed since`)
+        }
+        await attachItem(
           queryClient,
           item.id,
           previousPost,
           (previous?.postId ?? null) === previousPost ? previous : undefined,
-        ),
+        )
+      },
       done: 'Attachment restored',
+      targets: { items: [item.id] },
     },
   })
   return true
@@ -122,8 +135,20 @@ export async function changeAttachments(
         if (back.failed.length > 0) {
           throw new Error(back.failure ?? 'WordPress refused some items')
         }
+        const skipped = back.skipped.length
+        if (skipped === 0) {
+          return undefined
+        }
+        if (back.changed.length === 0) {
+          throw new Error(allChangedSince(skipped))
+        }
+        return {
+          message: `Undid ${back.changed.length} of ${plural(undo.length, 'item')}; ${changedSince(skipped)}`,
+          tone: 'warning' as const,
+        }
       },
       done: 'Attachments restored',
+      targets: { items: outcome.changed },
     },
   })
   return true

@@ -323,6 +323,23 @@ describe('one item', () => {
     ).toBeTruthy()
   })
 
+  it('leaves an item attached elsewhere since alone, and says so', async () => {
+    start()
+    const writes = recordWrites()
+    const user = userEvent.setup()
+    renderPanel([1003])
+    await user.click(await screen.findByRole('button', { name: 'Detach' }))
+    await waitFor(() => expect(attachedPost(1003)).toBeNull())
+    // Someone else attaches it to another post meanwhile.
+    mock.library.patchItem(1003, { post: 206 })
+    await act(async () => {
+      await undoLast()
+    })
+    expect(spoken.at(-1)).toMatch(/^Couldn't undo: “.+” was changed since$/)
+    expect(attachedPost(1003)).toBe(206)
+    expect(writes.patches).toEqual([{ post: null }])
+  })
+
   it('shows an error toast with the server message when attaching fails', async () => {
     start()
     mockNetwork.use(

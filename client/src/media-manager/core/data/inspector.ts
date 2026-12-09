@@ -20,6 +20,7 @@ import { type BulkOptions, type BulkOutcome, bulkBatch } from './bulk'
 import { applyRev } from './invalidate'
 import { optimistic, optimisticTargets, patchItems } from './optimistic'
 import { applyItemSnapshots } from './results'
+import { readCurrentItems } from './undoTargets'
 
 /** The text fields the inspector edits on one item. */
 export type ItemMetaField = 'title' | 'alt' | 'caption' | 'description'
@@ -78,8 +79,56 @@ export interface BatchMetaChange {
   mode?: DescriptionMode
 }
 
-/** The per-item `previous` values a batch returned, for its Undo. */
-export type BatchUndo = { id: number; set: ItemPatch }[]
+/**
+ * Per item, the `previous` values a batch returned (what Undo writes back)
+ * and the values it left (what Undo expects to find still there).
+ */
+export type BatchUndo = { id: number; set: ItemPatch; expect: ItemPatch }[]
+
+/** The post an item is attached to: its id, null, or one it can't read. */
+function attachedPost(item: LibraryItemFull): number | null | 'unreadable' {
+  if (item.attachedToUnreadable) {
+    return 'unreadable'
+  }
+  return item.attachedTo?.postId ?? null
+}
+
+/** Whether the item still holds the values a change left. */
+export function stillAsLeft(
+  item: LibraryItemFull | undefined,
+  expect: ItemPatch,
+): boolean {
+  if (!item) {
+    return false
+  }
+  return (Object.keys(expect) as (keyof ItemPatch)[]).every((key) =>
+    key === 'post'
+      ? attachedPost(item) === expect.post
+      : item[key] === expect[key],
+  )
+}
+
+/** Splits an Undo's entries by whether their item is still as the change left it. */
+async function unchangedSince<T extends { id: number }>(
+  queryClient: QueryClient,
+  entries: readonly T[],
+  expectOf: (entry: T) => ItemPatch,
+): Promise<{ unchanged: T[]; skipped: number[] }> {
+  const { items } = await readCurrentItems(
+    queryClient,
+    entries.map((entry) => entry.id),
+  )
+  const unchanged: T[] = []
+  const skipped: number[] = []
+  for (const entry of entries) {
+    if (stillAsLeft(items.get(entry.id), expectOf(entry))) {
+      unchanged.push(entry)
+    } else {
+      skipped.push(entry.id)
+    }
+  }
+  return { unchanged, skipped }
+}
 
 export interface BatchMetaOutcome {
   /** Ids the server changed. */
@@ -92,6 +141,8 @@ export interface BatchMetaOutcome {
   error: unknown
   aborted: boolean
   undo: BatchUndo
+  /** Undo only: ids left alone because they changed since. */
+  skipped: number[]
 }
 
 /**
@@ -112,13 +163,46 @@ export async function saveBatchMeta(
   return outcomeOf(await bulkBatch(queryClient, request, options))
 }
 
-/** Puts back every item's `previous` values (the batch toast's Undo). */
+/**
+ * Puts back every item's `previous` values (the batch toast's Undo), except
+ * on items that no longer hold what the batch left: those are `skipped`.
+ */
 export async function undoBatchMeta(
   queryClient: QueryClient,
   undo: BatchUndo,
   options: BulkOptions = {},
 ): Promise<BatchMetaOutcome> {
-  return outcomeOf(await bulkBatch(queryClient, { items: undo }, options))
+  const { unchanged, skipped } = await unchangedSince(
+    queryClient,
+    undo,
+    (entry) => entry.expect,
+  )
+  if (unchanged.length === 0) {
+    return {
+      ...outcomeOf({
+        results: [],
+        done: 0,
+        total: 0,
+        error: null,
+        aborted: false,
+      }),
+      skipped,
+    }
+  }
+  const items = unchanged.map(({ id, set }) => ({ id, set }))
+  return {
+    ...outcomeOf(await bulkBatch(queryClient, { items }, options)),
+    skipped,
+  }
+}
+
+/** Only the fields of `keys` from a snapshot, as a patch. */
+function pick(item: ItemPatch, keys: ItemPatch): ItemPatch {
+  const picked: ItemPatch = {}
+  for (const key of Object.keys(keys) as (keyof ItemPatch)[]) {
+    Object.assign(picked, { [key]: item[key] })
+  }
+  return picked
 }
 
 function outcomeOf(outcome: BulkOutcome<BatchItemResult>): BatchMetaOutcome {
@@ -129,7 +213,11 @@ function outcomeOf(outcome: BulkOutcome<BatchItemResult>): BatchMetaOutcome {
   for (const result of outcome.results) {
     if (result.ok) {
       changed.push(result.id)
-      undo.push({ id: result.id, set: result.previous })
+      undo.push({
+        id: result.id,
+        set: result.previous,
+        expect: pick(result.item, result.previous),
+      })
     } else {
       failed.push(result.id)
       failure ??= result.error.message
@@ -142,6 +230,7 @@ function outcomeOf(outcome: BulkOutcome<BatchItemResult>): BatchMetaOutcome {
     error: outcome.error,
     aborted: outcome.aborted,
     undo,
+    skipped: [],
   }
 }
 
@@ -365,6 +454,8 @@ export type AttachUndo = {
   post: number | null
   /** that post as the cache knew it; undefined when unknown */
   shown: PostRef | null | undefined
+  /** the post the change left it on (null: none), which Undo expects */
+  expect: number | null
 }[]
 
 export interface AttachOutcome {
@@ -378,6 +469,8 @@ export interface AttachOutcome {
   error: unknown
   aborted: boolean
   undo: AttachUndo
+  /** Undo only: ids left alone because their attachment changed since. */
+  skipped: number[]
 }
 
 /** The `attachedTo` a cached full item has; undefined when not cached. */
@@ -394,6 +487,7 @@ function cachedAttachment(
 function attachOutcomeOf(
   outcome: BulkOutcome<BatchItemResult>,
   before: ReadonlyMap<number, PostRef | null | undefined>,
+  expect: number | null,
 ): AttachOutcome {
   const changed: number[] = []
   const failed: number[] = []
@@ -406,7 +500,12 @@ function attachOutcomeOf(
       const known = before.get(result.id)
       // Show the cached post only when it is the one the server reports.
       const matches = known !== undefined && (known?.postId ?? null) === post
-      undo.push({ id: result.id, post, shown: matches ? known : undefined })
+      undo.push({
+        id: result.id,
+        post,
+        shown: matches ? known : undefined,
+        expect,
+      })
     } else {
       failed.push(result.id)
       failure ??= result.error.message
@@ -419,6 +518,7 @@ function attachOutcomeOf(
     error: outcome.error,
     aborted: outcome.aborted,
     undo,
+    skipped: [],
   }
 }
 
@@ -442,6 +542,7 @@ export async function attachItems(
       options,
     ),
     before,
+    post?.postId ?? null,
   )
   if (outcome.changed.length > 0) {
     patchItems(queryClient, outcome.changed, {
@@ -452,25 +553,42 @@ export async function attachItems(
   return outcome
 }
 
-/** Puts every item back on its previous post (the batch toast's Undo). */
+/**
+ * Puts every item back on its previous post (the batch toast's Undo),
+ * except items attached elsewhere since: those are `skipped`.
+ */
 export async function undoAttachItems(
   queryClient: QueryClient,
   undo: AttachUndo,
   options: BulkOptions = {},
 ): Promise<AttachOutcome> {
+  const { unchanged, skipped } = await unchangedSince(
+    queryClient,
+    undo,
+    (entry) => ({ post: entry.expect }),
+  )
   const before = new Map(
-    undo.map(({ id }) => [id, cachedAttachment(queryClient, id)] as const),
+    unchanged.map(({ id }) => [id, cachedAttachment(queryClient, id)] as const),
   )
-  const outcome = attachOutcomeOf(
-    await bulkBatch(
-      queryClient,
-      { items: undo.map(({ id, post }) => ({ id, set: { post } })) },
-      options,
-    ),
-    before,
-  )
+  const outcome =
+    unchanged.length === 0
+      ? attachOutcomeOf(
+          { results: [], done: 0, total: 0, error: null, aborted: false },
+          before,
+          null,
+        )
+      : attachOutcomeOf(
+          await bulkBatch(
+            queryClient,
+            { items: unchanged.map(({ id, post }) => ({ id, set: { post } })) },
+            options,
+          ),
+          before,
+          null,
+        )
+  outcome.skipped = skipped
   const changed = new Set(outcome.changed)
-  for (const { id, shown } of undo) {
+  for (const { id, shown } of unchanged) {
     if (changed.has(id) && shown !== undefined) {
       patchItems(queryClient, [id], {
         attachedTo: shown,

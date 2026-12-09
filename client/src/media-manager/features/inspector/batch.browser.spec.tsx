@@ -10,7 +10,11 @@ import {
 } from '../../core/collection/hooks'
 import { coreStore } from '../../core/state'
 import { subscribeAnnouncements } from '../../core/ui/announce'
-import { setToastBackendForTesting, undoLast } from '../../core/ui/toast'
+import {
+  canUndo,
+  setToastBackendForTesting,
+  undoLast,
+} from '../../core/ui/toast'
 import { createUrlStore } from '../../core/url/history'
 import { createMemoryHistory } from '../../core/url/memoryHistory'
 import { setUrlStoreForTesting, urlStore } from '../../core/url/useUrlState'
@@ -231,6 +235,66 @@ describe('batch editing', () => {
     await waitFor(() =>
       expect(caption.placeholder).toBe('Mixed — 3 different values'),
     )
+  })
+
+  it('Undo leaves an item changed since alone, and counts it', async () => {
+    const user = userEvent.setup()
+    start()
+    const before = captions(IDS)
+    select(...IDS)
+    renderInspector()
+    const caption = await batchField('caption')
+    await waitFor(() => expect(caption.dataset.state).toBe('mixed'))
+    const { spoken, stop } = listen()
+    await user.type(caption, 'Shared credit{Control>}{Enter}{/Control}')
+    await waitFor(() => expect(batchStatus('caption')).toBe('Saved'))
+    // Someone else changes one of them meanwhile.
+    mock.library.patchItem(1084, { caption: 'Their credit' })
+    await act(async () => {
+      await undoLast()
+    })
+    stop()
+    expect(spoken.at(-1)).toBe('Undid 2 of 3 items; 1 was changed since')
+    expect(captions(IDS)).toEqual([before[0], 'Their credit', before[2]])
+  })
+
+  it('a later save to one of the items retires the Undo kept after its toast closed', async () => {
+    const user = userEvent.setup()
+    start()
+    const closers = new Map<string, () => void>()
+    setToastBackendForTesting({
+      show: (notification) => {
+        closers.set(notification.id, notification.onClose)
+      },
+      hide: (id) => closers.get(id)?.(),
+    })
+    select(...IDS)
+    renderInspector()
+    const caption = await batchField('caption')
+    await user.type(caption, 'Shared credit{Control>}{Enter}{/Control}')
+    await waitFor(() => expect(batchStatus('caption')).toBe('Saved'))
+    // The toast closes; the change stays undoable.
+    for (const close of closers.values()) {
+      act(() => close())
+    }
+    expect(canUndo()).toBe(true)
+    // A single-item save to one of them, which has no Undo of its own.
+    select(1084)
+    const field = (await within(panel()).findByLabelText(
+      'Caption',
+    )) as HTMLTextAreaElement
+    await user.clear(field)
+    await user.type(field, 'Refined{Control>}{Enter}{/Control}')
+    await waitFor(() =>
+      expect(mock.library.item(1084)?.caption).toBe('Refined'),
+    )
+    expect(canUndo()).toBe(false)
+    let undone = true
+    await act(async () => {
+      undone = await undoLast()
+    })
+    expect(undone).toBe(false)
+    expect(captions(IDS)).toEqual(['Shared credit', 'Refined', 'Shared credit'])
   })
 
   it('commits Title to all on Enter', async () => {

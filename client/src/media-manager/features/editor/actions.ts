@@ -244,6 +244,7 @@ export async function saveEdits(queryClient: QueryClient): Promise<void> {
         undo: {
           run: () => undoEdit(queryClient, itemId, result.item.modifiedAt),
           done: 'Edit undone',
+          targets: { items: [itemId] },
         },
       })
       return
@@ -277,6 +278,7 @@ export async function saveEdits(queryClient: QueryClient): Promise<void> {
                 undo: {
                   run: () => undoEdit(queryClient, itemId, after.modifiedAt),
                   done: 'Edit undone',
+                  targets: { items: [itemId] },
                 },
               }
             : {}),
