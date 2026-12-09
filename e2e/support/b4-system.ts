@@ -5,11 +5,11 @@ import { expect } from './fixtures.ts'
 // Helpers for track B4's system states (onboarding, plugin-state screens,
 // banners) in the mock and live projects.
 
-export const LIBRARY = './?view=library'
+export const LIBRARY = './'
 
 /** The library with these `?mock-scenario=` ids (mock project). */
 export function scenarioUrl(scenario: string): string {
-  return `${LIBRARY}&mock-scenario=${scenario}`
+  return `${LIBRARY}?mock-scenario=${scenario}`
 }
 
 export function tiles(page: Page): Locator {

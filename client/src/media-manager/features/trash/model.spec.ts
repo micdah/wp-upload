@@ -327,7 +327,17 @@ describe('summariseUsage', () => {
       featured: false,
       lines: [],
       more: 0,
+      unreadable: 0,
     })
+  })
+
+  it('counts places the user can’t view apart from the listed ones and "more"', () => {
+    const summary = summariseUsage([
+      { ...input(1, [ref('Spring post')], 3), unreadable: 2 },
+      { ...input(2, [], 1), unreadable: 1 },
+    ])
+    expect(summary).toMatchObject({ places: 4, unreadable: 3, more: 0 })
+    expect(summary.lines.map((line) => line.title)).toEqual(['Spring post'])
   })
 
   it('sums the places and lists one item’s refs without a file name', () => {

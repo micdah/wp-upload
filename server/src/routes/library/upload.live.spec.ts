@@ -1,7 +1,4 @@
 import { randomUUID } from 'node:crypto'
-import fs from 'node:fs'
-import os from 'node:os'
-import path from 'node:path'
 import axios, {
   AxiosError,
   AxiosHeaders,
@@ -21,7 +18,6 @@ import { wpAxios } from '../../config/wpClient.ts'
 import { jobsSettled } from '../../lib/library/jobs.ts'
 import { pluginClient, wpCall } from '../../lib/library/pluginClient.ts'
 import { libraryApp, resetLibrary } from '../../lib/library/specSupport.ts'
-import { createJob, getJob } from '../../lib/uploadJobs.ts'
 import { resumePolicy } from '../../lib/uploadResume.ts'
 import { maintenanceIdle } from './bootstrap.ts'
 
@@ -57,7 +53,6 @@ await resetLibrary()
 
 const app = libraryApp()
 const run = randomUUID().slice(0, 8)
-const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'upload-live-'))
 const created = new Set<number>()
 
 // What this spec's requests to WordPress did, and the knobs it turns.
@@ -99,7 +94,6 @@ afterAll(async () => {
       timeoutMs: 30_000,
     }).catch(() => {})
   }
-  fs.rmSync(tempDir, { recursive: true, force: true })
   await maintenanceIdle()
   await resetLibrary()
 })
@@ -243,29 +237,6 @@ async function finalUpload(jobId: string): Promise<UploadJob> {
   }
 }
 
-/** A legacy-page upload (uploadJobs.ts) of a file on disk; resolves with the job. */
-async function legacyUpload(name: string, bytes: Buffer) {
-  const filePath = path.join(tempDir, randomUUID())
-  fs.writeFileSync(filePath, bytes)
-  const id = createJob({
-    path: filePath,
-    originalname: name,
-    mimetype: 'image/jpeg',
-    size: bytes.length,
-  } as Express.Multer.File)
-  const deadline = Date.now() + 8 * 60_000
-  for (;;) {
-    const job = getJob(id)
-    if (job?.status === 'success' || job?.status === 'error') {
-      if (job.result) created.add(job.result.id)
-      return job
-    }
-    if (Date.now() > deadline)
-      throw new Error(`legacy upload ${id} never settled`)
-    await new Promise((resolve) => setTimeout(resolve, 200))
-  }
-}
-
 interface ListedMedia {
   id: number
   source_url: string
@@ -307,41 +278,35 @@ describe.skipIf(!info)(
 
     it('finish in parallel, with every sub-size and no duplicate', async () => {
       const names = ['a', 'b', 'c', 'd'].map((n) => `resume-${run}-${n}.jpg`)
-      const legacyName = `resume-${run}-legacy.jpg`
       const before = { ...seen }
 
-      const [jobs, legacy] = await Promise.all([
-        Promise.all(
-          names.map(async (name) =>
-            finalUpload(await startUpload(name, variant(jpeg, name))),
-          ),
+      const jobs = await Promise.all(
+        names.map(async (name) =>
+          finalUpload(await startUpload(name, variant(jpeg, name))),
         ),
-        legacyUpload(legacyName, variant(jpeg, legacyName)),
-      ])
+      )
 
       for (const job of jobs) {
         expect(job.error).toBeNull()
         expect(job.state).toBe('succeeded')
         expect(job.result?.item.sizesPending).toBe(false)
       }
-      expect(legacy.error).toBeNull()
-      expect(legacy.status).toBe('success')
 
       // Every create died, so every item went through post-process.
-      expect(seen.creates - before.creates).toBe(5)
+      expect(seen.creates - before.creates).toBe(4)
       // The upload that lost its header was found by its token. (Uploads
       // PHP killed outright are found that way too.)
       expect(seen.stripped.length).toBeLessThanOrEqual(1)
       expect(seen.foundByToken.length).toBeGreaterThanOrEqual(1)
       expect(seen.foundByToken).toEqual(expect.arrayContaining(seen.stripped))
-      const ids = [...jobs.map((job) => job.result?.item.id), legacy.result?.id]
+      const ids = jobs.map((job) => job.result?.item.id)
       expect(ids).toEqual(expect.arrayContaining(seen.stripped))
       expect(seen.postProcesses - before.postProcesses).toBeGreaterThanOrEqual(
-        5,
+        4,
       )
 
       const media = await mediaOfThisRun()
-      expect(media).toHaveLength(5)
+      expect(media).toHaveLength(4)
       for (const item of media) {
         expect(item.missing_image_sizes).toEqual([])
         expect(item.source_url).not.toMatch(/-\d+(-scaled)?\.jpg$/)

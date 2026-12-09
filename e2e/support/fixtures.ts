@@ -8,8 +8,6 @@ import { test as base, expect, type Page } from '@playwright/test'
 // - a console guard: any console error or uncaught page error fails the test.
 //   A spec that expects one lists it with
 //   `test.use({ allowedConsoleErrors: [/pattern/] })`;
-// - `scriptUrls`: every JavaScript file the page has loaded so far, so a spec
-//   can check which lazy chunks a view pulls in;
 // - file-chooser interception for the whole test (see below).
 
 export type ConsoleProblem = { kind: 'console' | 'pageerror'; text: string }
@@ -17,7 +15,6 @@ export type ConsoleProblem = { kind: 'console' | 'pageerror'; text: string }
 type Fixtures = {
   allowedConsoleErrors: RegExp[]
   consoleProblems: ConsoleProblem[]
-  scriptUrls: Set<string>
   fileChooserInterception: undefined
 }
 
@@ -65,16 +62,6 @@ export const test = base.extend<Fixtures>({
     },
     { auto: true },
   ],
-
-  scriptUrls: async ({ page }, use) => {
-    const urls = new Set<string>()
-    page.on('response', (response) => {
-      if (response.request().resourceType() === 'script') {
-        urls.add(response.url())
-      }
-    })
-    await use(urls)
-  },
 })
 
 export { expect }

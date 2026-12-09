@@ -64,7 +64,7 @@ describe('onboarding (plugin missing)', () => {
     expect(within(steps).getByText('wp-content/mu-plugins/')).toBeTruthy()
     expect(within(steps).getByText(/needs an Administrator/)).toBeTruthy()
 
-    // The zip is a relative URL; no link to the old upload page (D1c).
+    // The zip is a relative URL, and the only link.
     const links = within(main).getAllByRole('link')
     expect(links).toHaveLength(1)
     expect(links[0]?.textContent).toBe('Download plugin 1.0.0')

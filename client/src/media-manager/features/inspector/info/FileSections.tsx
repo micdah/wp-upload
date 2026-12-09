@@ -175,7 +175,11 @@ function FileSection({
             (item.attachedTo ? (
               item.attachedTo.title
             ) : (
-              <span className={classes.muted}>Not attached</span>
+              <span className={classes.muted}>
+                {item.attachedToUnreadable
+                  ? 'A post you can’t view'
+                  : 'Not attached'}
+              </span>
             ))}
         </Row>
         <Row label='File name' title={item.filename} testId='row-filename'>

@@ -151,7 +151,7 @@ async function expectAppTrash(page: Page, enabled: boolean): Promise<void> {
 
 /** The library searched for one uploaded image, its tile hydrated. */
 async function openUpload(page: Page, name: string, id: number) {
-  await page.goto(`${LIBRARY}&q=${name}`)
+  await page.goto(`${LIBRARY}?q=${name}`)
   await expect(tileById(page, id)).toBeVisible({ timeout: 20_000 })
   await expect(mediaTiles(page)).toHaveCount(1)
   await expect(tileById(page, id)).toHaveAttribute('aria-label', `${name}.png`)

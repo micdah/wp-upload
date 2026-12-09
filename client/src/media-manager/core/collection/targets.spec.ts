@@ -28,7 +28,7 @@ afterEach(() => {
 
 describe('currentItemTargetsUnordered', () => {
   it('matches currentItemTargets() in grid and detail mode', () => {
-    at('?view=library')
+    at('')
     expectSameTargets()
     expect(currentItemTargetsUnordered().size).toBe(0)
 
@@ -41,13 +41,13 @@ describe('currentItemTargetsUnordered', () => {
     expect(currentItemTargetsUnordered().size).toBe(3)
 
     // Detail mode: the item on stage, never the selection (D73).
-    at('?view=library&item=9')
+    at('?item=9')
     expectSameTargets()
     expect([...currentItemTargetsUnordered()]).toEqual([9])
   })
 
   it('is the selection itself, not a copy', () => {
-    at('?view=library')
+    at('')
     const ids = Array.from({ length: 50_000 }, (_, index) => index + 1)
     coreStore.getState().setSelection(ids)
     expect(currentItemTargetsUnordered()).toBe(coreStore.getState().selection)

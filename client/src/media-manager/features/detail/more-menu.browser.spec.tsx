@@ -98,7 +98,7 @@ describe('the More menu acts on the item on stage (D54)', () => {
       }),
     )
     const { search } = await renderLibrary({
-      search: `?view=library&item=${shown}`,
+      search: `?item=${shown}`,
       waitForGrid: false,
     })
     const detail = await detailRegion()
@@ -160,7 +160,7 @@ describe('the More menu acts on the item on stage (D54)', () => {
     )
     await renderLibrary({
       scenario: 'trash',
-      search: `?view=library&folder=15&item=${shown}`,
+      search: `?folder=15&item=${shown}`,
       waitForGrid: false,
     })
     const detail = await detailRegion()
@@ -210,7 +210,7 @@ describe('the More menu acts on the item on stage (D54)', () => {
     )
     await renderLibrary({
       scenario: 'trash',
-      search: `?view=library&folder=trash&item=${shown}`,
+      search: `?folder=trash&item=${shown}`,
       waitForGrid: false,
       // The stage item never loads.
       handlers: [

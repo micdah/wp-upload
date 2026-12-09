@@ -1,5 +1,5 @@
-// The upload scheduler, ported from the old page's useUploadQueue (D84) as a
-// plain class with no React or DOM, so its rules are unit tested:
+// The upload scheduler, a plain class with no React or DOM, so its rules are
+// unit tested:
 //
 // - each file gets its own duplicate check (a few in flight), so a slow
 //   answer for one doesn't hold up the others; a failed check counts as no
@@ -701,7 +701,7 @@ export class UploadQueue {
   /**
    * The server's UPLOAD_CONCURRENCY (bootstrap's `site.upload.concurrency`),
    * or null when unknown. A stored value above a known limit is clamped down
-   * (and stored, as the old page did).
+   * (and stored).
    */
   setServerLimit(limit: number | null): void {
     const next = limit !== null && limit >= 1 ? Math.floor(limit) : null

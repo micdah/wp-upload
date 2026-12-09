@@ -50,16 +50,21 @@ import {
   usePendingChange,
 } from './attach'
 import {
+  batchUnreadableLine,
   batchUsedInLine,
   capIds,
   contextLabel,
   featuredCount,
   featuredWarning,
   groupUsage,
+  isAttached,
   mixedNotice,
   moreLine,
   refKey,
   statusLabel,
+  UNREADABLE_PARENT_LINE,
+  unreadableItemCount,
+  unreadableLine,
   unusedCount,
   usedInLine,
 } from './model'
@@ -194,6 +199,20 @@ function SectionTitle({ children }: { children: string }) {
   return <h4 className={classes.sectionTitle}>{children}</h4>
 }
 
+/** Places in posts the user can't read: a count, nothing about the posts. */
+function UnreadableRow({ children }: { children: string }) {
+  return (
+    <li className={classes.row} data-testid='usage-unreadable'>
+      <span className={classes.rowIcon}>
+        <LockIcon size={16} aria-hidden />
+      </span>
+      <span className={`${classes.rowText} ${classes.rowMeta}`}>
+        {children}
+      </span>
+    </li>
+  )
+}
+
 /**
  * One post, page or site-level place: title (opens it when it is public),
  * "Post · Gallery block", and "Edit in WordPress" when the user may.
@@ -291,7 +310,7 @@ function AttachControls({
   const detachButton = useRef<HTMLButtonElement | null>(null)
   const refocus = useRef(false)
   const refocusDetach = useRef(false)
-  const attached = item.attachedTo !== null
+  const attached = isAttached(item)
 
   // Detach removes its own button (at once: the change is optimistic), so
   // focus moves to the picker's button instead of falling to the page. In
@@ -396,11 +415,15 @@ export function AttachedToRow({ item }: { item: LibraryItemFull }) {
     <div className={classes.attachedRow} data-testid='attached-to-row'>
       <span
         className={classes.attachedValue}
-        data-empty={post ? undefined : ''}
+        data-empty={isAttached(item) ? undefined : ''}
         title={post?.title}
       >
         {post === null ? (
-          'Not attached'
+          item.attachedToUnreadable ? (
+            'A post you can’t view'
+          ) : (
+            'Not attached'
+          )
         ) : post.viewUrl ? (
           <a href={post.viewUrl} target='_blank' rel='noopener noreferrer'>
             {post.title}
@@ -535,6 +558,10 @@ function SingleUsage({ id }: { id: number }) {
               <ul className={classes.list} data-testid='attached-to'>
                 <PlaceRow place={item.attachedTo} />
               </ul>
+            ) : item.attachedToUnreadable ? (
+              <ul className={classes.list} data-testid='attached-to'>
+                <UnreadableRow>{UNREADABLE_PARENT_LINE}</UnreadableRow>
+              </ul>
             ) : (
               <p className={classes.empty} data-testid='attached-to'>
                 Not attached
@@ -555,7 +582,7 @@ function SingleUsage({ id }: { id: number }) {
 }
 
 function Places({ entry }: { entry: UsageEntry }) {
-  if (entry.refs.length === 0) {
+  if (entry.refs.length === 0 && entry.unreadable === 0) {
     return (
       <p className={classes.emptyCard} data-testid='usage-empty'>
         <UsageIcon size={16} aria-hidden className={classes.emptyIcon} />
@@ -563,13 +590,16 @@ function Places({ entry }: { entry: UsageEntry }) {
       </p>
     )
   }
-  const more = moreLine(entry.count, entry.refs.length)
+  const more = moreLine(entry.count - entry.unreadable, entry.refs.length)
   return (
     <>
       <ul className={classes.list} data-testid='usage-list'>
         {entry.refs.map((ref) => (
           <PlaceRow key={refKey(ref)} place={ref} />
         ))}
+        {entry.unreadable > 0 && (
+          <UnreadableRow>{unreadableLine(entry.unreadable)}</UnreadableRow>
+        )}
       </ul>
       {more && <p className={classes.more}>{more}</p>}
     </>
@@ -605,6 +635,7 @@ function BatchUsage({ ids, hidden }: { ids: number[]; hidden: number }) {
     [covered, usage.items],
   )
   const groups = useMemo(() => groupUsage(usages), [usages])
+  const unreadableItems = unreadableItemCount(usages)
   const items = covered.flatMap((id) => {
     const item = hydrated.items.get(id)
     return item ? [item] : []
@@ -627,8 +658,8 @@ function BatchUsage({ ids, hidden }: { ids: number[]; hidden: number }) {
   }
   const actionable = allowed.length + notNow.length
   const blocked = allowed.length === 0 ? (notNow[0]?.reason ?? null) : null
-  const attachedCount = items.filter((item) => item.attachedTo !== null).length
-  const toDetach = allowed.filter((item) => item.attachedTo !== null)
+  const attachedCount = items.filter(isAttached).length
+  const toDetach = allowed.filter(isAttached)
   const busy = pending !== null
   const count = allowed.length > 0 ? allowed.length : notNow.length
 
@@ -667,7 +698,7 @@ function BatchUsage({ ids, hidden }: { ids: number[]; hidden: number }) {
         </h3>
         <p className={inspectorClasses.sub} data-testid='usage-count'>
           {usages.length > 0
-            ? batchUsedInLine(groups, unusedCount(usages))
+            ? batchUsedInLine(groups, unusedCount(usages), unreadableItems)
             : usage.error
               ? ''
               : 'Loading…'}
@@ -704,7 +735,7 @@ function BatchUsage({ ids, hidden }: { ids: number[]; hidden: number }) {
           />
         ) : usages.length === 0 ? (
           <p className={classes.empty}>Loading…</p>
-        ) : groups.length === 0 ? (
+        ) : groups.length === 0 && unreadableItems === 0 ? (
           <p className={classes.emptyCard} data-testid='usage-empty'>
             <UsageIcon size={16} aria-hidden className={classes.emptyIcon} />
             <span>None of these items is used anywhere.</span>
@@ -720,6 +751,11 @@ function BatchUsage({ ids, hidden }: { ids: number[]; hidden: number }) {
                   items={group.items}
                 />
               ))}
+              {unreadableItems > 0 && (
+                <UnreadableRow>
+                  {batchUnreadableLine(unreadableItems)}
+                </UnreadableRow>
+              )}
             </ul>
             {moreGroups > 0 && (
               <p className={classes.more}>

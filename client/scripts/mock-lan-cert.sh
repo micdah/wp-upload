@@ -95,7 +95,7 @@ Start the mock dev server over HTTPS:
 Install this CA on the other device and trust it fully:
   $ca_dir/public/ca.crt
 
-Then open https://$address:<port Vite prints>/?view=library&mock-scenario=large&mock-images=picsum
+Then open https://$address:<port Vite prints>/?mock-scenario=large&mock-images=picsum
 EOF
 }
 

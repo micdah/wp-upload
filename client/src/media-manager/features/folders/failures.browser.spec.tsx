@@ -53,7 +53,7 @@ async function expectOneToast(text: string): Promise<HTMLElement> {
   return toastsWith(text)[0] as HTMLElement
 }
 
-async function renderColumn(search = '?view=library', scenario = 'normal') {
+async function renderColumn(search = '', scenario = 'normal') {
   const library = await renderLibrary({ search, scenario })
   await screen.findByRole('tree', { name: 'Folders' })
   await waitFor(() =>
@@ -118,7 +118,7 @@ describe('optimistic changes roll back when the server refuses', () => {
   })
 
   it('a colour (Pro)', async () => {
-    await renderColumn('?view=library', 'pro')
+    await renderColumn('', 'pro')
     failing('patch', 'folders/:id')
     const user = userEvent.setup()
     await user.pointer({ keys: '[MouseRight]', target: row(/^Brand/) })
@@ -152,7 +152,7 @@ describe('optimistic changes roll back when the server refuses', () => {
 
 describe('assigning items', () => {
   it('nothing reached the server: items, counts, selection and focus come back', async () => {
-    const library = await renderColumn('?view=library&folder=15')
+    const library = await renderColumn('?folder=15')
     await waitFor(() => expect(screen.getAllByRole('gridcell')).toHaveLength(6))
     failing('post', 'folders/assign')
     const user = userEvent.setup()
@@ -213,7 +213,7 @@ describe('offline', () => {
   }
 
   it('refuses folder changes with one sentence each', async () => {
-    const library = await renderColumn('?view=library&folder=15')
+    const library = await renderColumn('?folder=15')
     await goOffline(library)
     const user = userEvent.setup()
     act(() => row(/^Team/).focus())

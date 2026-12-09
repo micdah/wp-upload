@@ -196,7 +196,7 @@ export function normaliseTile(
 export function normaliseFull(
   media: WpMedia,
   context: NormaliseContext,
-  attachedTo: PostRef | null,
+  parent: ResolvedParent,
 ): LibraryItemFull {
   const wpu = requireWpu(media)
   const tile = normaliseTile(media, context)
@@ -208,7 +208,8 @@ export function normaliseFull(
     caption: wpu.raw.caption,
     description: wpu.raw.description,
     author: { id: wpu.author.id, name: wpu.author.name },
-    attachedTo,
+    attachedTo: parent === UNREADABLE_PARENT ? null : parent,
+    attachedToUnreadable: parent === UNREADABLE_PARENT,
     original: wpu.original,
     sizes: readRenditions(media, wpu, kind, context.sizeOrder).sizes,
     exif: kind === 'image' ? readExif(details?.image_meta) : null,
@@ -576,18 +577,24 @@ export function restRouteOf(href: string): string | null {
   return url.pathname.slice(marker + '/wp-json'.length)
 }
 
+/** A parent post the user can't read: only that there is one. */
+export const UNREADABLE_PARENT = 'unreadable'
+
+/** A parent post as the user may see it; null when there is none. */
+export type ResolvedParent = PostRef | typeof UNREADABLE_PARENT | null
+
 /**
  * Resolves parent posts to PostRefs with one `context=view` read each
  * (`editUrl` only when the user may edit the post). A post the user can't
- * read becomes "Private post" with no URLs; a post that no longer exists,
- * null. Other errors fail the request.
+ * read becomes UNREADABLE_PARENT; a post that no longer exists, null. Other
+ * errors fail the request.
  */
 export async function resolveParents(
   links: Array<{ postId: number; href: string; postType: string | null }>,
   options: CallOptions = {},
-): Promise<Map<number, PostRef | null>> {
+): Promise<Map<number, ResolvedParent>> {
   const unique = new Map(links.map((link) => [link.postId, link]))
-  const result = new Map<number, PostRef | null>()
+  const result = new Map<number, ResolvedParent>()
   if (unique.size === 0) return result
   const types = await postTypes(options)
   const queue = [...unique.values()]
@@ -607,7 +614,7 @@ async function resolveParent(
   link: { postId: number; href: string; postType: string | null },
   types: ReadonlyMap<string, PostTypeInfo>,
   options: CallOptions,
-): Promise<PostRef | null> {
+): Promise<ResolvedParent> {
   const labelOf = (type: string) => types.get(type)?.label ?? capitalise(type)
   const route = parentRoute(link, types)
 
@@ -622,16 +629,7 @@ async function resolveParent(
     const status = httpStatus(err)
     if (status === 404) return null
     if (status !== 403) throw err
-    const type = link.postType ?? 'post'
-    return {
-      postId: link.postId,
-      postType: type,
-      postTypeLabel: labelOf(type),
-      title: 'Private post',
-      status: 'private',
-      editUrl: null,
-      viewUrl: null,
-    }
+    return UNREADABLE_PARENT
   }
 
   const type = post.type ?? link.postType ?? 'post'
@@ -824,7 +822,7 @@ export async function hydrateItems(
   const byId = new Map(media.map((entry) => [entry.id, entry]))
   const context = currentNormaliseContext()
 
-  let parents = new Map<number, PostRef | null>()
+  let parents = new Map<number, ResolvedParent>()
   if (view === 'full') {
     const links = media
       .map(parentLink)

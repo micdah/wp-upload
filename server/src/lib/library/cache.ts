@@ -5,7 +5,6 @@ import {
   LIBRARY_REV_HEADER,
 } from '../../../../shared/library-api.ts'
 import type { PluginInfo } from '../../../../shared/plugin-api.ts'
-import { onCoreWrite } from '../wpUpload.ts'
 import {
   type CallOptions,
   pluginClient,
@@ -115,8 +114,6 @@ function observeRev(rev: string, source: 'poll' | 'response'): void {
 }
 
 setRevObserver(observeRev)
-// The legacy upload path writes through core REST too (lib/wpUpload.ts).
-onCoreWrite(() => expireRevPoll())
 
 /**
  * The current rev and index state, polling the plugin's `/rev` when the last

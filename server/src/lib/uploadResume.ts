@@ -13,9 +13,8 @@ import { wpAxios } from '../config/wpClient.ts'
 // uploaded a duplicate (`photo-1.jpg`). Instead, like the block editor, we
 // find exactly that attachment and finish it with
 // `POST /wp/v2/media/<id>/post-process`, which resumes where the last call
-// stopped. Shared by the legacy upload jobs (wpUpload.ts) and the media
-// manager's (routes/library/upload.ts); a job keeps its concurrency slot
-// throughout.
+// stopped. Used by the upload jobs (routes/library/upload.ts); a job keeps
+// its concurrency slot throughout.
 //
 // Finding it (D92): WordPress's X-WP-Upload-Attachment-ID header, sent before
 // the sub-sizes, so a PHP fatal keeps it; else the upload's token, which

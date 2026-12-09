@@ -246,7 +246,7 @@ final class MediaController {
 			$post_fields['ID'] = $id;
 			$updated           = wp_update_post( wp_slash( $post_fields ), true );
 			if ( is_wp_error( $updated ) ) {
-				return Api::item_error( $id, 'wpu_internal', $updated->get_error_message() );
+				return Api::item_error( $id, 'wpu_internal', Api::without_paths( $updated->get_error_message() ) );
 			}
 		}
 		if ( array_key_exists( 'alt', $set ) && $set['alt'] !== $before['alt'] ) {

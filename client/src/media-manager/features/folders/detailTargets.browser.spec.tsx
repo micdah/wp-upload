@@ -53,7 +53,7 @@ async function stageTwoOn(): Promise<{
 }> {
   const user = userEvent.setup()
   const library = await renderLibrary({
-    search: '?view=library&folder=15',
+    search: '?folder=15',
   })
   await waitFor(() => expect(tileIds()).toHaveLength(6))
   const ids = tileIds()
@@ -121,7 +121,7 @@ describe('detail mode targets the item on stage (D73)', () => {
   it('leaving keeps a multi-selection as it is', async () => {
     const user = userEvent.setup()
     const library = await renderLibrary({
-      search: '?view=library&folder=15',
+      search: '?folder=15',
     })
     await waitFor(() => expect(tileIds()).toHaveLength(6))
     const ids = tileIds()

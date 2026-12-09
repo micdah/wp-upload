@@ -378,7 +378,7 @@ final class Engine {
 		if ( self::has_admin_original( $id, $main ) ) {
 			$message = wp_restore_image( $id );
 			if ( ! empty( $message->error ) ) {
-				return Api::error( 'wpu_image_error', 'WordPress could not restore the original image.', 500, array( 'reason' => (string) $message->error ) );
+				return Api::error( 'wpu_image_error', 'WordPress could not restore the original image.', 500, array( 'reason' => Api::without_paths( (string) $message->error ) ) );
 			}
 			$url_changed = get_attached_file( $id ) !== $file;
 			self::touch_modified( $id );
@@ -1025,6 +1025,29 @@ final class Engine {
 	}
 
 	/**
+	 * Uninstall: drops every undo stack. Once its meta is gone nothing would
+	 * ever delete the backups, not even WordPress when the item is deleted. Old
+	 * sub-sizes the stacks kept may still be embedded in posts, so they stay,
+	 * recorded in the backup sizes WordPress deletes with the item, as a
+	 * replace keeps them.
+	 */
+	public static function drop_every_stack(): void {
+		global $wpdb;
+		$ids = $wpdb->get_col( $wpdb->prepare( "SELECT post_id FROM {$wpdb->postmeta} WHERE meta_key = %s", EditStack::META_KEY ) );
+		foreach ( array_map( 'intval', (array) $ids ) as $id ) {
+			$stack = EditStack::get( $id );
+			$file  = get_attached_file( $id, true );
+			if ( array() === $stack || ! $file ) {
+				continue;
+			}
+			$meta = wp_get_attachment_metadata( $id, true );
+			$meta = is_array( $meta ) ? $meta : array();
+			self::keep_stack_sizes( $id, dirname( $file ), $meta, $stack );
+			self::drop_stack( $id, dirname( $file ), $meta, $stack );
+		}
+	}
+
+	/**
 	 * Deleting an attachment deletes the files only the undo stack kept
 	 * (§8.3). WordPress deletes the rest, including the backup sizes.
 	 */
@@ -1056,6 +1079,9 @@ final class Engine {
 		$file = get_attached_file( $id, true );
 		if ( ! $file || ! is_file( $file ) ) {
 			return Api::error( 'wpu_io_error', 'The item’s file is missing on the server.', 500 );
+		}
+		if ( ! Files::in_uploads( $file ) ) {
+			return Api::error( 'wpu_io_error', 'The item’s file is outside the uploads folder.', 500 );
 		}
 		$meta = wp_get_attachment_metadata( $id, true );
 		return array( $file, dirname( $file ), wp_basename( $file ), is_array( $meta ) ? $meta : array() );
@@ -1334,6 +1360,6 @@ final class Engine {
 	}
 
 	private static function image_error( \WP_Error $error ): \WP_Error {
-		return Api::error( 'wpu_image_error', 'The image editor failed.', 500, array( 'reason' => $error->get_error_message() ) );
+		return Api::error( 'wpu_image_error', 'The image editor failed.', 500, array( 'reason' => Api::without_paths( $error->get_error_message() ) ) );
 	}
 }

@@ -647,7 +647,11 @@ async function usageLine(item: AnyItem): Promise<string> {
     }
     const titles = entry.refs.slice(0, 3).map((ref) => `“${ref.title}”`)
     const more = entry.count - titles.length
-    return `Used in ${plural(entry.count, 'place')} (${titles.join(', ')}${more > 0 ? ` and ${more} more` : ''}) — they show the new file right away.`
+    const where =
+      titles.length > 0
+        ? ` (${titles.join(', ')}${more > 0 ? ` and ${more} more` : ''})`
+        : ''
+    return `Used in ${plural(entry.count, 'place')}${where} — they show the new file right away.`
   } catch {
     return ''
   }

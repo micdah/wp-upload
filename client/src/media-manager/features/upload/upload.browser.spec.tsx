@@ -83,7 +83,7 @@ function pendingTiles(): HTMLElement[] {
 describe('upload', () => {
   it('drops files into the open folder: pending tiles, the count, the tray, then real tiles', async () => {
     const { mock } = await renderLibrary({
-      search: '?view=library&folder=7',
+      search: '?folder=7',
       settings: { jobSpeed: 1 },
     })
     const before =

@@ -51,8 +51,7 @@ import { jobsResponse } from './jobs.ts'
 // Uploads (server-api.md §7.15). The browser's request ends as soon as the
 // file is on the server's disk (202 + job id); a background job then streams
 // it to WordPress, files it into its folder through the companion plugin,
-// and reads the new item back. Same model as the legacy upload page
-// (uploadJobs.ts), with the media manager's job states and results.
+// and reads the new item back.
 
 export const uploadRouter = Router()
 
@@ -278,8 +277,7 @@ uploadRouter.get(
       throw invalidRequest('filename', 'filename must be 1–255 characters.')
     }
 
-    // Best effort, as the legacy check (wpUpload.ts findExistingMediaBySlug):
-    // WordPress gives an upload the slug of its file name.
+    // Best effort: WordPress gives an upload the slug of its file name.
     const slug = filenameToSlug(filename)
     let media: unknown = []
     if (slug) {

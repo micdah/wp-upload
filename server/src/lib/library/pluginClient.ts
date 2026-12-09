@@ -15,7 +15,6 @@ import type {
   FolderUpdateRequest,
   RevResponse,
   TrashSummary,
-  UsageResponse,
 } from '../../../../shared/library-api.ts'
 import {
   PLUGIN_NAMESPACE,
@@ -29,6 +28,7 @@ import {
   type PluginMediaBatchRequest,
   type PluginMediaBatchResponse,
   type PluginRestoreResponse,
+  type PluginUsageResponse,
 } from '../../../../shared/plugin-api.ts'
 import { env } from '../../config/env.ts'
 import { wpAxios } from '../../config/wpClient.ts'
@@ -357,7 +357,10 @@ export const pluginClient = {
     )
   },
 
-  usage(ids: readonly number[], options?: CallOptions): Promise<UsageResponse> {
+  usage(
+    ids: readonly number[],
+    options?: CallOptions,
+  ): Promise<PluginUsageResponse> {
     return pluginRequest(
       '/usage',
       { params: { ids: idList(ids) }, timeoutMs: TIMEOUTS.read },

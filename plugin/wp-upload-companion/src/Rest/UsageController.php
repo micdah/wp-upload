@@ -102,18 +102,31 @@ final class UsageController {
 
 		$items = array();
 		foreach ( $ids as $id ) {
-			$refs = array();
+			$refs       = array();
+			$unreadable = 0;
 			foreach ( $contexts_by_item[ $id ] ?? array() as $key => $contexts ) {
-				$ref = self::ref( (string) $key, $contexts );
-				if ( null !== $ref ) {
-					$refs[] = $ref;
+				$key = (string) $key;
+				if ( str_starts_with( $key, 's:' ) ) {
+					$refs[] = self::site_ref( substr( $key, 2 ) );
+					continue;
 				}
+				$post = get_post( (int) $key );
+				if ( ! $post instanceof \WP_Post ) {
+					continue;
+				}
+				// Only counted: nothing about the post may reach a user who can't read it.
+				if ( ! current_user_can( 'read_post', $post->ID ) ) {
+					++$unreadable;
+					continue;
+				}
+				$refs[] = self::post_ref( $post, $contexts );
 			}
 			usort( $refs, array( self::class, 'compare_refs' ) );
 			$items[] = array(
-				'id'    => $id,
-				'count' => count( $refs ),
-				'refs'  => array_slice( $refs, 0, self::MAX_REFS ),
+				'id'         => $id,
+				'count'      => count( $refs ) + $unreadable,
+				'unreadable' => $unreadable,
+				'refs'       => array_slice( $refs, 0, self::MAX_REFS ),
 			);
 		}
 		return array(
@@ -124,34 +137,22 @@ final class UsageController {
 	}
 
 	/**
-	 * One `UsageRef` (server-api.md §7.9). Posts the user can't read are
-	 * shown as "Private post" without links.
+	 * One `UsageRef` for a post the user can read.
 	 *
 	 * @param list<string> $contexts
-	 * @return array<string, mixed>|null
+	 * @return array<string, mixed>
 	 */
-	private static function ref( string $key, array $contexts ): ?array {
-		$contexts = self::ordered_contexts( $contexts );
-		if ( str_starts_with( $key, 's:' ) ) {
-			return self::site_ref( substr( $key, 2 ) );
-		}
-		$post = get_post( (int) $key );
-		if ( ! $post instanceof \WP_Post ) {
-			return null;
-		}
-		$type     = get_post_type_object( $post->post_type );
-		$label    = $type ? (string) $type->labels->singular_name : $post->post_type;
-		$readable = current_user_can( 'read_post', $post->ID );
-		$title    = Api::plain_text( $post->post_title );
+	private static function post_ref( \WP_Post $post, array $contexts ): array {
+		$type = get_post_type_object( $post->post_type );
 		return array(
 			'postId'        => $post->ID,
 			'postType'      => $post->post_type,
-			'postTypeLabel' => $label,
-			'title'         => $readable ? $title : 'Private post',
+			'postTypeLabel' => $type ? (string) $type->labels->singular_name : $post->post_type,
+			'title'         => Api::plain_text( $post->post_title ),
 			'status'        => $post->post_status,
-			'editUrl'       => $readable && current_user_can( 'edit_post', $post->ID ) ? ( get_edit_post_link( $post->ID, 'raw' ) ?: null ) : null,
-			'viewUrl'       => $readable && is_post_publicly_viewable( $post ) ? ( get_permalink( $post ) ?: null ) : null,
-			'contexts'      => $contexts,
+			'editUrl'       => current_user_can( 'edit_post', $post->ID ) ? ( get_edit_post_link( $post->ID, 'raw' ) ?: null ) : null,
+			'viewUrl'       => is_post_publicly_viewable( $post ) ? ( get_permalink( $post ) ?: null ) : null,
+			'contexts'      => self::ordered_contexts( $contexts ),
 		);
 	}
 

@@ -71,7 +71,7 @@ async function openKind(
 ) {
   const { id, index } = firstOfKind(probeLibrary(), kind, options.mime)
   const rendered = await renderLibrary({
-    search: `?view=library&item=${id}`,
+    search: `?item=${id}`,
     waitForGrid: false,
     handlers: options.handlersFor?.(id) ?? [],
   })
@@ -724,7 +724,7 @@ describe('pinch claims the gesture from the page (M3 feel review)', () => {
     expect(plainWheel(player)).toBe(false)
     cleanupLibrary()
     await renderLibrary({
-      search: '?view=library&item=999999',
+      search: '?item=999999',
       waitForGrid: false,
     })
     const back = await waitFor(() => {
@@ -849,7 +849,7 @@ describe('swipe to step on touch (system.md §5)', () => {
     const rows = rowsOf(probeLibrary())
     const second = rows[1] as { id: number }
     const rendered = await renderLibrary({
-      search: `?view=library&item=${second.id}`,
+      search: `?item=${second.id}`,
       waitForGrid: false,
     })
     await detailRegion()
@@ -891,7 +891,7 @@ describe('swipe to step on touch (system.md §5)', () => {
   it('resists at the first item, and a full swipe there nudges and announces (D34)', async () => {
     const first = rowsOf(probeLibrary())[0] as { id: number }
     const { search } = await renderLibrary({
-      search: `?view=library&item=${first.id}`,
+      search: `?item=${first.id}`,
       waitForGrid: false,
     })
     const detail = await detailRegion()

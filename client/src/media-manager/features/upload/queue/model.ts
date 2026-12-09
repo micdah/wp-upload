@@ -9,10 +9,10 @@ import type {
   UploadJobResult,
 } from '../../../../../../shared/library-api'
 
-/** The old page's localStorage key, so the owner's setting carries over. */
+/** Kept from the earlier upload page, so an existing setting carries over. */
 export const CONCURRENCY_KEY = 'wp-upload.concurrency'
 export const DEFAULT_CONCURRENCY = 3
-/** The old page's range when the server's limit isn't known. */
+/** The range when the server's limit isn't known. */
 export const FALLBACK_MAX_CONCURRENCY = 6
 
 // Browsers allow ~6 concurrent HTTP/1.1 connections per origin. Transfers
@@ -54,7 +54,7 @@ export const SESSION_EXPIRED_MESSAGE =
  * - `uploading`: bytes on the way to our server.
  * - `waiting`: on our server, waiting for a slot there (job `queued`).
  * - `processing`: going to WordPress, which generates the sub-sizes (job
- *   `running` or `processing`; the old page's `finalizing`).
+ *   `running` or `processing`).
  * - `skipped`: a duplicate the user skipped.
  */
 export type UploadStatus =
@@ -294,7 +294,7 @@ export function trayOrder(entries: readonly UploadEntry[]): UploadEntry[] {
     .map(({ entry }) => entry)
 }
 
-/** The setting's upper bound: the server's limit, else the old page's 6. */
+/** The setting's upper bound: the server's limit, else 6. */
 export function maxConcurrency(serverLimit: number | null): number {
   return serverLimit !== null && serverLimit >= 1
     ? Math.floor(serverLimit)

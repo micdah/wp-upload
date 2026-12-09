@@ -248,6 +248,7 @@ export const jobRestoreSucceeded = {
         editUrl: 'https://example.com/wp-admin/post.php?post=203&action=edit',
         viewUrl: 'https://example.com/?p=203',
       },
+      attachedToUnreadable: false,
       original: {
         url: 'https://example.com/wp-content/uploads/2025/04/travel-fre-sonneveld-314.jpg',
         width: 4608,

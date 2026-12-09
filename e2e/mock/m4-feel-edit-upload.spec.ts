@@ -75,7 +75,7 @@ async function rotateRightAndSave(page: Page, id: number): Promise<void> {
 test('an uploaded image shows its edit; Undo and Restore original bring it back', async ({
   page,
 }) => {
-  await page.goto('./?view=library&mock-scenario=normal&mock-job-speed=0.1')
+  await page.goto('./?mock-scenario=normal&mock-job-speed=0.1')
   await expect(page.locator('[data-mm-tile]').first()).toBeVisible({
     timeout: 20_000,
   })
