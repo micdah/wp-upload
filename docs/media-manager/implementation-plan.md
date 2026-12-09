@@ -509,7 +509,8 @@ section). It is the only interface, for people, track agents and CI alike:
 
 - **Pinned everything:**
   - images by digest;
-  - FileBird by version, with its zip's checksum verified;
+  - FileBird and Visual Portfolio by version, every file verified against wordpress.org's per-file
+    checksums for that version (wordpress.org rebuilds zips, so a zip hash can't be pinned);
   - npm via the lockfile (`npm ci` inside `runner`);
   - the Playwright version in both `package.json` and the runner image, checked against each other by a
     test.
