@@ -610,6 +610,7 @@ export const EmptyTrashResponseSchema = z.object({
 export const ItemUsageSchema = z.object({
   id,
   count,
+  unreadable: count,
   refs: z.array(UsageRefSchema).max(200),
 })
 

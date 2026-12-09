@@ -13,6 +13,7 @@ export const usageSample = {
     {
       id: 1003,
       count: 2,
+      unreadable: 0,
       refs: [
         {
           postId: 205,
@@ -39,6 +40,7 @@ export const usageSample = {
     {
       id: 1004,
       count: 1,
+      unreadable: 0,
       refs: [
         {
           postId: 206,
@@ -55,6 +57,7 @@ export const usageSample = {
     {
       id: 1009,
       count: 3,
+      unreadable: 0,
       refs: [
         {
           postId: 202,
@@ -91,6 +94,7 @@ export const usageSample = {
     {
       id: 1016,
       count: 2,
+      unreadable: 0,
       refs: [
         {
           postId: 203,
@@ -117,6 +121,7 @@ export const usageSample = {
     {
       id: 1000,
       count: 0,
+      unreadable: 0,
       refs: [],
     },
   ],
@@ -130,6 +135,7 @@ export const usageSiteLogo = {
     {
       id: 1091,
       count: 4,
+      unreadable: 0,
       refs: [
         {
           postId: null,

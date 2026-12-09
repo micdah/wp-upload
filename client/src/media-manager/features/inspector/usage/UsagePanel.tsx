@@ -50,6 +50,7 @@ import {
   usePendingChange,
 } from './attach'
 import {
+  batchUnreadableLine,
   batchUsedInLine,
   capIds,
   contextLabel,
@@ -60,6 +61,8 @@ import {
   moreLine,
   refKey,
   statusLabel,
+  unreadableItemCount,
+  unreadableLine,
   unusedCount,
   usedInLine,
 } from './model'
@@ -192,6 +195,20 @@ function LoadError({
 
 function SectionTitle({ children }: { children: string }) {
   return <h4 className={classes.sectionTitle}>{children}</h4>
+}
+
+/** Places in posts the user can't read: a count, nothing about the posts. */
+function UnreadableRow({ children }: { children: string }) {
+  return (
+    <li className={classes.row} data-testid='usage-unreadable'>
+      <span className={classes.rowIcon}>
+        <LockIcon size={16} aria-hidden />
+      </span>
+      <span className={`${classes.rowText} ${classes.rowMeta}`}>
+        {children}
+      </span>
+    </li>
+  )
 }
 
 /**
@@ -555,7 +572,7 @@ function SingleUsage({ id }: { id: number }) {
 }
 
 function Places({ entry }: { entry: UsageEntry }) {
-  if (entry.refs.length === 0) {
+  if (entry.refs.length === 0 && entry.unreadable === 0) {
     return (
       <p className={classes.emptyCard} data-testid='usage-empty'>
         <UsageIcon size={16} aria-hidden className={classes.emptyIcon} />
@@ -563,13 +580,16 @@ function Places({ entry }: { entry: UsageEntry }) {
       </p>
     )
   }
-  const more = moreLine(entry.count, entry.refs.length)
+  const more = moreLine(entry.count - entry.unreadable, entry.refs.length)
   return (
     <>
       <ul className={classes.list} data-testid='usage-list'>
         {entry.refs.map((ref) => (
           <PlaceRow key={refKey(ref)} place={ref} />
         ))}
+        {entry.unreadable > 0 && (
+          <UnreadableRow>{unreadableLine(entry.unreadable)}</UnreadableRow>
+        )}
       </ul>
       {more && <p className={classes.more}>{more}</p>}
     </>
@@ -605,6 +625,7 @@ function BatchUsage({ ids, hidden }: { ids: number[]; hidden: number }) {
     [covered, usage.items],
   )
   const groups = useMemo(() => groupUsage(usages), [usages])
+  const unreadableItems = unreadableItemCount(usages)
   const items = covered.flatMap((id) => {
     const item = hydrated.items.get(id)
     return item ? [item] : []
@@ -667,7 +688,7 @@ function BatchUsage({ ids, hidden }: { ids: number[]; hidden: number }) {
         </h3>
         <p className={inspectorClasses.sub} data-testid='usage-count'>
           {usages.length > 0
-            ? batchUsedInLine(groups, unusedCount(usages))
+            ? batchUsedInLine(groups, unusedCount(usages), unreadableItems)
             : usage.error
               ? ''
               : 'Loading…'}
@@ -704,7 +725,7 @@ function BatchUsage({ ids, hidden }: { ids: number[]; hidden: number }) {
           />
         ) : usages.length === 0 ? (
           <p className={classes.empty}>Loading…</p>
-        ) : groups.length === 0 ? (
+        ) : groups.length === 0 && unreadableItems === 0 ? (
           <p className={classes.emptyCard} data-testid='usage-empty'>
             <UsageIcon size={16} aria-hidden className={classes.emptyIcon} />
             <span>None of these items is used anywhere.</span>
@@ -720,6 +741,11 @@ function BatchUsage({ ids, hidden }: { ids: number[]; hidden: number }) {
                   items={group.items}
                 />
               ))}
+              {unreadableItems > 0 && (
+                <UnreadableRow>
+                  {batchUnreadableLine(unreadableItems)}
+                </UnreadableRow>
+              )}
             </ul>
             {moreGroups > 0 && (
               <p className={classes.more}>

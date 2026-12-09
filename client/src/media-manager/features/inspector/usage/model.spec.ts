@@ -4,6 +4,7 @@ import {
   type UsageRef,
 } from '../../../../../../shared/library-api'
 import {
+  batchUnreadableLine,
   batchUsedInLine,
   CONTEXT_LABELS,
   capIds,
@@ -16,6 +17,8 @@ import {
   refKey,
   refMeta,
   statusLabel,
+  unreadableItemCount,
+  unreadableLine,
   unusedCount,
   usedInLine,
 } from './model'
@@ -145,14 +148,16 @@ describe('several items', () => {
       {
         id: 1,
         count: 2,
+        unreadable: 0,
         refs: [post(205, 'Recap', ['featured']), post(206, 'Summer')],
       },
       {
         id: 2,
         count: 1,
+        unreadable: 0,
         refs: [post(205, 'Recap', ['gallery-block'])],
       },
-      { id: 3, count: 0, refs: [] },
+      { id: 3, count: 0, unreadable: 0, refs: [] },
     ])
     expect(
       groups.map((group) => [group.ref.title, group.items, group.contexts]),
@@ -164,7 +169,12 @@ describe('several items', () => {
 
   it('keeps site-level places apart from posts and lists them before posts with the same count', () => {
     const groups = groupUsage([
-      { id: 1, count: 3, refs: [siteLogo, placeholder, post(201, 'About')] },
+      {
+        id: 1,
+        count: 3,
+        unreadable: 0,
+        refs: [siteLogo, placeholder, post(201, 'About')],
+      },
     ])
     expect(groups.map((group) => group.ref.title)).toEqual([
       'Site logo',
@@ -177,9 +187,9 @@ describe('several items', () => {
 
   it('summarises: posts, places and the unused count', () => {
     const usages = [
-      { id: 1, count: 1, refs: [post(205, 'Recap')] },
-      { id: 2, count: 1, refs: [post(206, 'Summer')] },
-      { id: 3, count: 0, refs: [] },
+      { id: 1, count: 1, unreadable: 0, refs: [post(205, 'Recap')] },
+      { id: 2, count: 1, unreadable: 0, refs: [post(206, 'Summer')] },
+      { id: 3, count: 0, unreadable: 0, refs: [] },
     ]
     expect(unusedCount(usages)).toBe(1)
     expect(batchUsedInLine(groupUsage(usages), 1)).toBe(
@@ -189,8 +199,34 @@ describe('several items', () => {
       'Used in 2 posts',
     )
     expect(
-      batchUsedInLine(groupUsage([{ id: 4, count: 1, refs: [siteLogo] }]), 0),
+      batchUsedInLine(
+        groupUsage([{ id: 4, count: 1, unreadable: 0, refs: [siteLogo] }]),
+        0,
+      ),
     ).toBe('Used in 1 place')
     expect(batchUsedInLine([], 3)).toBe('None of them is used anywhere')
+  })
+
+  it('counts items used in places the user can’t view, without naming them', () => {
+    const usages = [
+      { id: 1, count: 2, unreadable: 1, refs: [post(205, 'Recap')] },
+      { id: 2, count: 1, unreadable: 1, refs: [] },
+      { id: 3, count: 0, unreadable: 0, refs: [] },
+    ]
+    expect(unreadableItemCount(usages)).toBe(2)
+    expect(batchUnreadableLine(2)).toBe(
+      '2 selected items are used in places you can’t view',
+    )
+    expect(batchUnreadableLine(1)).toBe(
+      '1 selected item is used in places you can’t view',
+    )
+    expect(batchUsedInLine(groupUsage(usages), 1, 2)).toBe(
+      'Used in 1 post · 1 not used anywhere',
+    )
+    expect(batchUsedInLine(groupUsage(usages.slice(1)), 1, 1)).toBe(
+      'Used only in places you can’t view · 1 not used anywhere',
+    )
+    expect(unreadableLine(1)).toBe('Used in 1 place you can’t view')
+    expect(unreadableLine(3)).toBe('Used in 3 places you can’t view')
   })
 })

@@ -80,6 +80,11 @@ export function usedInLine(count: number): string {
   return count > 0 ? `Used in ${plural(count, 'place')}` : 'Not used anywhere'
 }
 
+/** Places in posts the user can't read: only their number is known. */
+export function unreadableLine(count: number): string {
+  return `Used in ${plural(count, 'place')} you can’t view`
+}
+
 /** Refs that use the item as a featured image. */
 export function featuredCount(refs: readonly UsageRef[]): number {
   return refs.filter((ref) => ref.contexts.includes('featured')).length
@@ -167,24 +172,39 @@ export function groupUsage(usages: readonly ItemUsage[]): UsageGroup[] {
 /**
  * The batch summary line: "Used in 7 posts · 3 not used anywhere". Says
  * "places" when a site-level use is among them (it isn't a post).
+ * `unreadableItems` counts items used in posts the user can't read.
  */
 export function batchUsedInLine(
   groups: readonly UsageGroup[],
   unused: number,
+  unreadableItems = 0,
 ): string {
   const unusedPart =
     unused > 0 ? `${unused.toLocaleString('en')} not used anywhere` : null
-  if (groups.length === 0) {
+  if (groups.length === 0 && unreadableItems === 0) {
     return unused > 0 ? 'None of them is used anywhere' : 'Not used anywhere'
   }
   const posts = groups.every((group) => !isSiteLevel(group.ref))
-  const used = `Used in ${plural(groups.length, posts ? 'post' : 'place')}`
+  const used =
+    groups.length === 0
+      ? 'Used only in places you can’t view'
+      : `Used in ${plural(groups.length, posts ? 'post' : 'place')}`
   return unusedPart ? `${used} · ${unusedPart}` : used
 }
 
 /** Items the usage index knows no use of. */
 export function unusedCount(usages: readonly ItemUsage[]): number {
   return usages.filter((usage) => usage.count === 0).length
+}
+
+/** Items used in posts the user can't read. */
+export function unreadableItemCount(usages: readonly ItemUsage[]): number {
+  return usages.filter((usage) => usage.unreadable > 0).length
+}
+
+/** "3 selected items are used in places you can’t view" */
+export function batchUnreadableLine(items: number): string {
+  return `${plural(items, 'selected item')} ${items === 1 ? 'is' : 'are'} used in places you can’t view`
 }
 
 /** "Changes apply to the 5 items you uploaded. 7 uploaded by others stay as they are." */
