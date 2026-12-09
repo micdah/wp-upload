@@ -2,7 +2,6 @@ import type { Page, Route } from '@playwright/test'
 import { expectNoAxeViolationsInBothSchemes } from '../support/axe.ts'
 import { expectDone, pickFiles, png, trayRow } from '../support/b2-upload.ts'
 import { folderRow, mediaTiles, tileById, toast } from '../support/b3.ts'
-import { pollRevNow } from '../support/b4-system.ts'
 import { expect, test } from '../support/fixtures.ts'
 import {
   folderRowNames,
@@ -226,15 +225,15 @@ test.describe('switching to per-user mode while the app is open', () => {
     ).toBeVisible()
     await expect(folderRow(page, name)).toHaveCount(0)
 
-    await page.unroute('**/api/library/rev')
+    // The refusal makes the app poll the rev at once (held until now) and
+    // the server ask the plugin again rather than answer from its last poll,
+    // so that poll sees the switch, well within the app's own 15 s poll.
+    await expect.poll(() => held.length).toBeGreaterThan(0)
     for (const route of held) {
       await route.continue()
     }
-    // The user comes back to the tab, so the app polls the rev at once. The
-    // refusal made the server ask the plugin again rather than answer from
-    // its last poll, so that poll sees the switch: the notice follows well
-    // within the app's own 15 s poll.
-    await pollRevNow(page)
+    // Releases any poll held since, too.
+    await page.unroute('**/api/library/rev')
     await expect(perUserNotice(page)).toBeVisible({ timeout: 5_000 })
     await expect(folderRow(page, 'Products')).toHaveCount(0)
     await expect(folderTree(page)).toBeVisible()
