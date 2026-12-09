@@ -56,6 +56,21 @@ final class Api {
 	}
 
 	/**
+	 * A message from WordPress or an image library without server paths: the
+	 * site's own folders first (they may hold spaces), then the folders of any
+	 * other absolute path; the file name stays (Imagick names the file it
+	 * failed on). URLs are left alone.
+	 */
+	public static function without_paths( string $message ): string {
+		$roots = array( wp_get_upload_dir()['basedir'], WP_CONTENT_DIR, ABSPATH );
+		foreach ( $roots as $root ) {
+			$root    = untrailingslashit( (string) $root );
+			$message = str_replace( array( $root . '/', wp_normalize_path( $root ) . '/' ), '', $message );
+		}
+		return (string) preg_replace( '#(?<![\w.:/])/(?:[^\s\'"`/]+/)+#', '', $message );
+	}
+
+	/**
 	 * The baseline permission of every route (§1.3). Never returns false, so
 	 * WordPress never answers 401 on the plugin's behalf (§1.4).
 	 *

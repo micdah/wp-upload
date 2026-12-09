@@ -14,10 +14,12 @@ namespace WpUpload\Companion\Images;
 final class Files {
 
 	/**
-	 * A fresh token for temporary and backup file names.
+	 * A fresh token for temporary and backup file names. Backups sit in the
+	 * public uploads folder and may hold what an edit cropped away, so their
+	 * names must not be guessable: 64 random bits.
 	 */
 	public static function token(): string {
-		return bin2hex( random_bytes( 4 ) );
+		return bin2hex( random_bytes( 8 ) );
 	}
 
 	/**
@@ -114,9 +116,24 @@ final class Files {
 			return;
 		}
 		$path = self::path( $dir, $name );
-		if ( is_file( $path ) ) {
+		if ( is_file( $path ) && self::in_uploads( $path ) ) {
 			wp_delete_file( $path );
 		}
+	}
+
+	/**
+	 * Whether a path lies inside the uploads folder: under its base dir and
+	 * without `..` segments. The stored relative path decides where an item's
+	 * files are, so this keeps a crafted one from reaching other files. Checked
+	 * by text, not realpath(), so symlinked year folders and stream-wrapper
+	 * uploads still work.
+	 */
+	public static function in_uploads( string $path ): bool {
+		$path = wp_normalize_path( $path );
+		if ( 1 === preg_match( '#(^|/)\.\.(/|$)#', $path ) ) {
+			return false;
+		}
+		return str_starts_with( $path, trailingslashit( wp_normalize_path( wp_get_upload_dir()['basedir'] ) ) );
 	}
 
 	public static function exists( string $dir, string $name ): bool {
