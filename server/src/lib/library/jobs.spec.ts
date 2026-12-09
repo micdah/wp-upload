@@ -128,7 +128,7 @@ describe('the job registry', () => {
 
   it('waits in queued for a slot of the shared upload budget', async () => {
     env.uploadConcurrency = 1
-    await acquireSlot() // e.g. a legacy upload holds the only slot
+    await acquireSlot() // another upload holds the only slot
     const run = vi.fn(async () => imageResult())
     const id = startJob({ kind: 'edit', itemId: 1000, run })
     await new Promise((resolve) => setImmediate(resolve))
@@ -260,7 +260,7 @@ describe('per-step jobs (slots: per-step)', () => {
 
   it('is queued until its first step has a slot, then running throughout', async () => {
     env.uploadConcurrency = 1
-    await acquireSlot() // e.g. a legacy upload holds the only slot
+    await acquireSlot() // another upload holds the only slot
     const log: string[] = []
     const { id, steps } = steppedJob(2, log)
     await tick()

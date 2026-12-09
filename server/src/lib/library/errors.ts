@@ -9,7 +9,7 @@ import type {
 import multer from 'multer'
 import type { ApiError, ItemError } from '../../../../shared/library-api.ts'
 import { invalidateConnection } from '../../config/wpClient.ts'
-import { isWpError, normaliseWpError } from '../wpUpload.ts'
+import { normaliseWpError } from '../wpUpload.ts'
 
 // Error handling for /api/library/* (server-api.md §2). Every non-2xx JSON
 // answer has the `ApiError` envelope, and every upstream (WordPress or
@@ -91,9 +91,8 @@ const TIMEOUT_CODES = new Set(['ECONNABORTED', 'ETIMEDOUT', 'ERR_CANCELED'])
  * status and `ApiError` body the browser gets (server-api.md §2.3). Also
  * marks the WordPress connection down when WordPress answered 401.
  *
- * Accepts `LibraryError`s (answered as they are), axios errors from
- * `wpAxios`, and the `WpError` objects the legacy upload code throws.
- * Anything else is a bug: 500 `internal_error`.
+ * Accepts `LibraryError`s (answered as they are) and axios errors from
+ * `wpAxios`. Anything else is a bug: 500 `internal_error`.
  */
 export function toLibraryError(err: unknown): MappedError {
   if (err instanceof LibraryError) {
@@ -128,31 +127,6 @@ function describeUpstream(err: unknown): Upstream | null {
     }
   }
 
-  // Already normalised by normaliseWpError() (the legacy upload code).
-  if (isWpError(err) && typeof err.status === 'number') {
-    switch (err.code) {
-      case 'wp_timeout':
-        return { kind: 'timeout' }
-      case 'wp_unreachable':
-        return { kind: 'no-response', message: err.message }
-      case 'wp_redirect':
-        return { kind: 'redirect', message: err.message }
-      case 'wp_unexpected_response':
-        return {
-          kind: 'response',
-          status: err.status,
-          json: null,
-          unexpectedMessage: err.message,
-        }
-      default:
-        return {
-          kind: 'response',
-          status: err.status,
-          json: { code: err.code, message: err.message, data: null },
-          unexpectedMessage: err.message,
-        }
-    }
-  }
   return null
 }
 

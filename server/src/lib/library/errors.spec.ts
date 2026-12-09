@@ -242,28 +242,6 @@ describe('toLibraryError', () => {
     expect(mapped.body.details).toEqual({ upstreamStatus: 500 })
   })
 
-  it('maps the WpError objects of the legacy upload code', () => {
-    vi.spyOn(wpClient, 'invalidateConnection').mockImplementation(() => {})
-    expect(
-      toLibraryError({ status: 504, code: 'wp_timeout', message: 'x' }).body
-        .code,
-    ).toBe('wp_timeout')
-    expect(
-      toLibraryError({ status: 401, code: 'incorrect_password', message: 'x' })
-        .body.code,
-    ).toBe('wp_auth_failed')
-    expect(
-      toLibraryError({
-        status: 413,
-        code: 'rest_upload_file_too_big',
-        message: 'Too big.',
-      }),
-    ).toEqual({
-      status: 413,
-      body: { code: 'rest_upload_file_too_big', message: 'Too big.' },
-    })
-  })
-
   it('anything else is a bug: 500 internal_error', () => {
     expect(toLibraryError(new TypeError('oops'))).toEqual({
       status: 500,
