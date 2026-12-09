@@ -224,8 +224,11 @@ export function FolderContextMenu({
   useLayoutEffect(() => {
     if (!point) return
     const frame = requestAnimationFrame(() => {
-      document
-        .querySelector<HTMLElement>('[data-mm-folder-menu] [data-menu-item]')
+      const menu = document.querySelector('[data-mm-folder-menu]')
+      // Already in the menu: an arrow pressed meanwhile must not be undone.
+      if (menu?.contains(document.activeElement)) return
+      menu
+        ?.querySelector<HTMLElement>('[data-menu-item]')
         ?.focus({ preventScroll: true })
     })
     return () => cancelAnimationFrame(frame)
