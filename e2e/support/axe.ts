@@ -45,7 +45,9 @@ export async function expectNoAxeViolations(
 ): Promise<void> {
   const colorScheme = options.colorScheme ?? 'light'
   await page.emulateMedia({ colorScheme })
-  const results = await makeAxeBuilder(page, options).analyze()
+  const results = await withReducedMotion(page, () =>
+    makeAxeBuilder(page, options).analyze(),
+  )
   await testInfo.attach(`axe-${colorScheme}.json`, {
     body: JSON.stringify(results, null, 2),
     contentType: 'application/json',
@@ -58,6 +60,28 @@ export async function expectNoAxeViolations(
   expect(summary, `axe violations (${colorScheme})`).toEqual([])
 }
 
+// Runs `check` with prefers-reduced-motion: reduce, then restores what the
+// page had. Axe must measure final colours, but a hover tooltip (openDelay
+// 400 ms, then a fade) can start opening while axe runs, and a half-faded
+// tooltip fails color-contrast (M3 CI). With reduced motion, Mantine's
+// transitions (theme.respectReducedMotion) have no duration, so a tooltip that
+// opens shows its final colours at once. The app's reduced-motion rules only
+// shorten or stop motion; the colours axe checks stay the same.
+async function withReducedMotion<T>(
+  page: Page,
+  check: () => Promise<T>,
+): Promise<T> {
+  const reducedBefore = await page.evaluate(
+    () => window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+  )
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  try {
+    return await check()
+  } finally {
+    await page.emulateMedia({ reducedMotion: reducedBefore ? 'reduce' : null })
+  }
+}
+
 // The fade or transition the last step started, and the theme switch, need
 // this long to finish so axe measures final colours.
 const SETTLE_MS = 400
@@ -68,13 +92,15 @@ export async function expectNoAxeViolationsInBothSchemes(
   testInfo: TestInfo,
   options: Omit<AxeOptions, 'colorScheme'> = {},
 ): Promise<void> {
-  await page.waitForTimeout(SETTLE_MS)
-  for (const colorScheme of COLOR_SCHEMES) {
-    if (colorScheme !== 'light') {
-      await page.emulateMedia({ colorScheme })
-      await page.waitForTimeout(SETTLE_MS)
+  await withReducedMotion(page, async () => {
+    await page.waitForTimeout(SETTLE_MS)
+    for (const colorScheme of COLOR_SCHEMES) {
+      if (colorScheme !== 'light') {
+        await page.emulateMedia({ colorScheme })
+        await page.waitForTimeout(SETTLE_MS)
+      }
+      await expectNoAxeViolations(page, testInfo, { ...options, colorScheme })
     }
-    await expectNoAxeViolations(page, testInfo, { ...options, colorScheme })
-  }
+  })
   await page.emulateMedia({ colorScheme: 'light' })
 }

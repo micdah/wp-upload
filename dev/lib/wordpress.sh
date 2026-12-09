@@ -33,61 +33,84 @@ warn_on_wordpress_version_drift() {
   fi
 }
 
-# Downloads a pinned plugin zip once into dev/.cache/downloads and checks its SHA-256.
-# Runs as the host user, so the cache stays deletable without root.
+# wordpress.org's zip of a pinned plugin version, and its official per-file checksums.
+plugin_zip_url() {
+  local plugin_slug="$1"
+  local plugin_version="$2"
+  printf 'https://downloads.wordpress.org/plugin/%s.%s.zip' "$plugin_slug" "$plugin_version"
+}
+
+plugin_checksums_url() {
+  local plugin_slug="$1"
+  local plugin_version="$2"
+  printf 'https://downloads.wordpress.org/plugin-checksums/%s/%s.json' "$plugin_slug" "$plugin_version"
+}
+
+# Downloads a pinned plugin zip once into dev/.cache/downloads and checks every file in it
+# against wordpress.org's official checksums for that version (setup/verify-plugin-zip.php).
+# Why not a pinned hash of the zip: wordpress.org rebuilds plugin zips, so the zip's bytes
+# change while its files don't. The checksums are fetched for every install, and without them
+# nothing is installed. A zip that doesn't match is removed. Runs as the host user, so the
+# cache stays deletable without root.
 # shellcheck disable=SC2016
-download_plugin_zip() {
-  local zip_name="$1"
-  local zip_url="$2"
-  local zip_sha256="$3"
+download_verified_plugin_zip() {
+  local plugin_slug="$1"
+  local plugin_version="$2"
   local download_script='
     set -eu
-    zip_path="/cache/downloads/$1"
+    slug="$1"
+    version="$2"
+    zip_path="/cache/downloads/$slug.$version.zip"
+    checksums_path="$(mktemp)"
     if [ ! -s "$zip_path" ]; then
-      curl --fail --silent --show-error --location --output "$zip_path.partial" "$2"
+      curl --fail --silent --show-error --location --output "$zip_path.partial" "$3"
       mv "$zip_path.partial" "$zip_path"
     fi
-    if ! echo "$3  $zip_path" | sha256sum -c - >/dev/null; then
+    if ! curl --fail --silent --show-error --location --output "$checksums_path" "$4"; then
+      echo "$slug $version: could not fetch the official checksums ($4), so the plugin is not installed." >&2
+      exit 1
+    fi
+    if ! php /opt/wpu/setup/verify-plugin-zip.php "$zip_path" "$checksums_path" "$slug" "$version"; then
       rm -f "$zip_path"
-      echo "$1: checksum mismatch; the download was removed." >&2
+      echo "$slug $version: the download was removed." >&2
       exit 1
     fi
   '
   compose_run \
     --user "$WPU_UID:$WPU_GID" \
-    wpcli sh -c "$download_script" sh "$zip_name" "$zip_url" "$zip_sha256"
+    wpcli sh -c "$download_script" sh \
+    "$plugin_slug" \
+    "$plugin_version" \
+    "$(plugin_zip_url "$plugin_slug" "$plugin_version")" \
+    "$(plugin_checksums_url "$plugin_slug" "$plugin_version")"
 }
 
-# Installs a plugin from a pinned, checksum-verified zip unless that version is installed.
-# Plugins live in the WordPress volume, not in snapshots, so this survives every restore.
+# Installs a pinned plugin, verified against wordpress.org's checksums, unless that version is
+# installed. Plugins live in the WordPress volume, not in snapshots, so this survives every
+# restore.
 install_pinned_plugin() {
   local plugin_slug="$1"
   local plugin_label="$2"
   local plugin_version="$3"
-  local zip_url="$4"
-  local zip_sha256="$5"
-  local zip_name="${plugin_slug}.${plugin_version}.zip"
   local installed_version
   installed_version="$(wpcli plugin get "$plugin_slug" --field=version 2>/dev/null | tr -d '\r' || true)"
   if [ "$installed_version" = "$plugin_version" ]; then
     log_info "$plugin_label $plugin_version is installed."
     return 0
   fi
-  log_step "Installing $plugin_label $plugin_version (checksum verified)"
-  download_plugin_zip "$zip_name" "$zip_url" "$zip_sha256"
-  wpcli plugin install "/cache/downloads/$zip_name" --force
+  log_step "Installing $plugin_label $plugin_version (verified against wordpress.org's checksums)"
+  download_verified_plugin_zip "$plugin_slug" "$plugin_version"
+  wpcli plugin install "/cache/downloads/$plugin_slug.$plugin_version.zip" --force
 }
 
 # FileBird Lite at the pinned version. Never touches its data (D17).
 install_filebird() {
-  install_pinned_plugin filebird "FileBird Lite" \
-    "$FILEBIRD_VERSION" "$FILEBIRD_ZIP_URL" "$FILEBIRD_ZIP_SHA256"
+  install_pinned_plugin filebird "FileBird Lite" "$FILEBIRD_VERSION"
 }
 
 # Visual Portfolio (D22), active by default; `dev/run variant vp=off` hides it.
 install_visual_portfolio() {
-  install_pinned_plugin visual-portfolio "Visual Portfolio" \
-    "$VISUAL_PORTFOLIO_VERSION" "$VISUAL_PORTFOLIO_ZIP_URL" "$VISUAL_PORTFOLIO_ZIP_SHA256"
+  install_pinned_plugin visual-portfolio "Visual Portfolio" "$VISUAL_PORTFOLIO_VERSION"
 }
 
 # Activates FileBird and Visual Portfolio in one wp-cli call. A snapshot taken before Visual

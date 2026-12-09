@@ -110,7 +110,7 @@ hash_input_files() {
 # The text the key is the hash of. Besides the files: the format version, the profile, the
 # mode's site URL (it is stored in the database: test mode's is the same in every worktree,
 # dev mode's has the worktree's port), the pinned WordPress, FileBird and Visual Portfolio
-# versions with their checksums, and the logins of the users the seed assigns content to.
+# versions, and the logins of the users the seed assigns content to.
 seed_cache_manifest() {
   local profile="$1"
   printf 'format %s\n' "$SEED_CACHE_FORMAT_VERSION"
@@ -128,8 +128,8 @@ seed_cache_key() {
 print_stack_pins() {
   printf 'site-url %s\n' "$WPU_SITE_URL"
   printf 'wordpress %s\n' "$EXPECTED_WORDPRESS_VERSION"
-  printf 'filebird %s %s\n' "$FILEBIRD_VERSION" "$FILEBIRD_ZIP_SHA256"
-  printf 'visual-portfolio %s %s\n' "$VISUAL_PORTFOLIO_VERSION" "$VISUAL_PORTFOLIO_ZIP_SHA256"
+  printf 'filebird %s\n' "$FILEBIRD_VERSION"
+  printf 'visual-portfolio %s\n' "$VISUAL_PORTFOLIO_VERSION"
   printf 'users %s %s %s\n' "$ADMIN_USER" "$APP_USER_LOGIN" "$AUTHOR_USER_LOGIN"
 }
 

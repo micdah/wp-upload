@@ -1,3 +1,4 @@
+import { availableParallelism } from 'node:os'
 import path from 'node:path'
 import { defineConfig, devices } from '@playwright/test'
 
@@ -46,6 +47,9 @@ export default defineConfig({
   testDir: '.',
   outputDir: path.join(resultsDir, 'artifacts'),
   forbidOnly: process.env.CI === 'true',
+  // Playwright's default (half of os.cpus()) counts every host CPU, also in a
+  // container limited to fewer (WPU_CPUSET); availableParallelism() doesn't.
+  workers: Math.max(1, Math.floor(availableParallelism() / 2)),
   // A flaky e2e test is a bug to fix, not to retry away.
   retries: 0,
   fullyParallel: false,

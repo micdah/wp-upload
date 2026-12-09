@@ -118,8 +118,12 @@ test_key_inputs() {
   WPU_SITE_URL="https://wp.wpu.test"
 
   key="$(seed_cache_key small)"
-  FILEBIRD_ZIP_SHA256="0000"
-  expect_new_key "a FileBird pin is part of the key" "$key" "$(seed_cache_key small)"
+  FILEBIRD_VERSION="0.0.0"
+  expect_new_key "the FileBird pin is part of the key" "$key" "$(seed_cache_key small)"
+
+  key="$(seed_cache_key small)"
+  VISUAL_PORTFOLIO_VERSION="0.0.0"
+  expect_new_key "the Visual Portfolio pin is part of the key" "$key" "$(seed_cache_key small)"
 
   key="$(seed_cache_key small)"
   SEED_CACHE_FORMAT_VERSION=999

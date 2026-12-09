@@ -42,9 +42,12 @@ services:
       WPU_LOGIN_USER: ${WPU_LOGIN_USER:-}
       WPU_LOGIN_PASSWORD: ${WPU_LOGIN_PASSWORD:-}
       # The perf tier (D95): WPU_PERF=1 lets the @perf e2e specs and the heavy live specs run;
-      # WPU_PERF_REPORT_ONLY=true (the `[perf]` CI job) asks timing checks to report only.
+      # WPU_PERF_REPORT_ONLY=true (the `[perf]` CI job) asks `perf` to report only.
+      # WPU_TIMING_BUDGETS=enforce (the local perf tier only) enforces the client timing specs'
+      # and e2e a1-perf's budgets; otherwise only a frozen UI fails them.
       WPU_PERF: ${WPU_PERF:-}
       WPU_PERF_REPORT_ONLY: ${WPU_PERF_REPORT_ONLY:-}
+      WPU_TIMING_BUDGETS: ${WPU_TIMING_BUDGETS:-}
     volumes:
       - ${WPU_STATE_DIR}/ca/public:/run/wpu-ca:ro
 

@@ -1,0 +1,18 @@
+# Added by dev/run in test mode when WPU_CPUSET is set (e.g. WPU_CPUSET=0,1,8,9): every container
+# of the stack runs on those CPUs only. Reproduces a CI runner's CPU count locally
+# (docs/media-manager/ci.md); the runner's Node, Vitest and Playwright size their workers from it.
+x-cpuset: &cpuset
+  cpuset: ${WPU_CPUSET:?set WPU_CPUSET to use this file}
+
+services:
+  db: *cpuset
+  wordpress: *cpuset
+  wpcli: *cpuset
+  ca: *cpuset
+  runner: *cpuset
+  php81: *cpuset
+  php74: *cpuset
+  php84: *cpuset
+  composer: *cpuset
+  proxy: *cpuset
+  app: *cpuset
