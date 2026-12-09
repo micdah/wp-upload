@@ -28,7 +28,7 @@ export type SliceOptions = {
 
 const WRITE_DELAY_MS = 600
 
-const LIBRARY = './?'
+const LIBRARY = './'
 
 function base(baseURL: string | undefined): URL {
   expect(baseURL, 'baseURL must be set; run through dev/run').toBeTruthy()
@@ -54,7 +54,7 @@ function tiles(page: Page): Locator {
 }
 
 async function openLibrary(page: Page, query = ''): Promise<void> {
-  await page.goto(`${LIBRARY}${query}`)
+  await page.goto(`${LIBRARY}?${query.replace(/^&/, '')}`)
   await expect(tiles(page).first()).toBeVisible({ timeout: 20_000 })
 }
 

@@ -14,7 +14,7 @@ export type ResponsiveOptions = {
   axeExclude?: string[]
 }
 
-const LIBRARY = './?'
+const LIBRARY = './'
 
 function app(page: Page): Locator {
   return page.locator('[data-mm-app]')
@@ -37,7 +37,7 @@ function detailOf(page: Page): Locator {
 }
 
 async function openLibrary(page: Page, query = ''): Promise<void> {
-  await page.goto(`${LIBRARY}${query}`)
+  await page.goto(`${LIBRARY}?${query.replace(/^&/, '')}`)
   await expect(tiles(page).first()).toBeVisible({ timeout: 20_000 })
   // A tile is labelled "Loading" until its chunk has hydrated.
   await expect(tiles(page).nth(2)).not.toHaveAttribute('aria-label', 'Loading')

@@ -20,7 +20,7 @@ export type BreadcrumbOptions = {
   nested: [string, string, string]
 }
 
-const LIBRARY = './?'
+const LIBRARY = './'
 
 function nav(page: Page): Locator {
   return page.getByRole('navigation', { name: 'Folder path' })
@@ -35,7 +35,7 @@ function param(page: Page, name: string): string | null {
 }
 
 async function openLibrary(page: Page, query = ''): Promise<void> {
-  await page.goto(`${LIBRARY}${query}`)
+  await page.goto(`${LIBRARY}?${query.replace(/^&/, '')}`)
   await expect(page.getByRole('gridcell').first()).toBeVisible({
     timeout: 20_000,
   })

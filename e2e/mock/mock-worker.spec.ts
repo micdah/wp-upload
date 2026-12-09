@@ -8,7 +8,7 @@ import { expect, test } from '../support/fixtures.ts'
 // `session` requests reach the network. Chromium only (playwright.config.ts);
 // the WebKit case behind it is in the M2 feel handoff.
 
-const LIBRARY = './?'
+const LIBRARY = './'
 
 type BackendResponse = { url: string; status: number; fromWorker: boolean }
 
@@ -29,7 +29,7 @@ function trackBackendResponses(page: Page): BackendResponse[] {
 }
 
 async function openLibrary(page: Page, query = ''): Promise<void> {
-  await page.goto(`${LIBRARY}${query}`)
+  await page.goto(`${LIBRARY}?${query.replace(/^&/, '')}`)
   await expect(page.getByRole('gridcell').first()).toBeVisible({
     timeout: 20_000,
   })

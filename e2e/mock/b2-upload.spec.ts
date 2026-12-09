@@ -21,12 +21,12 @@ import { expect, test } from '../support/fixtures.ts'
 // is in axe-sweep.spec.ts. The mock's upload handlers fail or slow a file
 // by a marker in its name (mocks/handlers/upload.ts).
 
-const LIBRARY = './?'
+const LIBRARY = './'
 /** Spring campaign: a FileBird folder of the prototype's tree. */
 const SPRING = 7
 
 async function openLibrary(page: Page, query = ''): Promise<void> {
-  await page.goto(`${LIBRARY}${query}`)
+  await page.goto(`${LIBRARY}?${query.replace(/^&/, '')}`)
   await expect(page.getByRole('gridcell').first()).toBeVisible({
     timeout: 20_000,
   })
