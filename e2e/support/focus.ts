@@ -64,10 +64,11 @@ function firstNode(snapshot: string): string {
   const line = snapshot.split('\n')[0]?.trim() ?? ''
   const node = line.replace(/^- /, '').replace(/^'(.*?)'(:.*)?$/, '$1')
   const match = /^([a-z]+)(?: "((?:[^"\\]|\\.)*)")?/.exec(node)
-  if (!match) {
+  const [, role, name] = match ?? []
+  if (role === undefined) {
     return node
   }
-  return match[2] === undefined ? match[1] : `${match[1]} "${match[2]}"`
+  return name === undefined ? role : `${role} "${name}"`
 }
 
 /** The landmark, region or dialog the focused element is in. */
@@ -375,4 +376,45 @@ export async function expectNoPointerInput(page: Page): Promise<void> {
     () => (window as unknown as { __pointerUsed?: string[] }).__pointerUsed,
   )
   expect(used ?? [], 'pointer input in a keyboard-only flow').toEqual([])
+}
+
+/**
+ * Tabs from the top of the page until focus has gone once round (back to
+ * the browser's own UI, which Playwright reports as the body), or until
+ * `until` matches a stop, checking the indicator and visibility of every
+ * stop on the way. `fromHere` carries on from the focused element. The
+ * mock's own scenario switcher isn't part of the app and is left out.
+ */
+export async function walkTabOrder(
+  page: Page,
+  options: { fromHere?: boolean; until?: RegExp } = {},
+): Promise<FocusStop[]> {
+  if (!options.fromHere) {
+    await focusPageStart(page)
+  }
+  const stops: FocusStop[] = []
+  let previous: FocusLook | null = null
+  for (let index = 0; index < 120; index += 1) {
+    await page.keyboard.press('Tab')
+    if (previous) {
+      await expectLookChanged(page, previous)
+      previous = null
+    }
+    const stop = await focusedStop(page)
+    if (stop === 'body') {
+      return stops
+    }
+    if (stop === 'combobox "Mock scenario"') {
+      continue
+    }
+    await expectFocusNotObscured(page)
+    previous = await focusLook(page)
+    stops.push({ stop, landmark: await focusedLandmark(page) })
+    if (options.until?.test(stop)) {
+      return stops
+    }
+  }
+  throw new Error(
+    `Tab never left the page:\n${stops.map((s) => s.stop).join('\n')}`,
+  )
 }
