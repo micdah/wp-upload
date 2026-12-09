@@ -45,18 +45,26 @@ export async function expectAnnounced(
   message: string | RegExp,
   timeout = 5000,
 ): Promise<void> {
+  // Messages appended together are spoken as one text; match each part.
   const matches = (text: string) =>
-    typeof message === 'string' ? text === message : message.test(text)
-  try {
-    await expect
-      .poll(async () => (await announcements(page)).some(matches), { timeout })
-      .toBe(true)
-  } catch {
-    const spoken = await announcements(page)
-    expect(spoken, `announced ${String(message)}`).toContainEqual(
-      String(message),
+    text
+      .split(/(?<=[.!?…]) /)
+      .concat(text)
+      .some((part) =>
+        typeof message === 'string'
+          ? part === message || part === `${message}.`
+          : message.test(part),
+      )
+  // The poll's value names what was said, for the failure message.
+  await expect
+    .poll(
+      async () => {
+        const spoken = await announcements(page)
+        return { said: spoken.some(matches), spoken }
+      },
+      { timeout, message: `announced ${String(message)}` },
     )
-  }
+    .toMatchObject({ said: true })
 }
 
 /** Forgets what was said so far, so the next check sees only new messages. */

@@ -6,7 +6,7 @@ import { subscribeAnnouncements } from './announce'
 // only speak a change, so clearing first makes a repeated message speak again.
 const CLEAR_MS = 60
 
-/** Messages that arrive while the region is empty are spoken together. */
+/** Messages appended while the region is empty are spoken together. */
 function joined(messages: readonly string[]): string {
   return messages
     .map((message, index) =>
@@ -23,8 +23,8 @@ export function LiveRegion() {
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | undefined
     let pending: string[] = []
-    const unsubscribe = subscribeAnnouncements((message) => {
-      pending.push(message)
+    const unsubscribe = subscribeAnnouncements((message, append) => {
+      pending = append ? [...pending, message] : [message]
       setText('')
       clearTimeout(timer)
       timer = setTimeout(() => {

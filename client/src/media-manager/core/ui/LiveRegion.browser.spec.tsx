@@ -22,11 +22,21 @@ describe('the live region', () => {
     await waitFor(() => expect(region().textContent).toBe('Saved'))
   })
 
-  it('keeps every message that arrives together, in order', async () => {
+  it('speaks only the last of a burst', async () => {
+    renderWithProviders(<LiveRegion />)
+    act(() => {
+      announce('photo-1, 2 of 93')
+      announce('photo-2, 3 of 93')
+      announce('photo-3, 4 of 93')
+    })
+    await waitFor(() => expect(region().textContent).toBe('photo-3, 4 of 93'))
+  })
+
+  it('speaks an appended message after the one before it', async () => {
     renderWithProviders(<LiveRegion />)
     act(() => {
       announce('photo.png failed: WordPress could not create the image sizes')
-      announce('1 file uploaded, 1 failed')
+      announce('1 file uploaded, 1 failed', { append: true })
     })
     await waitFor(() =>
       expect(region().textContent).toBe(
