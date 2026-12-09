@@ -1,5 +1,9 @@
 # PHPStan for the companion plugin's shipped source (plugin-static suite).
 # Run from plugin/: composer install && composer phpstan
+includes:
+  # The plugin's own rules. A PHP config file, because it loads the rule
+  # classes before PHPStan builds its container (composer doesn't autoload them).
+  - tests/phpstan/rules.php
 parameters:
   level: 8
   paths:

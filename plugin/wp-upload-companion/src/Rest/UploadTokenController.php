@@ -36,10 +36,10 @@ final class UploadTokenController {
 			'attachment',
 			self::META_KEY,
 			array(
-				'type'          => 'string',
-				'single'        => true,
-				'default'       => '',
-				'show_in_rest'  => array(
+				'type'              => 'string',
+				'single'            => true,
+				'default'           => '',
+				'show_in_rest'      => array(
 					// Never in view-context responses (anonymous ones included): only the uploader looks it up.
 					'schema' => array(
 						'type'    => 'string',
@@ -47,11 +47,24 @@ final class UploadTokenController {
 						'context' => array( 'edit' ),
 					),
 				),
-				'auth_callback' => static function ( $allowed, $meta_key, $object_id, $user_id ) {
+				// Every write, not only the REST schema's: XML-RPC custom fields and code too.
+				'sanitize_callback' => array( self::class, 'sanitize_token' ),
+				// Core also requires `edit_post` on the item before it asks this.
+				'auth_callback'     => static function ( $allowed, $meta_key, $object_id, $user_id ) {
 					return user_can( (int) $user_id, 'upload_files' );
 				},
 			)
 		);
+	}
+
+	/**
+	 * A value the lookup route can match, else empty.
+	 *
+	 * @param mixed $value
+	 */
+	public static function sanitize_token( $value ): string {
+		$token = is_string( $value ) ? $value : '';
+		return 1 === preg_match( '/^' . self::TOKEN_PATTERN . '$/D', $token ) ? $token : '';
 	}
 
 	public static function register_routes(): void {

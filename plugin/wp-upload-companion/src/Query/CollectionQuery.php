@@ -224,9 +224,11 @@ final class CollectionQuery {
 			. ' WHERE ' . implode( ' AND ', $this->conditions() )
 			. " ORDER BY {$order} LIMIT " . ( self::MAX_ROWS + 1 );
 
+		// @phpstan-ignore wpdb.interpolatedSql (Built from whitelisted fragments; every value is an integer cast or went through prepare().)
 		$result = $wpdb->get_results( $sql, ARRAY_N ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
 		if ( count( (array) $result ) > self::MAX_ROWS ) {
 			$total = (int) $wpdb->get_var( // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
+				// @phpstan-ignore wpdb.interpolatedSql (The same whitelisted fragments as above.)
 				'SELECT COUNT(*)' . $this->from( $this->needs_posts_for_rows() ) . ' WHERE ' . implode( ' AND ', $this->conditions() )
 			);
 			return Errors::make(
@@ -341,6 +343,7 @@ final class CollectionQuery {
 			. ' GROUP BY g_month, g_kind, g_missing, g_size, g_orient, g_matched, g_own';
 
 		$rows = array();
+		// @phpstan-ignore wpdb.interpolatedSql (Built from whitelisted fragments; every value is an integer cast or went through prepare().)
 		foreach ( (array) $wpdb->get_results( $sql, ARRAY_A ) as $row ) { // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
 			$rows[] = array(
 				'month'   => (string) $row['g_month'],
@@ -560,6 +563,7 @@ final class CollectionQuery {
 			$like         = '%' . $wpdb->esc_like( $term ) . '%';
 			$lower        = '%' . $wpdb->esc_like( function_exists( 'mb_strtolower' ) ? mb_strtolower( $term ) : strtolower( $term ) ) . '%';
 			$conditions[] = $wpdb->prepare(
+				// @phpstan-ignore wpdb.interpolatedSql (A column expression from columns().)
 				"(p.post_title LIKE %s OR p.post_excerpt LIKE %s OR p.post_content LIKE %s OR {$c['search_extra']} LIKE %s)",
 				$like,
 				$like,
@@ -595,6 +599,7 @@ final class CollectionQuery {
 			$conditions[] = $this->orient_condition( $this->orient );
 		}
 		if ( null !== $this->month ) {
+			// @phpstan-ignore wpdb.interpolatedSql (A column expression from columns().)
 			$conditions[] = $wpdb->prepare( "{$c['month']} = %s", $this->month );
 		}
 		return $conditions;
@@ -634,13 +639,13 @@ final class CollectionQuery {
 		if ( $this->index_mode && ! $this->per_user ) {
 			return 'i.folder_id = ' . $folder;
 		}
-		$relation = Adapter::relation_table();
-		$folders  = Adapter::folder_table();
+		$relation_table = Adapter::relation_table();
+		$folder_table   = Adapter::folder_table();
 		if ( $folder > 0 ) {
-			return "EXISTS (SELECT 1 FROM {$relation} fa WHERE fa.attachment_id = {$id} AND fa.folder_id = {$folder})";
+			return "EXISTS (SELECT 1 FROM {$relation_table} fa WHERE fa.attachment_id = {$id} AND fa.folder_id = {$folder})";
 		}
 		$owner = (int) $this->owner;
-		return "NOT EXISTS (SELECT 1 FROM {$relation} fa INNER JOIN {$folders} f ON f.id = fa.folder_id AND f.created_by = {$owner} WHERE fa.attachment_id = {$id})";
+		return "NOT EXISTS (SELECT 1 FROM {$relation_table} fa INNER JOIN {$folder_table} f ON f.id = fa.folder_id AND f.created_by = {$owner} WHERE fa.attachment_id = {$id})";
 	}
 
 	/**
