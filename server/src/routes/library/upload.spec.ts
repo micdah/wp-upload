@@ -1,7 +1,17 @@
 import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
 import type { Readable } from 'node:stream'
 import request from 'supertest'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+} from 'vitest'
 import {
   collectionAll,
   fullItems,
@@ -411,6 +421,26 @@ describe('POST upload', () => {
     expect(after.headers['x-library-rev']).toBe('1795867200009')
     expect(after.body.rev).toBe('1795867200009')
     expect(callsTo(spy, plugin('GET', '/collection'))).toHaveLength(2)
+  })
+
+  it('answers 413 over MAX_FILE_SIZE_MB and leaves no temp file behind', async () => {
+    fakeLibrary()
+    const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'wpu-upload-limit-'))
+    const originalTmpdir = process.env.TMPDIR
+    const originalMaxMb = env.maxFileSizeMb
+    process.env.TMPDIR = tempDir
+    env.maxFileSizeMb = 1
+    onTestFinished(() => {
+      process.env.TMPDIR = originalTmpdir
+      env.maxFileSizeMb = originalMaxMb
+      fs.rmSync(tempDir, { recursive: true, force: true })
+    })
+    const res = await request(libraryApp())
+      .post('/upload')
+      .attach('file', Buffer.alloc(1024 * 1024 + 1), 'big.jpg')
+    expect(res.status).toBe(413)
+    expect(res.body.code).toBe('file_too_large')
+    expect(fs.readdirSync(tempDir)).toEqual([])
   })
 
   it('answers 400 upload_error without a file', async () => {
