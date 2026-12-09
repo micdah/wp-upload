@@ -1,6 +1,6 @@
 import type { Locator, Page, TestInfo } from '@playwright/test'
 import { expectNoAxeViolationsInBothSchemes } from './axe.ts'
-import { expect, test } from './fixtures.ts'
+import { clientFlow, expect, test } from './fixtures.ts'
 
 // The M2 vertical slice end to end (plan §7, M2 gate), shared by the mock
 // and live projects: boot → grid → detail → editing alt text, under the
@@ -24,6 +24,8 @@ export type SliceOptions = {
   slowWrites: { query: string } | { route: true }
   // Runs "stops at the last item too (D34)".
   lastItemStop?: boolean
+  // The live project: leaves out the flows that exercise only the client.
+  live?: boolean
 }
 
 const WRITE_DELAY_MS = 600
@@ -107,6 +109,7 @@ async function axe(
 }
 
 export function defineSliceTests(options: SliceOptions): void {
+  const clientTest = clientFlow(options.live)
   test.describe('slice', () => {
     test.beforeEach(async ({ page }) => {
       await options.prepare?.(page)
@@ -143,43 +146,46 @@ export function defineSliceTests(options: SliceOptions): void {
       expect(outside, 'requests outside the sub-path').toEqual([])
     })
 
-    test('opens detail with Enter, steps with ←/→, and Back returns to the grid', async ({
-      page,
-    }, testInfo) => {
-      await openLibrary(page)
-      const first = tiles(page).first()
-      const second = tiles(page).nth(1)
-      const firstId = await itemOf(first)
-      const secondId = await itemOf(second)
-      await first.click()
-      await page.keyboard.press('Enter')
-      const detail = page.getByRole('region', { name: 'Detail' })
-      await expect(detail).toBeVisible()
-      expect(itemInUrl(page)).toBe(String(firstId))
-      await expect(detail.locator('img, video, audio, a').first()).toBeVisible()
-      await axe(page, testInfo, options)
+    clientTest(
+      'opens detail with Enter, steps with ←/→, and Back returns to the grid',
+      async ({ page }, testInfo) => {
+        await openLibrary(page)
+        const first = tiles(page).first()
+        const second = tiles(page).nth(1)
+        const firstId = await itemOf(first)
+        const secondId = await itemOf(second)
+        await first.click()
+        await page.keyboard.press('Enter')
+        const detail = page.getByRole('region', { name: 'Detail' })
+        await expect(detail).toBeVisible()
+        expect(itemInUrl(page)).toBe(String(firstId))
+        await expect(
+          detail.locator('img, video, audio, a').first(),
+        ).toBeVisible()
+        await axe(page, testInfo, options)
 
-      // Stepping replaces the entry; the first item has no previous one.
-      await page.keyboard.press('ArrowRight')
-      await expect.poll(() => itemInUrl(page)).toBe(String(secondId))
-      await page.keyboard.press('ArrowLeft')
-      await page.keyboard.press('ArrowLeft')
-      await expect.poll(() => itemInUrl(page)).toBe(String(firstId))
-      await expect(page.getByText('First item in this view')).toBeAttached()
+        // Stepping replaces the entry; the first item has no previous one.
+        await page.keyboard.press('ArrowRight')
+        await expect.poll(() => itemInUrl(page)).toBe(String(secondId))
+        await page.keyboard.press('ArrowLeft')
+        await page.keyboard.press('ArrowLeft')
+        await expect.poll(() => itemInUrl(page)).toBe(String(firstId))
+        await expect(page.getByText('First item in this view')).toBeAttached()
 
-      // The browser's Back leaves detail (one pushed entry) to the grid.
-      await page.goBack()
-      await expect(detail).toBeHidden()
-      expect(itemInUrl(page)).toBeNull()
-      await expect(page.locator(`[data-mm-tile="${firstId}"]`)).toBeVisible()
+        // The browser's Back leaves detail (one pushed entry) to the grid.
+        await page.goBack()
+        await expect(detail).toBeHidden()
+        expect(itemInUrl(page)).toBeNull()
+        await expect(page.locator(`[data-mm-tile="${firstId}"]`)).toBeVisible()
 
-      // Esc leaves too, and focus lands on the tile.
-      await page.locator(`[data-mm-tile="${secondId}"]`).dblclick()
-      await expect(detail).toBeVisible()
-      await page.keyboard.press('Escape')
-      await expect(detail).toBeHidden()
-      await expect(page.locator(`[data-mm-tile="${secondId}"]`)).toBeFocused()
-    })
+        // Esc leaves too, and focus lands on the tile.
+        await page.locator(`[data-mm-tile="${secondId}"]`).dblclick()
+        await expect(detail).toBeVisible()
+        await page.keyboard.press('Escape')
+        await expect(detail).toBeHidden()
+        await expect(page.locator(`[data-mm-tile="${secondId}"]`)).toBeFocused()
+      },
+    )
 
     test('a ?item= deep link opens detail over the grid', async ({ page }) => {
       await openLibrary(page)
@@ -253,57 +259,58 @@ export function defineSliceTests(options: SliceOptions): void {
     test.describe('on a touch screen', () => {
       test.use({ hasTouch: true })
 
-      test('the inspector follows the item in detail (D52, D75); fast taps on Next select no text', async ({
-        page,
-      }) => {
-        await openLibrary(page)
-        const names: string[] = []
-        const ids: number[] = []
-        for (let index = 0; index < 5; index++) {
-          const tile = tiles(page).nth(index)
-          // A tile is labelled "Loading" until its chunk has hydrated.
-          await expect(tile).not.toHaveAttribute('aria-label', 'Loading')
-          ids.push(await itemOf(tile))
-          names.push((await tile.getAttribute('aria-label')) ?? '')
-        }
-        const fileName = page.getByTestId('file-name')
-        await tiles(page).first().click()
-        await page.keyboard.press('Enter')
-        const detail = page.getByRole('region', { name: 'Detail' })
-        await expect(detail).toBeVisible()
-        await expect(fileName).toHaveAttribute('title', names[0] as string)
+      clientTest(
+        'the inspector follows the item in detail (D52, D75); fast taps on Next select no text',
+        async ({ page }) => {
+          await openLibrary(page)
+          const names: string[] = []
+          const ids: number[] = []
+          for (let index = 0; index < 5; index++) {
+            const tile = tiles(page).nth(index)
+            // A tile is labelled "Loading" until its chunk has hydrated.
+            await expect(tile).not.toHaveAttribute('aria-label', 'Loading')
+            ids.push(await itemOf(tile))
+            names.push((await tile.getAttribute('aria-label')) ?? '')
+          }
+          const fileName = page.getByTestId('file-name')
+          await tiles(page).first().click()
+          await page.keyboard.press('Enter')
+          const detail = page.getByRole('region', { name: 'Detail' })
+          await expect(detail).toBeVisible()
+          await expect(fileName).toHaveAttribute('title', names[0] as string)
 
-        // Four quick taps, as on the iPad: four steps, and no text
-        // selection started over the chrome (user-select, touch-action).
-        const next = detail.getByRole('button', { name: 'Next item' })
-        const box = await next.boundingBox()
-        expect(box).not.toBeNull()
-        const x = (box?.x ?? 0) + (box?.width ?? 0) / 2
-        const y = (box?.y ?? 0) + (box?.height ?? 0) / 2
-        for (let tap = 0; tap < 4; tap++) {
-          await page.touchscreen.tap(x, y)
-        }
-        await expect.poll(() => itemInUrl(page)).toBe(String(ids[4]))
-        expect(
-          await page.evaluate(() => window.getSelection()?.toString() ?? ''),
-        ).toBe('')
-        // The inspector shows the item on stage (D52); stepping moved the
-        // focus, not the selection (D68).
-        await expect(fileName).toHaveAttribute('title', names[4] as string)
-        await expect(page.getByLabel('Title', { exact: true })).toBeVisible()
+          // Four quick taps, as on the iPad: four steps, and no text
+          // selection started over the chrome (user-select, touch-action).
+          const next = detail.getByRole('button', { name: 'Next item' })
+          const box = await next.boundingBox()
+          expect(box).not.toBeNull()
+          const x = (box?.x ?? 0) + (box?.width ?? 0) / 2
+          const y = (box?.y ?? 0) + (box?.height ?? 0) / 2
+          for (let tap = 0; tap < 4; tap++) {
+            await page.touchscreen.tap(x, y)
+          }
+          await expect.poll(() => itemInUrl(page)).toBe(String(ids[4]))
+          expect(
+            await page.evaluate(() => window.getSelection()?.toString() ?? ''),
+          ).toBe('')
+          // The inspector shows the item on stage (D52); stepping moved the
+          // focus, not the selection (D68).
+          await expect(fileName).toHaveAttribute('title', names[4] as string)
+          await expect(page.getByLabel('Title', { exact: true })).toBeVisible()
 
-        // Leaving detail selects nothing (D75); the focused tile is the
-        // last item viewed, and the inspector shows it.
-        await page.keyboard.press('Escape')
-        await expect(detail).toBeHidden()
-        const last = page.locator(`[data-mm-tile="${ids[4]}"]`)
-        await expect(last).toBeFocused()
-        await expect(last).toHaveAttribute('aria-selected', 'false')
-        await expect(
-          page.locator('[data-mm-tile][aria-selected="true"]'),
-        ).toHaveCount(0)
-        await expect(fileName).toHaveAttribute('title', names[4] as string)
-      })
+          // Leaving detail selects nothing (D75); the focused tile is the
+          // last item viewed, and the inspector shows it.
+          await page.keyboard.press('Escape')
+          await expect(detail).toBeHidden()
+          const last = page.locator(`[data-mm-tile="${ids[4]}"]`)
+          await expect(last).toBeFocused()
+          await expect(last).toHaveAttribute('aria-selected', 'false')
+          await expect(
+            page.locator('[data-mm-tile][aria-selected="true"]'),
+          ).toHaveCount(0)
+          await expect(fileName).toHaveAttribute('title', names[4] as string)
+        },
+      )
     })
 
     // The mock has this in detail.browser.spec.tsx, on the same fake library.

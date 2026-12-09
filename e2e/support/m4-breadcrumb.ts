@@ -1,6 +1,6 @@
 import type { Locator, Page, TestInfo } from '@playwright/test'
 import { expectNoAxeViolationsInBothSchemes } from './axe.ts'
-import { expect, test } from './fixtures.ts'
+import { clientFlow, expect, test } from './fixtures.ts'
 
 // The toolbar's folder breadcrumb (D91) end to end, shared by the mock and
 // live projects: a nested folder's path, its ancestors opening with a URL
@@ -18,6 +18,8 @@ export type BreadcrumbOptions = {
   axeExclude?: string[]
   // A folder two levels down, top down: ['Blog', '2026', 'Spring campaign'].
   nested: [string, string, string]
+  // The live project: leaves out the flows that exercise only the client.
+  live?: boolean
 }
 
 const LIBRARY = './'
@@ -109,6 +111,7 @@ async function expectOneRow(page: Page): Promise<void> {
 }
 
 export function defineBreadcrumbTests(options: BreadcrumbOptions): void {
+  const clientTest = clientFlow(options.live)
   const [top, middle, leaf] = options.nested
 
   test.describe('folder breadcrumb (D91)', () => {
@@ -156,7 +159,7 @@ export function defineBreadcrumbTests(options: BreadcrumbOptions): void {
         expect(await historyLength(page)).toBe(length)
       })
 
-      test('special folders are one segment', async ({ page }) => {
+      clientTest('special folders are one segment', async ({ page }) => {
         await openLibrary(page, '&folder=0')
         await expect(nav(page).getByRole('listitem')).toHaveText([
           'Uncategorized',
@@ -213,38 +216,40 @@ export function defineBreadcrumbTests(options: BreadcrumbOptions): void {
     test.describe('1024×768', () => {
       test.use({ viewport: { width: 1024, height: 768 } })
 
-      test('the toolbar stays one row with the folder column open', async ({
-        page,
-      }) => {
-        await openNested(page, options)
-        await expect(
-          page.getByRole('complementary', { name: 'Folders' }),
-        ).toBeVisible()
-        await expect(nav(page).getByRole('listitem').first()).toHaveText(
-          'All files',
-        )
-        await expect(nav(page).getByRole('listitem').last()).toHaveText(leaf)
-        await expectOneRow(page)
-      })
+      clientTest(
+        'the toolbar stays one row with the folder column open',
+        async ({ page }) => {
+          await openNested(page, options)
+          await expect(
+            page.getByRole('complementary', { name: 'Folders' }),
+          ).toBeVisible()
+          await expect(nav(page).getByRole('listitem').first()).toHaveText(
+            'All files',
+          )
+          await expect(nav(page).getByRole('listitem').last()).toHaveText(leaf)
+          await expectOneRow(page)
+        },
+      )
     })
 
     test.describe('834×1194 (iPad portrait)', () => {
       test.use({ viewport: { width: 834, height: 1194 } })
 
-      test('the tablet keeps the toolbar breadcrumb', async ({
-        page,
-      }, testInfo) => {
-        await openNested(page, options)
-        await expect(nav(page).getByRole('listitem').last()).toHaveText(leaf)
-        await expectOneRow(page)
-        await axeBoth(page, testInfo, options)
-      })
+      clientTest(
+        'the tablet keeps the toolbar breadcrumb',
+        async ({ page }, testInfo) => {
+          await openNested(page, options)
+          await expect(nav(page).getByRole('listitem').last()).toHaveText(leaf)
+          await expectOneRow(page)
+          await axeBoth(page, testInfo, options)
+        },
+      )
     })
 
     test.describe('390×844 (phone)', () => {
       test.use({ viewport: { width: 390, height: 844 } })
 
-      test('a phone has its own breadcrumb instead', async ({ page }) => {
+      clientTest('a phone has its own breadcrumb instead', async ({ page }) => {
         await openLibrary(page)
         await expect(nav(page)).toHaveCount(0)
       })
