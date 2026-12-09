@@ -95,7 +95,7 @@ export function Toolbar({ inert }: { inert: boolean }) {
   const dark = useComputedColorScheme('dark') === 'dark'
   return (
     <header className={classes.toolbar} inert={inert} {...noSelectProps}>
-      <Text className={classes.brand} component='div'>
+      <Text className={classes.brand} component='h1'>
         Media
       </Text>
       <PhoneBreadcrumb />
