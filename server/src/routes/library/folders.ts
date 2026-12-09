@@ -1,11 +1,15 @@
-import { type Response, Router } from 'express'
+import { type ErrorRequestHandler, type Response, Router } from 'express'
 import {
   type FolderAssignRequest,
   type FolderCreateRequest,
   type FolderUpdateRequest,
   LIMITS,
 } from '../../../../shared/library-api.ts'
-import { sendNoStore, serveCachedRead } from '../../lib/library/cache.ts'
+import {
+  expireRevPoll,
+  sendNoStore,
+  serveCachedRead,
+} from '../../lib/library/cache.ts'
 import {
   asyncRoute,
   characters,
@@ -15,6 +19,7 @@ import {
   pathId,
   queryParams,
   rejectUnknownFields,
+  toLibraryError,
 } from '../../lib/library/errors.ts'
 import {
   normaliseFolderDelete,
@@ -158,3 +163,18 @@ foldersRouter.delete(
     sendMutation(res, 200, normaliseFolderDelete(answer))
   }),
 )
+
+// FileBird turned off or switched to per-user mode since the client last
+// looked: the switch moved the rev on, so the next rev read asks the plugin
+// instead of the shared 2 s poll, and the client's next poll sees the change.
+const FILEBIRD_SETUP_REFUSALS = new Set([
+  'wpu_filebird_inactive',
+  'wpu_filebird_per_user',
+])
+
+foldersRouter.use(((err, _req, _res, next) => {
+  if (FILEBIRD_SETUP_REFUSALS.has(toLibraryError(err).body.code)) {
+    expireRevPoll()
+  }
+  next(err)
+}) satisfies ErrorRequestHandler)
