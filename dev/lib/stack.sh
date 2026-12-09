@@ -184,6 +184,10 @@ build_compose_file_args() {
     if is_ci; then
       COMPOSE_FILE_ARGS+=(--file "$DEV_DIR/compose.ci.yml")
     fi
+    # Pins the stack to a CI runner's CPU count, to reproduce CI locally.
+    if [ -n "${WPU_CPUSET:-}" ]; then
+      COMPOSE_FILE_ARGS+=(--file "$DEV_DIR/compose.cpuset.yml")
+    fi
   fi
 }
 
