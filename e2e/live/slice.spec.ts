@@ -5,6 +5,7 @@ import { defineSliceTests } from '../support/slice.ts'
 // on the stack's WordPress (the `small` seed): saved text survives a reload.
 defineSliceTests({
   prepare: logIn,
+  live: true,
   persists: true,
   slowWrites: { route: true },
   lastItemStop: true,

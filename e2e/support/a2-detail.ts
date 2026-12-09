@@ -1,6 +1,6 @@
 import type { CDPSession, Locator, Page, TestInfo } from '@playwright/test'
 import { expectNoAxeViolationsInBothSchemes } from './axe.ts'
-import { expect, test } from './fixtures.ts'
+import { clientFlow, expect, test } from './fixtures.ts'
 
 // Track A2 (detail mode) end to end, shared by the mock and live projects:
 // the filmstrip, zoom and pan, the stage per media type with the player,
@@ -21,6 +21,8 @@ export type DetailOptions = {
   archiveId: number | null
   // Videos have a poster (the mock draws one; WordPress makes none itself).
   videoPosters: boolean
+  // The live project: leaves out the flows that exercise only the client.
+  live?: boolean
 }
 
 const LIBRARY = './'
@@ -87,107 +89,112 @@ async function swipe(
 }
 
 export function defineDetailTests(options: DetailOptions): void {
+  const clientTest = clientFlow(options.live)
   test.describe('detail mode', () => {
     test.beforeEach(async ({ page }) => {
       await options.prepare?.(page)
     })
 
-    test('the filmstrip: current item centred, clicks match the grid (D75)', async ({
-      page,
-    }, testInfo) => {
-      const detail = await openDetail(page, '', 2)
-      const current = itemInUrl(page)
-      const cell = strip(page).locator(`[data-mm-film="${current}"]`)
-      await expect(cell).toHaveAttribute('aria-current', 'true')
-      // Centred in the strip.
-      await expect
-        .poll(async () => {
-          const box = await strip(page).boundingBox()
-          const own = await cell.boundingBox()
-          if (!box || !own) return Number.POSITIVE_INFINITY
-          return Math.abs(own.x + own.width / 2 - (box.x + box.width / 2))
-        })
-        .toBeLessThan(2)
-      await axe(page, testInfo, options)
+    clientTest(
+      'the filmstrip: current item centred, clicks match the grid (D75)',
+      async ({ page }, testInfo) => {
+        const detail = await openDetail(page, '', 2)
+        const current = itemInUrl(page)
+        const cell = strip(page).locator(`[data-mm-film="${current}"]`)
+        await expect(cell).toHaveAttribute('aria-current', 'true')
+        // Centred in the strip.
+        await expect
+          .poll(async () => {
+            const box = await strip(page).boundingBox()
+            const own = await cell.boundingBox()
+            if (!box || !own) return Number.POSITIVE_INFINITY
+            return Math.abs(own.x + own.width / 2 - (box.x + box.width / 2))
+          })
+          .toBeLessThan(2)
+        await axe(page, testInfo, options)
 
-      // A click steps there and replaces the history entry, selecting
-      // nothing (D75).
-      const length = await page.evaluate(() => history.length)
-      const target = cell.locator('xpath=following-sibling::*[1]')
-      const targetId = await target.getAttribute('data-mm-film')
-      await target.click()
-      expect(itemInUrl(page)).toBe(targetId)
-      expect(await page.evaluate(() => history.length)).toBe(length)
-      await expect(target).toHaveAttribute('aria-current', 'true')
-      await expect(strip(page).locator('[aria-selected="true"]')).toHaveCount(0)
-
-      // Ctrl/Cmd+click toggles only that cell, without stepping; the item
-      // on stage isn't added.
-      const other = target.locator('xpath=following-sibling::*[1]')
-      const otherId = await other.getAttribute('data-mm-film')
-      await other.click({ modifiers: ['ControlOrMeta'] })
-      await expect(other).toHaveAttribute('aria-selected', 'true')
-      await expect(target).toHaveAttribute('aria-selected', 'false')
-      expect(itemInUrl(page)).toBe(targetId)
-
-      // Shift+click selects the range from the item on stage, without
-      // stepping.
-      const last = other.locator('xpath=following-sibling::*[2]')
-      const between = other.locator('xpath=following-sibling::*[1]')
-      await last.click({ modifiers: ['Shift'] })
-      for (const selected of [target, other, between, last]) {
-        await expect(selected).toHaveAttribute('aria-selected', 'true')
-      }
-      expect(itemInUrl(page)).toBe(targetId)
-
-      // Keyboard: ←/→ step and focus follows inside the strip; stepping
-      // leaves the selection alone (D68).
-      await target.focus()
-      await page.keyboard.press('ArrowRight')
-      await expect.poll(() => itemInUrl(page)).toBe(otherId)
-      await expect(other).toHaveAttribute('aria-current', 'true')
-      await expect(other).toBeFocused()
-      for (const selected of [target, other, between, last]) {
-        await expect(selected).toHaveAttribute('aria-selected', 'true')
-      }
-      await expect(detail).toBeVisible()
-    })
-
-    test('zoom: Z, + and −, drag to pan, reset when stepping', async ({
-      page,
-    }) => {
-      const detail = await openDetail(page, '&type=image')
-      const zoom = detail.getByRole('button', { name: /^Zoom/ })
-      await expect(zoom).toContainText('Fit')
-      await page.keyboard.press('z')
-      await expect(zoom).toContainText('100 %')
-      await page.keyboard.press('+')
-      await expect(zoom).toContainText('200 %')
-      const stage = page.locator('[data-mm-stage]')
-      await expect(stage).toHaveAttribute('data-zoomed', '')
-      await expect
-        .poll(() =>
-          stage.evaluate(
-            (element) => element.scrollWidth > element.clientWidth,
-          ),
+        // A click steps there and replaces the history entry, selecting
+        // nothing (D75).
+        const length = await page.evaluate(() => history.length)
+        const target = cell.locator('xpath=following-sibling::*[1]')
+        const targetId = await target.getAttribute('data-mm-film')
+        await target.click()
+        expect(itemInUrl(page)).toBe(targetId)
+        expect(await page.evaluate(() => history.length)).toBe(length)
+        await expect(target).toHaveAttribute('aria-current', 'true')
+        await expect(strip(page).locator('[aria-selected="true"]')).toHaveCount(
+          0,
         )
-        .toBe(true)
-      const before = await stage.evaluate((element) => element.scrollLeft)
-      const box = await stage.boundingBox()
-      if (!box) throw new Error('no stage box')
-      const centre = { x: box.x + box.width / 2, y: box.y + box.height / 2 }
-      await page.mouse.move(centre.x, centre.y)
-      await page.mouse.down()
-      await page.mouse.move(centre.x - 120, centre.y, { steps: 6 })
-      await expect(stage).toHaveAttribute('data-panning', '')
-      await page.mouse.up()
-      await expect
-        .poll(() => stage.evaluate((element) => element.scrollLeft))
-        .toBeGreaterThan(before + 60)
-      await page.keyboard.press('ArrowRight')
-      await expect(zoom).toContainText('Fit')
-      await expect(stage).not.toHaveAttribute('data-zoomed', '')
-    })
+
+        // Ctrl/Cmd+click toggles only that cell, without stepping; the item
+        // on stage isn't added.
+        const other = target.locator('xpath=following-sibling::*[1]')
+        const otherId = await other.getAttribute('data-mm-film')
+        await other.click({ modifiers: ['ControlOrMeta'] })
+        await expect(other).toHaveAttribute('aria-selected', 'true')
+        await expect(target).toHaveAttribute('aria-selected', 'false')
+        expect(itemInUrl(page)).toBe(targetId)
+
+        // Shift+click selects the range from the item on stage, without
+        // stepping.
+        const last = other.locator('xpath=following-sibling::*[2]')
+        const between = other.locator('xpath=following-sibling::*[1]')
+        await last.click({ modifiers: ['Shift'] })
+        for (const selected of [target, other, between, last]) {
+          await expect(selected).toHaveAttribute('aria-selected', 'true')
+        }
+        expect(itemInUrl(page)).toBe(targetId)
+
+        // Keyboard: ←/→ step and focus follows inside the strip; stepping
+        // leaves the selection alone (D68).
+        await target.focus()
+        await page.keyboard.press('ArrowRight')
+        await expect.poll(() => itemInUrl(page)).toBe(otherId)
+        await expect(other).toHaveAttribute('aria-current', 'true')
+        await expect(other).toBeFocused()
+        for (const selected of [target, other, between, last]) {
+          await expect(selected).toHaveAttribute('aria-selected', 'true')
+        }
+        await expect(detail).toBeVisible()
+      },
+    )
+
+    clientTest(
+      'zoom: Z, + and −, drag to pan, reset when stepping',
+      async ({ page }) => {
+        const detail = await openDetail(page, '&type=image')
+        const zoom = detail.getByRole('button', { name: /^Zoom/ })
+        await expect(zoom).toContainText('Fit')
+        await page.keyboard.press('z')
+        await expect(zoom).toContainText('100 %')
+        await page.keyboard.press('+')
+        await expect(zoom).toContainText('200 %')
+        const stage = page.locator('[data-mm-stage]')
+        await expect(stage).toHaveAttribute('data-zoomed', '')
+        await expect
+          .poll(() =>
+            stage.evaluate(
+              (element) => element.scrollWidth > element.clientWidth,
+            ),
+          )
+          .toBe(true)
+        const before = await stage.evaluate((element) => element.scrollLeft)
+        const box = await stage.boundingBox()
+        if (!box) throw new Error('no stage box')
+        const centre = { x: box.x + box.width / 2, y: box.y + box.height / 2 }
+        await page.mouse.move(centre.x, centre.y)
+        await page.mouse.down()
+        await page.mouse.move(centre.x - 120, centre.y, { steps: 6 })
+        await expect(stage).toHaveAttribute('data-panning', '')
+        await page.mouse.up()
+        await expect
+          .poll(() => stage.evaluate((element) => element.scrollLeft))
+          .toBeGreaterThan(before + 60)
+        await page.keyboard.press('ArrowRight')
+        await expect(zoom).toContainText('Fit')
+        await expect(stage).not.toHaveAttribute('data-zoomed', '')
+      },
+    )
 
     test('video: poster, play, time, scrubber and duration', async ({
       page,
@@ -266,34 +273,34 @@ export function defineDetailTests(options: DetailOptions): void {
       await expect(card.getByRole('link', { name: 'Download' })).toBeVisible()
     })
 
-    test('the More menu: Copy URL, Open in wp-admin, Esc layering', async ({
-      page,
-      context,
-    }, testInfo) => {
-      await context.grantPermissions(['clipboard-read', 'clipboard-write'])
-      const detail = await openDetail(page)
-      await detail.getByRole('button', { name: 'More actions' }).click()
-      const menu = page.getByRole('menu')
-      await expect(menu).toBeVisible()
-      await expect(
-        menu.getByRole('menuitem', { name: 'Open in wp-admin' }),
-      ).toHaveAttribute('href', /post\.php\?post=\d+&action=edit/)
-      await axe(page, testInfo, options)
-      await menu.getByRole('menuitem', { name: 'Copy URL' }).click()
-      await expect(page.getByText('URL copied').first()).toBeAttached()
-      const copied = await page.evaluate(() => navigator.clipboard.readText())
-      expect(copied).toMatch(/^https?:\/\//)
-      // Esc closes the menu first, then detail.
-      await detail.getByRole('button', { name: 'More actions' }).click()
-      await expect(menu).toBeVisible()
-      await page.keyboard.press('Escape')
-      await expect(menu).toBeHidden()
-      await expect(detail).toBeVisible()
-      await page.keyboard.press('Escape')
-      await expect(detail).toBeHidden()
-    })
+    clientTest(
+      'the More menu: Copy URL, Open in wp-admin, Esc layering',
+      async ({ page, context }, testInfo) => {
+        await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+        const detail = await openDetail(page)
+        await detail.getByRole('button', { name: 'More actions' }).click()
+        const menu = page.getByRole('menu')
+        await expect(menu).toBeVisible()
+        await expect(
+          menu.getByRole('menuitem', { name: 'Open in wp-admin' }),
+        ).toHaveAttribute('href', /post\.php\?post=\d+&action=edit/)
+        await axe(page, testInfo, options)
+        await menu.getByRole('menuitem', { name: 'Copy URL' }).click()
+        await expect(page.getByText('URL copied').first()).toBeAttached()
+        const copied = await page.evaluate(() => navigator.clipboard.readText())
+        expect(copied).toMatch(/^https?:\/\//)
+        // Esc closes the menu first, then detail.
+        await detail.getByRole('button', { name: 'More actions' }).click()
+        await expect(menu).toBeVisible()
+        await page.keyboard.press('Escape')
+        await expect(menu).toBeHidden()
+        await expect(detail).toBeVisible()
+        await page.keyboard.press('Escape')
+        await expect(detail).toBeHidden()
+      },
+    )
 
-    test('touch: a swipe steps to the next item', async ({ browser }) => {
+    clientTest('touch: a swipe steps to the next item', async ({ browser }) => {
       const context = await browser.newContext({
         hasTouch: true,
         viewport: { width: 1024, height: 768 },

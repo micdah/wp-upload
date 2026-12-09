@@ -66,6 +66,18 @@ export const test = base.extend<Fixtures>({
 
 export { expect }
 
+const leftOut = (() => {}) as unknown as typeof test
+
+/**
+ * `test` for a flow that exercises only the client. A flow module shared by
+ * the mock and live projects registers it in the mock project and leaves it
+ * out of the live one (`live` true), where it would repeat the same steps
+ * without checking anything the server or WordPress does.
+ */
+export function clientFlow(live: boolean | undefined): typeof test {
+  return live ? leftOut : test
+}
+
 function describeConsole(message: {
   text(): string
   location(): { url: string; lineNumber: number }
