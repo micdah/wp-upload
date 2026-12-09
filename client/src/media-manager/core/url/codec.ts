@@ -76,22 +76,19 @@ export const URL_PARAMS = [
 ] as const satisfies readonly (keyof UrlState)[]
 
 /**
- * Parameters the app no longer reads. Bookmarks from when the library sat
+ * A parameter the app no longer reads. Bookmarks from when the library sat
  * beside an older upload page carry `view=library`: they still open the
  * library, and the parameter is dropped.
  */
-const RETIRED_PARAMS: ReadonlySet<string> = new Set(['view'])
+const RETIRED_PARAM = 'view'
 
-/** `search` without the retired parameters, or null when it has none. */
+/** `search` without the retired parameter, or null when it has none. */
 export function withoutRetiredParams(search: string): string | null {
   const params = new URLSearchParams(search)
-  const retired = [...params.keys()].filter((name) => RETIRED_PARAMS.has(name))
-  if (retired.length === 0) {
+  if (!params.has(RETIRED_PARAM)) {
     return null
   }
-  for (const name of retired) {
-    params.delete(name)
-  }
+  params.delete(RETIRED_PARAM)
   const query = params.toString()
   return query === '' ? '' : `?${query}`
 }
@@ -174,7 +171,7 @@ function paramValue(state: UrlState, name: keyof UrlState): string | null {
 /**
  * Writes `state` over `currentSearch`: owned parameters are rewritten in a
  * fixed order (defaults left out), foreign ones are kept as they were,
- * retired ones dropped.
+ * the retired one dropped.
  * Returns the search string with a leading `?`, or '' when empty.
  */
 export function serializeUrlState(state: UrlState, currentSearch = ''): string {
@@ -188,7 +185,7 @@ export function serializeUrlState(state: UrlState, currentSearch = ''): string {
   }
   const owned = new Set<string>(URL_PARAMS)
   for (const [name, value] of current) {
-    if (!owned.has(name) && !RETIRED_PARAMS.has(name)) {
+    if (!owned.has(name) && name !== RETIRED_PARAM) {
       params.append(name, value)
     }
   }
