@@ -7,6 +7,7 @@ import {
   folderTree,
   folderTreePerUser,
   folderTreePro,
+  pluginInfo,
 } from '../../../../shared/fixtures/index.ts'
 import {
   FolderAssignResponseSchema,
@@ -266,5 +267,49 @@ describe('POST folders/assign', () => {
     const res = await request(libraryApp()).post('/folders/assign').send(body)
     expect(res.status).toBe(400)
     expect(res.body.details).toEqual({ param })
+  })
+})
+
+describe('a folder change refused for how FileBird is set up', () => {
+  /** A plugin that refuses with `code`; `bump()` moves its rev on. */
+  function pluginRefusing(code: string) {
+    let rev = pluginInfo.rev
+    fakeLibrary({
+      [plugin('GET', '/rev')]: () => ({ rev, index: pluginInfo.index }),
+      [plugin('POST', '/folders')]: () => {
+        throw wpErrorResponse(409, code)
+      },
+    })
+    return {
+      bump(): string {
+        rev = String(BigInt(rev) + 1n)
+        return rev
+      },
+    }
+  }
+
+  it.each(['wpu_filebird_per_user', 'wpu_filebird_inactive'])(
+    'makes the next rev read ask the plugin after %s',
+    async (code) => {
+      const fake = pluginRefusing(code)
+      const app = libraryApp()
+      await request(app).get('/rev')
+      // The setting's change moved the rev on, after the last poll.
+      const bumped = fake.bump()
+      const refused = await request(app)
+        .post('/folders')
+        .send({ name: 'A', parent: 0 })
+      expect(refused.body.code).toBe(code)
+      expect((await request(app).get('/rev')).body.rev).toBe(bumped)
+    },
+  )
+
+  it('keeps sharing the 2 s rev poll after any other refusal', async () => {
+    const fake = pluginRefusing('wpu_folder_name_exhausted')
+    const app = libraryApp()
+    await request(app).get('/rev')
+    fake.bump()
+    await request(app).post('/folders').send({ name: 'A', parent: 0 })
+    expect((await request(app).get('/rev')).body.rev).toBe(pluginInfo.rev)
   })
 })

@@ -1,6 +1,6 @@
 import type { Locator, Page, TestInfo } from '@playwright/test'
 import { expectNoAxeViolationsInBothSchemes } from '../support/axe.ts'
-import { expect, test } from '../support/fixtures.ts'
+import { clientFlow, expect, test } from '../support/fixtures.ts'
 
 // Track A1's end-to-end flows (grid, filters and peek; M3 wave A), shared by
 // e2e/mock/a1.spec.ts (the mock build under /wp-upload-mock/) and
@@ -20,6 +20,8 @@ export type A1Options = {
   prepare?: (page: Page) => Promise<void>
   // Elements axe should skip (the mock's dev scenario switcher).
   axeExclude?: string[]
+  // The live project: leaves out the flows that exercise only the client.
+  live?: boolean
 }
 
 const LIBRARY = './'
@@ -80,6 +82,7 @@ async function axe(
 }
 
 export function defineA1Tests(options: A1Options): void {
+  const clientTest = clientFlow(options.live)
   test.describe('A1 grid, filters and peek', () => {
     test.beforeEach(async ({ page }) => {
       await options.prepare?.(page)
@@ -187,73 +190,74 @@ export function defineA1Tests(options: A1Options): void {
       expect(outside, 'requests outside the sub-path').toEqual([])
     })
 
-    test('selection bar, quick peek and the layout controls', async ({
-      page,
-    }, testInfo) => {
-      await openLibrary(page)
-      const first = tiles(page).first()
-      const second = tiles(page).nth(1)
-      const third = tiles(page).nth(2)
-      // A click only focuses (D75): Ctrl/Cmd+click selects.
-      await first.click({ modifiers: ['ControlOrMeta'] })
-      await second.click({ modifiers: ['ControlOrMeta'] })
+    clientTest(
+      'selection bar, quick peek and the layout controls',
+      async ({ page }, testInfo) => {
+        await openLibrary(page)
+        const first = tiles(page).first()
+        const second = tiles(page).nth(1)
+        const third = tiles(page).nth(2)
+        // A click only focuses (D75): Ctrl/Cmd+click selects.
+        await first.click({ modifiers: ['ControlOrMeta'] })
+        await second.click({ modifiers: ['ControlOrMeta'] })
 
-      // At 2 selected the selection bar replaces the toolbar.
-      const bar = page.getByRole('group', { name: 'Selection' })
-      await expect(bar).toBeVisible()
-      await expect(bar.getByText('2 selected')).toBeVisible()
-      await expect(
-        page.getByRole('searchbox', { name: 'Search media' }),
-      ).toBeHidden()
-      await axe(page, testInfo, options)
-      // Esc clears; the toolbar comes back.
-      await page.keyboard.press('Escape')
-      await expect(bar).toBeHidden()
-      await expect(
-        page.getByRole('searchbox', { name: 'Search media' }),
-      ).toBeVisible()
+        // At 2 selected the selection bar replaces the toolbar.
+        const bar = page.getByRole('group', { name: 'Selection' })
+        await expect(bar).toBeVisible()
+        await expect(bar.getByText('2 selected')).toBeVisible()
+        await expect(
+          page.getByRole('searchbox', { name: 'Search media' }),
+        ).toBeHidden()
+        await axe(page, testInfo, options)
+        // Esc clears; the toolbar comes back.
+        await page.keyboard.press('Escape')
+        await expect(bar).toBeHidden()
+        await expect(
+          page.getByRole('searchbox', { name: 'Search media' }),
+        ).toBeVisible()
 
-      // Quick peek follows the arrows and doesn't touch the URL.
-      await first.click()
-      const url = page.url()
-      await page.keyboard.press('Space')
-      const firstName = (await first.getAttribute('aria-label')) ?? ''
-      await expect(
-        page.getByRole('figure', { name: `Quick peek: ${firstName}` }),
-      ).toBeVisible()
-      await axe(page, testInfo, options)
-      await page.keyboard.press('ArrowRight')
-      const secondName = (await second.getAttribute('aria-label')) ?? ''
-      await expect(
-        page.getByRole('figure', { name: `Quick peek: ${secondName}` }),
-      ).toBeVisible()
-      await expect(second).toBeFocused()
-      await page.keyboard.press('Escape')
-      await expect(page.locator('[data-mm-peek]')).toBeHidden()
-      expect(page.url()).toBe(url)
-      // Enter from the peek opens detail.
-      await page.keyboard.press('Space')
-      await expect(page.locator('[data-mm-peek]')).toBeVisible()
-      await page.keyboard.press('Enter')
-      await expect(page.getByRole('region', { name: 'Detail' })).toBeVisible()
-      await expect(page.locator('[data-mm-peek]')).toBeHidden()
-      await page.keyboard.press('Escape')
-      await expect(page.getByRole('region', { name: 'Detail' })).toBeHidden()
+        // Quick peek follows the arrows and doesn't touch the URL.
+        await first.click()
+        const url = page.url()
+        await page.keyboard.press('Space')
+        const firstName = (await first.getAttribute('aria-label')) ?? ''
+        await expect(
+          page.getByRole('figure', { name: `Quick peek: ${firstName}` }),
+        ).toBeVisible()
+        await axe(page, testInfo, options)
+        await page.keyboard.press('ArrowRight')
+        const secondName = (await second.getAttribute('aria-label')) ?? ''
+        await expect(
+          page.getByRole('figure', { name: `Quick peek: ${secondName}` }),
+        ).toBeVisible()
+        await expect(second).toBeFocused()
+        await page.keyboard.press('Escape')
+        await expect(page.locator('[data-mm-peek]')).toBeHidden()
+        expect(page.url()).toBe(url)
+        // Enter from the peek opens detail.
+        await page.keyboard.press('Space')
+        await expect(page.locator('[data-mm-peek]')).toBeVisible()
+        await page.keyboard.press('Enter')
+        await expect(page.getByRole('region', { name: 'Detail' })).toBeVisible()
+        await expect(page.locator('[data-mm-peek]')).toBeHidden()
+        await page.keyboard.press('Escape')
+        await expect(page.getByRole('region', { name: 'Detail' })).toBeHidden()
 
-      // Layout and density from the toolbar and the keys.
-      await page.getByRole('button', { name: 'Square layout' }).click()
-      await expect.poll(() => param(page, 'layout')).toBe('square')
-      await expect(page.getByRole('grid', { name: 'Media' })).toHaveAttribute(
-        'data-layout',
-        'square',
-      )
-      await third.click()
-      await page.keyboard.press('+')
-      await expect.poll(() => param(page, 'density')).toBe('3')
-      await expect(third).toBeFocused()
-      await page.keyboard.press('l')
-      await expect.poll(() => param(page, 'layout')).toBeNull()
-      await axe(page, testInfo, options)
-    })
+        // Layout and density from the toolbar and the keys.
+        await page.getByRole('button', { name: 'Square layout' }).click()
+        await expect.poll(() => param(page, 'layout')).toBe('square')
+        await expect(page.getByRole('grid', { name: 'Media' })).toHaveAttribute(
+          'data-layout',
+          'square',
+        )
+        await third.click()
+        await page.keyboard.press('+')
+        await expect.poll(() => param(page, 'density')).toBe('3')
+        await expect(third).toBeFocused()
+        await page.keyboard.press('l')
+        await expect.poll(() => param(page, 'layout')).toBeNull()
+        await axe(page, testInfo, options)
+      },
+    )
   })
 }

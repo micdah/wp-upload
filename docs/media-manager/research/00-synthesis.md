@@ -305,13 +305,17 @@ Distilled from docs 05, 06 and 07. Ranked by how much they contribute to "seamle
 
 ## Needs live verification (source-read only)
 
-- ~~`filebird/v1` internal routes accept Application Password auth~~ — moot after D2.
-- `POST /wp/v2/media?fbv=<id>` auto-assigns the folder during upload.
-- Per-user folder mode behaviour for app-password callers.
-- `POST /wp/v2/media?_method=GET` with a large JSON `include` passes the reverse proxy or WAF.
-- WP 7.1 client-side processing routes (`/sideload`, `/finalize`) and `image_sizes` in the index behind a
-  TLS-terminating proxy (`is_ssl()`).
-- Performance of FileBird's Uncategorized and count queries, and of REST search, at 50k+ attachments.
+Closed in M5 (track H3). Each item is verified against the test stack's real WordPress (behind its
+TLS-terminating proxy, `X-Forwarded-Proto: https`) by a named automated check, or moot with the reason.
+
+| Item | Status | How, and which check |
+|---|---|---|
+| ~~`filebird/v1` internal routes accept Application Password auth~~ | Moot (D2) | The app never calls `filebird/v1`: folders go through the companion plugin's routes, which call FileBird's own PHP functions |
+| `POST /wp/v2/media?fbv=<id>` auto-assigns the folder during upload | Moot | It works (spike X6), but FileBird doesn't check that the folder exists. The app never sends `fbv`: the server files each upload through the plugin's `POST /folders/assign` (404 on a missing folder). Live: `e2e/live/b2-upload.spec.ts` "a picked file is uploaded into the open folder" |
+| Per-user folder mode for app-password callers | Verified | Plugin contract `plugin/tests/contract/folders.spec.ts` "serves the user's own tree read-only in per-user mode" (the app users' Application Passwords; every folder mutation answers 409 `wpu_filebird_per_user`). Live UI: `e2e/live/folders-per-user.spec.ts`: only the user's own folders, read-only with the notice, `?folder=` filtering, an upload into the open folder lands unfiled with the reason; an Author's counts leave out what the Author can't see; a folder change made as the site switches to per-user mode is refused, explained, and the column turns read-only |
+| `POST /wp/v2/media?_method=GET` with a large JSON `include` passes the reverse proxy or WAF | Moot as asked; bounded | The server never sends `_method=GET`: it hydrates with `GET /wp/v2/media?include=` in chunks of at most 100 ids (spike X5), and asks the plugin's `/usage?ids=` for at most 100. `server/src/lib/library/requestUrlLength.live.spec.ts` sends both with 100 ten-digit ids (longer than any WordPress site's): the whole URL stays **under 2 kB (2048 characters)**, about 1.3 kB with the test stack's host name, and WordPress answers it through the TLS proxy. `wordpress.live.spec.ts` hydrates 100 real ids. A real WAF can't be tested here (D18); a site whose proxy caps the request line below 2 kB is unsupported |
+| WP 7.1 client-side processing routes (`/sideload`, `/finalize`) and `image_sizes` behind a TLS-terminating proxy (`is_ssl()`) | Routes moot; https verified | Uploads go to the server and on to WordPress as multipart (D84), and the server finishes sub-sizes with core's `post-process` (D92), so the processing routes are never used. `e2e/live/b2-upload.spec.ts` "a picked file in All files goes to Uncategorized, with https file and size URLs behind the TLS proxy": WordPress's `source_url` and every sub-size URL are `https`, the tile's `src` and `srcset` too, and the page makes no plain-http request and logs no mixed-content warning |
+| Performance of FileBird's Uncategorized and count queries, and of REST search, at 50k+ attachments | Covered by the perf tier | `dev/run test perf` on the `large` seed (50k attachments, 300 folders) measures the plugin's `/collection`, `/facets` and Uncategorized (`folder=0`) queries against plan §9's budget of 300 ms p95 (M5 batch 1: facets with four filters p95 167.3 ms, one folder 36.6 ms), and FileBird's own tree and count queries as an unbudgeted baseline. The app never uses core REST search; the plugin's own `q` is measured, unbudgeted (about 300 ms p95) |
 
 ## Issues spotted in the current app (resolved)
 
