@@ -10,6 +10,15 @@ Release headings read `## 1.0.0 (2026-12-01)` (or `## 1.0.0 - 2026-12-01`), with
 
 ## Unreleased
 
+- 1.0.0-dev.8: security hardening.
+- Image operations refuse an item whose file lies outside the uploads folder, and never delete files outside it.
+- Image errors no longer include server file paths.
+- Edit backups get longer random names.
+- The upload token is validated however it is written.
+- wp-admin pages no longer cost the plugin a query.
+- Uninstalling also removes upload tokens and the undo backups of edited images.
+- `/usage` no longer lists posts the user can't read: it only counts them, in a new `unreadable` field,
+  and sends nothing else about them (no id, type, status or title).
 - 1.0.0-dev.7: upload tokens (M4 integration, D92). API level 1.2.
 - Uploads can carry a token in the `_wpu_upload_token` attachment meta, and
   `GET /media/by-upload-token/{token}` finds the item an upload created, also after PHP died making its
