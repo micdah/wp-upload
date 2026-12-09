@@ -692,7 +692,9 @@ Where items are used: the Usage panel, the rail count, the delete confirm's wher
 interface UsageResponse {
   rev: string
   complete: boolean          // false while the usage index is building: say "may be incomplete"
-  items: { id: number; count: number; refs: UsageRef[] }[]   // in request order; count = refs found (refs capped at 200)
+  items: { id: number; count: number; unreadable: number; refs: UsageRef[] }[]
+  // in request order; count = places found (refs capped at 200), unreadable included;
+  // unreadable = places in posts the user can't read, never listed
 }
 
 interface UsageRef {         // the one unified UsageRef (implementation plan §2.1)
@@ -720,12 +722,12 @@ with `featured`, then by post title.
   "rev": "1795867200000",
   "complete": true,
   "items": [
-    { "id": 1003, "count": 2, "refs": [
+    { "id": 1003, "count": 2, "unreadable": 0, "refs": [
       { "postId": 205, "postType": "post", "postTypeLabel": "Post", "title": "Conference 2025 recap", "status": "publish",
         "editUrl": "https://example.com/wp-admin/post.php?post=205&action=edit", "viewUrl": "https://example.com/?p=205", "contexts": ["gallery-block"] },
       "…"
     ] },
-    { "id": 1000, "count": 0, "refs": [] }
+    { "id": 1000, "count": 0, "unreadable": 0, "refs": [] }
   ]
 }
 ```
@@ -737,8 +739,9 @@ A site-level use (fixture `usageSiteLogo`):
   "editUrl": "https://example.com/wp-admin/site-editor.php", "viewUrl": "https://example.com/", "contexts": ["site-logo"] }
 ```
 
-Refs to posts the user can't read (another user's private post, for an Author) appear with the title
-"Private post" and both URLs null. Unknown ids are returned with `count: 0`.
+Posts the user can't read (another user's private post or draft, for an Author) are only counted, in
+`unreadable`: the panel says "Used in N places you can't view". A plugin that doesn't send `unreadable`
+reads as 0. Unknown ids are returned with `count: 0`.
 
 **Errors:** 400 `invalid_request`; §2.3. Caching: §3.
 
@@ -1204,6 +1207,11 @@ Cache-Control: private, no-store
 - The server looks the item up (as `items`), then streams the file URL WordPress reports. It follows at
   most 3 redirects and only fetches `http(s)` URLs that came from WordPress's own response. The file is
   fetched without WordPress credentials (`source_url` is often on a CDN).
+- **Private addresses.** Every hop, the first included, may reach a private, loopback, link-local or other
+  non-public address only on WP_URL's own host and port or on a host listed in `DOWNLOAD_PRIVATE_HOSTS`
+  (comma-separated `host` for ports 80 and 443, or `host:port`). Any other host must resolve to public
+  addresses only: names are checked as they resolve (on every connection: no keep-alive), IP addresses
+  before the request. `HTTP(S)_PROXY` is not used. A refused hop answers 502 `wp_unreachable`.
 - The download name is the original file name, or for `file` of a `-scaled` image, its actual basename.
 
 **Errors:** 404 `not_found` (unknown or not visible); 502 `wp_unreachable` / 504 `wp_timeout` when the
@@ -1266,7 +1274,8 @@ fields:
 |---|---|---|
 | `caption`, `description` | string | `wpu.raw.caption`, `wpu.raw.description` (raw, may contain HTML) |
 | `author` | `{id, name}` | `wpu.author` |
-| `attachedTo` | `PostRef` \| null | `post` + `_embedded["wp:attached-to"]` (or one `GET /wp/v2/posts/{id}`); null when 0 |
+| `attachedTo` | `PostRef` \| null | `post` + `_embedded["wp:attached-to"]` (or one `GET /wp/v2/posts/{id}`); null when 0, and null when the user can't read the post (`attachedToUnreadable`) |
+| `attachedToUnreadable` | boolean | true when the item is attached to a post the user can't read (WordPress answers its `context=view` read with 403). Nothing else about that post is sent; the panels say "Attached to a post you can't view". Detaching works as usual, and the item's `PATCH` answer's `previous.post` holds the id, so Undo can restore it |
 | `original` | `{url, width, height, filename}` \| null | `wpu.original`: the untouched upload when WordPress scaled (`-scaled`) or rotated it |
 | `sizes` | `NamedSize[]` | every entry of `media_details.sizes` (`name`, `url`, `width`, `height`, `mime`, `filesize`), in the order of `bootstrap.site.imageSizes` (the registered sizes), then other sizes by pixel count, ending with `full`. A PDF's `full.filesize` is null (REST replaces that entry with the PDF's MIME type and no size). SVG: just `full`. Video, audio, archives: `[]` |
 | `exif` | `ExifInfo` \| null | `media_details.image_meta` (images only; null when it has no useful value). `shutter` is formatted from `shutter_speed` ("1/60", "2s"); `takenAt` from `created_timestamp`; `lens` from the plugin's `lens` key when present |
@@ -1313,6 +1322,7 @@ The full view of an edited, attached, scaled image (item 1009) adds:
   "author": { "id": 1, "name": "Site Admin" },
   "attachedTo": { "postId": 203, "postType": "page", "postTypeLabel": "Page", "title": "About us", "status": "publish",
     "editUrl": "https://example.com/wp-admin/post.php?post=203&action=edit", "viewUrl": "https://example.com/?p=203" },
+  "attachedToUnreadable": false,
   "original": { "url": "https://example.com/wp-content/uploads/2025/04/travel-fre-sonneveld-314.jpg", "width": 4608, "height": 3072, "filename": "travel-fre-sonneveld-314.jpg" },
   "sizes": [
     { "name": "thumbnail", "url": "https://example.com/wp-content/uploads/2025/04/travel-fre-sonneveld-314-150x150.jpg", "width": 150, "height": 150, "mime": "image/jpeg", "filesize": 8262 },

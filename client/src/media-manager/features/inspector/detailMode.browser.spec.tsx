@@ -126,7 +126,7 @@ describe('the inspector in detail mode (D52, D68)', () => {
     ]
     cleanupLibrary()
     const library = await renderLibrary({
-      search: `?view=library&item=${third}`,
+      search: `?item=${third}`,
     })
     const detail = await screen.findByRole('region', { name: 'Detail' })
     await expectInspectorShows(library, third)

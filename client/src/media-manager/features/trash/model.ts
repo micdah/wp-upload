@@ -235,6 +235,8 @@ export interface UsageInput {
   refs?: readonly UsageRef[]
   /** places; from `usage` or the full item's `usageCount`; null = unknown */
   count: number | null
+  /** places in posts the user can't read, counted in `count`; from `usage` */
+  unreadable?: number
 }
 
 export interface UsageLine {
@@ -254,8 +256,10 @@ export interface UsageSummary {
   /** any listed or known ref uses an item as a featured image */
   featured: boolean
   lines: UsageLine[]
-  /** places beyond the listed lines */
+  /** places beyond the listed lines, not counting `unreadable` */
   more: number
+  /** places in posts the user can't read: never listed */
+  unreadable: number
 }
 
 function hasContext(ref: UsageRef, context: UsageContext): boolean {
@@ -265,6 +269,7 @@ function hasContext(ref: UsageRef, context: UsageContext): boolean {
 /** Sums the where-used counts and picks the first few refs to list. */
 export function summariseUsage(items: readonly UsageInput[]): UsageSummary {
   let places = 0
+  let unreadable = 0
   let unknown = false
   let featured = false
   const lines: UsageLine[] = []
@@ -274,6 +279,7 @@ export function summariseUsage(items: readonly UsageInput[]): UsageSummary {
       unknown = true
     } else {
       places += item.count
+      unreadable += item.unreadable ?? 0
     }
     for (const ref of item.refs ?? []) {
       const isFeatured = hasContext(ref, 'featured')
@@ -294,6 +300,7 @@ export function summariseUsage(items: readonly UsageInput[]): UsageSummary {
     unknown,
     featured,
     lines,
-    more: Math.max(0, places - lines.length),
+    more: Math.max(0, places - lines.length - unreadable),
+    unreadable,
   }
 }

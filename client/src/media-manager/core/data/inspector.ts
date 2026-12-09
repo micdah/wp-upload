@@ -342,7 +342,10 @@ export async function attachItem(
     apply: () =>
       shown === undefined
         ? () => {}
-        : patchItems(queryClient, [id], { attachedTo: shown }),
+        : patchItems(queryClient, [id], {
+            attachedTo: shown,
+            attachedToUnreadable: false,
+          }),
     run: () => libraryApi.patchItem(id, { post }),
     writes: [id],
   })
@@ -441,7 +444,10 @@ export async function attachItems(
     before,
   )
   if (outcome.changed.length > 0) {
-    patchItems(queryClient, outcome.changed, { attachedTo: post })
+    patchItems(queryClient, outcome.changed, {
+      attachedTo: post,
+      attachedToUnreadable: false,
+    })
   }
   return outcome
 }
@@ -466,7 +472,10 @@ export async function undoAttachItems(
   const changed = new Set(outcome.changed)
   for (const { id, shown } of undo) {
     if (changed.has(id) && shown !== undefined) {
-      patchItems(queryClient, [id], { attachedTo: shown })
+      patchItems(queryClient, [id], {
+        attachedTo: shown,
+        attachedToUnreadable: false,
+      })
     }
   }
   return outcome

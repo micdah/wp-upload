@@ -138,7 +138,7 @@ describe('quick peek', () => {
 
   it('shows a card for items without a picture', async () => {
     const user = userEvent.setup()
-    await renderLibrary({ search: '?view=library&q=zip' })
+    await renderLibrary({ search: '?q=zip' })
     await user.click(tiles()[0] as HTMLElement)
     await user.keyboard(' ')
     const figure = await peekFigure()

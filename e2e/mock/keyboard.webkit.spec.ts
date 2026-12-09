@@ -24,7 +24,7 @@ import { expect, test } from '../support/fixtures.ts'
 
 test.use({ browserName: 'webkit', ignoreHTTPSErrors: true })
 
-const LIBRARY = './?view=library'
+const LIBRARY = './'
 
 function tiles(page: Page): Locator {
   return page.getByRole('gridcell')

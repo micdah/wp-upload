@@ -9,6 +9,7 @@ import {
   queryParams,
   rejectUnknownFields,
 } from '../../lib/library/errors.ts'
+import { normaliseUsage } from '../../lib/library/normalise/usage.ts'
 import { pluginClient } from '../../lib/library/pluginClient.ts'
 import { requireFeature } from './bootstrap.ts'
 
@@ -27,7 +28,7 @@ function serveUsage(req: Request, res: Response, ids: number[]) {
     res,
     'usage',
     `ids=${ids.join(',')}`,
-    () => pluginClient.usage(ids),
+    async () => normaliseUsage(await pluginClient.usage(ids)),
   )
 }
 

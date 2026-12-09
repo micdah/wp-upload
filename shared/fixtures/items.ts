@@ -1187,6 +1187,7 @@ export const fullItems = [
       name: 'Site Admin',
     },
     attachedTo: null,
+    attachedToUnreadable: false,
     original: {
       url: 'https://example.com/wp-content/uploads/2024/12/still-life-joshua-earle-548.jpg',
       width: 5000,
@@ -1351,6 +1352,7 @@ export const fullItems = [
       editUrl: 'https://example.com/wp-admin/post.php?post=202&action=edit',
       viewUrl: 'https://example.com/?p=202',
     },
+    attachedToUnreadable: false,
     original: {
       url: 'https://example.com/wp-content/uploads/2024/12/detail-oisin-conolly-330.png',
       width: 4272,
@@ -1507,6 +1509,7 @@ export const fullItems = [
       name: 'Jonas Holm',
     },
     attachedTo: null,
+    attachedToUnreadable: false,
     original: {
       url: 'https://example.com/wp-content/uploads/2024/12/workspace-davide-ragusa-687.jpg',
       width: 4288,
@@ -1666,6 +1669,7 @@ export const fullItems = [
       editUrl: 'https://example.com/wp-admin/post.php?post=204&action=edit',
       viewUrl: 'https://example.com/?p=204',
     },
+    attachedToUnreadable: false,
     original: null,
     sizes: [
       {
@@ -1799,6 +1803,7 @@ export const fullItems = [
       name: 'Site Admin',
     },
     attachedTo: null,
+    attachedToUnreadable: false,
     original: null,
     sizes: [
       {
@@ -1942,6 +1947,7 @@ export const fullItems = [
       name: 'Site Admin',
     },
     attachedTo: null,
+    attachedToUnreadable: false,
     original: {
       url: 'https://example.com/wp-content/uploads/2025/01/skyline-anthony-delanoix-742.jpg',
       width: 3333,
@@ -2106,6 +2112,7 @@ export const fullItems = [
       editUrl: 'https://example.com/wp-admin/post.php?post=203&action=edit',
       viewUrl: 'https://example.com/?p=203',
     },
+    attachedToUnreadable: false,
     original: {
       url: 'https://example.com/wp-content/uploads/2025/04/travel-fre-sonneveld-314.jpg',
       width: 4608,
@@ -2262,6 +2269,7 @@ export const fullItems = [
       name: 'Jonas Holm',
     },
     attachedTo: null,
+    attachedToUnreadable: false,
     original: {
       url: 'https://example.com/wp-content/uploads/2025/04/interior-antoine-beauvillain-478.jpg',
       width: 5000,
@@ -2426,6 +2434,7 @@ export const fullItems = [
       editUrl: 'https://example.com/wp-admin/post.php?post=204&action=edit',
       viewUrl: 'https://example.com/?p=204',
     },
+    attachedToUnreadable: false,
     original: {
       url: 'https://example.com/wp-content/uploads/2025/05/interior-drew-hays-829.jpg',
       width: 3333,
@@ -2590,6 +2599,7 @@ export const fullItems = [
       editUrl: 'https://example.com/wp-admin/post.php?post=205&action=edit',
       viewUrl: 'https://example.com/?p=205',
     },
+    attachedToUnreadable: false,
     original: null,
     sizes: [
       {
@@ -2744,6 +2754,7 @@ export const fullItems = [
       name: 'Site Admin',
     },
     attachedTo: null,
+    attachedToUnreadable: false,
     original: {
       url: 'https://example.com/wp-content/uploads/2025/06/skyline-larry-chen-916.jpg',
       width: 5000,
@@ -2900,6 +2911,7 @@ export const fullItems = [
       name: 'Site Admin',
     },
     attachedTo: null,
+    attachedToUnreadable: false,
     original: {
       url: 'https://example.com/wp-content/uploads/2025/07/portrait-tim-de-groot-184.jpg',
       width: 4288,
@@ -3067,6 +3079,7 @@ export const fullItems = [
       editUrl: 'https://example.com/wp-admin/post.php?post=201&action=edit',
       viewUrl: 'https://example.com/?p=201',
     },
+    attachedToUnreadable: false,
     original: {
       url: 'https://example.com/wp-content/uploads/2025/09/forest-sergei-akulich-937.jpg',
       width: 4188,
@@ -3220,6 +3233,7 @@ export const fullItems = [
       editUrl: 'https://example.com/wp-admin/post.php?post=201&action=edit',
       viewUrl: 'https://example.com/?p=201',
     },
+    attachedToUnreadable: false,
     original: {
       url: 'https://example.com/wp-content/uploads/2026/11/portrait-philipp-henzler-411.png',
       width: 5000,
@@ -3334,6 +3348,7 @@ export const fullItems = [
       name: 'Site Admin',
     },
     attachedTo: null,
+    attachedToUnreadable: false,
     original: null,
     sizes: [],
     exif: null,
@@ -3392,6 +3407,7 @@ export const fullItems = [
       name: 'Site Admin',
     },
     attachedTo: null,
+    attachedToUnreadable: false,
     original: null,
     sizes: [],
     exif: null,
@@ -3471,6 +3487,7 @@ export const fullItems = [
       name: 'Anna Berg',
     },
     attachedTo: null,
+    attachedToUnreadable: false,
     original: null,
     sizes: [
       {
@@ -3553,6 +3570,7 @@ export const fullItems = [
       name: 'Jonas Holm',
     },
     attachedTo: null,
+    attachedToUnreadable: false,
     original: null,
     sizes: [],
     exif: null,
@@ -3613,6 +3631,7 @@ export const fullItems = [
       name: 'Site Admin',
     },
     attachedTo: null,
+    attachedToUnreadable: false,
     original: null,
     sizes: [
       {
@@ -3670,6 +3689,7 @@ export const fullItems = [
       name: 'Anna Berg',
     },
     attachedTo: null,
+    attachedToUnreadable: false,
     original: null,
     sizes: [],
     exif: null,

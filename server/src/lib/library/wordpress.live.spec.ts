@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import * as wpClient from '../../config/wpClient.ts'
-import { wpAxios } from '../../config/wpClient.ts'
+import { authHeader, wpAxios } from '../../config/wpClient.ts'
 import { resetCacheForTests } from './cache.ts'
 import { toLibraryError } from './errors.ts'
 import {
@@ -8,6 +8,7 @@ import {
   MEDIA_FIELDS,
   parentLink,
   resolveParents,
+  UNREADABLE_PARENT,
 } from './normalise/items.ts'
 import { postTypes, resetPluginClientForTests, wpGet } from './pluginClient.ts'
 
@@ -16,6 +17,12 @@ import { postTypes, resetPluginClientForTests, wpGet } from './pluginClient.ts'
 // it runs before track P1 lands. Spike X5's timing is the last test.
 
 const live = process.env.WPU_LIVE === '1'
+
+/** The seeded Author's Basic auth header, when the stack provides one. */
+const authorAuth =
+  process.env.WPU_AUTHOR_USER && process.env.WPU_AUTHOR_APP_PASSWORD
+    ? `Basic ${Buffer.from(`${process.env.WPU_AUTHOR_USER}:${process.env.WPU_AUTHOR_APP_PASSWORD}`).toString('base64')}`
+    : null
 
 async function firstIds(count: number): Promise<number[]> {
   const media = await wpGet<Array<{ id: number }>>('/wp/v2/media', {
@@ -72,7 +79,9 @@ describe.skipIf(!live)('WordPress core, live', () => {
     const refs = await resolveParents(links)
     for (const link of links) {
       const ref = refs.get(link.postId)
-      expect(ref).toBeTruthy()
+      if (!ref || ref === UNREADABLE_PARENT) {
+        throw new Error(`parent ${link.postId} resolved to ${ref}`)
+      }
       expect(ref?.postId).toBe(link.postId)
       expect(ref?.postTypeLabel).not.toBe('')
       // The seeded app user is an Editor: every post is editable.
@@ -82,6 +91,38 @@ describe.skipIf(!live)('WordPress core, live', () => {
       if (ref?.status !== 'publish') expect(ref?.viewUrl).toBeNull()
     }
   })
+
+  it.skipIf(!authorAuth)(
+    'resolves another user’s draft to nothing but "unreadable" for an Author',
+    async () => {
+      const created = await wpAxios.request<{ id: number }>({
+        method: 'POST',
+        url: '/wp-json/wp/v2/posts',
+        data: { title: 'Parent an Author can’t read', status: 'draft' },
+      })
+      const postId = created.data.id
+      const link = {
+        postId,
+        href: `${process.env.WP_URL}/wp-json/wp/v2/posts/${postId}`,
+        postType: 'post',
+      }
+      try {
+        const asEditor = (await resolveParents([link])).get(postId)
+        expect(asEditor).toMatchObject({ postId, status: 'draft' })
+        wpAxios.defaults.headers.Authorization = authorAuth
+        expect((await resolveParents([link])).get(postId)).toBe(
+          UNREADABLE_PARENT,
+        )
+      } finally {
+        wpAxios.defaults.headers.Authorization = authHeader
+        await wpAxios.request({
+          method: 'DELETE',
+          url: `/wp-json/wp/v2/posts/${postId}`,
+          params: { force: true },
+        })
+      }
+    },
+  )
 
   it('reads singular post type labels', async () => {
     const types = await postTypes()

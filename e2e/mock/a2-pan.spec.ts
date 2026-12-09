@@ -7,7 +7,7 @@ import { expect, test } from '../support/fixtures.ts'
 // The numbers (frames, gaps, long tasks, DOM writes) are kept as a test
 // annotation so runs can be compared.
 
-const IMAGES = './?view=library&type=image'
+const IMAGES = './?type=image'
 
 function detailOf(page: Page): Locator {
   return page.getByRole('region', { name: 'Detail' })

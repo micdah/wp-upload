@@ -97,6 +97,8 @@ From [`research/00-synthesis.md`](research/00-synthesis.md) ("Decisions" and "De
 | D96–D99 | M5 planning: cut plugin 1.0.0 at the end of M5 and tag it; ship the app as v2.0.0 with a GitHub release and upgrade notes; reach `master` through a draft PR merged with a merge commit after M5 approval; the root URL becomes the library, old `?view=library` bookmarks keep working, no data migration. See plan §0 |
 | D100–D101 | M5 planning: the release carries no process artifacts (no decision ids, plan paragraphs, track, wave or milestone names in code, comments, test and file names, config, scripts or docs; names describe behaviour), enforced by a guard in `npm run check`, cleaned up in track H7; the temporary process docs (this file, the plan, tracks, research, design) are distilled into durable docs and then deleted before the release, staying in git history (H6). See plan §0 |
 | D102 | M5 planning: before the `master` PR, the branch history is filtered with `git filter-repo` (no `docs/media-manager/` in any commit) and commit messages are reworded without process references; the original history is kept as a bundle. See plan §0 |
+| D103–D104 | M5 integration: the Usage panel only counts places in posts the user can't read (`/usage`'s new `unreadable` field, API stays 1.2, plugin 1.0.0-dev.8); the `[gallery]` rescan on attach stays for 1.0. See plan §0 |
+| D105–D106 | M5 integration: "Attached to" says only "a post you can't view" for an unreadable parent (`attachedToUnreadable`, server and client); vulnerable dependencies updated and a dependency audit (high and critical) in the Media manager workflow's static job, with reviewed 90-day exceptions. See plan §0 |
 
 **v1 scope:**
 

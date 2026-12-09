@@ -80,7 +80,7 @@ describe('detail mode', () => {
     await user.click(second)
     await user.keyboard('{Enter}')
     const detail = await stage()
-    expect(search()).toBe(`?view=library&item=${idOf(second)}`)
+    expect(search()).toBe(`?item=${idOf(second)}`)
     expect(history.entries().searches).toHaveLength(2)
     // The grid underneath is inert; keyboard focus moved into detail.
     expect(
@@ -296,11 +296,15 @@ describe('detail mode', () => {
     await user.dblClick(first)
     const detail = await stage()
     await user.keyboard('{ArrowLeft}')
+    // The nudge clears when its 260 ms animation ends: check it before
+    // waiting for anything else.
+    await waitFor(() =>
+      expect(
+        detail.querySelector('[data-nudge]')?.getAttribute('data-nudge'),
+      ).toBe('-1'),
+    )
     expect(search()).toContain(`item=${idOf(first)}`)
     await waitFor(() => expect(liveRegion()).toBe('First item in this view'))
-    expect(
-      detail.querySelector('[data-nudge]')?.getAttribute('data-nudge'),
-    ).toBe('-1')
     // The stage's own Previous button is hidden at the start.
     expect(
       detail
@@ -323,7 +327,7 @@ describe('detail mode', () => {
     await waitFor(() =>
       expect(screen.queryByRole('region', { name: 'Detail' })).toBeNull(),
     )
-    expect(search()).toBe('?view=library')
+    expect(search()).toBe('')
     expect(history.entries().index).toBe(0)
     const next = coreStore.getState().focus as number
     expect(next).not.toBe(id)
@@ -346,7 +350,7 @@ describe('detail mode', () => {
     }).rows[4 * 10] as number
     cleanupLibrary()
     await renderLibrary({
-      search: `?view=library&item=${id}`,
+      search: `?item=${id}`,
       waitForGrid: false,
     })
     const detail = await stage()
@@ -525,7 +529,7 @@ describe('detail mode at the edges of the view', () => {
   it('steps on from the place of an item that left the view (Missing alt, alt saved)', async () => {
     const user = userEvent.setup()
     const { mock, search } = await renderLibrary({
-      search: '?view=library&alt=missing',
+      search: '?alt=missing',
     })
     const [, second, third] = tiles() as [HTMLElement, HTMLElement, HTMLElement]
     const id = idOf(second)

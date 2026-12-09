@@ -37,8 +37,15 @@ export async function changeAttachment(
   post: PostRef | null,
 ): Promise<boolean> {
   const previous = item.attachedTo
+  let previousPost: number | null
   try {
-    await attachItem(queryClient, item.id, post?.postId ?? null, post)
+    const response = await attachItem(
+      queryClient,
+      item.id,
+      post?.postId ?? null,
+      post,
+    )
+    previousPost = response.previous.post ?? null
   } catch (error) {
     toast({
       tone: 'error',
@@ -55,8 +62,15 @@ export async function changeAttachment(
     tone: 'success',
     message,
     undo: {
+      // A parent the user can't read isn't in the cache: Undo sends the id
+      // the server reported and waits for the refetch to show it.
       run: () =>
-        attachItem(queryClient, item.id, previous?.postId ?? null, previous),
+        attachItem(
+          queryClient,
+          item.id,
+          previousPost,
+          (previous?.postId ?? null) === previousPost ? previous : undefined,
+        ),
       done: 'Attachment restored',
     },
   })

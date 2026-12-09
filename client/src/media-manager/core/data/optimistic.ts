@@ -40,6 +40,7 @@ const FULL_ONLY_FIELDS: ReadonlySet<string> = new Set<keyof FullOnlyFields>([
   'description',
   'author',
   'attachedTo',
+  'attachedToUnreadable',
   'original',
   'sizes',
   'exif',

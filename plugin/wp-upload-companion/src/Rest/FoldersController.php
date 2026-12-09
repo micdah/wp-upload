@@ -127,6 +127,7 @@ final class FoldersController {
 			$join  = $visibility->needs_parent() ? "INNER JOIN {$wpdb->posts} p ON p.ID = i.attachment_id" : '';
 			$where = $visibility->live( 'i.status', 'i.author', 'p.post_parent' );
 			$rows  = $wpdb->get_results(
+				// @phpstan-ignore wpdb.interpolatedSql ($join is a constant clause; $where is built by Query\Visibility from column names and an integer user id.)
 				"SELECT i.folder_id, COUNT(*) AS c FROM {$table} i {$join} WHERE {$where} GROUP BY i.folder_id", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 				ARRAY_A
 			);

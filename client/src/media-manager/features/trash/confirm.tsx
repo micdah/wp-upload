@@ -60,7 +60,7 @@ export function confirmTitle(options: PermanentDeleteOptions): string {
   }
   return count === 1 && options.title
     ? `Delete ${quoted(truncate(options.title, TITLE_MAX))} permanently?`
-    : `Delete ${count.toLocaleString('en')} items permanently?`
+    : `Delete ${plural(count, 'item')} permanently?`
 }
 
 export interface MoveToTrashOptions {
@@ -165,6 +165,7 @@ function DeleteConfirmBody(props: PermanentDeleteOptions & { count: number }) {
       filename: item?.filename ?? `#${id}`,
       refs: entry?.refs,
       count: entry ? entry.count : (item?.usageCount ?? null),
+      unreadable: entry?.unreadable,
     }
   })
   const summary = summariseUsage(inputs)
@@ -194,28 +195,41 @@ function DeleteConfirmBody(props: PermanentDeleteOptions & { count: number }) {
         >
           <AlertIcon size={16} aria-hidden className={classes.icon} />
           <div>
-            <strong>Used in {plural(summary.places, 'place')}.</strong> These
-            will show a broken image or link
+            <strong>
+              Used in {plural(summary.places, 'place')}
+              {summary.lines.length === 0 && summary.unreadable > 0
+                ? ' you can’t view'
+                : ''}
+              .
+            </strong>{' '}
+            These will show a broken image or link
             {summary.featured ? ', and lose their featured image' : ''}.
-            <ul className={classes.usage}>
-              {summary.lines.map((line) => (
-                <li key={line.key}>
-                  <span className={classes.usageTitle}>{line.title}</span>
-                  <span className={classes.usageMeta}>
-                    {[
-                      line.type.toLowerCase(),
-                      line.featured ? 'featured image' : null,
-                      line.file ? truncate(line.file, 28) : null,
-                    ]
-                      .filter(Boolean)
-                      .join(' · ')}
-                  </span>
-                </li>
-              ))}
-            </ul>
+            {summary.lines.length > 0 && (
+              <ul className={classes.usage}>
+                {summary.lines.map((line) => (
+                  <li key={line.key}>
+                    <span className={classes.usageTitle}>{line.title}</span>
+                    <span className={classes.usageMeta}>
+                      {[
+                        line.type.toLowerCase(),
+                        line.featured ? 'featured image' : null,
+                        line.file ? truncate(line.file, 28) : null,
+                      ]
+                        .filter(Boolean)
+                        .join(' · ')}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
             {summary.more > 0 && (
               <span className={classes.usageMeta}>
                 and {summary.more.toLocaleString('en')} more
+              </span>
+            )}
+            {summary.lines.length > 0 && summary.unreadable > 0 && (
+              <span className={classes.usageMeta}>
+                and {plural(summary.unreadable, 'place')} you can’t view
               </span>
             )}
             <UsageNotes indexing={indexing} checked={checked} />

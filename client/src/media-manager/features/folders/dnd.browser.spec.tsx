@@ -44,7 +44,7 @@ async function expectToast(text: string | RegExp): Promise<void> {
   ).not.toHaveLength(0)
 }
 
-async function renderColumn(search = '?view=library', scenario = 'normal') {
+async function renderColumn(search = '', scenario = 'normal') {
   const library = await renderLibrary({ search, scenario })
   await screen.findByRole('tree', { name: 'Folders' })
   // The tiles become drag sources on the next frame.
@@ -95,7 +95,7 @@ describe('media onto a folder', () => {
 
   it('carries the whole selection in collection order from a selected tile', async () => {
     // In Press kit (15), so both items really move to Uncategorized.
-    const library = await renderColumn('?view=library&folder=15')
+    const library = await renderColumn('?folder=15')
     await waitFor(() => expect(tiles()).toHaveLength(6))
     const sent: number[][] = []
     mockNetwork.use(
@@ -145,7 +145,7 @@ describe('media onto a folder', () => {
   })
 
   it('says "Already in" when nothing changes', async () => {
-    await renderColumn('?view=library&folder=15')
+    await renderColumn('?folder=15')
     await waitFor(() => expect(tiles()).toHaveLength(6))
     const drag = await startDrag(tiles()[0] as HTMLElement)
     await drag.over(row(/^Press kit/))
@@ -169,7 +169,7 @@ describe('media onto a folder', () => {
   })
 
   it('per-user mode: the preview refuses and the drop explains', async () => {
-    const library = await renderColumn('?view=library', 'per-user')
+    const library = await renderColumn('', 'per-user')
     const [first] = tiles()
     const id = Number(first?.dataset.mmTile)
     const before = library.mock.library.item(id)?.folder
@@ -263,7 +263,7 @@ describe('folders in the tree', () => {
   })
 
   it('refuses the Trash row as a folder target (it is not the top level)', async () => {
-    const library = await renderColumn('?view=library', 'trash')
+    const library = await renderColumn('', 'trash')
     const drag = await startDrag(row(/^Team/))
     await drag.over(row(/^Trash/))
     expect(folderPreview()?.textContent).toContain('Folders can’t go here')
@@ -286,7 +286,7 @@ describe('folders in the tree', () => {
   })
 
   it('offers only "inside" with Pro’s name sort', async () => {
-    await renderColumn('?view=library', 'pro')
+    await renderColumn('', 'pro')
     const user = userEvent.setup()
     await user.click(screen.getByRole('button', { name: 'Folder options' }))
     await user.click(
@@ -301,7 +301,7 @@ describe('folders in the tree', () => {
   })
 
   it('per-user mode: a folder drag explains why it can’t start', async () => {
-    await renderColumn('?view=library', 'per-user')
+    await renderColumn('', 'per-user')
     await startDrag(row(/^Team/))
     await expectToast(
       'Folder changes are off: FileBird’s per-user folders aren’t supported.',

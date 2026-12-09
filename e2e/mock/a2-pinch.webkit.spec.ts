@@ -26,7 +26,7 @@ import { expect, test } from '../support/fixtures.ts'
 
 test.use({ browserName: 'webkit', ignoreHTTPSErrors: true })
 
-const IMAGES = './?view=library&type=image'
+const IMAGES = './?type=image'
 
 function detailOf(page: Page): Locator {
   return page.getByRole('region', { name: 'Detail' })

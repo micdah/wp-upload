@@ -245,7 +245,7 @@ describe('the tablet sheet from the grid', () => {
 
 describe('a phone (< 600 px)', () => {
   it('has a one-row toolbar: mark and breadcrumb, search, folders and More', async () => {
-    await renderAt(PHONE, '?view=library&folder=2')
+    await renderAt(PHONE, '?folder=2')
     expect(visible(within(toolbar()).getByText('Media'))).toBe(false)
     expect(screen.queryByRole('button', { name: 'Inspector' })).toBeNull()
     expect(screen.queryByRole('button', { name: /theme/ })).toBeNull()

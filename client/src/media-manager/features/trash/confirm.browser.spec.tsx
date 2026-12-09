@@ -38,6 +38,7 @@ afterEach(() => {
 
 interface UsageEntry {
   count: number
+  unreadable?: number
   refs: UsageRef[]
 }
 
@@ -70,6 +71,7 @@ function usage(entries: Record<number, UsageEntry> = {}, complete = true) {
       complete,
       items: ids.map((id) => ({
         id,
+        unreadable: 0,
         ...(entries[id] ?? { count: 0, refs: [] }),
       })),
     })
@@ -322,6 +324,40 @@ describe('the permanent-delete confirm (Trash off)', () => {
     for (const id of ids) {
       expect(library.mock.library.item(id)).toBeDefined()
     }
+  })
+
+  it('says where it is used only as places the user can’t view, with no empty list', async () => {
+    const library = await renderLibrary()
+    const [id = 0, other = 0] = shortNamed(library, 2)
+    mockNetwork.use(
+      usage({
+        [id]: { count: 1, unreadable: 1, refs: [] },
+        [other]: { count: 3, unreadable: 2, refs: [ref('Spring launch')] },
+      }),
+    )
+    select([id])
+    deleteTargets()
+    // An untitled item is named by its count.
+    const single = await usageNotice(
+      await openDialog(/^Delete (“.*”|1 item) permanently\?$/),
+    )
+    expect(single.textContent).toMatch(
+      /^Used in 1 place you can’t view\. These will show a broken image or link\./,
+    )
+    expect(within(single).queryByRole('list')).toBeNull()
+    expect(single.textContent).not.toMatch(/more/)
+    await userEvent.setup().keyboard('{Escape}')
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+
+    select([other])
+    deleteTargets()
+    const mixed = await usageNotice(
+      await openDialog(/^Delete (“.*”|1 item) permanently\?$/),
+    )
+    expect(mixed.textContent).toMatch(/^Used in 3 places\. /)
+    expect(usageLines(mixed)).toEqual([['Spring launch', 'post']])
+    expect(within(mixed).getByText('and 2 places you can’t view')).toBeTruthy()
+    expect(mixed.textContent).not.toMatch(/more/)
   })
 
   it('items used nowhere get the neutral line', async () => {

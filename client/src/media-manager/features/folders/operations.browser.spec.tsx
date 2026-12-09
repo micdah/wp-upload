@@ -28,7 +28,7 @@ function findRow(name: string | RegExp): Promise<HTMLElement> {
   return within(tree()).findByRole('treeitem', { name })
 }
 
-async function renderColumn(search = '?view=library', scenario = 'normal') {
+async function renderColumn(search = '', scenario = 'normal') {
   const library = await renderLibrary({ search, scenario })
   await screen.findByRole('tree', { name: 'Folders' })
   return library
@@ -74,7 +74,7 @@ describe('create (folders.md §4)', () => {
   })
 
   it('N from the grid creates inside the folder you are viewing', async () => {
-    const library = await renderColumn('?view=library&folder=4')
+    const library = await renderColumn('?folder=4')
     const user = userEvent.setup()
     const [first] = screen.getAllByRole('gridcell')
     await user.click(first as HTMLElement)
@@ -193,7 +193,7 @@ describe('rename (folders.md §4)', () => {
 
 describe('delete (folders.md §5)', () => {
   it('explains the subtree, deletes it, and leaves a deleted folder you were in', async () => {
-    const library = await renderColumn('?view=library&folder=7')
+    const library = await renderColumn('?folder=7')
     const user = userEvent.setup()
     await findRow(/^Spring campaign/)
     focusRow(/^Blog/)
@@ -268,7 +268,7 @@ describe('the context menu', () => {
 
 describe('Remove from folder (system.md §2, D93)', () => {
   it('removes the targets from the folder, with Undo, and focus moves on', async () => {
-    const library = await renderColumn('?view=library&folder=15')
+    const library = await renderColumn('?folder=15')
     const user = userEvent.setup()
     await waitFor(() => expect(screen.getAllByRole('gridcell')).toHaveLength(6))
     const [first, second] = screen.getAllByRole('gridcell')
@@ -296,7 +296,7 @@ describe('Remove from folder (system.md §2, D93)', () => {
   })
 
   it('removes exactly the given ids, not the selection (D54)', async () => {
-    const library = await renderColumn('?view=library&folder=15')
+    const library = await renderColumn('?folder=15')
     const user = userEvent.setup()
     await waitFor(() => expect(screen.getAllByRole('gridcell')).toHaveLength(6))
     const [first, second] = screen.getAllByRole('gridcell')
@@ -316,7 +316,7 @@ describe('Remove from folder (system.md §2, D93)', () => {
   })
 
   it('in detail, removes the item on stage only and steps on (D54)', async () => {
-    const library = await renderColumn('?view=library&folder=15')
+    const library = await renderColumn('?folder=15')
     const user = userEvent.setup()
     await waitFor(() => expect(screen.getAllByRole('gridcell')).toHaveLength(6))
     const [first, second] = screen.getAllByRole('gridcell')
@@ -358,7 +358,7 @@ describe('Remove from folder (system.md §2, D93)', () => {
 
 describe('an Author (D41)', () => {
   it('moves only their own items; the rest are skipped and the toast says so', async () => {
-    const library = await renderColumn('?view=library', 'author')
+    const library = await renderColumn('', 'author')
     const user = userEvent.setup()
     const ids = screen
       .getAllByRole('gridcell')

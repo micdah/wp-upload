@@ -409,6 +409,8 @@ cmd_help() {
   echo "  changed    = lint and typecheck, then only the unit, contract, live and e2e specs the"
   echo "               change maps to (the table in dev/lib/changed.sh); --dry-run prints the plan."
   echo "  version-bump takes --base <commit> (CI passes the push's 'before' commit)."
+  echo "  audit      = npm audit, failing on high or critical advisories (needs the registry;"
+  echo "               not part of all). Same as \`npm run audit:deps\`."
 }
 
 arguments_include() {

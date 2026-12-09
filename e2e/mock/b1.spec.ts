@@ -40,7 +40,7 @@ const AXE_EXCLUDE = ['[data-mock-devtools]']
 const SAVED = /^Saved — \d+ sizes? regenerated/
 
 async function openLibrary(page: Page, query: string): Promise<void> {
-  await page.goto(`./?view=library&${query}&${FAST_JOBS}`)
+  await page.goto(`./?${query}&${FAST_JOBS}`)
   await expect(tiles(page).first()).toBeVisible({ timeout: 20_000 })
 }
 

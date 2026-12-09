@@ -85,6 +85,11 @@ jobs:
           VERSION_BUMP_BASE: ${{ github.event_name == 'push' && github.event.before || github.event.pull_request.base.sha }}
         run: dev/run test version-bump --base "$VERSION_BUMP_BASE"
 
+      # Needs the npm registry: an outage fails this step with "did not run", never passes it.
+      - name: Dependency audit (high and critical advisories)
+        if: ${{ !cancelled() }}
+        run: dev/run test audit
+
       - name: Upload test results
         if: ${{ always() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

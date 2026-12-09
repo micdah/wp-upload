@@ -42,6 +42,28 @@ describe('usage', () => {
     expect(callsTo(spy, USAGE)).toHaveLength(1)
   })
 
+  it('passes on how many places the user can’t read, and reads none from a plugin that doesn’t count them', async () => {
+    const [item] = usageSample.items
+    if (!item) throw new Error('usageSample has no items')
+    const counted = { ...item, count: item.count + 2, unreadable: 2 }
+    const { unreadable: _, ...uncounted } = item
+    fakeLibrary({
+      [USAGE]: (call) =>
+        call.params.ids === '1'
+          ? { ...usageSample, items: [counted] }
+          : { ...usageSample, items: [uncounted] },
+    })
+    const app = libraryApp()
+    const fromCounting = await request(app).get('/usage?ids=1')
+    expect(UsageResponseSchema.parse(fromCounting.body).items).toEqual([
+      counted,
+    ])
+    const fromOlder = await request(app).get('/usage?ids=2')
+    expect(UsageResponseSchema.parse(fromOlder.body).items).toEqual([
+      { ...uncounted, unreadable: 0 },
+    ])
+  })
+
   it.each([
     ['/usage', 'ids'],
     ['/usage?ids=1,abc', 'ids'],

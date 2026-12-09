@@ -81,7 +81,7 @@ async function selectThree(user: User) {
 async function openDetail(user: User) {
   const image = firstOfKind(probeLibrary(), 'image')
   await renderLibrary({
-    search: `?view=library&item=${image.id}`,
+    search: `?item=${image.id}`,
     waitForGrid: false,
   })
   const detail = await detailRegion()
