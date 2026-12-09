@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { createUrlStore, type UrlChange } from './history'
 import { createMemoryHistory } from './memoryHistory'
 
-function setup(initial = 'https://example.com/wp-upload/?view=library') {
+function setup(initial = 'https://example.com/wp-upload/') {
   const env = createMemoryHistory(initial)
   const store = createUrlStore(env)
   const listener = vi.fn()
@@ -15,7 +15,7 @@ describe('URL history policy', () => {
     const { env, store } = setup()
     store.openItem(7)
     expect(env.entries()).toEqual({
-      searches: ['?view=library', '?view=library&item=7'],
+      searches: ['', '?item=7'],
       index: 1,
     })
     expect(store.get().item).toBe(7)
@@ -27,10 +27,7 @@ describe('URL history policy', () => {
     store.openItem(7)
     store.openItem(8)
     store.openItem(9)
-    expect(env.entries().searches).toEqual([
-      '?view=library',
-      '?view=library&item=9',
-    ])
+    expect(env.entries().searches).toEqual(['', '?item=9'])
     expect(store.isPushedDetail()).toBe(true)
   })
 
@@ -40,7 +37,7 @@ describe('URL history policy', () => {
     store.navigate({ sort: 'title-asc' })
     store.navigate({ folder: 12 })
     expect(env.entries()).toEqual({
-      searches: ['?view=library&folder=12&q=beach&sort=title-asc'],
+      searches: ['?folder=12&q=beach&sort=title-asc'],
       index: 0,
     })
   })
@@ -56,7 +53,7 @@ describe('URL history policy', () => {
     expect(listener).toHaveBeenCalled()
     env.flush()
     expect(env.entries()).toEqual({
-      searches: ['?view=library', '?view=library&item=8'],
+      searches: ['', '?item=8'],
       index: 0,
     })
     expect(store.get().item).toBeNull()
@@ -70,26 +67,22 @@ describe('URL history policy', () => {
     store.closeItem()
     env.flush()
     expect(env.entries()).toEqual({
-      searches: ['?view=library&type=image', '?view=library&type=image&item=7'],
+      searches: ['?type=image', '?type=image&item=7'],
       index: 0,
     })
     expect(store.get()).toMatchObject({ type: 'image', item: null })
   })
 
   it('a deep link replaces when leaving (nothing to go back to)', () => {
-    const { env, store } = setup(
-      'https://example.com/wp-upload/?view=library&item=3',
-    )
+    const { env, store } = setup('https://example.com/wp-upload/?item=3')
     expect(store.get().item).toBe(3)
     expect(store.isPushedDetail()).toBe(false)
     store.closeItem()
-    expect(env.entries()).toEqual({ searches: ['?view=library'], index: 0 })
+    expect(env.entries()).toEqual({ searches: [''], index: 0 })
   })
 
   it('after a reload, leaving a detail entry pushed before it replaces instead of going back', () => {
-    const env = createMemoryHistory(
-      'https://example.com/wp-upload/?view=library',
-    )
+    const env = createMemoryHistory('https://example.com/wp-upload/')
     createUrlStore(env, { documentId: 'before-reload' }).openItem(7)
     // The reload keeps history.state (with our marker) but starts a new document.
     const store = createUrlStore(env, { documentId: 'after-reload' })
@@ -98,7 +91,7 @@ describe('URL history policy', () => {
     store.closeItem()
     expect(back).not.toHaveBeenCalled()
     expect(env.entries()).toEqual({
-      searches: ['?view=library', '?view=library'],
+      searches: ['', ''],
       index: 1,
     })
     expect(store.get().item).toBeNull()
@@ -111,7 +104,7 @@ describe('URL history policy', () => {
     store.navigate((current) => ({ density: (current.density + 1) as 3 }))
     expect(store.get()).toMatchObject({ item: null, density: 3 })
     env.flush()
-    expect(env.entries().searches[0]).toBe('?view=library&density=3')
+    expect(env.entries().searches[0]).toBe('?density=3')
     expect(store.get()).toMatchObject({ item: null, density: 3 })
   })
 
@@ -131,12 +124,12 @@ describe('URL history policy', () => {
 
   it('keeps the sub-path, hash and foreign params', () => {
     const { env, store } = setup(
-      'https://example.com/some/mount/?view=library&mock-scenario=pro#x',
+      'https://example.com/some/mount/?mock-scenario=pro#x',
     )
     store.navigate({ folder: 0 })
     expect(env.location.pathname).toBe('/some/mount/')
     expect(env.location.hash).toBe('#x')
-    expect(env.location.search).toBe('?view=library&folder=0&mock-scenario=pro')
+    expect(env.location.search).toBe('?folder=0&mock-scenario=pro')
   })
 
   it('is a no-op when nothing changes', () => {
@@ -152,9 +145,34 @@ describe('URL history policy', () => {
 
   it('keeps foreign history.state keys on replace', () => {
     const { env, store } = setup()
-    env.history.replaceState({ other: 1 }, '', '?view=library')
+    env.history.replaceState({ other: 1 }, '', '')
     store.navigate({ q: 'x' })
     expect(env.history.state).toEqual({ other: 1 })
+  })
+})
+
+describe('an old `?view=library` bookmark', () => {
+  it('opens the library and drops the parameter without a history entry', () => {
+    const bookmark =
+      'https://example.com/some/mount/?view=library&folder=12&mock-scenario=pro#x'
+    const env = createMemoryHistory(bookmark)
+    env.history.replaceState({ other: 1 }, '', bookmark)
+    const store = createUrlStore(env)
+    expect(env.entries()).toEqual({
+      searches: ['?folder=12&mock-scenario=pro'],
+      index: 0,
+    })
+    expect(env.location.pathname).toBe('/some/mount/')
+    expect(env.location.hash).toBe('#x')
+    expect(env.history.state).toEqual({ other: 1 })
+    expect(store.get().folder).toBe(12)
+  })
+
+  it('leaves a URL without it untouched', () => {
+    const env = createMemoryHistory('https://example.com/wp-upload/?folder=12')
+    const replace = vi.spyOn(env.history, 'replaceState')
+    createUrlStore(env)
+    expect(replace).not.toHaveBeenCalled()
   })
 })
 
@@ -186,7 +204,7 @@ describe('URL guards', () => {
     expect(guard).toHaveBeenCalledTimes(1)
     expect(store.get().folder).toBe(12)
     expect(env.entries()).toEqual({
-      searches: ['?view=library&folder=12'],
+      searches: ['?folder=12'],
       index: 0,
     })
   })
@@ -229,7 +247,7 @@ describe('URL guards', () => {
     expect(store.get().folder).toBe('all')
     proceed()
     expect(store.get()).toMatchObject({ folder: 12, item: null })
-    expect(env.entries().searches[0]).toBe('?view=library&folder=12')
+    expect(env.entries().searches[0]).toBe('?folder=12')
   })
 
   it('puts a held Back out of detail back, without a history loop, and applies it on proceed', () => {
@@ -249,7 +267,7 @@ describe('URL guards', () => {
     )
     // The detail entry is back on top of the grid entry; the app never moved.
     expect(env.entries()).toEqual({
-      searches: ['?view=library', '?view=library&item=7'],
+      searches: ['', '?item=7'],
       index: 1,
     })
     expect(store.get().item).toBe(7)
@@ -260,7 +278,7 @@ describe('URL guards', () => {
     env.flush()
     expect(store.get().item).toBeNull()
     expect(env.entries()).toEqual({
-      searches: ['?view=library', '?view=library&item=7'],
+      searches: ['', '?item=7'],
       index: 0,
     })
     expect(guard).toHaveBeenCalledTimes(1)
@@ -277,7 +295,7 @@ describe('URL guards', () => {
     env.flush()
     // Back on the grid entry, the detail entry still ahead, no duplicate.
     expect(env.entries()).toEqual({
-      searches: ['?view=library', '?view=library&item=7'],
+      searches: ['', '?item=7'],
       index: 0,
     })
     expect(store.get().item).toBeNull()
@@ -288,7 +306,7 @@ describe('URL guards', () => {
     expect(store.get().item).toBe(7)
     expect(store.isPushedDetail()).toBe(true)
     expect(env.entries()).toEqual({
-      searches: ['?view=library', '?view=library&item=7'],
+      searches: ['', '?item=7'],
       index: 1,
     })
   })

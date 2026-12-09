@@ -278,7 +278,7 @@ describe('the grid', () => {
   it('shows "No media matches" with Clear filters for an empty search', async () => {
     const user = userEvent.setup()
     await renderLibrary({
-      search: '?view=library&q=nothing-matches-this',
+      search: '?q=nothing-matches-this',
       waitForGrid: false,
     })
     expect(

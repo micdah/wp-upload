@@ -27,7 +27,7 @@ export type FolderOptions = {
   axeExclude?: string[]
 }
 
-const LIBRARY = './?view=library'
+const LIBRARY = './'
 
 function tree(page: Page): Locator {
   return page.getByRole('tree', { name: 'Folders' })
@@ -50,7 +50,7 @@ function toast(page: Page, text: string | RegExp): Locator {
 }
 
 async function openLibrary(page: Page, query = ''): Promise<void> {
-  await page.goto(`${LIBRARY}${query}`)
+  await page.goto(`${LIBRARY}?${query.replace(/^&/, '')}`)
   await expect(tiles(page).first()).toBeVisible({ timeout: 20_000 })
   await expect(tree(page)).toBeVisible()
 }

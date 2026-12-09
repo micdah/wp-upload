@@ -22,7 +22,7 @@ export type A1Options = {
   axeExclude?: string[]
 }
 
-const LIBRARY = './?view=library'
+const LIBRARY = './'
 
 function base(baseURL: string | undefined): URL {
   expect(baseURL, 'baseURL must be set; run through dev/run').toBeTruthy()
@@ -56,7 +56,7 @@ function param(page: Page, name: string): string | null {
 }
 
 async function openLibrary(page: Page, query = ''): Promise<void> {
-  await page.goto(`${LIBRARY}${query}`)
+  await page.goto(`${LIBRARY}?${query.replace(/^&/, '')}`)
   await expect(tiles(page).first()).toBeVisible({ timeout: 20_000 })
   // The type segments show once the folder's counts are in.
   await expect(typeSegment(page, /^All/)).toBeVisible({ timeout: 20_000 })

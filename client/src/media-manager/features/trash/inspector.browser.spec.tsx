@@ -36,7 +36,7 @@ function trashTiles(): HTMLElement[] {
 async function openTrash() {
   const library = await renderLibrary({
     scenario: 'trash',
-    search: '?view=library&folder=trash',
+    search: '?folder=trash',
     waitForGrid: false,
   })
   await screen.findByRole('grid', { name: 'Trash' }, { timeout: 5000 })
@@ -214,7 +214,7 @@ describe('a trashed item opened by its URL (detail mode)', () => {
   it('offers the Trash actions; Delete says it is there already; Delete permanently deletes it for good', async () => {
     const library = await renderLibrary({
       scenario: 'trash',
-      search: '?view=library&item=1017',
+      search: '?item=1017',
       waitForGrid: false,
     })
     const user = userEvent.setup()

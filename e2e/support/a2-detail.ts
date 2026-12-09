@@ -23,7 +23,7 @@ export type DetailOptions = {
   videoPosters: boolean
 }
 
-const LIBRARY = './?view=library'
+const LIBRARY = './'
 
 function tiles(page: Page): Locator {
   return page.locator('[data-mm-tile]')
@@ -43,7 +43,7 @@ function itemInUrl(page: Page): string | null {
 
 /** Opens the library (optionally filtered) and detail on its nth item. */
 async function openDetail(page: Page, query = '', index = 0): Promise<Locator> {
-  await page.goto(`${LIBRARY}${query}`)
+  await page.goto(`${LIBRARY}?${query.replace(/^&/, '')}`)
   const tile = tiles(page).nth(index)
   await expect(tile).toBeVisible({ timeout: 20_000 })
   await tile.dblclick()
@@ -260,7 +260,7 @@ export function defineDetailTests(options: DetailOptions): void {
 
     test('an archive: a card with Download', async ({ page }) => {
       test.skip(options.archiveId === null, 'the live seed has no archive')
-      await page.goto(`${LIBRARY}&item=${options.archiveId}`)
+      await page.goto(`${LIBRARY}?item=${options.archiveId}`)
       const card = detailOf(page).locator('[data-mm-stage-media]')
       await expect(card).toContainText('ZIP archive', { timeout: 20_000 })
       await expect(card.getByRole('link', { name: 'Download' })).toBeVisible()

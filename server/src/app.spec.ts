@@ -15,11 +15,6 @@ import { wpAxios } from './config/wpClient.ts'
 import { failures } from './lib/loginLockout.ts'
 import { SESSION_COOKIE_NAME } from './lib/session.ts'
 
-vi.mock('./lib/wpUpload.ts', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('./lib/wpUpload.ts')>()
-  return { ...actual, uploadToWordPress: vi.fn() }
-})
-
 // Logs in through the real endpoint and returns the Cookie header to send.
 async function sessionCookieHeader(): Promise<string> {
   const res = await request(app)
@@ -42,6 +37,21 @@ describe('app', () => {
       code: 'not_found',
       message: 'The requested API endpoint does not exist.',
     })
+  })
+
+  // A tab of the retired upload page, left open across an upgrade.
+  it.each([
+    '/api/media/check?filename=a.jpg',
+    '/api/media/jobs?ids=x',
+    '/api/folders',
+    '/api/server-load',
+  ])('answers the retired %s with the JSON 404', async (url) => {
+    const res = await request(app)
+      .get(url)
+      .set('Cookie', await sessionCookieHeader())
+      .expect(404)
+
+    expect(res.body.code).toBe('not_found')
   })
 
   it('serves existing client files without requiring a session', () => {
@@ -131,7 +141,7 @@ describe('app', () => {
       .set('Cookie', await sessionCookieHeader())
       .expect(200)
 
-    expect(res.body).toHaveProperty('maxFileSizeMb')
+    expect(res.body).toHaveProperty('connected')
   })
 
   it('no longer accepts HTTP Basic Auth', async () => {
@@ -303,8 +313,8 @@ describe('app', () => {
       distFiles().filter((file) => file.endsWith('.css'))
 
     it('splits the client into more than one JS chunk', () => {
-      // The media manager and the old page are lazy chunks; a single bundle
-      // means the split (and the bundle budget) silently stopped working.
+      // The media manager is a lazy chunk; a single bundle means the split
+      // (and the bundle budget) silently stopped working.
       expect(scripts().length).toBeGreaterThan(1)
     })
 
@@ -325,8 +335,7 @@ describe('app', () => {
         /mockServiceWorker|(^|\/)msw/i.test(file),
       )
       expect(mswFiles).toEqual([])
-      // Never a bare "msw": the legacy page's bundle contains
-      // `application/msword`.
+      // Never a bare "msw": the build contains `application/msword`.
       expect(
         offences(
           ['index.html', ...scripts()],

@@ -58,7 +58,7 @@ async function openAt(index: number) {
   const rows = rowsOf(probeLibrary())
   const id = (rows[index] as { id: number }).id
   const rendered = await renderLibrary({
-    search: `?view=library&item=${id}`,
+    search: `?item=${id}`,
     waitForGrid: false,
   })
   await detailRegion()

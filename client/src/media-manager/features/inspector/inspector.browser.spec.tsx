@@ -116,7 +116,7 @@ function settle(ms = 100): Promise<void> {
 
 beforeEach(() => {
   setUrlStoreForTesting(
-    createUrlStore(createMemoryHistory('http://localhost/?view=library')),
+    createUrlStore(createMemoryHistory('http://localhost/')),
   )
   act(() => {
     const state = coreStore.getState()
@@ -221,9 +221,7 @@ describe('the Info panel', () => {
 
   it('hides the preview in detail mode and Alt text for non-images', async () => {
     setUrlStoreForTesting(
-      createUrlStore(
-        createMemoryHistory('http://localhost/?view=library&item=1088'),
-      ),
+      createUrlStore(createMemoryHistory('http://localhost/?item=1088')),
     )
     start()
     select(1088)

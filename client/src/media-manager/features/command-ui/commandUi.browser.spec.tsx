@@ -289,7 +289,7 @@ describe('the Mod+K palette', () => {
 
   it('opens a media item the filters hide: clears them, then detail mode', async () => {
     const user = userEvent.setup()
-    const library = await renderLibrary({ search: '?view=library&type=video' })
+    const library = await renderLibrary({ search: '?type=video' })
     await user.click(firstTile())
     const input = await openPalette(user)
     await user.type(input, 'annual report')
@@ -326,7 +326,7 @@ describe('the Mod+K palette', () => {
 
   it('offers Move to Trash and Delete permanently… only with a target; Remove from folder stays (D93)', async () => {
     const user = userEvent.setup()
-    await renderLibrary({ scenario: 'trash', search: '?view=library&folder=7' })
+    await renderLibrary({ scenario: 'trash', search: '?folder=7' })
     const isDelete = (text: string) =>
       text.startsWith('Delete') || text.startsWith('Move to Trash')
     const input = await openPalette(user)

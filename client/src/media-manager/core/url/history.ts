@@ -22,6 +22,7 @@ import {
   parseUrlState,
   serializeUrlState,
   type UrlState,
+  withoutRetiredParams,
 } from './codec'
 
 export interface HistoryLike {
@@ -44,7 +45,7 @@ export interface UrlEnvironment {
   onPopState(listener: () => void): () => void
 }
 
-export type UrlPatch = Partial<Omit<UrlState, 'view'>>
+export type UrlPatch = Partial<UrlState>
 
 export interface NavigateOptions {
   /** Replace even when entering detail (e.g. a deep link being normalised). */
@@ -143,6 +144,12 @@ export function createUrlStore(
   options: UrlStoreOptions = {},
 ): UrlStore {
   const documentId = options.documentId ?? DOCUMENT_ID
+  const cleaned = withoutRetiredParams(env.location.search)
+  if (cleaned !== null) {
+    // An old bookmark: show the URL the app would write, without a new entry.
+    const { pathname, hash } = env.location
+    env.history.replaceState(env.history.state, '', pathname + cleaned + hash)
+  }
   const listeners = new Set<() => void>()
   const guards = new Set<UrlGuard>()
   let cachedSearch: string | null = null

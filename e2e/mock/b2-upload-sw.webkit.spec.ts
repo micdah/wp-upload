@@ -46,7 +46,7 @@ test('several disk-backed files upload at once through the worker', async ({
     paths.push(path)
   }
 
-  await page.goto('./?view=library')
+  await page.goto('./')
   await expect(page.getByRole('gridcell').first()).toBeVisible({
     timeout: 20_000,
   })

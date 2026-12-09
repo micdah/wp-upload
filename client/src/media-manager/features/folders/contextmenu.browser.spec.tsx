@@ -32,7 +32,7 @@ function row(name: string | RegExp): HTMLElement {
   return within(tree()).getByRole('treeitem', { name })
 }
 
-async function renderColumn(search = '?view=library') {
+async function renderColumn(search = '') {
   const library = await renderLibrary({ search })
   // The column is a lazy chunk; the first test in a file may wait for it.
   await screen.findByRole('tree', { name: 'Folders' }, { timeout: 5000 })
@@ -215,7 +215,7 @@ describe('the folder context menu', () => {
 })
 
 describe('the folder context menu below 900 px (the drawer)', () => {
-  async function renderDrawer(search = '?view=library') {
+  async function renderDrawer(search = '') {
     await page.viewport(800, 700)
     const library = await renderColumn(search)
     await waitFor(() => expect(coreStore.getState().viewport).not.toBe('wide'))
@@ -264,7 +264,7 @@ describe('the folder context menu below 900 px (the drawer)', () => {
   })
 
   it('from the grid, opens the drawer and waits for the row to settle', async () => {
-    await renderDrawer('?view=library&folder=15')
+    await renderDrawer('?folder=15')
     act(() => coreStore.getState().setFoldersOpen(false))
     await waitFor(() =>
       expect(row(/^Brand/).getBoundingClientRect().right).toBeLessThanOrEqual(

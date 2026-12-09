@@ -1,9 +1,9 @@
 import type { Page } from '@playwright/test'
 import { expect, openQuietly, test } from './fixtures.ts'
 
-// The smoke tests both projects run (track D, M1): the app loads under its
-// sub-path without console errors, every request stays under that sub-path,
-// and `?view=library` pulls in the media manager's lazy chunk.
+// The smoke tests both projects run: the app loads under its sub-path without
+// console errors, every request stays under that sub-path, and an old
+// `?view=library` bookmark still opens the library.
 
 type SmokeOptions = {
   // Runs before each test, e.g. logging in for the live project.
@@ -55,31 +55,17 @@ export function defineSubPathSmokeTests(options: SmokeOptions = {}): void {
       expect(outside, 'requests outside the sub-path').toEqual([])
     })
 
-    test('?view=library loads the library chunk', async ({
+    test('an old ?view=library bookmark opens the library without the parameter', async ({
       page,
       baseURL,
-      scriptUrls,
     }) => {
       const base = subPathBase(baseURL)
       const outside = trackRequestsOutside(page, base)
 
-      await openQuietly(page, './')
-      const defaultViewScripts = new Set(scriptUrls)
-      scriptUrls.clear()
-
       await openQuietly(page, './?view=library')
-      const libraryOnlyScripts = [...scriptUrls].filter(
-        (url) => !defaultViewScripts.has(url),
-      )
 
-      expect(new URL(page.url()).searchParams.get('view')).toBe('library')
-      expect(
-        libraryOnlyScripts,
-        'JavaScript the library view loads and the default view does not',
-      ).not.toEqual([])
-      for (const url of libraryOnlyScripts) {
-        expect(new URL(url).pathname.startsWith(base.pathname)).toBe(true)
-      }
+      // The library drops the parameter once it has loaded.
+      await expect(page).toHaveURL(base.href, { timeout: 20_000 })
       await expect(page.locator('#root')).not.toBeEmpty()
       expect(outside, 'requests outside the sub-path').toEqual([])
     })

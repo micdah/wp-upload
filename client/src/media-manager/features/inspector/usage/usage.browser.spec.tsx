@@ -81,7 +81,7 @@ async function openPicker(name: RegExp | string) {
 
 beforeEach(() => {
   setUrlStoreForTesting(
-    createUrlStore(createMemoryHistory('http://localhost/?view=library')),
+    createUrlStore(createMemoryHistory('http://localhost/')),
   )
   act(() => {
     const state = coreStore.getState()

@@ -65,7 +65,7 @@ describe('the mock service worker', () => {
 
   it('keeps page navigations away from MSW, except to api/ (downloads)', () => {
     const { reachesMsw } = loadWorker()
-    expect(reachesMsw('./?view=library', 'navigate')).toBe(false)
+    expect(reachesMsw('./', 'navigate')).toBe(false)
     expect(reachesMsw('', 'navigate')).toBe(false)
     expect(reachesMsw('https://example.com/elsewhere', 'navigate')).toBe(false)
     expect(reachesMsw('api/library/items/7/download', 'navigate')).toBe(true)

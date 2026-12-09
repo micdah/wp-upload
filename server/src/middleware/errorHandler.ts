@@ -15,7 +15,7 @@ export const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
     return
   }
 
-  // Raised by express.json() (e.g. on POST /api/folders) for a malformed body.
+  // Raised by express.json() (e.g. on a library POST) for a malformed body.
   if (err?.type === 'entity.parse.failed') {
     res.status(400).json({
       code: 'invalid_json',

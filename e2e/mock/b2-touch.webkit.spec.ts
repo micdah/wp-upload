@@ -23,7 +23,7 @@ const { defaultBrowserType: _ignored, ...iPad } =
 test.use(iPad)
 
 async function openLibrary(page: Page): Promise<void> {
-  await page.goto('./?view=library')
+  await page.goto('./')
   await expect(page.getByRole('gridcell').first()).toBeVisible({
     timeout: 20_000,
   })

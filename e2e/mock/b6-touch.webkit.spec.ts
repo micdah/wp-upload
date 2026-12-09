@@ -13,7 +13,7 @@ import { expect, test } from '../support/fixtures.ts'
 
 test.use({ browserName: 'webkit', ignoreHTTPSErrors: true })
 
-const LIBRARY = './?view=library'
+const LIBRARY = './'
 /** Longer than a double tap, which opens detail (core/ui/taps.ts). */
 const OPEN_TAP_GAP_MS = 400
 

@@ -1,3 +1,5 @@
+import fs from 'node:fs'
+import type { Readable } from 'node:stream'
 import request from 'supertest'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
@@ -36,6 +38,7 @@ import {
   wpErrorResponse,
   wpMediaFor,
 } from '../../lib/library/specSupport.ts'
+import { getActiveUploadCount } from '../../lib/uploadJobs.ts'
 import {
   resetUploadResumeForTests,
   resumePolicy,
@@ -252,6 +255,98 @@ describe('POST upload', () => {
       code: 'rest_upload_file_too_big',
       message: 'This file is too big.',
     })
+  })
+
+  it('files nothing when the upload itself fails', async () => {
+    const spy = fakeLibrary({
+      [CREATE]: async (call) => {
+        await readBody(call)
+        throw wpErrorResponse(413, 'rest_upload_file_too_big', 'Too big.')
+      },
+      [ASSIGN]: () => assigned,
+    })
+    const job = await settled(await upload({ folder: '14' }))
+    expect(job.state).toBe('failed')
+    expect(callsTo(spy, ASSIGN)).toHaveLength(0)
+  })
+
+  it('keeps a non-ASCII file name intact on its way to WordPress', async () => {
+    fakeLibrary({ [CREATE]: create, 'GET /wp-json/wp/v2/media': media })
+    const res = await request(libraryApp())
+      .post('/upload')
+      .attach('file', Buffer.from('jpeg bytes'), {
+        filename: 'café 写真.jpg',
+        contentType: 'image/jpeg',
+      })
+    const job = await settled(res)
+    expect(job.filename).toBe('café 写真.jpg')
+    expect(received.body).toContain('filename="café 写真.jpg"\r\n')
+  })
+
+  it('closes the temp file when WordPress fails part-way through the body', async () => {
+    const realCreateReadStream = fs.createReadStream
+    const fileStreams: fs.ReadStream[] = []
+    vi.spyOn(fs, 'createReadStream').mockImplementation((...args) => {
+      const stream = realCreateReadStream(...(args as [string]))
+      fileStreams.push(stream)
+      return stream
+    })
+    let sent: Readable | null = null
+    fakeLibrary({
+      [CREATE]: async (call) => {
+        sent = call.data as Readable
+        // A manual iterator: breaking out of `for await` would destroy the
+        // body itself.
+        const chunks = sent[Symbol.asyncIterator]()
+        await chunks.next()
+        await chunks.next()
+        throw httpError(500, '<html>Fatal error</html>')
+      },
+    })
+    const job = await settled(await upload())
+    expect(job.state).toBe('failed')
+    expect((sent as Readable | null)?.destroyed).toBe(true)
+    expect(fileStreams.length).toBeGreaterThan(0)
+    await vi.waitFor(() =>
+      expect(fileStreams.every((stream) => stream.closed)).toBe(true),
+    )
+  })
+
+  it('lets the filing finish when the upload is cancelled meanwhile', async () => {
+    let release = () => {}
+    const filing = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    let filed = false
+    const spy = fakeLibrary({
+      [CREATE]: create,
+      [ASSIGN]: async () => {
+        await filing
+        filed = true
+        return assigned
+      },
+      'GET /wp-json/wp/v2/media': media,
+    })
+    const { jobId } = JobAcceptedSchema.parse(
+      (await upload({ folder: '14' })).body,
+    )
+    await vi.waitFor(() => expect(callsTo(spy, ASSIGN)).toHaveLength(1))
+
+    const cancel = await request(libraryApp()).delete(`/upload/jobs/${jobId}`)
+    expect(cancel.status).toBe(204)
+    release()
+    await jobsSettled()
+
+    // The item exists in WordPress by then: it ends up in its folder, and the
+    // cancel never reaches the filing request.
+    expect(filed).toBe(true)
+    const filingConfig = spy.mock.calls
+      .map(([config]) => config)
+      .find((config) => routeKey(config) === ASSIGN)
+    expect(filingConfig?.signal?.aborted ?? false).toBe(false)
+    expect(getActiveUploadCount()).toBe(0)
+    const poll = await request(libraryApp()).get(`/upload/jobs?ids=${jobId}`)
+    expect(poll.body.jobs[0]).toEqual({ id: jobId, state: 'not_found' })
   })
 
   it('goes from running to processing once every byte is sent', async () => {

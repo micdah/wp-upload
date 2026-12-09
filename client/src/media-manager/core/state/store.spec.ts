@@ -248,7 +248,7 @@ describe('the second Esc (D71)', () => {
 
 describe('URL ↔ core sync', () => {
   function setup() {
-    const env = createMemoryHistory('https://example.com/?view=library')
+    const env = createMemoryHistory('https://example.com/')
     const url = createUrlStore(env)
     const core = createCoreStore({ storage: null })
     installCoreSync(url, core)
@@ -277,7 +277,7 @@ describe('URL ↔ core sync', () => {
   })
 
   it('a deep link focuses its item without selecting it (D68)', () => {
-    const env = createMemoryHistory('https://example.com/?view=library&item=42')
+    const env = createMemoryHistory('https://example.com/?item=42')
     const core = createCoreStore({ storage: null })
     installCoreSync(createUrlStore(env), core)
     expect(core.getState().focus).toBe(42)
