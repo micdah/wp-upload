@@ -363,3 +363,62 @@ describe('the Mod+K palette', () => {
     ).toBe(true)
   })
 })
+
+describe('Undo after its toast has closed', () => {
+  type Library = Awaited<ReturnType<typeof renderLibrary>>
+
+  /** Moves a tile that isn't in Press kit there, and dismisses the toast. */
+  async function moveToPressKit(user: User, library: Library) {
+    const tile = [
+      ...document.querySelectorAll<HTMLElement>('[data-mm-tile]'),
+    ].find(
+      (candidate) =>
+        library.mock.library.item(Number(candidate.dataset.mmTile))?.folder !==
+        15,
+    ) as HTMLElement
+    const id = Number(tile.dataset.mmTile)
+    const before = library.mock.library.item(id)?.folder
+    await user.click(tile)
+    await user.keyboard('m')
+    const dialog = await screen.findByRole('dialog', {}, { timeout: 5000 })
+    await user.keyboard('press')
+    await waitFor(() =>
+      expect(
+        within(dialog).getByRole('option', { selected: true }).textContent,
+      ).toMatch(/^Press kit/),
+    )
+    await user.keyboard('{Enter}')
+    const message = await screen.findByText('Moved 1 item to “Press kit”')
+    expect(library.mock.library.item(id)?.folder).toBe(15)
+    const toast = message.closest('.mantine-Notification-root') as HTMLElement
+    await user.click(within(toast).getByRole('button', { name: 'Dismiss' }))
+    await waitFor(() => expect(toast.isConnected).toBe(false))
+    return { id, before }
+  }
+
+  it('Ctrl+Z still reverts the last change', async () => {
+    const user = userEvent.setup()
+    const library = await renderLibrary()
+    const { id, before } = await moveToPressKit(user, library)
+    await user.keyboard('{Control>}z{/Control}')
+    await waitFor(() =>
+      expect(library.mock.library.item(id)?.folder).toBe(before),
+    )
+  })
+
+  it('the palette names it and reverts it', async () => {
+    const user = userEvent.setup()
+    const library = await renderLibrary()
+    const { id, before } = await moveToPressKit(user, library)
+    const input = await openPalette(user)
+    await user.type(input, 'undo')
+    expect(activeOption(input)?.textContent).toMatch(
+      /^Undo: Moved 1 item to “Press kit”/,
+    )
+    await user.keyboard('{Enter}')
+    await closed()
+    await waitFor(() =>
+      expect(library.mock.library.item(id)?.folder).toBe(before),
+    )
+  })
+})
