@@ -528,17 +528,20 @@ test('image editor: crop and scale by keys, save, Undo, and Restore original', a
   await page.keyboard.press('Shift+ArrowRight')
   // The crop box placed by numbers, the drag-free way to move it; Esc
   // leaves a field for the crop box.
-  await tabUntil(page, 'textbox "Crop left edge in pixels"')
+  await tabUntil(page, 'textbox "X, crop left edge in pixels"')
   await page.keyboard.press('Control+a')
   await page.keyboard.type('10')
-  await page.keyboard.press('Tab')
-  await expectFocusOn(page, 'textbox "Crop top edge in pixels"')
+  await page.keyboard.press('Enter')
   await expect(
-    page.getByRole('textbox', { name: 'Crop left edge in pixels' }),
+    page.getByRole('textbox', { name: 'X, crop left edge in pixels' }),
   ).toHaveValue('10')
+  // Still full height, so Y is off.
+  await expect(
+    page.getByRole('textbox', { name: 'Y, crop top edge in pixels' }),
+  ).toBeDisabled()
   await page.keyboard.press('Escape')
   await expect(crop).toBeFocused()
-  await tabUntil(page, 'textbox "Output width in pixels"')
+  await tabUntil(page, 'textbox "W, output width in pixels"')
   await page.keyboard.press('Control+a')
   await page.keyboard.type('600')
   await page.keyboard.press('Tab')
