@@ -3,6 +3,7 @@ import { userEvent } from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { page } from 'vitest/browser'
 import { runCommand } from '../../core/commands/registry'
+import { subscribeAnnouncements } from '../../core/ui/announce'
 import { toast } from '../../core/ui/toast'
 import { getPendingRows } from '../../core/uploads/pending'
 import { getTileUploadState } from '../../core/uploads/tileState'
@@ -132,6 +133,26 @@ describe('upload', () => {
       await waitFor(() =>
         expect(document.querySelector(`[data-mm-tile="${id}"]`)).not.toBeNull(),
       )
+    }
+  })
+
+  it('says when a batch is done, and how many failed', async () => {
+    const spoken: string[] = []
+    const stop = subscribeAnnouncements((message) => spoken.push(message))
+    try {
+      await renderLibrary({ settings: { jobSpeed: 0.2 } })
+      drop([await png('fine.png')])
+      await waitFor(
+        () => expect(spoken).toContain('Upload done: 1 file uploaded'),
+        { timeout: 10_000 },
+      )
+      drop([await png('again.png'), await png('unlucky-mock-fail.png')])
+      await waitFor(
+        () => expect(spoken).toContain('2 files uploaded, 1 failed'),
+        { timeout: 10_000 },
+      )
+    } finally {
+      stop()
     }
   })
 
