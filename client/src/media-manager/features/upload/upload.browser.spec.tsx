@@ -185,6 +185,21 @@ describe('upload', () => {
     await waitFor(() => expect(pendingTiles()).toHaveLength(0))
   })
 
+  it('lets the keyboard leave the tray past its last control', async () => {
+    await renderLibrary({ settings: { jobSpeed: 0.2 } })
+    drop([await png('stuck-mock-fail.png')])
+    const remove = await screen.findByRole(
+      'button',
+      { name: 'Remove stuck-mock-fail.png from the list' },
+      { timeout: 10_000 },
+    )
+    remove.focus()
+    // Tab past the page's last control goes to the browser's own UI.
+    await userEvent.keyboard('{Tab}')
+    await new Promise((resolve) => setTimeout(resolve, 100))
+    expect(tray().contains(document.activeElement)).toBe(false)
+  })
+
   it('holds a likely duplicate until Skip, while others upload', async () => {
     await renderLibrary({ settings: { jobSpeed: 0.2 } })
     drop([

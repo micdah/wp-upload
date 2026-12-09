@@ -623,12 +623,14 @@ export default function Tray() {
       onBlur={(event) => {
         const next = event.relatedTarget as Node | null
         if (!event.currentTarget.contains(next)) {
-          setFocused(false)
           // The user moved focus away: don't pull it back. (A pressed
           // button that is removed loses focus without leaving the page.)
+          // The re-render waits until then: its layout effect would pull
+          // focus back from the body (Tab past the page's last control).
           const left = event.target
           queueMicrotask(() => {
             if (left.isConnected) lastFocus.current = null
+            setFocused(false)
           })
         }
       }}
