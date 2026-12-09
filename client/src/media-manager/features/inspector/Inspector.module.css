@@ -14,6 +14,17 @@
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
+  /* Focus scrolls a control clear of the sticky header, and of the upload
+     tray and the toasts over the panel's bottom (WCAG 2.4.11). */
+  scroll-padding-top: var(--filterbar-h);
+  scroll-padding-bottom: max(var(--mm-tray-h, 0px), var(--mm-toasts-h, 0px));
+}
+
+/* Room to scroll the last controls above the tray and the toasts. */
+.panel::after {
+  content: "";
+  flex: none;
+  height: max(var(--mm-tray-h, 0px), var(--mm-toasts-h, 0px));
 }
 
 .header {

@@ -63,6 +63,7 @@
 
 .brand {
   flex: none;
+  margin: 0;
   padding-inline: var(--mantine-spacing-xs);
   font-family: var(--font-brand);
   font-weight: 600;
@@ -94,9 +95,16 @@
   }
 }
 
+/* The page's heading stays for screen readers. */
 @media (width < 1200px) {
   .brand {
-    display: none;
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
 }
 

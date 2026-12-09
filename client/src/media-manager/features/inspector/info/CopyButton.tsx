@@ -8,6 +8,7 @@
 
 import { ActionIcon, Button, Tooltip } from '@mantine/core'
 import {
+  type FocusEvent,
   type ReactNode,
   type RefObject,
   useCallback,
@@ -25,6 +26,15 @@ import {
 } from './clipboard'
 import { absoluteUrl } from './details'
 import classes from './Sections.module.css'
+
+/**
+ * Selects a URL field's text when it takes focus. WebKit doesn't scroll a
+ * field into view when it's selected on focus, so it is revealed here.
+ */
+export function selectOnFocus(event: FocusEvent<HTMLInputElement>): void {
+  event.currentTarget.select()
+  event.currentTarget.scrollIntoView({ block: 'nearest' })
+}
 
 export interface CopyButtonProps {
   url: string
@@ -114,7 +124,7 @@ export function CopyButton({
       readOnly
       value={absolute}
       aria-label={label ? `${label}: press Ctrl+C or Cmd+C` : 'URL to copy'}
-      onFocus={(event) => event.currentTarget.select()}
+      onFocus={selectOnFocus}
     />
   )
 

@@ -3,6 +3,7 @@ import { userEvent } from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { page } from 'vitest/browser'
 import { runCommand } from '../../core/commands/registry'
+import { subscribeAnnouncements } from '../../core/ui/announce'
 import { toast } from '../../core/ui/toast'
 import { getPendingRows } from '../../core/uploads/pending'
 import { getTileUploadState } from '../../core/uploads/tileState'
@@ -135,6 +136,47 @@ describe('upload', () => {
     }
   })
 
+  it('says when a batch is done, and how many failed', async () => {
+    const spoken: string[] = []
+    const stop = subscribeAnnouncements((message) => spoken.push(message))
+    try {
+      await renderLibrary({ settings: { jobSpeed: 0.2 } })
+      drop([await png('fine.png')])
+      await waitFor(
+        () => expect(spoken).toContain('Upload done: 1 file uploaded'),
+        { timeout: 10_000 },
+      )
+      drop([await png('again.png'), await png('unlucky-mock-fail.png')])
+      await waitFor(
+        () => expect(spoken).toContain('2 files uploaded, 1 failed'),
+        { timeout: 10_000 },
+      )
+      // A duplicate answered after the others finished ends the batch.
+      act(() => resetUploads())
+      spoken.length = 0
+      drop([
+        await png('portrait-cornelia-bu-chse-337.png'),
+        await png('later.png'),
+      ])
+      const skip = await screen.findByRole('button', { name: 'Skip' })
+      await waitFor(
+        () =>
+          expect(
+            row('later.png').querySelector('[title="Uploaded"]'),
+          ).not.toBeNull(),
+        { timeout: 10_000 },
+      )
+      expect(spoken.some((text) => text.startsWith('Upload done'))).toBe(false)
+      skip.focus()
+      await userEvent.keyboard('{Enter}')
+      await waitFor(() =>
+        expect(spoken).toContain('Upload done: 1 file uploaded'),
+      )
+    } finally {
+      stop()
+    }
+  })
+
   it('rejects types the site doesn’t allow, without a tile or Retry', async () => {
     await renderLibrary()
     drop([new File(['MZ'], 'setup.exe', { type: 'application/x-msdownload' })])
@@ -183,6 +225,21 @@ describe('upload', () => {
       },
     )
     await waitFor(() => expect(pendingTiles()).toHaveLength(0))
+  })
+
+  it('lets the keyboard leave the tray past its last control', async () => {
+    await renderLibrary({ settings: { jobSpeed: 0.2 } })
+    drop([await png('stuck-mock-fail.png')])
+    const remove = await screen.findByRole(
+      'button',
+      { name: 'Remove stuck-mock-fail.png from the list' },
+      { timeout: 10_000 },
+    )
+    remove.focus()
+    // Tab past the page's last control goes to the browser's own UI.
+    await userEvent.keyboard('{Tab}')
+    await new Promise((resolve) => setTimeout(resolve, 100))
+    expect(tray().contains(document.activeElement)).toBe(false)
   })
 
   it('holds a likely duplicate until Skip, while others upload', async () => {
