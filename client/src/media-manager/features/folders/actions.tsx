@@ -44,6 +44,7 @@ import {
   indexFolders,
   ROOT_ID,
   resolveFolderMove,
+  siblingStep,
   subtreeFileCount,
 } from './model'
 import { folderQueryClient } from './runtime'
@@ -854,6 +855,8 @@ export async function removeTargetsFromFolder(
 export async function moveFolderTo(
   id: number,
   move: FolderMove,
+  /** The toast's message instead of the one the move implies. */
+  done?: string,
 ): Promise<void> {
   if (!guardFolderChange('folder-move')) {
     return
@@ -876,11 +879,12 @@ export async function moveFolderTo(
   }
   flashRow(id)
   const message =
-    move.parent === before.parent
+    done ??
+    (move.parent === before.parent
       ? `Moved ${quoted(folder.name)}`
       : move.parent === ROOT_ID
         ? `Moved ${quoted(folder.name)} to the top level`
-        : `Moved ${quoted(folder.name)} into ${targetLabel(index, move.parent)}`
+        : `Moved ${quoted(folder.name)} into ${targetLabel(index, move.parent)}`)
   if (move.parent !== ROOT_ID) {
     rememberRecent(move.parent)
   }
@@ -897,6 +901,37 @@ export async function moveFolderTo(
       done: `Moved ${quoted(folder.name)} back`,
     },
   })
+}
+
+/** Why Move up (-1) or Move down (1) can't run on a folder now; null if it can. */
+export function folderStepRefusal(
+  index: FolderIndex,
+  id: number,
+  step: -1 | 1,
+  manualOrder: boolean,
+): string | null {
+  if (!manualOrder) {
+    return 'Folders are sorted by name'
+  }
+  if (siblingStep(index, id, step) === null) {
+    return step < 0 ? 'Already at the top' : 'Already at the bottom'
+  }
+  return null
+}
+
+/**
+ * Move up / Move down (the folder menu): one place among its siblings, the
+ * same move and Undo as reordering by drag, without the drag.
+ */
+export async function moveFolderStep(id: number, step: -1 | 1): Promise<void> {
+  const index = currentIndex()
+  const folder = index?.byId.get(id)
+  const move = index ? siblingStep(index, id, step) : null
+  if (!folder || !move) {
+    return
+  }
+  const direction = step < 0 ? 'up' : 'down'
+  await moveFolderTo(id, move, `Moved ${quoted(folder.name)} ${direction}`)
 }
 
 /** Move to… in folder mode: into `parent` (0 = the top level), as its last child. */

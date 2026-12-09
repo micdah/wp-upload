@@ -236,6 +236,43 @@ describe('the canvas', () => {
     expect(editorStore.getState().session?.crop.w).toBe(800)
   })
 
+  it('moves the crop to a typed X and Y, inside the picture, and Esc drops the draft', async () => {
+    const user = userEvent.setup()
+    await openEditor()
+    const field = (name: string) =>
+      within(panel()).getByRole('textbox', { name }) as HTMLInputElement
+    const x = field('Crop left edge in pixels')
+    const y = field('Crop top edge in pixels')
+    expect([x.value, y.value]).toEqual(['0', '0'])
+    await user.clear(field('Crop width in pixels'))
+    await user.type(field('Crop width in pixels'), '800{Enter}')
+    await user.clear(field('Crop height in pixels'))
+    await user.type(field('Crop height in pixels'), '600{Enter}')
+    await user.clear(x)
+    await user.type(x, '100{Enter}')
+    await user.clear(y)
+    await user.type(y, '5000{Enter}')
+    // Clamped so the box stays inside the 1572 × 1179 picture.
+    expect(editorStore.getState().session?.crop).toMatchObject({
+      x: 100,
+      y: 579,
+      w: 800,
+      h: 600,
+    })
+    expect([x.value, y.value]).toEqual(['100', '579'])
+    await user.clear(x)
+    await user.type(x, '0')
+    await user.keyboard('{Escape}')
+    expect(editorStore.getState().session?.crop.x).toBe(100)
+    expect(x.value).toBe('100')
+    // Esc leaves the field for the crop box, as from the size fields.
+    expect(document.activeElement?.hasAttribute('data-mm-crop')).toBe(true)
+    await user.click(x)
+    await user.clear(x)
+    await user.tab()
+    expect(editorStore.getState().session?.crop.x).toBe(100)
+  })
+
   it('asks before another rail tab takes over', async () => {
     const user = userEvent.setup()
     await openEditor()

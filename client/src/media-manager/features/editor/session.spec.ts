@@ -19,6 +19,7 @@ import {
   type Session,
   setApplyTo,
   setCrop,
+  setCropPosition,
   setCropSize,
   setMinCrop,
   setRatio,
@@ -330,6 +331,21 @@ describe('clamping', () => {
     expect(session.crop).toEqual({ x: 300, y: 200, w: 400, h: 400 })
     session = setCropSize(session, 'h', 10)
     expect(cropSize(session)).toEqual({ w: 50, h: 50 })
+  })
+
+  it('moves the crop to a typed position, keeping its size inside the picture', () => {
+    let session = createSession(1000, 800)
+    session = setCropSize(session, 'w', 400)
+    session = setCropSize(session, 'h', 300)
+    session = setCropPosition(session, 'x', 120)
+    session = setCropPosition(session, 'y', 40)
+    expect(session.crop).toEqual({ x: 120, y: 40, w: 400, h: 300 })
+    session = setCropPosition(session, 'x', 5000)
+    session = setCropPosition(session, 'y', 5000)
+    expect(session.crop).toEqual({ x: 600, y: 500, w: 400, h: 300 })
+    session = setCropPosition(session, 'x', -20)
+    expect(session.crop.x).toBe(0)
+    expect(canUndo(session)).toBe(true)
   })
 })
 

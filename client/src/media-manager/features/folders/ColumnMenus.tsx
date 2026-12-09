@@ -2,12 +2,13 @@
 //
 // - FolderContextMenu: right-click or the ContextMenu key on a row (and the
 //   `folders.context-menu` command for the folder you're viewing): New
-//   subfolder, Rename, Move to…, Colour… (Pro), Delete folder. On All files
-//   and Uncategorized it offers only New folder.
+//   subfolder, Rename, Move to…, Move up and Move down (reordering without a
+//   drag), Colour… (Pro), Delete folder. On All files and Uncategorized it
+//   offers only New folder.
 // - ColorPicker: FileBird Pro's colours, nine swatches plus No colour; the
 //   arrow keys walk the swatches.
 // - OptionsMenu (⋯): Expand all, Collapse all, the count mode and, with Pro,
-//   the folder sort.
+//   the folder sort, and the column's width presets (a resize without a drag).
 //
 // Menus return focus to the row (or button) they were opened from when
 // they close with Esc, a click outside or a scroll; an item that moves focus
@@ -27,6 +28,12 @@ import { createPortal } from 'react-dom'
 import { useStore } from 'zustand'
 import type { FolderRef } from '../../../../../shared/library-api'
 import {
+  coreStore,
+  FOLDER_WIDTH,
+  isCompactViewport,
+  useCore,
+} from '../../core/state'
+import {
   CheckIcon,
   ChevronDownIcon,
   ChevronUpIcon,
@@ -36,7 +43,9 @@ import {
   EditIcon,
   FolderPlusIcon,
   MoreIcon,
+  MoveDownIcon,
   MoveIcon,
+  MoveUpIcon,
 } from '../../core/ui/icons'
 import * as actions from './actions'
 import classes from './Column.module.css'
@@ -209,10 +218,13 @@ export function FolderContextMenu({
   index,
   pro,
   colorsWritable,
+  manualOrder,
 }: {
   index: FolderIndex
   pro: boolean
   colorsWritable: boolean
+  /** false while Pro sorts the folders by name: nothing to reorder */
+  manualOrder: boolean
 }) {
   const menu = useStore(folderUiStore, (state) => state.menu)
   const point = useMenuPoint(menu?.row ?? null, menu?.anchor ?? null)
@@ -314,6 +326,34 @@ export function FolderContextMenu({
             >
               Move to…
             </Menu.Item>
+            {([-1, 1] as const).map((step) => {
+              const reason = actions.folderStepRefusal(
+                index,
+                row,
+                step,
+                manualOrder,
+              )
+              return (
+                <Menu.Item
+                  key={step}
+                  leftSection={
+                    step < 0 ? (
+                      <MoveUpIcon size={16} aria-hidden />
+                    ) : (
+                      <MoveDownIcon size={16} aria-hidden />
+                    )
+                  }
+                  disabled={reason !== null}
+                  onClick={run(() => {
+                    requestRowFocus(row)
+                    void actions.moveFolderStep(row, step)
+                  })}
+                >
+                  {step < 0 ? 'Move up' : 'Move down'}
+                  {reason && <span className={classes.reason}>{reason}</span>}
+                </Menu.Item>
+              )
+            })}
             {pro && colorsWritable && (
               <Menu.Item
                 leftSection={
@@ -486,9 +526,19 @@ function Radio({ on }: { on: boolean }) {
   )
 }
 
+/** The column's width presets; dragging the resizer sets any width between. */
+const WIDTHS: readonly (readonly [string, number])[] = [
+  ['Column width: narrow', FOLDER_WIDTH.min],
+  ['Column width: default', FOLDER_WIDTH.default],
+  ['Column width: wide', 400],
+]
+
 export function OptionsMenu({ pro }: { pro: boolean }) {
   const countMode = useStore(folderUiStore, (state) => state.countMode)
   const sort = useStore(folderUiStore, (state) => state.sort)
+  const width = useCore((state) => state.panels.folderWidth)
+  // Below 900 px the column is a drawer of fixed width.
+  const compact = useCore((state) => isCompactViewport(state.viewport))
   const radio = (on: boolean) => ({
     // Mantine's Menu.Item always renders role="menuitem"; these are radio
     // items (folders.md §12 request 3), so the role is corrected on the DOM
@@ -549,6 +599,20 @@ export function OptionsMenu({ pro }: { pro: boolean }) {
             {label}
           </Menu.Item>
         ))}
+        {!compact && (
+          <>
+            <Menu.Divider />
+            {WIDTHS.map(([label, value]) => (
+              <Menu.Item
+                key={value}
+                {...radio(width === value)}
+                onClick={() => coreStore.getState().setFolderWidth(value)}
+              >
+                {label}
+              </Menu.Item>
+            ))}
+          </>
+        )}
         {pro && (
           <>
             <Menu.Divider />
