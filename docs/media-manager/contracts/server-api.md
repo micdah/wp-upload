@@ -1207,6 +1207,11 @@ Cache-Control: private, no-store
 - The server looks the item up (as `items`), then streams the file URL WordPress reports. It follows at
   most 3 redirects and only fetches `http(s)` URLs that came from WordPress's own response. The file is
   fetched without WordPress credentials (`source_url` is often on a CDN).
+- **Private addresses.** Every hop, the first included, may reach a private, loopback, link-local or other
+  non-public address only on WP_URL's own host and port or on a host listed in `DOWNLOAD_PRIVATE_HOSTS`
+  (comma-separated `host` for ports 80 and 443, or `host:port`). Any other host must resolve to public
+  addresses only: names are checked as they resolve (on every connection: no keep-alive), IP addresses
+  before the request. `HTTP(S)_PROXY` is not used. A refused hop answers 502 `wp_unreachable`.
 - The download name is the original file name, or for `file` of a `-scaled` image, its actual basename.
 
 **Errors:** 404 `not_found` (unknown or not visible); 502 `wp_unreachable` / 504 `wp_timeout` when the

@@ -133,6 +133,7 @@ describe.concurrent('loadEnv', () => {
           sessionSecret: expect.any(Buffer),
           sessionMaxAgeDays: 30,
           pluginBundleDir: path.resolve(here, '../../../plugin/dist'),
+          downloadPrivateHosts: [],
         })
       },
     )
@@ -318,6 +319,52 @@ describe.concurrent('loadEnv', () => {
         expect(() => loadEnv(), value).toThrow('process.exit:1')
         expect(consoleError).toHaveBeenCalledWith(
           expect.stringContaining('SESSION_MAX_AGE_DAYS is not valid'),
+        )
+        expect(exit).toHaveBeenCalledWith(1)
+      })
+    }
+  })
+})
+
+describe('DOWNLOAD_PRIVATE_HOSTS', () => {
+  it('reads hosts, with or without a port, IPv6 in brackets', () => {
+    withEnv(
+      {
+        ...REQUIRED_ENV,
+        DOWNLOAD_PRIVATE_HOSTS:
+          ' files.lan , Media.Example.com:8080,[FD00::1]:9000,10.0.0.5',
+      },
+      () => {
+        expect(loadEnv().downloadPrivateHosts).toEqual([
+          { hostname: 'files.lan', port: null },
+          { hostname: 'media.example.com', port: 8080 },
+          { hostname: 'fd00::1', port: 9000 },
+          { hostname: '10.0.0.5', port: null },
+        ])
+      },
+    )
+    withEnv({ ...REQUIRED_ENV, DOWNLOAD_PRIVATE_HOSTS: undefined }, () => {
+      expect(loadEnv().downloadPrivateHosts).toEqual([])
+    })
+  })
+
+  it('exits with an error on an entry that is not a host or host:port', () => {
+    for (const value of [
+      'files.lan,',
+      'http://files.lan',
+      'files.lan/path',
+      'files.lan:0',
+      'files.lan:70000',
+      'user@files.lan',
+    ]) {
+      withEnv({ ...REQUIRED_ENV, DOWNLOAD_PRIVATE_HOSTS: value }, () => {
+        const exit = mockExit()
+        const consoleError = vi
+          .spyOn(console, 'error')
+          .mockImplementation(() => {})
+        expect(() => loadEnv(), value).toThrow('process.exit:1')
+        expect(consoleError).toHaveBeenCalledWith(
+          expect.stringContaining('Invalid DOWNLOAD_PRIVATE_HOSTS entry'),
         )
         expect(exit).toHaveBeenCalledWith(1)
       })
