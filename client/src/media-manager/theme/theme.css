@@ -39,6 +39,15 @@
   outline-color: var(--focus-ring);
 }
 
+/* Forced colours drop box-shadows, which draw the rings of tiles, tree rows
+   and the tray: every keyboard focus gets a system-coloured outline. */
+@media (forced-colors: active) {
+  :focus-visible {
+    outline: 2px solid Highlight !important;
+    outline-offset: -2px !important;
+  }
+}
+
 /* Inputs: --line-input edges (≥ 3:1), the focus ring on focus. */
 :root:root .mantine-Input-wrapper[data-variant="default"] {
   --input-bd: var(--line-input);
