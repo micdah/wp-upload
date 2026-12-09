@@ -486,22 +486,25 @@ describe('permissions and states', () => {
 
   it('shows only how many places an Author can’t view, nothing about those posts', async () => {
     start('author')
-    // 210 is another user's private page, "Internal: brand guidelines".
+    // 210 is another user's private page, "Internal: brand guidelines";
+    // 209 another user's draft, "Autumn newsletter (draft)".
     for (const id of [1003, 1004]) {
       mock.library.item(id)?.usage.push({ postId: 210, contexts: ['featured'] })
     }
+    mock.library.item(1003)?.usage.push({ postId: 209, contexts: ['content'] })
     const single = renderPanel([1003])
     const hidden = await screen.findByTestId('usage-unreadable')
-    expect(hidden.textContent).toBe('Used in 1 place you can’t view')
+    expect(hidden.textContent).toBe('Used in 2 places you can’t view')
     expect(within(hidden).queryByRole('link')).toBeNull()
     expect(screen.getByTestId('usage-count').textContent).toBe(
-      'Used in 3 places',
+      'Used in 4 places',
     )
     expect(
       within(screen.getByTestId('usage-list')).getAllByTestId('usage-row'),
     ).toHaveLength(2)
     const panel = single.container.textContent ?? ''
     expect(panel).not.toContain('Internal')
+    expect(panel).not.toContain('Autumn')
     expect(panel).not.toContain('Private')
     expect(panel).not.toContain('and 1 more')
     // Its featured use there stays unknown too: only the readable post counts.
