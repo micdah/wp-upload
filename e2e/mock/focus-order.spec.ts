@@ -37,6 +37,8 @@ test.describe('desktop', () => {
     expect(landmarkOrder(stops)).toEqual([
       'banner',
       'complementary "Folders"',
+      // The column's resizer sits between the two.
+      'page',
       'main "Media"',
       'complementary "Inspector"',
     ])
@@ -51,6 +53,7 @@ test.describe('desktop', () => {
         'button "Folder options"',
         'button "Hide folders"',
       ],
+      page: ['separator "Resize folder column"'],
       'main "Media"': [
         'radio "All 93"',
         'button "Missing alt 19"',
@@ -102,6 +105,8 @@ test.describe('desktop', () => {
     expect(landmarkOrder(stops)).toEqual([
       'banner',
       'complementary "Folders"',
+      // The column's resizer sits between the two.
+      'page',
       'main "Media"',
       'region "Detail"',
       'complementary "Inspector"',
@@ -201,6 +206,8 @@ test.describe('desktop', () => {
       'banner',
       'region "Plugin update"',
       'complementary "Folders"',
+      // The column's resizer sits between the two.
+      'page',
       'main "Media"',
       'complementary "Inspector"',
       'region "Uploads"',
@@ -223,6 +230,7 @@ test.describe('desktop', () => {
     expect(landmarkOrder(stops)).toEqual([
       'banner',
       'complementary "Folders"',
+      'page',
       'region "Trash"',
       'complementary "Inspector"',
     ])
