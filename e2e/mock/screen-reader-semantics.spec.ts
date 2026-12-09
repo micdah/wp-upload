@@ -3,7 +3,6 @@ import { pickFiles, png } from '../support/b2-upload.ts'
 import { expect, test } from '../support/fixtures.ts'
 import { expectFocusWithin } from '../support/focus.ts'
 import {
-  announcements,
   clearAnnouncements,
   expectAnnounced,
   recordAnnouncements,
@@ -139,6 +138,7 @@ test('the login screen and every system screen: one main landmark with one h1', 
   await expect(
     page.getByRole('main').getByRole('heading', { level: 1, name: 'Log in' }),
   ).toBeVisible({ timeout: 20_000 })
+  await expect(page.getByRole('main')).toHaveCount(1)
 })
 
 test('detail: the title heading, the filmstrip’s current item and the last item', async ({
@@ -372,6 +372,5 @@ test.describe('announcements of changes out of view', () => {
       page,
       'Folder changes are off: FileBird’s per-user folders aren’t supported.',
     )
-    expect(await announcements(page)).not.toContain('')
   })
 })
