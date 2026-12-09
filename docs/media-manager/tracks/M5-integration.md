@@ -442,4 +442,67 @@ lazy.
 - 0a9affd feat: reorder folders, set the column width and place the crop without dragging
 - 9bc68e1 docs: record D107-D110 (M5 accessibility) and update the WCAG conformance table
 - 5678d9e test: the folder menu flow counts Move up and Move down
-- (this note)
+- 16f1188 docs: M5 batch 2 integration note
+
+## B9. Independent review fixes
+
+An independent review of the batch 2 commits (merges excluded) found seven issues; all are fixed on
+`mm/m5-int2`. Plan §0's D108 and D109 rows now describe the result.
+
+| # | Finding | Fix | Tests |
+|---|---|---|---|
+| 1 | **The kept Undo could write over later edits**: a batch edit's toast closes, the user refines a few of those items in single-item fields (not undoable, so the kept Undo stays), Ctrl+Z puts the batch's old values back over the refinements. The batch, attach/detach, folder rename and item-move undos wrote captured values without looking | a7e7a0a. **(a) Retire:** every undoable toast names its targets (`undo.targets`: item ids, folder ids). `applyRev` now tells listeners about each change (`subscribeLibraryChanges`); a kept (closed-toast) Undo is retired by any of our own writes that touch its targets (`changeTouches`: item meta and attach, folder assign, delete, restore, image; a folder-tree write by folder id, which `folder-tree` changes now carry; a folder delete or empty Trash conservatively), and by someone else's change once the refetch it triggered shows different values for its targets (`targetsFingerprint` before and after). Undos whose toast is still on screen behave as before. **(b) Compare and skip:** before writing, the batch meta, single and batch attach, item-move, folder rename and folder move undos read the current values past the cache (`readCurrentItems`, `readCurrentFolderTree`) and leave alone what no longer holds what the change left; a partial undo says "Undid 2 of 3 items; 1 was changed since", one that can do nothing says "Couldn't undo: it was changed since" (or "… “People” was changed since"). The batch undo records each item's after-values from the batch response. An undo may resolve with a report the toast shows instead of its `done` message. The editor's undo already checks `modifiedAt`; restoring from the Trash writes nothing captured | `batch.browser.spec.tsx` "a later save to one of the items retires the Undo kept after its toast closed" (the review's scenario) and "Undo leaves an item changed since alone, and counts it"; `usage.browser.spec.tsx` "leaves an item attached elsewhere since alone, and says so"; `failures.browser.spec.tsx` "leaves a folder renamed since as it is, and says so", and "leaves an item moved again since where it is, and says so" (replaces "puts items back in the folder they had before that move", which asserted the overwrite); `commandUi.browser.spec.tsx` "is retired when someone else moves that item, once the app sees it"; unit `undoTargets.spec.ts`. Mutation-checked: with the retire or the compare switched off, each of these fails |
+| 2 | The live per-user switch test passed whenever any `/rev` request was held, the regular 15 s poll included | 42ded64. Until the user acts, the held route answers polls with the rev from before the switch, so none is left waiting; from Enter on they are held, and one must arrive within 1 s of the refusal. **Fails with the client fix reverted** (3 of 3); 5 of 5 with it. A regular poll landing in that second could still pass it; the browser spec in `failures.browser.spec.tsx` is the deterministic proof |
+| 3 | Disabled Move up/down items were skipped by the arrow keys, so their reasons were never heard | 3ec45f8. `core/ui/ReasonMenuItem.tsx`: an item that is off keeps its place in the arrow-key order (no Mantine `disabled`), has `aria-disabled`, does nothing on click or Enter and keeps the menu open, and its reason is its description (`aria-describedby` to the visible text, which is `aria-hidden` so the name stays "Move up"). Used by the folder menu and the detail More menu's items with a reason (a not-built command stays plainly disabled) | `operations.browser.spec.tsx` "reaches an item that is off with the arrow keys, which says why" and "is off at either end and while folders are sorted by name, saying why, and a click does nothing" |
+| 4 | Typed crop X/Y did nothing while the crop spanned that axis (the editor's initial state) | 5aa73ff. X is off while the crop is the picture's full width, Y while it is the full height, each with "Full width" / "Full height" as its description | `editor.browser.spec.tsx` crop X/Y test, extended; keyboard-only editor step (Y off after a width-only resize) |
+| 5 | WCAG 2.5.3: the visible W, H, X and Y were not in the fields' names | 5aa73ff. All six editor number fields are named after their visible letter first ("W, crop width in pixels", "X, crop left edge in pixels", "W, output width in pixels"…); specs and e2e updated. H4's conformance row for 2.5.3 now says axe only checks text inside a control and records this fix | as above |
+| 6 | Move up/down while the folder search filters the tree could pass a hidden sibling | Checked first: opening the folder menu already clears the folder search (`openContextMenu` → `revealRow`), so the whole tree is in view whenever the items can run. No refusal added (it could never show); the reason is a comment on `folderStepRefusal` | `operations.browser.spec.tsx` "never moves past a folder the search hid: the menu shows the whole tree" (search "blog" hides Brand; the menu clears it; Move up passes Brand in view) |
+| 7 | An ArrowDown loop in a spec could hang | 3ec45f8. `arrowTo()` presses at most once per item, then fails with "the arrow keys never reached …" | — |
+
+**Flakes found and fixed while doing this.**
+
+- `batch.browser.spec.tsx` "a later save … retires the Undo" failed once in a full client run: it checked
+  `canUndo()` once the fake server held the new caption, before the app had the PATCH's answer and ran
+  `applyRev`. It now waits for `canUndo()` to turn false (77be43a). Then 3 loaded runs (12 busy loops, load
+  12–16) of the six undo and menu spec files, 290 tests, passed.
+- `keyboard-only.spec.ts` upload flow failed once in the first gate run: focus was on a tile instead of the
+  body after Tab left the page. Cause: the retried upload joined the grid after the "uploaded" announcement,
+  and a new grid layout gives focus that is on the body back to the focused tile (`GridView`'s
+  `restoreFocusRef`). The test now waits for the upload's tile before leaving the page (a96a49e); 6 of 6, then 8
+  of 8 under load (load 10–12).
+
+**The browser runner's start-up failures (B4)** happened 5 more times in about 25 targeted runs, including a
+file run twice in a row unchanged (fine, failed, fine), so it isn't tied to editing a file; the output has
+nothing beyond the 60 s timeout. Still open, for H5.
+
+### Final gate (at a96a49e)
+
+| Step | Result | Wall |
+|---|---|---|
+| `npm ci` | ok, 0 vulnerabilities | 5 s |
+| `dev/run test all` | all 9 suites passed: lint 2 s, typecheck 5 s, plugin-static 27 s, unit 124 s (server 796, client 1857 tests), plugin-contract 328 s, server-live 30 s (58), e2e-mock 186 s (178 passed), e2e-live 224 s (36 passed, 1 skipped as before) | 495 s |
+| `npm run budget -w client` | entry 69.91 kB (74.10), initial media manager 169.56 kB (200) | < 1 s |
+| ci.yml host steps | ok; server 796 tests | 7 s |
+| ci.yml Docker steps | `/healthz` 200, `/` 200, `/api/status` 401 without `WWW-Authenticate`, login 200, `/api/status` 200 | 16 s |
+| `dev/run down` | done, volumes kept | — |
+
+The first gate run of this round (at 77be43a, 451 s) failed only the keyboard-only upload flow above. No perf
+tier: no grid, collection, Move dialog or upload change.
+
+**Bundle:** initial media manager 167.85 → 169.56 kB. The Undo guard and the current-value reads live in core
+(the toast and its registry are initial); within budget.
+
+**For the owner, new:** an Undo now reads the current values first, so it costs one request more and can say
+it did only part (or none) of its work; a kept Undo also disappears silently when its items change (the palette
+then no longer offers it). Undoing an item move whose item was moved again since now leaves it where it is
+(before, it was moved back regardless).
+
+**Commits:**
+
+- a7e7a0a fix: Undo never writes over a later change: a kept Undo retires on any write to its targets, and every Undo skips what changed since
+- 42ded64 test: the per-user switch spec counts only rev polls made after the refusal
+- 3ec45f8 fix: menu items that are off stay in the arrow-key order and give their reason as a description
+- 5aa73ff fix(editor): field names start with their visible W, H, X or Y, and X and Y are off while the crop spans that way
+- 77be43a test: wait for the app, not the server, before checking the kept Undo is retired
+- a96a49e test: let the upload reach the grid before Tab leaves the page
+- (this note, with the D108 and D109 rows)
