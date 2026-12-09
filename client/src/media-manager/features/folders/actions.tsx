@@ -990,28 +990,6 @@ export async function setFolderColor(
   }
 }
 
-/**
- * Esc in the tree (D62): keyboard focus goes back to the centre and nothing
- * else changes, so the next Esc reaches the grid (D68's order) or detail.
- * With no focused item, the grid scroller takes focus, so no tile does.
- */
-export function returnFocusToCenter(): void {
-  if (urlStore().get().item !== null) {
-    document
-      .querySelector<HTMLElement>('[data-mm-detail]')
-      ?.focus({ preventScroll: true })
-    return
-  }
-  const focus = coreStore.getState().focus
-  if (focus !== null) {
-    centerApi.focusTile(focus)
-    return
-  }
-  document
-    .querySelector<HTMLElement>('[data-mm-grid-scroll]')
-    ?.focus({ preventScroll: true })
-}
-
 // ---- Menus and the Move dialog ------------------------------------------------------------------
 
 /** Opens the context menu of a row (right-click, the ContextMenu key). */

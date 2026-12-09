@@ -20,7 +20,7 @@ import {
   useRef,
   useState,
 } from 'react'
-import { centerApi } from '../../core/collection/centerApi'
+import { returnFocusToCenter } from '../../core/ui/focusCenter'
 import { AlertIcon, CheckIcon } from '../../core/ui/icons'
 import { urlStore } from '../../core/url/useUrlState'
 import { displayValue, statusOf } from './autosave'
@@ -51,8 +51,6 @@ export interface MetaFieldProps {
   refused: boolean
   /** Alt text of an image-like item: flag it while empty. */
   flagMissing?: boolean
-  /** In detail mode a second Esc just leaves the field (no tile to return to). */
-  detailMode: boolean
   /** Shown under the field (the alt pass's strip); gets the focus state. */
   below?: (focused: boolean) => ReactNode
 }
@@ -83,7 +81,6 @@ export function MetaField({
   locked,
   refused,
   flagMissing = false,
-  detailMode,
   below,
 }: MetaFieldProps) {
   const queryClient = useQueryClient()
@@ -212,13 +209,8 @@ export function MetaField({
     if (revertField(id, field)) {
       return
     }
-    const input = event.currentTarget
-    if (!detailMode) {
-      centerApi.focusTile(id)
-    }
-    if (document.activeElement === input) {
-      input.blur()
-    }
+    event.currentTarget.blur()
+    returnFocusToCenter()
   }
 
   const describedBy =
