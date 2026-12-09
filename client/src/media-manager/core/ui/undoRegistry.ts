@@ -2,7 +2,10 @@
 // Ctrl/Cmd+Z undoes the latest one without relying on button labels. An entry
 // lives as long as its toast is on screen, except the newest: it stays
 // undoable after its toast closes, until the next undoable change replaces
-// it, so Undo doesn't depend on how fast someone is.
+// it or a later write reaches what it would revert (toast.tsx), so Undo
+// doesn't depend on how fast someone is.
+
+import type { UndoTargets } from '../data/undoTargets'
 
 export interface UndoEntry {
   /** The toast id. */
@@ -12,6 +15,8 @@ export interface UndoEntry {
   run: () => unknown
   /** Shown and announced after a successful undo. */
   done: string
+  /** What it writes to; none known means anything. */
+  targets?: UndoTargets
 }
 
 export interface UndoRegistry {
@@ -26,6 +31,8 @@ export interface UndoRegistry {
   take(key: string): UndoEntry | null
   /** The newest entry, left in place. */
   last(): UndoEntry | null
+  /** The entry kept after its toast closed, if any. */
+  kept(): UndoEntry | null
   size(): number
   clear(): void
 }
@@ -69,6 +76,9 @@ export function createUndoRegistry(): UndoRegistry {
     take,
     last() {
       return entries.at(-1) ?? null
+    },
+    kept() {
+      return entries.find((entry) => closed.has(entry.key)) ?? null
     },
     size() {
       return entries.length

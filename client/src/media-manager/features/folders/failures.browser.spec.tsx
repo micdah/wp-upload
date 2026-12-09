@@ -267,7 +267,7 @@ describe('offline', () => {
 })
 
 describe('Undo after later changes', () => {
-  it('puts items back in the folder they had before that move', async () => {
+  it('leaves an item moved again since where it is, and says so', async () => {
     const library = await renderColumn()
     const [first] = screen.getAllByRole('gridcell')
     const id = Number(first?.dataset.mmTile)
@@ -285,9 +285,24 @@ describe('Undo after later changes', () => {
     expect(library.mock.library.item(id)?.folder).toBe(14)
     const user = userEvent.setup()
     await user.click(within(toArchive).getByRole('button', { name: 'Undo' }))
-    await waitFor(() =>
-      expect(library.mock.library.item(id)?.folder).toBe(original),
-    )
+    await expectOneToast("Couldn't undo: it was changed since")
+    expect(library.mock.library.item(id)?.folder).toBe(14)
+    expect(original).not.toBe(14)
+  })
+
+  it('leaves a folder renamed since as it is, and says so', async () => {
+    const library = await renderColumn()
+    const user = userEvent.setup()
+    act(() => row(/^Team/).focus())
+    await user.keyboard('r')
+    await screen.findByRole('textbox', { name: 'Rename folder Team' })
+    await user.keyboard('{Control>}a{/Control}People{Enter}')
+    const renamed = await expectOneToast('Renamed to “People”')
+    // Someone else renames it meanwhile.
+    library.mock.library.updateFolder(14, { name: 'Crew' })
+    await user.click(within(renamed).getByRole('button', { name: 'Undo' }))
+    await expectOneToast("Couldn't undo: “People” was changed since")
+    expect(folderOf(library, 14)?.name).toBe('Crew')
   })
 
   it('moves a folder back to its old parent and position (one PATCH)', async () => {

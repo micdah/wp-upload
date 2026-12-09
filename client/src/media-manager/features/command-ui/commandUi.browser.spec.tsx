@@ -3,8 +3,13 @@ import { act, screen, waitFor, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { coreStore } from '../../core/state'
+import { canUndo } from '../../core/ui/toast'
 import { failOnReactWarnings } from '../../test/consoleErrors'
-import { cleanupLibrary, renderLibrary } from '../../test/renderLibrary'
+import {
+  cleanupLibrary,
+  pollRevNow,
+  renderLibrary,
+} from '../../test/renderLibrary'
 
 // The `?` sheet and the Mod+K palette (system.md §4) in Chromium, through the
 // whole app over the fake library (the prototype's 93 items and 16 folders):
@@ -404,6 +409,18 @@ describe('Undo after its toast has closed', () => {
     await waitFor(() =>
       expect(library.mock.library.item(id)?.folder).toBe(before),
     )
+  })
+
+  it('is retired when someone else moves that item, once the app sees it', async () => {
+    const user = userEvent.setup()
+    const library = await renderLibrary()
+    const { id } = await moveToPressKit(user, library)
+    expect(canUndo()).toBe(true)
+    library.mock.library.assign(16, [id])
+    pollRevNow()
+    await waitFor(() => expect(canUndo()).toBe(false))
+    await user.keyboard('{Control>}z{/Control}')
+    expect(library.mock.library.item(id)?.folder).toBe(16)
   })
 
   it('the palette names it and reverts it', async () => {

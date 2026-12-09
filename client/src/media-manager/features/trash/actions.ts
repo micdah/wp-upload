@@ -304,6 +304,7 @@ async function moveToTrash(
     undo: {
       run: () => undoTrash(queryClient, done),
       done: `Restored ${what}`,
+      targets: { items: done },
     },
   })
   if (outcome.error !== null) {
