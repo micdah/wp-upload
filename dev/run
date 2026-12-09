@@ -40,6 +40,8 @@
 #                                  they are stopped: about 1.5 GB of memory each)
 #   WPU_PERF=1                     reaches the runner: e2e a1-perf and the heavy upload spec run
 #   WPU_PERF_REPORT_ONLY=true      `perf` reports an over-budget run without failing (CI, D46)
+#   WPU_CPUSET=<cpus>              run the test stacks' containers on these CPUs only (e.g.
+#                                  0,1,8,9), to reproduce a CI runner (docs/media-manager/ci.md)
 set -euo pipefail
 
 DEV_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
