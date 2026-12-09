@@ -9,12 +9,12 @@ import { logIn } from '../support/session.ts'
 // spec uploads has a unique `e2e-b2-` name and is deleted in afterEach,
 // because other suites share the seed.
 
-const LIBRARY = './?'
+const LIBRARY = './'
 
 let uploaded: string[] = []
 
 async function openLibrary(page: Page, query = ''): Promise<void> {
-  await page.goto(`${LIBRARY}${query}`)
+  await page.goto(`${LIBRARY}?${query.replace(/^&/, '')}`)
   await expect(page.getByRole('gridcell').first()).toBeVisible({
     timeout: 20_000,
   })

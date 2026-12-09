@@ -18,7 +18,7 @@ export type B3Options = {
   axeExclude?: string[]
 }
 
-export const LIBRARY = './?'
+export const LIBRARY = './'
 
 /** The library grid's tiles (not the Trash's). */
 export function mediaTiles(page: Page): Locator {
@@ -93,7 +93,7 @@ export async function idOf(tile: Locator): Promise<number> {
 
 /** Opens the library (`query` starts with `&`) once its tiles have hydrated. */
 export async function openLibrary(page: Page, query = ''): Promise<void> {
-  await page.goto(`${LIBRARY}${query}`)
+  await page.goto(`${LIBRARY}?${query.replace(/^&/, '')}`)
   await expect(mediaTiles(page).first()).toBeVisible({ timeout: 20_000 })
   // A tile is labelled "Loading" until its chunk has hydrated.
   await expect(mediaTiles(page).first()).not.toHaveAttribute(
@@ -104,7 +104,7 @@ export async function openLibrary(page: Page, query = ''): Promise<void> {
 
 /** Opens the Trash view straight from the URL, hydrated. */
 export async function openTrash(page: Page, query = ''): Promise<void> {
-  await page.goto(`${LIBRARY}&folder=trash${query}`)
+  await page.goto(`${LIBRARY}?folder=trash${query}`)
   await expect(trashView(page)).toBeVisible({ timeout: 20_000 })
   await expect(trashTiles(page).first()).toBeVisible()
   await expect(trashTiles(page).first()).not.toHaveAttribute(
