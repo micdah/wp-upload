@@ -122,7 +122,7 @@ describe('the folder context menu', () => {
     await rightClick(blog)
     await findMenu('Folder Blog')
     // The column's title: nothing there takes focus.
-    await userEvent.click(screen.getByText('Folders', { selector: 'span' }))
+    await userEvent.click(screen.getByRole('heading', { name: 'Folders' }))
     await expectMenuClosed()
     await expectFocusOn(blog)
   })
@@ -258,7 +258,7 @@ describe('the folder context menu below 900 px (the drawer)', () => {
     const menu = await findMenu('Folder Team')
     const at = underRow(team)
     await waitFor(() => expectMenuAt(menu, at.x, at.y))
-    await userEvent.click(screen.getByText('Folders', { selector: 'span' }))
+    await userEvent.click(screen.getByRole('heading', { name: 'Folders' }))
     await expectMenuClosed()
     await expectFocusOn(team)
   })
