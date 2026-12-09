@@ -196,6 +196,20 @@ test.describe('desktop', () => {
       }),
     ).toBeVisible()
     await expect(page.locator(':focus')).toHaveAttribute('role', 'gridcell')
+    // The toasts publish the room they take, above the tray's.
+    const room = (name: string) =>
+      page.evaluate(
+        (property) =>
+          Number.parseFloat(
+            document.documentElement.style.getPropertyValue(property) || '0',
+          ),
+        name,
+      )
+    await expect
+      .poll(
+        async () => (await room('--mm-toasts-h')) - (await room('--mm-tray-h')),
+      )
+      .toBeGreaterThan(20)
     const after = await walkTabOrder(page, { fromHere: true })
     expect(landmarkOrder([...before, ...after])).toEqual([
       'banner',
