@@ -42,8 +42,6 @@ test('the grid at iPad landscape width: toolbar, folders, centre, inspector', as
   expect(landmarkOrder(stops)).toEqual([
     'banner',
     'complementary "Folders"',
-    // The column's resizer sits between the two.
-    'page',
     'main "Media"',
     'complementary "Inspector"',
   ])

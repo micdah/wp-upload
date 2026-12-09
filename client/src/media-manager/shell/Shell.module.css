@@ -199,15 +199,13 @@
   background: var(--surface-panel, var(--mantine-color-body));
 }
 
-/* The folder column's resizer, on its right edge: a 24 px target (WCAG
-   2.5.8) from the tree's edge across the column's border into the grid's
-   16 px gutter, with a 1 px line on the border. */
+/* The folder column's resizer, on its right edge. */
 .resizer {
-  grid-area: folders;
-  justify-self: end;
-  position: relative;
-  width: 24px;
-  margin-right: -16px;
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 7px;
   cursor: col-resize;
   z-index: 2;
   touch-action: none;
@@ -217,8 +215,8 @@
   content: "";
   position: absolute;
   top: 0;
+  right: 0;
   bottom: 0;
-  left: 7px;
   width: 1px;
   background: transparent;
   transition: background var(--dur-1, 90ms) ease-out;
