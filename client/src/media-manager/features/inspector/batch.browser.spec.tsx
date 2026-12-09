@@ -288,7 +288,8 @@ describe('batch editing', () => {
     await waitFor(() =>
       expect(mock.library.item(1084)?.caption).toBe('Refined'),
     )
-    expect(canUndo()).toBe(false)
+    // The server has it before the app has its answer.
+    await waitFor(() => expect(canUndo()).toBe(false))
     let undone = true
     await act(async () => {
       undone = await undoLast()
