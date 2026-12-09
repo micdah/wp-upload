@@ -14,7 +14,12 @@ import {
 } from '../support/b3.ts'
 import { banner } from '../support/b4-system.ts'
 import { expect, test } from '../support/fixtures.ts'
-import { infoPanel, inspector, openLibraryAt } from '../support/library.ts'
+import {
+  infoPanel,
+  inspector,
+  openLibraryAt,
+  SLOW_MS,
+} from '../support/library.ts'
 import { logIn } from '../support/session.ts'
 import {
   DEFAULT_VARIANT,
@@ -109,7 +114,7 @@ test.describe('as an Author', () => {
       infoPanel(page).getByText(
         'You can view but not edit media uploaded by others (Author role).',
       ),
-    ).toBeVisible()
+    ).toBeVisible({ timeout: SLOW_MS })
     await expect(
       infoPanel(page).getByRole('textbox', { name: 'Title', exact: true }),
     ).not.toBeEditable()
@@ -126,12 +131,14 @@ test.describe('as an Author', () => {
       inspector(page).getByText(
         'Changes apply to the 2 items you uploaded. 1 uploaded by others stay as they are.',
       ),
-    ).toBeVisible()
+    ).toBeVisible({ timeout: SLOW_MS })
     const caption = inspector(page).getByLabel('Caption', { exact: true })
     const text = `Caption ${fixture.name}`
     await caption.fill(text)
     await page.keyboard.press('ControlOrMeta+Enter')
-    await expect(toast(page, 'Updated caption on 2 items')).toBeVisible()
+    await expect(toast(page, 'Updated caption on 2 items')).toBeVisible({
+      timeout: SLOW_MS,
+    })
     for (const id of own) {
       expect((await wpMedia(page.request, id))?.caption.raw).toBe(text)
     }
@@ -145,7 +152,7 @@ test.describe('as an Author', () => {
     const dialog = confirmDialog(page)
     await expect(
       dialog.getByRole('heading', { name: 'Delete 2 items permanently?' }),
-    ).toBeVisible()
+    ).toBeVisible({ timeout: SLOW_MS })
     await expect(dialog).toContainText(
       '1 item uploaded by others stays: you can only delete your own media.',
     )
@@ -155,7 +162,7 @@ test.describe('as an Author', () => {
         page,
         'Deleted 2 items permanently · 1 item skipped: you can only delete your own media',
       ),
-    ).toBeVisible()
+    ).toBeVisible({ timeout: SLOW_MS })
     for (const id of own) {
       expect(await wpMedia(page.request, id)).toBeNull()
     }
@@ -185,7 +192,7 @@ test.describe('as an Author with the Trash on', () => {
       name: 'Title',
       exact: true,
     })
-    await expect(title).toBeEditable()
+    await expect(title).toBeEditable({ timeout: SLOW_MS })
     await title.fill(`${name} edited`)
     await page.keyboard.press('ControlOrMeta+Enter')
     await expect
@@ -202,7 +209,7 @@ test.describe('as an Author with the Trash on', () => {
     const dialog = confirmDialog(page)
     await expect(
       dialog.getByRole('heading', { name: `Move “${name} edited” to Trash?` }),
-    ).toBeVisible()
+    ).toBeVisible({ timeout: SLOW_MS })
     await expect(dialog).toContainText(
       '1 item uploaded by others stays: you can only delete your own media.',
     )
@@ -214,7 +221,7 @@ test.describe('as an Author with the Trash on', () => {
         page,
         `Moved “${name} edited” to Trash · 1 item skipped: you can only delete your own media`,
       ),
-    ).toBeVisible()
+    ).toBeVisible({ timeout: SLOW_MS })
     expect((await wpMedia(page.request, mine as number))?.status).toBe('trash')
     expect((await wpMedia(page.request, theirs))?.status).toBe('inherit')
 
@@ -223,7 +230,9 @@ test.describe('as an Author with the Trash on', () => {
     await expect(trashed).toBeVisible()
     await ctrlClick([trashed])
     await trashView(page).getByRole('button', { name: 'Restore' }).click()
-    await expect(toast(page, `Restored “${name} edited”`)).toBeVisible()
+    await expect(toast(page, `Restored “${name} edited”`)).toBeVisible({
+      timeout: SLOW_MS,
+    })
     await expect
       .poll(async () => (await wpMedia(page.request, mine as number))?.status)
       .toBe('inherit')

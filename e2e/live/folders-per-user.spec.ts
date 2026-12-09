@@ -9,6 +9,7 @@ import {
   folderTree,
   openLibraryAt,
   perUserNotice,
+  SLOW_MS,
 } from '../support/library.ts'
 import { logIn } from '../support/session.ts'
 import {
@@ -233,7 +234,17 @@ test.describe('switching to per-user mode while the app is open', () => {
     const input = page.getByRole('textbox', { name: 'New folder name' })
     await expect(input).toBeFocused()
     await input.fill(folderName)
+    // The app still thinks folders can change, so the plugin refuses.
+    const refused = page.waitForResponse(
+      (response) =>
+        response.request().method() === 'POST' &&
+        response.url().endsWith('/api/library/folders'),
+    )
     await input.press('Enter')
+    expect((await refused).status()).toBe(409)
+    expect(((await (await refused).json()) as { code: string }).code).toBe(
+      'wpu_filebird_per_user',
+    )
     await expect(
       toast(
         page,
@@ -250,7 +261,7 @@ test.describe('switching to per-user mode while the app is open', () => {
     // refusal made the server ask the plugin again rather than answer from
     // its last poll, so that poll sees the switch.
     await pollRevNow(page)
-    await expect(perUserNotice(page)).toBeVisible()
+    await expect(perUserNotice(page)).toBeVisible({ timeout: SLOW_MS })
     await expect(folderRow(page, 'Products')).toHaveCount(0)
     await expect(folderTree(page)).toBeVisible()
   })

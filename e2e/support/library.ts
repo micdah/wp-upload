@@ -5,6 +5,13 @@ import { expect } from './fixtures.ts'
 // Locators and steps the live variant specs share, by role and accessible
 // name, so a renamed control means one edit here.
 
+/**
+ * How long to wait for the first use of a lazily loaded part of the UI (the
+ * inspector, a confirm) or for something that waits on WordPress writing,
+ * on a stack that runs other suites beside this one.
+ */
+export const SLOW_MS = 15_000
+
 export function folderColumn(page: Page): Locator {
   return page.getByRole('complementary', { name: 'Folders' })
 }
