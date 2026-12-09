@@ -106,9 +106,9 @@ final class TrashController {
 		$rev = Rev::current();
 		global $wpdb;
 		$visible = ( new Visibility() )->trash( 'p.post_status', 'p.post_author' );
-		// $visible is SQL built by Query\Visibility from column names and an (int) user id.
 		$rows = $wpdb->get_results(
 			$wpdb->prepare(
+				// @phpstan-ignore wpdb.interpolatedSql ($visible is built by Query\Visibility from column names and an integer user id.)
 				"SELECT p.ID, m.meta_value FROM {$wpdb->posts} p LEFT JOIN {$wpdb->postmeta} m ON m.post_id = p.ID AND m.meta_key = %s WHERE p.post_type = %s AND p.post_status = %s AND {$visible}", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 				'_wp_attachment_metadata',
 				'attachment',

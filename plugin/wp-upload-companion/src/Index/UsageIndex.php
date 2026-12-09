@@ -238,8 +238,7 @@ final class UsageIndex {
 		}
 		set_transient( 'wpu_usage_consistency', 1, MINUTE_IN_SECONDS );
 		global $wpdb;
-		[ $type_sql, $status_sql ] = self::indexable_sql( 'p' );
-		$missed                    = $wpdb->get_var( "SELECT p.ID FROM {$wpdb->posts} p LEFT JOIN " . self::sources_table() . " s ON s.source_id = p.ID WHERE {$type_sql} AND {$status_sql} AND (s.source_id IS NULL OR NOT (s.modified_gmt <=> p.post_modified_gmt)) LIMIT 1" ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		$missed = $wpdb->get_var( "SELECT p.ID FROM {$wpdb->posts} p LEFT JOIN " . self::sources_table() . ' s ON s.source_id = p.ID WHERE ' . self::indexable_sql() . ' AND (s.source_id IS NULL OR NOT (s.modified_gmt <=> p.post_modified_gmt)) LIMIT 1' ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 		if ( null !== $missed ) {
 			self::mark_stale();
 			return;
@@ -626,13 +625,16 @@ final class UsageIndex {
 		$parents               = self::$gallery_parents;
 		self::$gallery_parents = array();
 		global $wpdb;
-		[ $type_sql, $status_sql ] = self::indexable_sql( 'p' );
-		$parent_list               = implode( ',', array_map( 'intval', array_keys( $parents ) ) );
+		$parent_ids          = array_map( 'intval', array_keys( $parents ) );
+		$parent_placeholders = implode( ',', array_fill( 0, count( $parent_ids ), '%d' ) );
 		$rows                      = $wpdb->get_results(
 			$wpdb->prepare(
-				"SELECT p.ID, p.post_content FROM {$wpdb->posts} p WHERE {$type_sql} AND {$status_sql} AND p.post_content LIKE %s AND (p.ID IN ({$parent_list}) OR p.post_content LIKE %s) ORDER BY p.ID", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-				'%' . $wpdb->esc_like( '[gallery' ) . '%',
-				'%' . $wpdb->esc_like( 'id=' ) . '%'
+				"SELECT p.ID, p.post_content FROM {$wpdb->posts} p WHERE " . self::indexable_sql() . " AND p.post_content LIKE %s AND (p.ID IN ({$parent_placeholders}) OR p.post_content LIKE %s) ORDER BY p.ID", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+				array_merge(
+					array( '%' . $wpdb->esc_like( '[gallery' ) . '%' ),
+					$parent_ids,
+					array( '%' . $wpdb->esc_like( 'id=' ) . '%' )
+				)
 			)
 		);
 		$ids = array();
@@ -704,7 +706,8 @@ final class UsageIndex {
 				$values[] = '(%d, %d, %s)';
 				array_push( $args, $attachment_id, $source_id, $context );
 			}
-			$wpdb->query( $wpdb->prepare( "INSERT IGNORE INTO {$table} (attachment_id, source_id, context) VALUES " . implode( ',', $values ), ...$args ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+			$row_placeholders = implode( ',', $values );
+			$wpdb->query( $wpdb->prepare( "INSERT IGNORE INTO {$table} (attachment_id, source_id, context) VALUES {$row_placeholders}", ...$args ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 		}
 		return true;
 	}
@@ -759,9 +762,8 @@ final class UsageIndex {
 	 */
 	private static function drop_orphan_sources(): bool {
 		global $wpdb;
-		[ $type_sql, $status_sql ] = self::indexable_sql( 'p' );
-		$ids                       = $wpdb->get_col(
-			'SELECT s.source_id FROM ' . self::sources_table() . " s LEFT JOIN {$wpdb->posts} p ON p.ID = s.source_id AND {$type_sql} AND {$status_sql} WHERE s.source_id > 0 AND p.ID IS NULL LIMIT 500" // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		$ids = $wpdb->get_col(
+			'SELECT s.source_id FROM ' . self::sources_table() . " s LEFT JOIN {$wpdb->posts} p ON p.ID = s.source_id AND " . self::indexable_sql() . ' WHERE s.source_id > 0 AND p.ID IS NULL LIMIT 500' // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 		);
 		$changed = false;
 		foreach ( array_map( 'intval', (array) $ids ) as $id ) {
@@ -780,13 +782,12 @@ final class UsageIndex {
 	 */
 	private static function pending_ids( array $state ): array {
 		global $wpdb;
-		[ $type_sql, $status_sql ] = self::indexable_sql( 'p' );
 		if ( null !== $state['cursor'] ) {
-			$sql = $wpdb->prepare( "SELECT p.ID FROM {$wpdb->posts} p WHERE {$type_sql} AND {$status_sql} AND p.ID > %d ORDER BY p.ID LIMIT %d", (int) $state['cursor'], self::BATCH ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+			$ids = $wpdb->get_col( $wpdb->prepare( "SELECT p.ID FROM {$wpdb->posts} p WHERE " . self::indexable_sql() . ' AND p.ID > %d ORDER BY p.ID LIMIT %d', (int) $state['cursor'], self::BATCH ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 		} else {
-			$sql = $wpdb->prepare( "SELECT p.ID FROM {$wpdb->posts} p LEFT JOIN " . self::sources_table() . " s ON s.source_id = p.ID WHERE {$type_sql} AND {$status_sql} AND (s.source_id IS NULL OR NOT (s.modified_gmt <=> p.post_modified_gmt) OR s.row_version < %d) ORDER BY p.ID LIMIT %d", self::ROW_VERSION, self::BATCH ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+			$ids = $wpdb->get_col( $wpdb->prepare( "SELECT p.ID FROM {$wpdb->posts} p LEFT JOIN " . self::sources_table() . ' s ON s.source_id = p.ID WHERE ' . self::indexable_sql() . ' AND (s.source_id IS NULL OR NOT (s.modified_gmt <=> p.post_modified_gmt) OR s.row_version < %d) ORDER BY p.ID LIMIT %d', self::ROW_VERSION, self::BATCH ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 		}
-		return array_values( array_map( 'intval', (array) $wpdb->get_col( $sql ) ) ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
+		return array_values( array_map( 'intval', (array) $ids ) );
 	}
 
 	private static function site_needs_scan(): bool {
@@ -796,23 +797,22 @@ final class UsageIndex {
 	}
 
 	/**
-	 * SQL conditions for indexable posts, with every value escaped.
-	 *
-	 * @return array{0: string, 1: string}
+	 * The SQL condition for indexable posts (alias `p`), built with placeholders.
 	 */
-	private static function indexable_sql( string $alias ): array {
-		$types    = array_map( 'esc_sql', self::indexable_types() );
-		$statuses = array_map( 'esc_sql', self::STATUSES );
-		return array(
-			"{$alias}.post_type IN ('" . implode( "','", $types ) . "')",
-			"{$alias}.post_status IN ('" . implode( "','", $statuses ) . "')",
+	private static function indexable_sql(): string {
+		global $wpdb;
+		$types               = self::indexable_types();
+		$type_placeholders   = implode( ',', array_fill( 0, count( $types ), '%s' ) );
+		$status_placeholders = implode( ',', array_fill( 0, count( self::STATUSES ), '%s' ) );
+		return (string) $wpdb->prepare(
+			"p.post_type IN ({$type_placeholders}) AND p.post_status IN ({$status_placeholders})",
+			array_merge( $types, self::STATUSES )
 		);
 	}
 
 	private static function count_indexable(): int {
 		global $wpdb;
-		[ $type_sql, $status_sql ] = self::indexable_sql( 'p' );
-		return (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$wpdb->posts} p WHERE {$type_sql} AND {$status_sql}" ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		return (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$wpdb->posts} p WHERE " . self::indexable_sql() ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 	}
 
 	/**
@@ -820,11 +820,10 @@ final class UsageIndex {
 	 */
 	private static function count_done( array $state ): int {
 		global $wpdb;
-		[ $type_sql, $status_sql ] = self::indexable_sql( 'p' );
 		if ( null !== $state['cursor'] ) {
-			return (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$wpdb->posts} p WHERE {$type_sql} AND {$status_sql} AND p.ID <= %d", (int) $state['cursor'] ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+			return (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$wpdb->posts} p WHERE " . self::indexable_sql() . ' AND p.ID <= %d', (int) $state['cursor'] ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 		}
-		return (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$wpdb->posts} p INNER JOIN " . self::sources_table() . " s ON s.source_id = p.ID WHERE {$type_sql} AND {$status_sql} AND s.modified_gmt <=> p.post_modified_gmt AND s.row_version >= %d", self::ROW_VERSION ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		return (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$wpdb->posts} p INNER JOIN " . self::sources_table() . ' s ON s.source_id = p.ID WHERE ' . self::indexable_sql() . ' AND s.modified_gmt <=> p.post_modified_gmt AND s.row_version >= %d', self::ROW_VERSION ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 	}
 
 	/**
@@ -895,35 +894,38 @@ final class UsageIndex {
 		if ( ! OptionLock::acquire( self::SCHEMA_LOCK, MINUTE_IN_SECONDS ) ) {
 			return;
 		}
-		global $wpdb;
-		require_once ABSPATH . 'wp-admin/includes/upgrade.php';
-		$charset = $wpdb->get_charset_collate();
-		dbDelta(
-			'CREATE TABLE ' . self::usage_table() . " (
+		try {
+			global $wpdb;
+			require_once ABSPATH . 'wp-admin/includes/upgrade.php';
+			$charset = $wpdb->get_charset_collate();
+			dbDelta(
+				'CREATE TABLE ' . self::usage_table() . " (
   attachment_id bigint(20) unsigned NOT NULL,
   source_id bigint(20) unsigned NOT NULL,
   context varchar(32) NOT NULL,
   PRIMARY KEY  (attachment_id,source_id,context),
   KEY source (source_id)
 ) {$charset};"
-		);
-		dbDelta(
-			'CREATE TABLE ' . self::sources_table() . " (
+			);
+			dbDelta(
+				'CREATE TABLE ' . self::sources_table() . " (
   source_id bigint(20) unsigned NOT NULL,
   scanned_gmt datetime NOT NULL,
   modified_gmt datetime NULL,
   row_version smallint(5) unsigned NOT NULL,
   PRIMARY KEY  (source_id)
 ) {$charset};"
-		);
-		update_option( self::DB_VERSION_OPTION, self::DB_VERSION, true );
-		$state = self::state();
-		if ( 'ready' === $state['state'] ) {
-			$state['state'] = 'building';
+			);
+			update_option( self::DB_VERSION_OPTION, self::DB_VERSION, true );
+			$state = self::state();
+			if ( 'ready' === $state['state'] ) {
+				$state['state'] = 'building';
+			}
+			$state['vp'] = self::visual_portfolio_active();
+			self::save_state( $state );
+		} finally {
+			OptionLock::release( self::SCHEMA_LOCK );
 		}
-		$state['vp'] = self::visual_portfolio_active();
-		self::save_state( $state );
-		OptionLock::release( self::SCHEMA_LOCK );
 		Rev::touch();
 		// Post types are registered on init; count the indexable posts after it.
 		if ( did_action( 'init' ) ) {
