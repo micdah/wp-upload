@@ -1,3 +1,5 @@
+import dns, { type LookupAddress } from 'node:dns'
+import { BlockList, isIP } from 'node:net'
 import { pipeline } from 'node:stream'
 import axios, { type AxiosResponse } from 'axios'
 import { Router } from 'express'
@@ -36,6 +38,78 @@ export const fileAxios = axios.create()
 
 /** Redirects a file URL may take (a CDN, http → https). */
 export const MAX_FILE_REDIRECTS = 3
+
+/** Loopback, private, link-local, shared, unspecified and multicast ranges. */
+const NON_PUBLIC = new BlockList()
+NON_PUBLIC.addSubnet('0.0.0.0', 8, 'ipv4')
+NON_PUBLIC.addSubnet('10.0.0.0', 8, 'ipv4')
+NON_PUBLIC.addSubnet('100.64.0.0', 10, 'ipv4')
+NON_PUBLIC.addSubnet('127.0.0.0', 8, 'ipv4')
+NON_PUBLIC.addSubnet('169.254.0.0', 16, 'ipv4')
+NON_PUBLIC.addSubnet('172.16.0.0', 12, 'ipv4')
+NON_PUBLIC.addSubnet('192.168.0.0', 16, 'ipv4')
+NON_PUBLIC.addSubnet('224.0.0.0', 3, 'ipv4')
+NON_PUBLIC.addAddress('::', 'ipv6')
+NON_PUBLIC.addAddress('::1', 'ipv6')
+NON_PUBLIC.addSubnet('fc00::', 7, 'ipv6')
+NON_PUBLIC.addSubnet('fe80::', 10, 'ipv6')
+NON_PUBLIC.addSubnet('ff00::', 8, 'ipv6')
+
+/** Whether an IP address is a public one (IPv4-mapped IPv6 included). */
+export function isPublicAddress(address: string): boolean {
+  const family = isIP(address)
+  if (family === 0) return false
+  return !NON_PUBLIC.check(address, family === 6 ? 'ipv6' : 'ipv4')
+}
+
+function bareHost(hostname: string): string {
+  return hostname.replace(/^\[(.*)\]$/, '$1').toLowerCase()
+}
+
+function privateRedirect(): Error {
+  return new Error('Refusing a redirect to a private network address.')
+}
+
+/**
+ * The host WordPress reported may be anywhere (WordPress often sits on a
+ * private network), but a redirect to another host must reach public
+ * addresses only, so a file URL can't bounce the server into its own
+ * network. Names are checked when they resolve, on every connection, so the
+ * address checked is the address used; IP addresses in redirects are
+ * checked before they are followed.
+ *
+ * An outbound proxy (HTTP_PROXY) is looked up here too, so one on a private
+ * address would be refused.
+ */
+export function fileLookup(reportedHost: string) {
+  const reported = bareHost(reportedHost)
+  return async function lookup(
+    hostname: string,
+    options: { family?: number },
+  ): Promise<LookupAddress> {
+    const addresses = await dns.promises.lookup(hostname, {
+      family: options.family ?? 0,
+      all: true,
+    })
+    const leavesReportedHost = bareHost(hostname) !== reported
+    if (
+      leavesReportedHost &&
+      addresses.some((entry) => !isPublicAddress(entry.address))
+    ) {
+      throw privateRedirect()
+    }
+    const [first] = addresses
+    if (!first) throw new Error(`No address for ${hostname}.`)
+    return first
+  }
+}
+
+/** Refuses a redirect to another host given as a non-public IP address. */
+export function checkRedirectHost(reportedHost: string, hostname: string) {
+  const host = bareHost(hostname)
+  if (host === bareHost(reportedHost) || isIP(host) === 0) return
+  if (!isPublicAddress(host)) throw privateRedirect()
+}
 
 function isHttpUrl(url: string): boolean {
   try {
@@ -110,15 +184,18 @@ downloadRouter.get(
     const controller = new AbortController()
     res.on('close', () => controller.abort())
 
+    const reportedHost = new URL(source.url).hostname
     let upstream: AxiosResponse<NodeJS.ReadableStream>
     try {
       upstream = await fileAxios.get(source.url, {
         responseType: 'stream',
         maxRedirects: MAX_FILE_REDIRECTS,
-        beforeRedirect: (options: { protocol?: string }) => {
+        lookup: fileLookup(reportedHost),
+        beforeRedirect: (options: { protocol?: string; hostname?: string }) => {
           if (options.protocol !== 'http:' && options.protocol !== 'https:') {
             throw new Error('Refusing a redirect away from http(s).')
           }
+          checkRedirectHost(reportedHost, options.hostname ?? '')
         },
         // Idle timeout: big files may take long, but must keep moving.
         timeout: env.wpRequestTimeoutMs,
