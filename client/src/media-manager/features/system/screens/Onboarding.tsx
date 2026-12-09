@@ -1,6 +1,6 @@
 // Onboarding (system.md §3 "Plugin-missing onboarding", screens.md S14):
 // `plugin.state: 'missing'`. What the plugin is and why, what it adds,
-// three steps, and Check again. No link to the old upload page (D1c).
+// three steps, and Check again.
 
 import type { ReactNode } from 'react'
 import {

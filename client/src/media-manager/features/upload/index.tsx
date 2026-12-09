@@ -1,6 +1,5 @@
-// The `upload` feature (track B2): drop anywhere, the Upload button and `U`
-// (the native picker), the upload queue ported from the old page (D84),
-// pending tiles (D63, D76) and the tray (system.md §1).
+// The `upload` feature: drop anywhere, the Upload button and `U` (the native
+// picker), the upload queue, pending tiles and the tray.
 // The shell imports these exports directly: keep their names.
 //
 // This entry is in the initial chunk, so it only holds what must be there

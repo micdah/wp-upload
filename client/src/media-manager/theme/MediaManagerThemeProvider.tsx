@@ -12,9 +12,8 @@ import { mediaManagerCssVariablesResolver } from './resolver'
 import { mediaManagerTheme } from './theme'
 
 /**
- * The localStorage key of the media manager's colour scheme. It differs from
- * Mantine's default key, which the old upload page uses, so the two views
- * keep separate choices.
+ * The localStorage key of the colour scheme. Not Mantine's default key: the
+ * earlier upload page stored its own, always-dark choice there.
  */
 export const COLOR_SCHEME_STORAGE_KEY = 'wpu-mm-color-scheme'
 

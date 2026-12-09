@@ -1,5 +1,4 @@
-// The auth state machine, extracted from legacy/UploaderApp.tsx (copied, not
-// moved: the old page keeps its own until it is removed in M5, D1c).
+// The auth state machine.
 //
 // checking → anonymous | authenticated | unreachable. While authenticated, a
 // 401 from any API call (apiFetch's listener) or a failed re-check when the
