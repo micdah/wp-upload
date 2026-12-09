@@ -60,7 +60,13 @@ async function selectTwo(): Promise<number[]> {
 }
 
 async function barDelete(): Promise<HTMLElement> {
-  const bar = await screen.findByRole('group', { name: 'Selection' })
+  // The bar's actions are a lazy chunk; Vitest transforms it on first use,
+  // which takes more than findBy's default second in a loaded full run.
+  const bar = await screen.findByRole(
+    'group',
+    { name: 'Selection' },
+    { timeout: 5000 },
+  )
   return within(bar).findByRole('button', { name: 'Delete' })
 }
 
@@ -78,7 +84,12 @@ function menuItems(menu: HTMLElement): HTMLElement[] {
 }
 
 async function inspectorDelete(): Promise<HTMLElement> {
-  const actions = await screen.findByTestId('item-actions')
+  // The inspector is a lazy chunk too.
+  const actions = await screen.findByTestId(
+    'item-actions',
+    {},
+    { timeout: 5000 },
+  )
   return within(actions).findByRole('button', { name: 'Delete' })
 }
 

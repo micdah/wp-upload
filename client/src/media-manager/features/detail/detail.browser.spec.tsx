@@ -296,11 +296,15 @@ describe('detail mode', () => {
     await user.dblClick(first)
     const detail = await stage()
     await user.keyboard('{ArrowLeft}')
+    // The nudge clears when its 260 ms animation ends: check it before
+    // waiting for anything else.
+    await waitFor(() =>
+      expect(
+        detail.querySelector('[data-nudge]')?.getAttribute('data-nudge'),
+      ).toBe('-1'),
+    )
     expect(search()).toContain(`item=${idOf(first)}`)
     await waitFor(() => expect(liveRegion()).toBe('First item in this view'))
-    expect(
-      detail.querySelector('[data-nudge]')?.getAttribute('data-nudge'),
-    ).toBe('-1')
     // The stage's own Previous button is hidden at the start.
     expect(
       detail
