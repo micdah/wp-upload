@@ -179,6 +179,11 @@ test('Trash on: the Delete menu, its confirm, the toasts and Undo; real Backspac
   await expect(
     dialog.getByRole('heading', { name: /^Move “.+” to Trash\?$/ }),
   ).toBeVisible()
+  // The modal moves focus to its button after it shows: Enter before that
+  // lands nowhere.
+  await expect(
+    dialog.getByRole('button', { name: 'Move to Trash' }),
+  ).toBeFocused()
   await page.keyboard.press('Enter')
   await expect(toast(page, /^Moved “.+” to Trash/)).toBeVisible()
   await expect(tileById(page, one)).toHaveCount(0)
