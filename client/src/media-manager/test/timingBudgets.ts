@@ -1,14 +1,32 @@
-import { server } from 'vitest/browser'
+import { inject } from 'vitest'
+
+declare module 'vitest' {
+  export interface ProvidedContext {
+    /** WPU_TIMING_BUDGETS, handed to the browser by vitest.config.ts. */
+    timingBudgets: string
+  }
+}
 
 /**
- * Timing budgets hold only when the browser specs run one file at a time
- * (`--maxWorkers=1`, the perf tier). In the parallel suite the other
- * workers' CPU shows up as slow runs and long tasks, so there only a frozen
- * UI fails and the numbers are reported (D46, as e2e/mock/a1-perf.spec.ts).
+ * Timing budgets are enforced only when asked for explicitly:
+ * WPU_TIMING_BUDGETS=enforce, which `dev/run test perf-tier` sets for these
+ * specs running alone (`--maxWorkers=1`). Everywhere else (the parallel
+ * suite, where other workers' CPU shows up as slow runs and long tasks, and
+ * the report-only `[perf]` CI job, D46) only a frozen UI fails and the
+ * numbers are reported.
  */
-export const budgetsEnforced = server.config.maxWorkers === 1
+export const budgetsEnforced = inject('timingBudgets') === 'enforce'
 
 /** `budgetMs` when budgets are enforced, else the frozen-UI bound. */
 export function timingLimit(budgetMs: number, frozenMs: number): number {
   return budgetsEnforced ? budgetMs : frozenMs
+}
+
+/** Logs a measurement over its budget when this run doesn't enforce it. */
+export function noteOverBudget(what: string, ms: number, budgetMs: number) {
+  if (!budgetsEnforced && ms > budgetMs) {
+    console.log(
+      `[timing budgets] over budget, not enforced: ${what} ${ms.toFixed(1)} ms > ${budgetMs} ms`,
+    )
+  }
 }

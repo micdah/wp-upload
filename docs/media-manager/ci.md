@@ -61,7 +61,7 @@ export WPU_SEED_CACHE_DIR="$PWD/dev/.cache/seed-snapshots"   # empty, as on a ca
   from the CPUs they may use (`availableParallelism()`), so they start as many workers as on the runner:
   Vitest 3, Playwright 2. Several jobs can run at once in separate clones on separate CPU sets.
 - **The live job:** `export WPU_LIVE_SHARDS=2`.
-- **The perf job:** `export WPU_PERF_REPORT_ONLY=true`.
+- **The perf job:** `export WPU_PERF_REPORT_ONLY=true` (without it, the tier enforces the budgets).
 - **version-bump** needs the push's "before" commit: `dev/run test version-bump --base <sha>`.
 - Then run the job's steps from the table, in order, and finish with `dev/run down --volumes`.
 
@@ -76,7 +76,7 @@ Every run on the branch failed until this fix. In order:
 | Run (commit) | Failed | Root cause | Status |
 | --- | --- | --- | --- |
 | first push (`6c3a057`) | static `plugin-static`; plugin-contract, server-live, e2e-mock, e2e-live | Exit 3, "not available yet": the suites' files didn't exist yet (tracks P1, S1, F2, D). By design. | Gone: every suite exists. |
-| M1 review (`b1c32c9`) | static `unit` | Spike C1's browser spec asserted no long task while the grid re-laid out at 50k, inside the parallel unit run. A 69 ms long task on the runner failed it: a wall-clock budget measured on a shared 4 vCPU machine. | Gone: the spike was removed in `d839e30`; timing budgets are enforced only when the specs run alone in the perf tier (`client/src/media-manager/test/timingBudgets.ts`, D46, D95). |
+| M1 review (`b1c32c9`) | static `unit` | Spike C1's browser spec asserted no long task while the grid re-laid out at 50k, inside the parallel unit run. A 69 ms long task on the runner failed it: a wall-clock budget measured on a shared 4 vCPU machine. | Gone: the spike was removed in `d839e30`; timing budgets are enforced only in the local perf tier (`WPU_TIMING_BUDGETS=enforce`, `client/src/media-manager/test/timingBudgets.ts`, D46, D95). |
 | M2 (`97fa157`) | static `unit` | `grid.browser.spec.tsx` triggered one rev poll after an external edit. When a poll that left before the edit was still in flight, the triggered poll joined it, saw the old rev and never refetched. | Gone: fixed in `620c3e2` (it polls until a poll sees the new rev). |
 | M2 (`97fa157`) | `e2e-mock` (3 tests) | A tile swapped its placeholder for the picture when it hydrated. On the slower runner a click's press landed on the placeholder and its release on the picture, which is no click: focus moved, nothing was selected. The slice test also read tile labels before hydration ("Loading"). | Gone: fixed in `620c3e2` (the tile itself is the pointer target; the test waits for hydration). |
 | M3 (`1882a91`) | `e2e-live` (a4 Usage panel, axe) | The click on the inspector rail's Usage button leaves the pointer on it. Its tooltip opens after 400 ms and then fades in, while the axe helper waited 400 ms and ran. On the runner axe met the tooltip part-way through the fade: at opacity 0.5 or less its text is below 4.5:1 (`color-contrast` on the tooltip's `#_r_…_` id). Reproduced locally by holding the tooltip at fixed opacities. | Fixed: `e2e/support/axe.ts` emulates `prefers-reduced-motion: reduce` around its checks, so Mantine's transitions (`respectReducedMotion`) have no duration and a tooltip that opens shows its final colours. |
@@ -88,14 +88,16 @@ Also found while reproducing:
   container limited to fewer. With CPUs pinned, e2e-mock started 8 workers on 4 CPUs and 15 tests timed
   out. On the runner it starts 2 (4 vCPUs), so CI was never affected. The config now uses
   `availableParallelism()`.
-- The client timing budgets (`timingBudgets.ts`) are enforced whenever Vitest runs with one worker. On
-  a runner with 2 vCPUs (a private repository's `ubuntu-latest`) the default unit run has one worker, so
-  the budgets would be enforced in the parallel suite. With today's 4 vCPUs it has three.
+- The client timing budgets (`timingBudgets.ts`) were enforced whenever Vitest ran with one worker,
+  which the default unit run does on a 2 vCPU runner (a private repository's `ubuntu-latest`). And the
+  `[perf]` job enforced a1-perf's and the client timing specs' budgets, though D46 makes it report-only;
+  only `perf` honoured `WPU_PERF_REPORT_ONLY`. Now budgets are enforced only with
+  `WPU_TIMING_BUDGETS=enforce`, which `dev/run test perf-tier` sets locally. With
+  `WPU_PERF_REPORT_ONLY=true` the tier sets `report` instead: only a frozen UI fails, and the timing
+  lines (with any overrun) go to the job log, the job summary and `test-results/perf-tier/timings.md`.
 
 ## Only verifiable on GitHub
 
 - The buildx GitHub Actions cache and the `actions/cache` save and restore of the seed snapshot.
-- Real runner speed. The `[perf]` job runs a1-perf and the client timing specs alone, where their
-  budgets are enforced; only `perf` itself honours `WPU_PERF_REPORT_ONLY` (D46). Pinned to two cores of a
-  faster desktop CPU they pass with a wide margin (scrolling at 50k: no long task over 50 ms). A slower
-  runner could still exceed a budget there.
+- Real runner speed. The `[perf]` job is report-only, so only a frozen UI can fail it; how close the
+  runner's numbers come to the budgets shows in its job summary.
