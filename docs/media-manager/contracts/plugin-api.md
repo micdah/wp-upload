@@ -309,7 +309,7 @@ keys are listed per code; the server passes them on as `details`.
 | `wpu_nothing_to_undo` | 409 | `edit/undo` without an undoable edit | — |
 | `wpu_not_edited` | 409 | `restore` without an original to restore | — |
 | `wpu_upload_token_conflict` | 409 | Several of this user's items carry the upload token (§5.22) | — |
-| `wpu_image_error` | 500 | `WP_Image_Editor` failed (load, edit, save) | `reason` (WordPress's message) |
+| `wpu_image_error` | 500 | `WP_Image_Editor` failed (load, edit, save) | `reason` (WordPress's message, without server paths) |
 | `wpu_io_error` | 500 | A file couldn't be written, moved or deleted | — |
 | `wpu_time_budget` | 503 | Reserved: a single item couldn't start within the budget (not used in 1.0) | — |
 | `wpu_not_implemented` | 501 | Scaffold stub: the route exists but isn't built yet | — |
@@ -1260,9 +1260,11 @@ It has no admin UI, no front-end hooks, no assets and no settings.
 ### 9.4 Uninstall
 
 `register_uninstall_hook` (regular plugin only) drops `wpu_media_index`, `wpu_usage` and
-`wpu_usage_sources`, deletes every `wpu_*` option and the `_wpu_edit_backups` meta. Media files, including
-edit backups, are left untouched. For a mu-plugin, removing the file leaves the tables; they are
-harmless, and a later install reuses them.
+`wpu_usage_sources`, deletes every `wpu_*` option and the `_wpu_edit_backups` and `_wpu_upload_token`
+meta, and the undo backup files (nothing would delete them once their meta is gone). Media files stay,
+including old sub-sizes an edit kept, which are recorded in `_wp_attachment_backup_sizes` so WordPress
+deletes them with the item. For a mu-plugin, removing the file leaves the tables; they are harmless, and a
+later install reuses them.
 
 ### 9.5 Multisite
 

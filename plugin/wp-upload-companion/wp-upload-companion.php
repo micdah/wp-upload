@@ -70,9 +70,10 @@ add_action(
 
 // The uninstall callback is also recorded on activation, as WordPress advises:
 // the activation request includes this file after `plugins_loaded`, so boot()
-// doesn't run there, and a plugin activated and then deleted without a wp-admin
-// or WP-CLI load in between (core's REST API: `/wp/v2/plugins`) would otherwise
-// be deleted without dropping its tables and options (§9.4).
+// doesn't run there, and a plugin activated and then deleted without a visit to
+// the Plugins screen or a WP-CLI load in between (core's REST API:
+// `/wp/v2/plugins`) would otherwise be deleted without dropping its tables and
+// options.
 register_activation_hook(
 	__FILE__,
 	static function (): void {
