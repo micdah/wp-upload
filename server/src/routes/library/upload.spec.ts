@@ -337,8 +337,13 @@ describe('POST upload', () => {
     release()
     await jobsSettled()
 
-    // The item exists in WordPress by then: it ends up in its folder.
+    // The item exists in WordPress by then: it ends up in its folder, and the
+    // cancel never reaches the filing request.
     expect(filed).toBe(true)
+    const filingConfig = spy.mock.calls
+      .map(([config]) => config)
+      .find((config) => routeKey(config) === ASSIGN)
+    expect(filingConfig?.signal?.aborted ?? false).toBe(false)
     expect(getActiveUploadCount()).toBe(0)
     const poll = await request(libraryApp()).get(`/upload/jobs?ids=${jobId}`)
     expect(poll.body.jobs[0]).toEqual({ id: jobId, state: 'not_found' })

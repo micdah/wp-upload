@@ -313,8 +313,8 @@ describe('app', () => {
       distFiles().filter((file) => file.endsWith('.css'))
 
     it('splits the client into more than one JS chunk', () => {
-      // The media manager and the old page are lazy chunks; a single bundle
-      // means the split (and the bundle budget) silently stopped working.
+      // The media manager is a lazy chunk; a single bundle means the split
+      // (and the bundle budget) silently stopped working.
       expect(scripts().length).toBeGreaterThan(1)
     })
 
@@ -335,8 +335,7 @@ describe('app', () => {
         /mockServiceWorker|(^|\/)msw/i.test(file),
       )
       expect(mswFiles).toEqual([])
-      // Never a bare "msw": the legacy page's bundle contains
-      // `application/msword`.
+      // Never a bare "msw": the build contains `application/msword`.
       expect(
         offences(
           ['index.html', ...scripts()],
