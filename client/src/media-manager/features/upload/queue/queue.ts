@@ -67,6 +67,8 @@ export interface QueueOptions {
   now?(): number
   setTimer?(run: () => void, ms: number): Timer
   clearTimer?(timer: Timer): void
+  /** The pause before each job poll. Default JOB_POLL_INTERVAL_MS. */
+  pollMs?(): number
   /**
    * A transfer failure that is a rejection (the server's 413 and 415): no
    * tile and no Retry. Null for an ordinary, retryable failure.
@@ -138,6 +140,7 @@ export class UploadQueue {
   private readonly now: () => number
   private readonly setTimer: (run: () => void, ms: number) => Timer
   private readonly clearTimer: (timer: Timer) => void
+  private readonly pollMs: () => number
   private readonly rejectionFor: NonNullable<QueueOptions['rejectionFor']>
 
   /** Insertion order is the pick order. */
@@ -183,6 +186,7 @@ export class UploadQueue {
     this.now = options.now ?? Date.now
     this.setTimer = options.setTimer ?? ((run, ms) => setTimeout(run, ms))
     this.clearTimer = options.clearTimer ?? ((timer) => clearTimeout(timer))
+    this.pollMs = options.pollMs ?? (() => JOB_POLL_INTERVAL_MS)
     this.rejectionFor = options.rejectionFor ?? (() => null)
     this.stored = readStoredConcurrency(this.storage)
   }
@@ -470,7 +474,7 @@ export class UploadQueue {
     ) {
       return
     }
-    this.pollTimer = this.setTimer(() => this.poll(), JOB_POLL_INTERVAL_MS)
+    this.pollTimer = this.setTimer(() => this.poll(), this.pollMs())
   }
 
   /** Follows every processing job with a single batched request per tick. */

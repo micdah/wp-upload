@@ -11,7 +11,8 @@
 //
 // Guards (`guard()`) are asked before a change applies, Back/Forward
 // included: one may hold it and apply it later (the editor's "Discard your
-// edits?"). A held Back/Forward puts the URL the app still shows back.
+// edits?"). A held Back/Forward puts the URL the app still shows back: a
+// held Forward into detail by going back again, any other by writing it.
 //
 // The store is environment-agnostic (history, location and popstate are
 // injected), so the policy is unit-tested without a browser.
@@ -48,6 +49,12 @@ export type UrlPatch = Partial<Omit<UrlState, 'view'>>
 export interface NavigateOptions {
   /** Replace even when entering detail (e.g. a deep link being normalised). */
   replace?: boolean
+  /**
+   * Runs once the change applies: at once, or after a guard that held it
+   * lets it go. Never for a change a guard drops, nor one that changes
+   * nothing. What a change announces or focuses belongs here.
+   */
+  onApplied?: () => void
 }
 
 /** A URL change a guard is asked about (Back and Forward too). */
@@ -271,11 +278,13 @@ export function createUrlStore(
       )
     } else if (leaving) {
       leaveDetail(next)
+      options.onApplied?.()
       return
     } else {
       write('replace', search, env.history.state)
     }
     emit()
+    options.onApplied?.()
   }
 
   env.onPopState(() => {
@@ -284,10 +293,20 @@ export function createUrlStore(
       const from = cachedState
       const to = readLocation()
       if (from && !allowed(from, to, () => navigate(to, {}, false))) {
+        const backFromDetail = readMarker(shown.entry, documentId) !== null
+        const forwardIntoDetail =
+          !backFromDetail && readMarker(env.history.state, documentId) !== null
+        if (forwardIntoDetail) {
+          // Forward onto a detail entry we pushed: step back to the grid
+          // entry, so Forward stays and no grid entry is duplicated. The
+          // popstate of that back() finishes it, like leaving detail.
+          pending = { state: from, replaceWith: null, queue: [] }
+          env.history.back()
+          return
+        }
         // Back from a detail entry we pushed pushes it again (the grid
         // entry stays beneath); otherwise the entry it landed on is replaced.
-        const back = readMarker(shown.entry, documentId) !== null
-        write(back ? 'push' : 'replace', shown.search, shown.entry)
+        write(backFromDetail ? 'push' : 'replace', shown.search, shown.entry)
         cachedSearch = shown.search
         cachedState = from
         return

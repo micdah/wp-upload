@@ -1,5 +1,4 @@
 import type { Page } from '@playwright/test'
-import { COLOR_SCHEMES } from '../support/axe.ts'
 import {
   axe,
   canvas,
@@ -128,103 +127,98 @@ async function restoreThroughApi(page: Page, id: number): Promise<void> {
   }
 }
 
-for (const colorScheme of COLOR_SCHEMES) {
-  test.describe(`image editor (${colorScheme})`, () => {
-    test.use({ colorScheme })
-    // Several WordPress jobs, each regenerating every size.
-    test.setTimeout(240_000)
+test.describe('image editor', () => {
+  // Several WordPress jobs, each regenerating every size.
+  test.setTimeout(240_000)
 
-    let touched: number | null = null
+  let touched: number | null = null
 
-    test.beforeEach(async ({ page }) => {
-      touched = null
-      await logIn(page)
-    })
-
-    test.afterEach(async ({ page }) => {
-      if (touched !== null) {
-        await restoreThroughApi(page, touched)
-      }
-    })
-
-    test('rotate and save in place, Undo from the toast, crop and save, then Restore original', async ({
-      page,
-    }, testInfo) => {
-      await page.goto('./?view=library&type=image')
-      await expect(tiles(page).first()).toBeVisible({ timeout: 20_000 })
-      const image = await pickJpeg(page)
-      touched = image.id
-      const { width, height } = image
-
-      await openEditorOn(page, image.id)
-      await expect(dims(page)).toHaveText(`${width} × ${height}`)
-      await axe(page, testInfo, colorScheme)
-
-      // Rotate and save: WordPress writes the same file.
-      await panelButton(page, 'Rotate right').click()
-      await expect(dims(page)).toHaveText(
-        `${width} × ${height} → ${height} × ${width}`,
-      )
-      await saveButton(page).click()
-      const saved = toastWith(page, /^Saved — \d+ sizes? regenerated/)
-      await expect(saved).toBeVisible({ timeout: JOB_TIMEOUT })
-      await expect(canvas(page)).toBeHidden()
-      const rotated = await item(page, image.id)
-      expect([rotated.width, rotated.height]).toEqual([height, width])
-      expect(rotated.edited).toBe(true)
-
-      // The toast's Undo reverts that save.
-      await saved.getByRole('button', { name: 'Undo' }).click()
-      await expect(toastWith(page, 'Edit undone')).toBeVisible({
-        timeout: JOB_TIMEOUT,
-      })
-      await expect
-        .poll(async () => {
-          const undone = await item(page, image.id)
-          return [undone.width, undone.height]
-        })
-        .toEqual([width, height])
-
-      // Crop to half the width and save.
-      await openEditorOn(page, image.id)
-      await expect(dims(page)).toHaveText(`${width} × ${height}`)
-      const half = Math.round(width / 2)
-      const cropWidth = panel(page).getByRole('textbox', {
-        name: 'Crop width in pixels',
-      })
-      await cropWidth.fill(String(half))
-      await cropWidth.press('Enter')
-      await expect(dims(page)).toHaveText(
-        `${width} × ${height} → ${half} × ${height}`,
-      )
-      await saveButton(page).click()
-      await expect(
-        toastWith(page, /^Saved — \d+ sizes? regenerated/).last(),
-      ).toBeVisible({ timeout: JOB_TIMEOUT })
-      await expect(canvas(page)).toBeHidden()
-      await expect
-        .poll(async () => (await item(page, image.id)).width)
-        .toBe(half)
-
-      // Restore original, from the Edit panel's File section.
-      await tile(page, image.id).click()
-      await page.keyboard.press('e')
-      await expectCanvasOpen(page)
-      await expect(dims(page)).toHaveText(`${half} × ${height}`)
-      await panelButton(page, 'Restore original').click()
-      const confirm = page.getByRole('dialog', {
-        name: 'Restore the original image?',
-      })
-      await confirm.getByRole('button', { name: 'Restore original' }).click()
-      await expect(
-        toastWith(page, 'Original restored — thumbnails regenerated'),
-      ).toBeVisible({ timeout: JOB_TIMEOUT })
-      // The unchanged session follows the restored image.
-      await expect(dims(page)).toHaveText(`${width} × ${height}`)
-      await expect(panelButton(page, 'Restore original')).toHaveCount(0)
-      const restored = await item(page, image.id)
-      expect([restored.width, restored.height]).toEqual([width, height])
-      expect(restored.restorable).toBe(false)
-    })
+  test.beforeEach(async ({ page }) => {
+    touched = null
+    await logIn(page)
   })
-}
+
+  test.afterEach(async ({ page }) => {
+    if (touched !== null) {
+      await restoreThroughApi(page, touched)
+    }
+  })
+
+  test('rotate and save in place, Undo from the toast, crop and save, then Restore original', async ({
+    page,
+  }, testInfo) => {
+    await page.goto('./?view=library&type=image')
+    await expect(tiles(page).first()).toBeVisible({ timeout: 20_000 })
+    const image = await pickJpeg(page)
+    touched = image.id
+    const { width, height } = image
+
+    await openEditorOn(page, image.id)
+    await expect(dims(page)).toHaveText(`${width} × ${height}`)
+    await axe(page, testInfo)
+
+    // Rotate and save: WordPress writes the same file.
+    await panelButton(page, 'Rotate right').click()
+    await expect(dims(page)).toHaveText(
+      `${width} × ${height} → ${height} × ${width}`,
+    )
+    await saveButton(page).click()
+    const saved = toastWith(page, /^Saved — \d+ sizes? regenerated/)
+    await expect(saved).toBeVisible({ timeout: JOB_TIMEOUT })
+    await expect(canvas(page)).toBeHidden()
+    const rotated = await item(page, image.id)
+    expect([rotated.width, rotated.height]).toEqual([height, width])
+    expect(rotated.edited).toBe(true)
+
+    // The toast's Undo reverts that save.
+    await saved.getByRole('button', { name: 'Undo' }).click()
+    await expect(toastWith(page, 'Edit undone')).toBeVisible({
+      timeout: JOB_TIMEOUT,
+    })
+    await expect
+      .poll(async () => {
+        const undone = await item(page, image.id)
+        return [undone.width, undone.height]
+      })
+      .toEqual([width, height])
+
+    // Crop to half the width and save.
+    await openEditorOn(page, image.id)
+    await expect(dims(page)).toHaveText(`${width} × ${height}`)
+    const half = Math.round(width / 2)
+    const cropWidth = panel(page).getByRole('textbox', {
+      name: 'Crop width in pixels',
+    })
+    await cropWidth.fill(String(half))
+    await cropWidth.press('Enter')
+    await expect(dims(page)).toHaveText(
+      `${width} × ${height} → ${half} × ${height}`,
+    )
+    await saveButton(page).click()
+    await expect(
+      toastWith(page, /^Saved — \d+ sizes? regenerated/).last(),
+    ).toBeVisible({ timeout: JOB_TIMEOUT })
+    await expect(canvas(page)).toBeHidden()
+    await expect.poll(async () => (await item(page, image.id)).width).toBe(half)
+
+    // Restore original, from the Edit panel's File section.
+    await tile(page, image.id).click()
+    await page.keyboard.press('e')
+    await expectCanvasOpen(page)
+    await expect(dims(page)).toHaveText(`${half} × ${height}`)
+    await panelButton(page, 'Restore original').click()
+    const confirm = page.getByRole('dialog', {
+      name: 'Restore the original image?',
+    })
+    await confirm.getByRole('button', { name: 'Restore original' }).click()
+    await expect(
+      toastWith(page, 'Original restored — thumbnails regenerated'),
+    ).toBeVisible({ timeout: JOB_TIMEOUT })
+    // The unchanged session follows the restored image.
+    await expect(dims(page)).toHaveText(`${width} × ${height}`)
+    await expect(panelButton(page, 'Restore original')).toHaveCount(0)
+    const restored = await item(page, image.id)
+    expect([restored.width, restored.height]).toEqual([width, height])
+    expect(restored.restorable).toBe(false)
+  })
+})

@@ -11,7 +11,10 @@
 //      lazy chunk (or anything either loads statically): the old page must
 //      not pay for it.
 //   3. The entry chunk grows by at most 5 kB gzip over the M0 baseline.
-//   4. No mock code (MSW, client/src/media-manager/mocks) is in the build.
+//   4. No mock code (MSW, client/src/media-manager/mocks) is in the build,
+//      and no trace of the mock build's multipart byte send (its names and
+//      header), whose loader in core/data/multipartSend.ts is behind
+//      VITE_MOCK.
 //
 // Usage (from client/):
 //   node scripts/bundle-budget.mjs          a report; exit code 1 on a breach
@@ -58,6 +61,15 @@ const MOCK_MODULE_PATTERNS = [
   '/node_modules/msw/',
   '/node_modules/@mswjs/',
   '/src/media-manager/mocks/',
+]
+
+/** Names of mock-only code that no production chunk may mention. */
+const MOCK_CODE_STRINGS = [
+  'multipartBytes',
+  'sendMultipartBytes',
+  'encodeMultipartBytes',
+  'X-Wpu-Mock-Send',
+  'WpuMockFormBoundary',
 ]
 
 const clientDir = path.resolve(
@@ -245,6 +257,19 @@ export async function checkBundleBudget() {
   if (mockModules.length > 0) {
     violations.push(
       `Mock code is in the production build: ${mockModules.join(', ')}`,
+    )
+  }
+
+  const mockStrings = output
+    .filter((item) => item.type === 'chunk')
+    .flatMap((chunk) =>
+      MOCK_CODE_STRINGS.filter((name) => chunk.code.includes(name)).map(
+        (name) => `${name} (${chunk.fileName})`,
+      ),
+    )
+  if (mockStrings.length > 0) {
+    violations.push(
+      `Mock-only code is mentioned in the production build: ${mockStrings.join(', ')}`,
     )
   }
 

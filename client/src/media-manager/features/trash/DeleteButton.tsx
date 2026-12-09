@@ -1,8 +1,8 @@
-// The mouse's Delete (system.md §2 "Mouse"): inside a folder, the selection
-// bar's and the inspector's Delete open a small menu with both choices and
-// their keys, "Remove from “Spring campaign”" (Del) and "Move to Trash" or
-// "Delete permanently…" (Shift+Del); outside a folder it deletes from the
-// library at once. The caller renders its own button through `children`.
+// The mouse's Delete (system.md §2 "Mouse", D93): inside a folder, the
+// selection bar's and the inspector's Delete open a small menu, "Move to
+// Trash" (Del) or, with the Trash off, "Delete permanently…" (Shift+Del), and
+// "Remove from “Spring campaign”" (no key); outside a folder it does the
+// first at once. The caller renders its own button through `children`.
 //
 // Only lazy chunks import this file (SelectionActions, the inspector), so
 // the menu never reaches the initial chunk. Import it directly, not through
@@ -18,7 +18,7 @@ import { useCore } from '../../core/state'
 import { DeleteIcon, FolderIcon } from '../../core/ui/icons'
 import { useUrlState } from '../../core/url/useUrlState'
 import classes from './DeleteButton.module.css'
-import { quoted } from './model'
+import { deleteKeyHints, quoted } from './model'
 
 export interface DeleteTrigger {
   enabled: boolean
@@ -43,13 +43,6 @@ export interface DeleteTrigger {
 const asIs = (button: ReactElement) => button
 const menuTarget = (button: ReactElement) => <Menu.Target>{button}</Menu.Target>
 
-/** The keys the menu names: the Mac keyboard's ⌫ (D81), else Del. */
-function keyHints(): { plain: string; shift: string } {
-  return isMacPlatform()
-    ? { plain: '⌫', shift: '⇧⌫' }
-    : { plain: 'Del', shift: 'Shift+Del' }
-}
-
 export function DeleteButton({
   children,
   after,
@@ -61,7 +54,13 @@ export function DeleteButton({
   const folder = useUrlState((state) =>
     typeof state.folder === 'number' && state.folder > 0 ? state.folder : null,
   )
-  const library = useCommand('items.delete', { fromLibrary: true })
+  const trashOn = useCore((state) =>
+    Boolean(state.bootstrap?.site?.trash.enabled),
+  )
+  const inTrashView = useUrlState((state) => state.folder === 'trash')
+  const toTrash = useCommand('items.delete')
+  const permanently = useCommand('items.delete', { permanent: true })
+  const library = trashOn && !inTrashView ? toTrash : permanently
   const remove = useCommand('folders.remove-from-folder')
   const enabled =
     folder === null ? library.enabled : library.enabled || remove.enabled
@@ -81,6 +80,7 @@ export function DeleteButton({
           folder={folder}
           trigger={trigger}
           library={library}
+          trashOn={library === toTrash}
           remove={remove}
         >
           {children}
@@ -95,25 +95,24 @@ function DeleteMenu({
   folder,
   trigger,
   library,
+  trashOn,
   remove,
   children,
 }: {
   folder: number
   trigger: DeleteTrigger
   library: CommandState
+  trashOn: boolean
   remove: CommandState
   children: (trigger: DeleteTrigger) => ReactElement
 }) {
-  const trashOn = useCore((state) =>
-    Boolean(state.bootstrap?.site?.trash.enabled),
-  )
   const { data: tree } = useFolderTree()
   const name = tree?.folders.find((entry) => entry.id === folder)?.name
   const enabled = trigger.enabled
   const [opened, setOpened] = useState(false)
   // Esc while focus is still on the trigger closes the menu (A2's deviation).
   useKeyLayer('delete-menu', () => setOpened(false), opened)
-  const keys = keyHints()
+  const keys = deleteKeyHints(isMacPlatform())
   return (
     // No initial-focus placeholder (axe aria-required-children); focus goes
     // to the first item.
@@ -128,30 +127,25 @@ function DeleteMenu({
       {children(trigger)}
       <Menu.Dropdown data-testid='delete-menu' data-mm-delete-menu=''>
         <Menu.Item
-          leftSection={<FolderIcon size={16} aria-hidden />}
-          rightSection={
-            <kbd aria-hidden className={classes.shortcut}>
-              {keys.plain}
-            </kbd>
-          }
-          disabled={!remove.enabled}
-          onClick={() => remove.run()}
-        >
-          Remove from {name ? quoted(name) : 'this folder'}
-        </Menu.Item>
-        <Menu.Item
           // The theme's danger colour: Mantine's red fails AA on light menus.
           className={classes.danger}
           leftSection={<DeleteIcon size={16} aria-hidden />}
           rightSection={
             <kbd aria-hidden className={classes.shortcut}>
-              {keys.shift}
+              {trashOn ? keys.trash : keys.permanent}
             </kbd>
           }
           disabled={!library.enabled}
           onClick={() => library.run()}
         >
           {trashOn ? 'Move to Trash' : 'Delete permanently…'}
+        </Menu.Item>
+        <Menu.Item
+          leftSection={<FolderIcon size={16} aria-hidden />}
+          disabled={!remove.enabled}
+          onClick={() => remove.run()}
+        >
+          Remove from {name ? quoted(name) : 'this folder'}
         </Menu.Item>
       </Menu.Dropdown>
     </Menu>

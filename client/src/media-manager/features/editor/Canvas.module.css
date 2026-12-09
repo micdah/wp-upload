@@ -100,7 +100,6 @@
   background: var(--surface-tile);
   pointer-events: none;
   transition:
-    transform var(--dur-3) var(--ease-standard),
     width var(--dur-2) var(--ease-standard),
     height var(--dur-2) var(--ease-standard);
 }
@@ -135,8 +134,10 @@
     height var(--dur-2) var(--ease-standard);
 }
 
-/* Dragging and nudging follow the pointer and the keys exactly. */
-.editor[data-dragging] :is(.crop, .hole, .frame, .image) {
+/* Dragging and nudging follow the pointer and the keys exactly. A turn or
+   flip jumps to its new layout while the whole frame animates (Canvas.tsx). */
+.editor:is([data-dragging], [data-reorienting])
+:is(.crop, .hole, .frame, .image) {
   transition: none;
 }
 

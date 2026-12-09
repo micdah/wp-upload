@@ -2,6 +2,7 @@ import { act, screen, waitFor, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 import { http } from 'msw'
 import { afterEach, describe, expect, it } from 'vitest'
+import { runCommand } from '../../core/commands/registry'
 import { coreStore } from '../../core/state'
 import { apiError } from '../../mocks/respond'
 import { failOnReactWarnings } from '../../test/consoleErrors'
@@ -160,7 +161,9 @@ describe('assigning items', () => {
     await user.click(first as HTMLElement)
     await user.keyboard('x')
     expect(countOf(row(/^Press kit/))).toBe('6')
-    await user.keyboard('{Delete}')
+    act(() => {
+      runCommand('folders.remove-from-folder')
+    })
     await expectOneToast('Couldn’t move the items: Boom')
     await waitFor(() => expect(screen.getAllByRole('gridcell')).toHaveLength(6))
     // The optimistic count deltas are undone too.

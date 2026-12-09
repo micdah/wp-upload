@@ -1,12 +1,20 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import {
   type CollectionQuery,
+  type EditOp,
+  type EditTarget,
   ROW_STRIDE,
 } from '../../../../../shared/library-api'
 import type { MockContext } from '../context'
-import { manualClock, startFakeBackend, stopFakeBackend } from '../node'
+import {
+  manualClock,
+  mockFetch,
+  startFakeBackend,
+  stopFakeBackend,
+} from '../node'
 import { generateDataset } from './generate'
 import type { FakeLibrary } from './library'
+import type { RenderImage } from './render'
 import { sniffDimensions } from './sniff'
 
 afterEach(() => {
@@ -357,6 +365,95 @@ describe('jobs', () => {
     })
     expect(ids(library)).toHaveLength(before + 1)
     expect(library.uploadCheck('team.png').duplicate).toBe(true)
+  })
+})
+
+describe('edits of uploaded files', () => {
+  /** Uploads a file whose bytes are `bytes`; resolves with its id. */
+  function upload(library: FakeLibrary, bytes: string): number {
+    const jobId = library.startUpload(
+      {
+        name: 'team.png',
+        type: 'image/png',
+        size: bytes.length,
+        blob: new Blob([bytes]),
+        width: 800,
+        height: 600,
+      },
+      0,
+    )
+    library.tick()
+    const done = library.jobLookups([jobId], true)[0]
+    if (done?.state !== 'succeeded' || done.kind !== 'upload' || !done.result) {
+      throw new Error('upload did not settle')
+    }
+    return done.result.item.id
+  }
+
+  function modified(library: FakeLibrary, id: number): string {
+    return library.items([id], 'full').items[0]?.modifiedAt ?? ''
+  }
+
+  /** What the media route serves for the item's file now. */
+  async function served(id: number): Promise<string> {
+    const response = await mockFetch()(`mock-media/${id}/full/team.png`)
+    return response.text()
+  }
+
+  it('draws edits into the bytes; Undo and Restore bring earlier bytes back', async () => {
+    const render: RenderImage = async (source, request) =>
+      new Blob([
+        `${await source.text()}+${request.ops.map((op) => op.op).join()}`,
+      ])
+    const { library } = startFakeBackend('normal', { renderImage: render })
+    const id = upload(library, 'photo')
+    const edit = (ops: EditOp[], applyTo: EditTarget = 'all') => {
+      library.startEdit(id, {
+        ops,
+        applyTo,
+        expectedModified: modified(library, id),
+      })
+      library.tick()
+    }
+
+    edit([{ op: 'rotate', angle: 90 }])
+    expect(await served(id)).toBe('photo+rotate')
+    edit([{ op: 'flipH' }])
+    expect(await served(id)).toBe('photo+rotate+flipH')
+    // Downloads: the edited file, or the untouched upload.
+    const download = async (query: string) =>
+      (await mockFetch()(`api/library/items/${id}/download${query}`)).text()
+    expect(await download('')).toBe('photo+rotate+flipH')
+    expect(await download('?variant=original')).toBe('photo')
+    // Only the thumbnail changes: the file's bytes stay.
+    edit([{ op: 'flipV' }], 'thumbnail')
+    expect(await served(id)).toBe('photo+rotate+flipH')
+
+    library.startUndo(id, modified(library, id))
+    library.tick()
+    expect(await served(id)).toBe('photo+rotate+flipH')
+    edit([{ op: 'flipV' }])
+    library.startUndo(id, modified(library, id))
+    library.tick()
+    expect(await served(id)).toBe('photo+rotate+flipH')
+
+    library.startRestore(id, modified(library, id))
+    library.tick()
+    expect(await served(id)).toBe('photo')
+    expect(library.item(id)).toMatchObject({ width: 800, height: 600 })
+  })
+
+  it('keeps the bytes where images cannot be drawn (Node)', async () => {
+    const { library } = startFakeBackend('normal')
+    const id = upload(library, 'photo')
+    library.startEdit(id, {
+      ops: [{ op: 'rotate', angle: 90 }],
+      applyTo: 'all',
+      expectedModified: modified(library, id),
+    })
+    library.tick()
+    expect(await served(id)).toBe('photo')
+    expect(library.item(id)).toMatchObject({ width: 600, height: 800 })
   })
 })
 

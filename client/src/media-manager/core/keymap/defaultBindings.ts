@@ -55,8 +55,8 @@ export const DEFAULT_BINDINGS: readonly Binding[] = [
   { key: 'ContextMenu', mode: 'grid', command: 'folders.context-menu', group: 'Folders', folders: true },
   // Files
   { key: 'u', mode: 'any', command: 'upload.pick', group: 'Files' },
-  { key: 'Delete', mode: 'any', command: 'items.delete', label: 'Remove from folder (in a folder), otherwise delete', group: 'Files' },
-  { key: 'Delete', shift: true, mode: 'any', command: 'items.delete', args: { fromLibrary: true }, label: 'Delete from library', group: 'Files' },
+  { key: 'Delete', mode: 'any', command: 'items.delete', label: 'Move to Trash', group: 'Files' },
+  { key: 'Delete', shift: true, mode: 'any', command: 'items.delete', args: { permanent: true }, label: 'Delete permanently…', group: 'Files' },
   // General
   { key: '?', mode: 'any', command: 'help.shortcuts', group: 'General' },
   { key: 'k', mod: true, mode: 'any', command: 'palette.open', group: 'General' },

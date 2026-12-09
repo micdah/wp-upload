@@ -1,5 +1,5 @@
 import type { Locator, Page, TestInfo } from '@playwright/test'
-import { type ColorScheme, expectNoAxeViolations } from './axe.ts'
+import { expectNoAxeViolationsInBothSchemes } from './axe.ts'
 import { expect } from './fixtures.ts'
 
 // Shared by the B1 (image editor) specs: mock, the WebKit touch spec and
@@ -113,15 +113,9 @@ export async function openEditorOn(page: Page, id: number): Promise<void> {
 export async function axe(
   page: Page,
   testInfo: TestInfo,
-  colorScheme: ColorScheme,
   exclude: string[] = [],
 ): Promise<void> {
-  // Let fades and transitions settle, so axe measures final colours.
-  await page.waitForTimeout(400)
-  await expectNoAxeViolations(page, testInfo, {
-    colorScheme,
-    exclude,
-  })
+  await expectNoAxeViolationsInBothSchemes(page, testInfo, { exclude })
 }
 
 export async function boxOf(

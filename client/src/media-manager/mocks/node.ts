@@ -12,6 +12,7 @@
 
 import { getResponse, type RequestHandler } from 'msw'
 import { createMockContext, type MockContext, setMockContext } from './context'
+import type { RenderImage } from './fake/render'
 import { handlers as allHandlers } from './handlers'
 import { type MockSettings, resolveSettings } from './scenarios'
 
@@ -21,6 +22,8 @@ export interface FakeBackendOptions {
   /** overrides after the scenario is applied */
   settings?: Partial<MockSettings>
   clock?: () => number
+  /** stands in for the browser's canvas (Node can't decode images) */
+  renderImage?: RenderImage
 }
 
 /** Creates and installs a fresh fake for a `?mock-scenario=`-style value. */
@@ -37,6 +40,7 @@ export function startFakeBackend(
   const context = createMockContext(settings, {
     mediaBase: `${MOCK_ORIGIN}mock-media/`,
     clock: options.clock,
+    renderImage: options.renderImage,
   })
   setMockContext(context)
   return context

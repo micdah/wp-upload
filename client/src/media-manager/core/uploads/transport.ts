@@ -17,6 +17,7 @@ import type {
 import { LIMITS } from '../../../../../shared/library-api'
 import { apiFetch, notifyUnauthorized } from '../../../lib/api'
 import { CLIENT_ERROR_CODES, LibraryError } from '../data/errors'
+import { type MultipartField, sendMultipart } from '../data/multipartSend'
 
 const BASE = 'api/library/upload'
 
@@ -78,10 +79,9 @@ export function startUpload(
   }
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest()
-    const form = new FormData()
-    form.append('file', file, file.name)
+    const fields: MultipartField[] = [['file', file]]
     if (options.folder) {
-      form.append('folder', String(options.folder))
+      fields.push(['folder', String(options.folder)])
     }
     const onAbort = () => xhr.abort()
     // Settled: a later abort of the (possibly long-lived) signal has nothing
@@ -136,8 +136,26 @@ export function startUpload(
       reject(abortError())
     }
     signal?.addEventListener('abort', onAbort, { once: true })
-    xhr.send(form)
+    sendMultipart(xhr, fields, signal, (error) => {
+      detach()
+      reject(unreadableFile(error))
+    })
   })
+}
+
+/**
+ * A file the mock build couldn't read before sending it: an error of that
+ * one upload, not of the connection.
+ */
+export function unreadableFile(error: unknown): LibraryError {
+  return uploadError(
+    0,
+    {
+      code: 'upload_error',
+      message: `The file could not be read: ${error instanceof Error ? error.message : String(error)}`,
+    },
+    'The file could not be read.',
+  )
 }
 
 function abortError(): DOMException {

@@ -141,18 +141,21 @@ type BarCommand =
 
 function BarButton({
   command,
+  permanent = false,
   icon,
   label,
   danger = false,
   primary = false,
 }: {
   command: BarCommand
+  /** `items.delete`'s permanent variant (D93) */
+  permanent?: boolean
   icon: ReactNode
   label: string
   danger?: boolean
   primary?: boolean
 }) {
-  const state = useCommand(command)
+  const state = useCommand(command, permanent ? { permanent } : undefined)
   return (
     <Tooltip
       label={state.enabled ? label : `${label}: ${state.reason}`}
@@ -222,6 +225,7 @@ function TrashBar({ total }: { total: number | null }) {
           />
           <BarButton
             command='items.delete'
+            permanent
             label='Delete permanently'
             danger
             icon={<DeleteIcon size={16} aria-hidden />}

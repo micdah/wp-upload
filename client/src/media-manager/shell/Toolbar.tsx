@@ -3,7 +3,8 @@
 // and theme toggles, and the account menu with Log out. On a phone
 // (system.md §5) the brand mark and the phone's breadcrumb replace the
 // wordmark and the toolbar's breadcrumb, and a More menu takes the inspector
-// and theme toggles, the account menu and (by CSS) sort and layout.
+// and theme toggles, the account menu, the plugin update (D94) and (by CSS)
+// sort and layout.
 
 import {
   ActionIcon,
@@ -27,6 +28,7 @@ import {
 import { noSelectProps } from '../core/ui/noSelect'
 import { FolderBreadcrumb } from '../features/breadcrumb/Breadcrumb'
 import { PhoneBreadcrumb, PhoneMoreMenu } from '../features/phone'
+import { PluginUpdateButton } from '../features/system'
 import { CommandIconButton } from './CommandButton'
 import classes from './Shell.module.css'
 import { type ToolbarSlot, useToolbarItems } from './slots'
@@ -138,6 +140,7 @@ export function Toolbar({ inert }: { inert: boolean }) {
               label={dark ? 'Light theme' : 'Dark theme'}
               icon={dark ? <SunIcon size={20} /> : <MoonIcon size={20} />}
             />
+            <PluginUpdateButton className={classes.updateIcon} />
             <AccountMenu />
           </>
         )}

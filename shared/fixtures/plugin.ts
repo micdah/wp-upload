@@ -23,7 +23,7 @@ const rev = '1795867200000'
 export const pluginInfo = {
   plugin: 'wp-upload-companion',
   version: '1.0.0',
-  api: '1.0',
+  api: '1.2',
   features: [
     'collection',
     'facets',
@@ -38,6 +38,7 @@ export const pluginInfo = {
     'maintenance',
     'usage-visual-portfolio',
     'facets-controls',
+    'upload-token',
   ],
   install: 'plugin',
   wpVersion: '7.1.5',
@@ -59,7 +60,7 @@ export const pluginInfoForbidden = {
     status: 403,
     plugin: 'wp-upload-companion',
     version: '1.0.0',
-    api: '1.0',
+    api: '1.2',
   } satisfies PluginForbiddenData,
 } satisfies WpRestError
 

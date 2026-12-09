@@ -79,7 +79,7 @@ export const fileRoutes = [
     method: 'get',
     path: 'items/:id/download',
     query: ['variant'],
-    handle: ({ library, params, search }) => {
+    handle: async ({ library, params, search }) => {
       const variant = search.get('variant') || 'file'
       if (!(DOWNLOAD_VARIANTS as readonly string[]).includes(variant)) {
         throw invalidRequest('variant')
@@ -88,9 +88,10 @@ export const fileRoutes = [
       if (!file) {
         throw fakeError(404, 'not_found', 'Not found.')
       }
-      const { item, blob } = file
+      const { item } = file
+      const blob = variant === 'original' ? file.original : file.blob
       const body: BodyInit =
-        blob ??
+        (await blob) ??
         (item.kind === 'image' || item.kind === 'svg'
           ? placeholderSvg(item, item.width || 800, item.height || 600)
           : `Mock file for media item ${item.id} (${item.filename}).\n`)
@@ -131,14 +132,14 @@ export const fileRoutes = [
   }),
 
   // Renditions and files the fake's DTOs point at (fake/dto.ts).
-  http.get('*/mock-media/:id/:size/:file', ({ params }) => {
+  http.get('*/mock-media/:id/:size/:file', async ({ params }) => {
     const id = Number(params.id)
     const file = mockContext().library.mediaFile(id)
     if (!file) {
       return new HttpResponse(null, { status: 404 })
     }
     if (file.blob) {
-      return new HttpResponse(file.blob, {
+      return new HttpResponse(await file.blob, {
         headers: {
           'Content-Type': file.item.mime,
           'Cache-Control': 'no-cache',

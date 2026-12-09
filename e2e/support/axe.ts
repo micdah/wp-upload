@@ -3,11 +3,10 @@ import type { Page, TestInfo } from '@playwright/test'
 import { expect } from './fixtures.ts'
 
 // Axe for the e2e suites (implementation plan §8: "axe on every screen in both
-// themes"). Typical use:
+// themes"). Each flow runs once, in the light scheme (Playwright's default),
+// and every axe checkpoint checks both schemes:
 //
-//   for (const colorScheme of COLOR_SCHEMES) {
-//     await expectNoAxeViolations(page, testInfo, { colorScheme })
-//   }
+//   await expectNoAxeViolationsInBothSchemes(page, testInfo)
 //
 // The full results are attached to the test report as JSON either way.
 
@@ -57,4 +56,25 @@ export async function expectNoAxeViolations(
     targets: violation.nodes.map((node) => node.target.join(' ')),
   }))
   expect(summary, `axe violations (${colorScheme})`).toEqual([])
+}
+
+// The fade or transition the last step started, and the theme switch, need
+// this long to finish so axe measures final colours.
+const SETTLE_MS = 400
+
+// Axe in each scheme, then back to light, the scheme every flow runs in.
+export async function expectNoAxeViolationsInBothSchemes(
+  page: Page,
+  testInfo: TestInfo,
+  options: Omit<AxeOptions, 'colorScheme'> = {},
+): Promise<void> {
+  await page.waitForTimeout(SETTLE_MS)
+  for (const colorScheme of COLOR_SCHEMES) {
+    if (colorScheme !== 'light') {
+      await page.emulateMedia({ colorScheme })
+      await page.waitForTimeout(SETTLE_MS)
+    }
+    await expectNoAxeViolations(page, testInfo, { ...options, colorScheme })
+  }
+  await page.emulateMedia({ colorScheme: 'light' })
 }

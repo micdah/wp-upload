@@ -11,6 +11,7 @@ import { isoTime } from '../fake/dto'
 import { fakeError, invalidRequest } from '../fake/errors'
 import type { UploadInput } from '../fake/library'
 import { sniffDimensions } from '../fake/sniff'
+import { readMultipartForm } from '../multipart'
 import { apiError, jobIdsParam, json } from '../respond'
 import { libraryRoute } from '../routes/define'
 
@@ -57,16 +58,7 @@ async function readUpload(
   request: Request,
   maxBytes: number,
 ): Promise<{ input: UploadInput; folder: number }> {
-  let form: FormData
-  try {
-    form = await request.formData()
-  } catch {
-    throw fakeError(
-      400,
-      'upload_error',
-      'The upload is not valid multipart data.',
-    )
-  }
+  const form = await readMultipartForm(request, 'upload')
   const file = form.get('file')
   if (!(file instanceof File)) {
     throw fakeError(400, 'upload_error', 'No file was sent.')

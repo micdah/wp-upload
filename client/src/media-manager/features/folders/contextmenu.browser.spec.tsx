@@ -96,6 +96,7 @@ describe('the folder context menu', () => {
     const menu = await findMenu('Folder Archive')
     const at = underRow(archive)
     await waitFor(() => expectMenuAt(menu, at.x, at.y))
+    expect(archive.hasAttribute('data-menu-open')).toBe(true)
   })
 
   it('closes on Esc and gives focus back to the row', async () => {
@@ -172,10 +173,18 @@ describe('the folder context menu', () => {
   })
 
   it('closes when the grid or the page scrolls', async () => {
+    // The menu listens for scrolls from its second frame on (its own opening
+    // may scroll before that), so wait for those frames, not a fixed time.
+    const listening = () =>
+      new Promise((resolve) =>
+        requestAnimationFrame(() =>
+          requestAnimationFrame(() => requestAnimationFrame(resolve)),
+        ),
+      )
     await renderColumn()
     await rightClick(row(/^Team/))
     await findMenu('Folder Team')
-    await new Promise((resolve) => setTimeout(resolve, 100))
+    await listening()
     const grid = document.querySelector<HTMLElement>('[data-mm-grid-scroll]')
     if (!grid) throw new Error('no grid scroller')
     grid.scrollTop = 200
@@ -183,7 +192,7 @@ describe('the folder context menu', () => {
 
     await rightClick(row(/^Team/))
     await findMenu('Folder Team')
-    await new Promise((resolve) => setTimeout(resolve, 100))
+    await listening()
     act(() => {
       document.dispatchEvent(new Event('scroll'))
     })

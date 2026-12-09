@@ -18,7 +18,8 @@
 //   (system.md §4 "After any removal"); a deep link to a missing item shows
 //   "Item not found".
 
-import { useEffect, useRef } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef } from 'react'
+import { registerCenter } from '../../core/collection/centerApi'
 import { useCollection, useItem } from '../../core/collection/hooks'
 import {
   type CollectionRows,
@@ -113,6 +114,63 @@ function useStepAwayFromRemoved(
   }, [removed, settled, rows, id, query])
 }
 
+/** How long a key's message waits for an item that doesn't load. */
+const HOLD_FOR_ITEM_MS = 1000
+
+/**
+ * Announces the item shown, and says what a key did there (an edge stop,
+ * centerApi.announceAtStage) after it. The item's announcement waits for its
+ * data: with a key pressed before that arrived, the key's message would come
+ * first and the item's would be the last thing heard (a loaded run of the
+ * edge specs showed it), so such messages wait for the item's, for at most
+ * HOLD_FOR_ITEM_MS.
+ */
+function useItemFirstAnnouncements(id: number, announcement: string | null) {
+  const announcedFor = useRef<number | null>(null)
+  const currentId = useRef(id)
+  const held = useRef<string[]>([])
+  const holdTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+
+  const releaseHeld = useCallback(() => {
+    clearTimeout(holdTimer.current)
+    const messages = held.current
+    held.current = []
+    for (const message of messages) {
+      announce(message)
+    }
+  }, [])
+
+  useLayoutEffect(() => {
+    currentId.current = id
+  }, [id])
+
+  useLayoutEffect(
+    () =>
+      registerCenter({
+        announceAtStage: (message) => {
+          if (announcedFor.current === currentId.current) {
+            announce(message)
+            return
+          }
+          held.current.push(message)
+          clearTimeout(holdTimer.current)
+          holdTimer.current = setTimeout(releaseHeld, HOLD_FOR_ITEM_MS)
+        },
+      }),
+    [releaseHeld],
+  )
+
+  useEffect(() => {
+    if (announcement) {
+      announce(announcement)
+      announcedFor.current = id
+      releaseHeld()
+    }
+  }, [announcement, id, releaseHeld])
+
+  useEffect(() => () => clearTimeout(holdTimer.current), [])
+}
+
 function Detail({ id }: { id: number }) {
   const collection = useCollection()
   const tile = useItem(id, 'tile')
@@ -145,11 +203,7 @@ function Detail({ id }: { id: number }) {
     item || missing
       ? `${title}${index >= 0 ? `, ${index + 1} of ${collection.total}` : ''}`
       : null
-  useEffect(() => {
-    if (announcement) {
-      announce(announcement)
-    }
-  }, [announcement])
+  useItemFirstAnnouncements(id, announcement)
 
   return (
     <section

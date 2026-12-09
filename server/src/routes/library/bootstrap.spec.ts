@@ -199,7 +199,7 @@ describe('GET bootstrap', () => {
       version: '0.9.0',
       api: '0.9',
       message:
-        'The companion plugin is version 0.9.0; this app needs API 1.0 or newer.',
+        'The companion plugin is version 0.9.0; this app needs API 1.2 or newer.',
     })
     expect(body.plugin.bundled.changelog).toEqual([bundled.changelog[0]])
   })

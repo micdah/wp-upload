@@ -1,7 +1,7 @@
 import { act, screen, waitFor, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 import { afterEach, describe, expect, it } from 'vitest'
-import { runCommand } from '../../core/commands/registry'
+import { commandAvailability, runCommand } from '../../core/commands/registry'
 import { coreStore } from '../../core/state'
 import { urlStore } from '../../core/url/useUrlState'
 import { failOnReactWarnings } from '../../test/consoleErrors'
@@ -10,8 +10,7 @@ import { cleanupFolders } from './test/cleanup'
 
 // Folder operations through the real app and the mock library (folders.md
 // §4–§5, system.md §2): create and rename in place, delete with its
-// confirm, the context menu, and Delete inside a folder (remove from
-// folder). The mock's tree: Brand (1) › Logos (2), Icons (3); Blog (4) ›
+// confirm, the context menu, and Remove from folder (no key since D93). The mock's tree: Brand (1) › Logos (2), Icons (3); Blog (4) ›
 // 2025 (5), 2026 (6) › Spring campaign (7); …; Press kit (15, 6 items).
 
 failOnReactWarnings()
@@ -258,18 +257,6 @@ describe('the context menu', () => {
     await screen.findByRole('textbox', { name: 'Rename folder Brand' })
   })
 
-  it('opens with the ContextMenu key and returns focus on Esc', async () => {
-    await renderColumn()
-    const user = userEvent.setup()
-    focusRow(/^Archive/)
-    await user.keyboard('{ContextMenu}')
-    await screen.findByRole('menu', { name: 'Folder Archive' })
-    expect(row(/^Archive/).hasAttribute('data-menu-open')).toBe(true)
-    await user.keyboard('{Escape}')
-    await waitFor(() => expect(screen.queryByRole('menu')).toBeNull())
-    await waitFor(() => expect(document.activeElement).toBe(row(/^Archive/)))
-  })
-
   it('offers only New folder on All files', async () => {
     await renderColumn()
     const user = userEvent.setup()
@@ -279,7 +266,7 @@ describe('the context menu', () => {
   })
 })
 
-describe('Delete inside a folder (system.md §2)', () => {
+describe('Remove from folder (system.md §2, D93)', () => {
   it('removes the targets from the folder, with Undo, and focus moves on', async () => {
     const library = await renderColumn('?view=library&folder=15')
     const user = userEvent.setup()
@@ -288,7 +275,9 @@ describe('Delete inside a folder (system.md §2)', () => {
     const firstId = Number(first?.dataset.mmTile)
     const secondId = Number(second?.dataset.mmTile)
     await user.click(first as HTMLElement)
-    await user.keyboard('{Delete}')
+    act(() => {
+      runCommand('folders.remove-from-folder')
+    })
     await expectToast('Removed 1 item from “Press kit”')
     await waitFor(() => expect(screen.getAllByRole('gridcell')).toHaveLength(5))
     expect(library.mock.library.item(firstId)?.folder).toBe(0)
@@ -316,7 +305,7 @@ describe('Delete inside a folder (system.md §2)', () => {
     await user.click(first as HTMLElement)
     await user.keyboard('x')
     act(() => {
-      runCommand('items.delete', { ids: [secondId] })
+      runCommand('folders.remove-from-folder', { ids: [secondId] })
     })
     await expectToast('Removed 1 item from “Press kit”')
     await waitFor(() =>
@@ -337,7 +326,7 @@ describe('Delete inside a folder (system.md §2)', () => {
     act(() => urlStore().openItem(secondId))
     await screen.findByRole('region', { name: 'Detail' })
     act(() => {
-      runCommand('items.delete', { ids: [secondId] })
+      runCommand('folders.remove-from-folder', { ids: [secondId] })
     })
     await expectToast('Removed 1 item from “Press kit”')
     await waitFor(() =>
@@ -351,14 +340,18 @@ describe('Delete inside a folder (system.md §2)', () => {
     })
   })
 
-  it('is not a folder action in All files', async () => {
+  it('is not available in All files', async () => {
     const library = await renderColumn()
     const user = userEvent.setup()
     const [first] = screen.getAllByRole('gridcell')
     const id = Number(first?.dataset.mmTile)
     const folder = library.mock.library.item(id)?.folder
     await user.click(first as HTMLElement)
-    await user.keyboard('{Delete}')
+    expect(commandAvailability('folders.remove-from-folder')).toMatchObject({
+      ok: false,
+      reason: 'Only inside a folder',
+    })
+    expect(runCommand('folders.remove-from-folder')).toBe(false)
     expect(library.mock.library.item(id)?.folder).toBe(folder)
   })
 })

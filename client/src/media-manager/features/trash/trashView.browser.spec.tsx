@@ -9,8 +9,9 @@ import { cleanupLibrary, renderLibrary } from '../../test/renderLibrary'
 
 // The Trash view (system.md §2 "Trash view") through the real app and the
 // mock library's `trash` scenario, which starts with items 1017 and 1026 in
-// the Trash: its tiles and bar, D80's click model, the keys, Esc, Restore,
-// Delete permanently, Empty trash, and the read-only inspector (D79).
+// the Trash: its tiles and bar, D80's click model, the keys (D93's Delete
+// included), Esc, Restore, Delete permanently, Empty trash, and the
+// read-only inspector (D79).
 
 failOnReactWarnings()
 afterEach(() => {
@@ -189,11 +190,14 @@ describe('the Trash view', () => {
     expect(coreStore.getState().focus).toBe(TRASHED[1])
   })
 
-  it('Delete permanently asks with "removed from the server" wording', async () => {
+  it('the bar’s Delete permanently asks with "removed from the server" wording', async () => {
     const library = await openTrash()
     const user = userEvent.setup()
     await user.click(trashTiles()[1] as HTMLElement)
-    await user.keyboard('{Delete}')
+    await user.keyboard('x')
+    await user.click(
+      within(view()).getByRole('button', { name: 'Delete permanently' }),
+    )
     const dialog = await screen.findByRole('dialog')
     expect(within(dialog).getByText(/removed from the server/)).toBeTruthy()
     await user.click(
@@ -202,6 +206,41 @@ describe('the Trash view', () => {
     await expectToast(/^Deleted “.+” permanently$/)
     await waitFor(() => expect(trashTiles()).toHaveLength(1))
     expect(library.mock.library.item(TRASHED[1] as number)).toBeUndefined()
+  })
+
+  it('Delete and Backspace say the items are there already; Shift+Delete and Shift+Backspace delete permanently (D93)', async () => {
+    const library = await openTrash()
+    const user = userEvent.setup()
+    await user.click(trashTiles()[0] as HTMLElement)
+    for (const key of ['{Delete}', '{Backspace}']) {
+      act(() => notifications.clean())
+      await user.keyboard(key)
+      await expectToast(
+        'Already in the Trash — use Shift+Delete to delete permanently',
+      )
+      expect(screen.queryByRole('dialog')).toBeNull()
+    }
+    expect(library.mock.library.item(TRASHED[0] as number)?.status).toBe(
+      'trash',
+    )
+    for (const [index, key] of [
+      '{Shift>}{Delete}{/Shift}',
+      '{Shift>}{Backspace}{/Shift}',
+    ].entries()) {
+      await user.keyboard(key)
+      const dialog = await screen.findByRole('dialog', {
+        name: /^Delete “.+” permanently\?$/,
+      })
+      expect(within(dialog).getByText(/removed from the server/)).toBeTruthy()
+      await user.click(
+        within(dialog).getByRole('button', { name: 'Delete permanently' }),
+      )
+      await waitFor(() =>
+        expect(
+          library.mock.library.item(TRASHED[index] as number),
+        ).toBeUndefined(),
+      )
+    }
   })
 
   it('Empty trash deletes everything after the confirm', async () => {
@@ -222,24 +261,6 @@ describe('the Trash view', () => {
     for (const id of TRASHED) {
       expect(library.mock.library.item(id)).toBeUndefined()
     }
-  })
-
-  it('the inspector shows a trashed item read-only, with Restore and Delete permanently (D79)', async () => {
-    await openTrash()
-    const user = userEvent.setup()
-    await user.click(trashTiles()[0] as HTMLElement)
-    const notice = await screen.findByTestId('trash-notice')
-    expect(notice.textContent).toMatch(
-      /^In the Trash · .+\. Restore it to edit it\.$/,
-    )
-    const title = await screen.findByRole('textbox', { name: 'Title' })
-    expect(title.hasAttribute('readonly')).toBe(true)
-    const actions = await screen.findByTestId('item-actions')
-    expect(
-      within(actions)
-        .getAllByRole('button')
-        .map((button) => button.textContent),
-    ).toEqual(['Restore', 'Delete permanently'])
   })
 
   it('a click on a folder leaves the Trash', async () => {

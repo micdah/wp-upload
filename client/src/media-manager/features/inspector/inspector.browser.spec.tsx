@@ -240,10 +240,10 @@ describe('the Info panel', () => {
     await screen.findByText('Nothing selected · 93 items in view')
     await user.click(screen.getByRole('button', { name: 'Edit image' }))
     expect(
-      await screen.findByText(
-        'Select an image to crop, rotate, flip or scale it.',
-      ),
-    ).toBeTruthy()
+      screen
+        .getByRole('button', { name: 'Edit image' })
+        .getAttribute('aria-pressed'),
+    ).toBe('true')
     await user.click(screen.getByRole('button', { name: 'Usage' }))
     await user.click(screen.getByRole('button', { name: 'Usage' }))
     expect(screen.queryByTestId('inspector-panel')).toBeNull()

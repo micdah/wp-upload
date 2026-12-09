@@ -1,5 +1,8 @@
-// The permanent-delete confirm (system.md §2): core's confirm() with a rich
-// body. Thumbnails of up to five items, why it can't be undone, and where
+// The two Delete confirms, through core's confirm().
+//
+// Move to Trash (D93): small and undoable, so focus starts on its button.
+//
+// Delete permanently (system.md §2): a rich body. Thumbnails of up to five items, why it can't be undone, and where
 // the items are used: the places add up from the items' `usageCount` (the
 // first `usage?ids=` answer wins for its items), the listed posts come from
 // that `usage` answer for the first 100 items. 25 or more items need the
@@ -60,6 +63,74 @@ export function confirmTitle(options: PermanentDeleteOptions): string {
     : `Delete ${count.toLocaleString('en')} items permanently?`
 }
 
+export interface MoveToTrashOptions {
+  count: number
+  /** the single item's title */
+  title: string | null
+  /** days until the Trash purges (`EMPTY_TRASH_DAYS`); 0: never */
+  days: number
+  /** D33: hidden by the filters */
+  hidden: number
+  /** D9: an Author's foreign items, left out */
+  skipped: number
+}
+
+export function trashConfirmTitle(count: number, title: string | null) {
+  return count === 1 && title
+    ? `Move ${quoted(truncate(title, TITLE_MAX))} to Trash?`
+    : `Move ${count.toLocaleString('en')} items to Trash?`
+}
+
+/** Asks before Move to Trash; resolves true when the user confirmed. */
+export function confirmMoveToTrash(
+  options: MoveToTrashOptions,
+): Promise<boolean> {
+  const { count, days, hidden, skipped } = options
+  const them = count === 1 ? 'it' : 'them'
+  return confirm({
+    title: trashConfirmTitle(count, options.title),
+    body: (
+      <div className={classes.body} data-testid='trash-confirm'>
+        <p className={classes.text}>
+          {days > 0
+            ? `You can restore ${them} from the Trash for ${plural(days, 'day')}.`
+            : `You can restore ${them} from the Trash.`}
+        </p>
+        <HiddenAndSkipped hidden={hidden} skipped={skipped} />
+      </div>
+    ),
+    confirmLabel: 'Move to Trash',
+  })
+}
+
+/** D33's and D9's lines, shared by both confirms. */
+function HiddenAndSkipped({
+  hidden,
+  skipped,
+}: {
+  hidden: number
+  skipped: number
+}) {
+  return (
+    <>
+      {hidden > 0 && (
+        <p className={classes.text}>
+          {hidden === 1
+            ? '1 of them is hidden by the current filters.'
+            : `${hidden.toLocaleString('en')} of them are hidden by the current filters.`}
+        </p>
+      )}
+      {skipped > 0 && (
+        <p className={classes.text}>
+          {plural(skipped, 'item')} uploaded by others{' '}
+          {skipped === 1 ? 'stays' : 'stay'}: you can only delete your own
+          media.
+        </p>
+      )}
+    </>
+  )
+}
+
 /** Asks; resolves true when the user confirmed. */
 export function confirmPermanentDelete(
   options: PermanentDeleteOptions,
@@ -109,20 +180,7 @@ function DeleteConfirmBody(props: PermanentDeleteOptions & { count: number }) {
     <div className={classes.body} data-testid='delete-confirm'>
       <Thumbs ids={ids} count={count} items={hydrated.items} />
       <p className={classes.text}>{why}</p>
-      {hidden > 0 && (
-        <p className={classes.text}>
-          {hidden === 1
-            ? '1 of them is hidden by the current filters.'
-            : `${hidden.toLocaleString('en')} of them are hidden by the current filters.`}
-        </p>
-      )}
-      {skipped > 0 && (
-        <p className={classes.text}>
-          {plural(skipped, 'item')} uploaded by others{' '}
-          {skipped === 1 ? 'stays' : 'stay'}: you can only delete your own
-          media.
-        </p>
-      )}
+      <HiddenAndSkipped hidden={hidden} skipped={skipped} />
       {ids.length === 0 ? null : loading ? (
         <p className={classes.notice} data-testid='usage-notice'>
           <InfoIcon size={16} aria-hidden className={classes.icon} />

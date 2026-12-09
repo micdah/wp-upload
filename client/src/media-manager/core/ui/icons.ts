@@ -18,6 +18,7 @@ export {
   IconChevronRight as NextIcon,
   IconChevronUp as ChevronUpIcon,
   IconCircle as ColorNoneIcon,
+  IconCircleArrowUp as UpdateIcon,
   IconCircleCheck as DoneIcon,
   IconCloudUpload as UploadArtIcon,
   IconCopy as CopyIcon,

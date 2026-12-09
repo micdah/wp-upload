@@ -1,6 +1,5 @@
 import { crc32, deflateSync } from 'node:zlib'
 import type { APIRequestContext, Page } from '@playwright/test'
-import { COLOR_SCHEMES } from '../support/axe.ts'
 import {
   deletePermanentlyFlow,
   LIBRARY,
@@ -20,9 +19,9 @@ import { logIn } from '../support/session.ts'
 // WordPress's REST API as the app user, so each upload has its id at once).
 // afterEach deletes whatever they uploaded for good and switches the variant
 // back off, whatever state a failure left. The app server caches the
-// plugin's /info (where `site.trash` comes from) for 30 s per library rev, so
-// after a switch the tests wait until bootstrap reports it before loading
-// the app.
+// plugin's /info (where `site.trash` comes from) per library rev, and the
+// dev variant route bumps the rev, so after a switch the tests wait one rev
+// poll (2 s) until bootstrap reports it before loading the app.
 
 /** Slack for bootstrap's /info cache (30 s) after a variant switch. */
 const VARIANT_SETTLE_MS = 45_000
@@ -144,7 +143,7 @@ async function expectAppTrash(page: Page, enabled: boolean): Promise<void> {
       {
         message: `bootstrap reports the Trash ${enabled ? 'on' : 'off'}`,
         timeout: VARIANT_SETTLE_MS,
-        intervals: [500, 1000, 2000],
+        intervals: [250, 500, 1000],
       },
     )
     .toBe(enabled)
@@ -158,59 +157,55 @@ async function openUpload(page: Page, name: string, id: number) {
   await expect(tileById(page, id)).toHaveAttribute('aria-label', `${name}.png`)
 }
 
-for (const colorScheme of COLOR_SCHEMES) {
-  test.describe(`delete and Trash (${colorScheme})`, () => {
-    test.use({ colorScheme })
-    // Uploads, a variant switch and its settling take longer than the default.
-    test.describe.configure({ timeout: 120_000 })
+test.describe('delete and Trash', () => {
+  // Uploads, a variant switch and its settling take longer than the default.
+  test.describe.configure({ timeout: 120_000 })
 
-    let uploaded: number[] = []
+  let uploaded: number[] = []
 
-    test.beforeEach(async ({ page }) => {
-      uploaded = []
-      await logIn(page)
-    })
-
-    test.afterEach(async ({ request }) => {
-      for (const id of uploaded) {
-        await deleteImage(request, id)
-      }
-      await setTrashVariant(request, 'off')
-    })
-
-    test('with the Trash off, Delete asks first and deletes for good', async ({
-      page,
-      request,
-    }, testInfo) => {
-      await setTrashVariant(request, 'off')
-      const name = uniqueName()
-      const id = await uploadImage(request, name)
-      uploaded.push(id)
-      await expectAppTrash(page, false)
-
-      await openUpload(page, name, id)
-      const usage = await deletePermanentlyFlow(page, testInfo, {
-        colorScheme,
-        id,
-      })
-      expect(usage).toMatch(/^Not used in any post or page we know of\./)
-      expect(await wpStatus(request, id)).toBeNull()
-    })
-
-    test('with the Trash on, Delete moves to the Trash, and Restore brings it back', async ({
-      page,
-      request,
-    }, testInfo) => {
-      await setTrashVariant(request, 'on')
-      const name = uniqueName()
-      // The upload also moves the library rev on, which refreshes /info.
-      const id = await uploadImage(request, name)
-      uploaded.push(id)
-      await expectAppTrash(page, true)
-
-      await openUpload(page, name, id)
-      await trashAndRestoreFlow(page, testInfo, { colorScheme, id })
-      await expect.poll(() => wpStatus(request, id)).toBe('inherit')
-    })
+  test.beforeEach(async ({ page }) => {
+    uploaded = []
+    await logIn(page)
   })
-}
+
+  test.afterEach(async ({ request }) => {
+    for (const id of uploaded) {
+      await deleteImage(request, id)
+    }
+    await setTrashVariant(request, 'off')
+  })
+
+  test('with the Trash off, Delete says why and Shift+Delete asks first and deletes for good', async ({
+    page,
+    request,
+  }, testInfo) => {
+    await setTrashVariant(request, 'off')
+    const name = uniqueName()
+    const id = await uploadImage(request, name)
+    uploaded.push(id)
+    await expectAppTrash(page, false)
+
+    await openUpload(page, name, id)
+    const usage = await deletePermanentlyFlow(page, testInfo, {
+      id,
+    })
+    expect(usage).toMatch(/^Not used in any post or page we know of\./)
+    expect(await wpStatus(request, id)).toBeNull()
+  })
+
+  test('with the Trash on, Delete moves to the Trash after its confirm, and Restore brings it back', async ({
+    page,
+    request,
+  }, testInfo) => {
+    await setTrashVariant(request, 'on')
+    const name = uniqueName()
+    // The upload also moves the library rev on, which refreshes /info.
+    const id = await uploadImage(request, name)
+    uploaded.push(id)
+    await expectAppTrash(page, true)
+
+    await openUpload(page, name, id)
+    await trashAndRestoreFlow(page, testInfo, { id })
+    await expect.poll(() => wpStatus(request, id)).toBe('inherit')
+  })
+})

@@ -128,6 +128,16 @@ export interface PluginImageOpResponse {
   restorable: boolean
 }
 
+/** The multipart field that carries an upload's token to `POST /wp/v2/media` (D92). */
+export const UPLOAD_TOKEN_FIELD = 'meta[_wpu_upload_token]'
+
+/** `GET /media/by-upload-token/{token}` (feature `upload-token`, D92). */
+export interface PluginUploadTokenMatch {
+  id: number
+  /** the item's post status, e.g. `inherit`, or `trash` */
+  status: string
+}
+
 /** `POST /maintenance/step` body. */
 export interface PluginMaintenanceRequest {
   budgetMs?: number

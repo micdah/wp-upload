@@ -8,6 +8,7 @@ import * as S from '../../../../../shared/library-api.schema'
 import { fakeError, invalidRequest } from '../fake/errors'
 import type { UploadInput } from '../fake/library'
 import { sniffDimensions } from '../fake/sniff'
+import { readMultipartForm } from '../multipart'
 import { apiError, idParam, jobIdsParam, json, readBody } from '../respond'
 import { libraryRoute } from './define'
 
@@ -41,18 +42,6 @@ async function readFile(
     blob: file,
     width,
     height,
-  }
-}
-
-async function readForm(request: Request): Promise<FormData> {
-  try {
-    return await request.formData()
-  } catch {
-    throw fakeError(
-      400,
-      'upload_error',
-      'The upload is not valid multipart data.',
-    )
   }
 }
 
@@ -117,7 +106,7 @@ export const jobRoutes = [
     write: true,
     handle: async ({ library, request, params }) => {
       const id = idParam(params.id)
-      const form = await readForm(request)
+      const form = await readMultipartForm(request, 'replace')
       const file = await readFile(form, library.config.upload.maxBytes)
       const expectedModified = form.get('expectedModified')
       const valid = S.ExpectedModifiedSchema.safeParse({ expectedModified })
@@ -145,7 +134,7 @@ export const jobRoutes = [
     path: 'upload',
     write: true,
     handle: async ({ library, request }) => {
-      const form = await readForm(request)
+      const form = await readMultipartForm(request, 'upload (core)')
       const file = await readFile(form, library.config.upload.maxBytes)
       const rawFolder = form.get('folder')
       let folder = 0

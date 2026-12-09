@@ -18,10 +18,12 @@ import {
   renderLibrary,
 } from '../../test/renderLibrary'
 
-// The permanent-delete confirm (system.md §2, Trash off) through the real
-// app: the title, thumbnails, where-used (from `usage`, answered here by a
-// handler in front of the fake), D33's hidden line, type-to-confirm at 25,
-// Esc, and the toast without Undo.
+// The two Delete confirms through the real app. Move to Trash (D93): the
+// title, the restore line, D33's hidden line, focus on its button, Esc and
+// Enter. Delete permanently (system.md §2, Shift+Delete): the title,
+// thumbnails, where-used (from `usage`, answered here by a handler in front
+// of the fake), D33's hidden line, type-to-confirm at 25, Esc, and the toast
+// without Undo.
 
 failOnReactWarnings()
 afterEach(() => {
@@ -96,9 +98,10 @@ function select(ids: readonly number[]): void {
   act(() => coreStore.getState().setSelection(ids))
 }
 
+/** Shift+Delete's command: delete the targets permanently. */
 function deleteTargets(): void {
   act(() => {
-    runCommand('items.delete')
+    runCommand('items.delete', { permanent: true })
   })
 }
 
@@ -130,6 +133,89 @@ async function expectToast(text: string | RegExp): Promise<void> {
   ).not.toHaveLength(0)
 }
 
+describe('the Move-to-Trash confirm (D93)', () => {
+  it('one item: its title and the restore line; focus on Move to Trash; Esc cancels, Enter moves it', async () => {
+    const library = await renderLibrary({ scenario: 'trash' })
+    const user = userEvent.setup()
+    await waitFor(() => expect(tiles().length).toBeGreaterThan(3))
+    const tile = tiles().find((cell) => {
+      const title = library.mock.library.item(
+        Number(cell.dataset.mmTile),
+      )?.title
+      return title && title.length <= 40
+    }) as HTMLElement
+    const id = Number(tile.dataset.mmTile)
+    const title = library.mock.library.item(id)?.title as string
+    await user.click(tile)
+    await user.keyboard('{Delete}')
+
+    const dialog = await openDialog(`Move “${title}” to Trash?`)
+    expect(
+      within(dialog).getByText(
+        'You can restore it from the Trash for 30 days.',
+      ),
+    ).toBeTruthy()
+    // Small: no thumbnails or where-used, and no typing.
+    expect(within(dialog).queryByTestId('usage-notice')).toBeNull()
+    expect(within(dialog).queryByRole('textbox')).toBeNull()
+    expect(document.activeElement?.textContent).toBe('Move to Trash')
+    await user.keyboard('{Escape}')
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    await waitFor(() =>
+      expect(document.activeElement?.getAttribute('data-mm-tile')).toBe(
+        String(id),
+      ),
+    )
+    expect(library.mock.library.item(id)?.status).not.toBe('trash')
+
+    await user.keyboard('{Backspace}')
+    await openDialog(`Move “${title}” to Trash?`)
+    await waitFor(() =>
+      expect(document.activeElement?.textContent).toBe('Move to Trash'),
+    )
+    await user.keyboard('{Enter}')
+    await expectToast(`Moved “${title}” to Trash`)
+    expect(screen.getByRole('button', { name: 'Undo' })).toBeTruthy()
+    await waitFor(() =>
+      expect(library.mock.library.item(id)?.status).toBe('trash'),
+    )
+  })
+
+  it('several items: the count, and how many the filters hide (D33); 25 need no typing', async () => {
+    await renderLibrary({ scenario: 'trash' })
+    // 1085 has alt text, 1082 has none (inspector/batch.browser.spec.tsx).
+    select([1085, 1082])
+    act(() => urlStore().navigate({ alt: 'missing' }))
+    await waitFor(() => {
+      const shown = collectionIds()
+      expect(shown).toContain(1082)
+      expect(shown).not.toContain(1085)
+    })
+    act(() => {
+      runCommand('items.delete')
+    })
+    const dialog = await openDialog('Move 2 items to Trash?')
+    expect(
+      within(dialog).getByText(
+        'You can restore them from the Trash for 30 days.',
+      ),
+    ).toBeTruthy()
+    expect(
+      within(dialog).getByText('1 of them is hidden by the current filters.'),
+    ).toBeTruthy()
+    act(() => answerPendingConfirm(false))
+
+    act(() => urlStore().navigate({ alt: null }))
+    await waitFor(() => expect(collectionIds().length).toBeGreaterThan(25))
+    select(collectionIds().slice(0, 25))
+    act(() => {
+      runCommand('items.delete')
+    })
+    const many = await openDialog('Move 25 items to Trash?')
+    expect(within(many).queryByRole('textbox')).toBeNull()
+  })
+})
+
 describe('the permanent-delete confirm (Trash off)', () => {
   it('one item: its title, why, where it’s used; Esc cancels and gives the tile its focus back', async () => {
     const library = await renderLibrary({ handlers: [usage()] })
@@ -152,7 +238,7 @@ describe('the permanent-delete confirm (Trash off)', () => {
       }),
     )
     await user.click(tile)
-    await user.keyboard('{Delete}')
+    await user.keyboard('{Shift>}{Delete}{/Shift}')
 
     const dialog = await openDialog(`Delete “${title}” permanently?`)
     expect(

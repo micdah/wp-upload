@@ -26,6 +26,7 @@ import { useShallow } from 'zustand/react/shallow'
 import { useKeyLayer } from '../../core/keymap/layers'
 import { useCan } from '../../core/perms'
 import { announce } from '../../core/ui/announce'
+import { prefersReducedMotion } from '../../core/ui/morph'
 import { noSelectProps } from '../../core/ui/noSelect'
 import { useUrlState } from '../../core/url/useUrlState'
 import {
@@ -40,6 +41,16 @@ import classes from './Canvas.module.css'
 import { AlertIcon, CheckIcon, CloseIcon, RedoIcon, UndoIcon } from './icons'
 import { installCanvasKeys } from './keys'
 import { Meter } from './Meter'
+import {
+  composeMotion,
+  cssTransform,
+  type Motion,
+  motionAt,
+  type Orientation,
+  REST,
+  reorientMotion,
+  sameOrientation,
+} from './reorient'
 import {
   canRedo,
   canUndo,
@@ -88,6 +99,65 @@ function current(): Session | null {
   return editorStore.getState().session
 }
 
+/** A motion token's value (`--dur-3: 220ms`), read from the page. */
+function token(element: Element, name: string, fallback: string): string {
+  return getComputedStyle(element).getPropertyValue(name).trim() || fallback
+}
+
+/** The frame's running turn or flip animation and where it started. */
+interface Reorienting {
+  animation: Animation
+  start: Motion
+}
+
+/**
+ * Animates the frame by `delta` (reorient.ts): from where the previous
+ * orientation showed it to its new layout. The frame holds the picture, the
+ * shade and the crop box, so they move as one; `data-reorienting` keeps
+ * their own transitions off for the jump. A change during an animation
+ * carries on from where the frame is (a half-done flip snaps). Reduced
+ * motion: a short fade instead.
+ */
+function animateReorient(
+  root: HTMLElement,
+  frame: HTMLElement,
+  delta: Motion,
+  running: Reorienting | null,
+): Reorienting | null {
+  // Before anything reads style: the parts' transitions must never start.
+  root.setAttribute('data-reorienting', '')
+  let start = delta
+  if (running) {
+    const progress = running.animation.effect?.getComputedTiming().progress
+    if (typeof progress === 'number') {
+      start = composeMotion(motionAt(running.start, progress), delta) ?? delta
+    }
+    running.animation.cancel()
+  }
+  const duration = Number.parseFloat(token(root, '--dur-3', '220ms'))
+  const reduced = prefersReducedMotion()
+  const animation = reduced
+    ? frame.animate([{ opacity: 0.4 }, { opacity: 1 }], {
+        duration,
+        easing: 'ease-out',
+      })
+    : frame.animate(
+        [{ transform: cssTransform(start) }, { transform: cssTransform(REST) }],
+        { duration, easing: token(root, '--ease-standard', 'ease') },
+      )
+  animation.id = REORIENT
+  const done = () => {
+    if (!frame.getAnimations().some((other) => other.id === REORIENT)) {
+      root.removeAttribute('data-reorienting')
+    }
+  }
+  animation.addEventListener('finish', done)
+  animation.addEventListener('cancel', done)
+  return reduced ? null : { animation, start }
+}
+
+const REORIENT = 'mm-editor-reorient'
+
 function sizeText(rect: Rect): string {
   return `${Math.round(rect.w)} × ${Math.round(rect.h)}`
 }
@@ -121,6 +191,7 @@ export default function Canvas() {
   const helpId = useId()
   const rootRef = useRef<HTMLElement>(null)
   const stageRef = useRef<HTMLDivElement>(null)
+  const frameRef = useRef<HTMLDivElement>(null)
   const cropRef = useRef<HTMLDivElement>(null)
   const holeRef = useRef<HTMLDivElement>(null)
   const sizeRef = useRef<HTMLSpanElement>(null)
@@ -198,6 +269,49 @@ export default function Canvas() {
       paint(session.crop, scale)
     }
   }, [session, scale, paint])
+
+  // Turns and flips: the new layout at once, the frame animates (FLIP).
+  // Runs after the crop's paint, before the browser styles the change.
+  // Another session (Start over, another item) starts without one.
+  const placed = useRef<{ orientation: Orientation; token: number } | null>(
+    null,
+  )
+  const reorienting = useRef<Reorienting | null>(null)
+  useLayoutEffect(() => {
+    if (!session) {
+      return
+    }
+    const next: Orientation = {
+      turns: session.turns,
+      flipH: session.flipH,
+      flipV: session.flipV,
+      scale,
+    }
+    const { token: sessionToken } = editorStore.getState()
+    const previous = placed.current
+    placed.current = { orientation: next, token: sessionToken }
+    const root = rootRef.current
+    const frame = frameRef.current
+    if (
+      previous === null ||
+      previous.token !== sessionToken ||
+      sameOrientation(previous.orientation, next) ||
+      !root?.hasAttribute('data-ready') ||
+      !frame
+    ) {
+      if (previous?.token !== sessionToken) {
+        reorienting.current?.animation.cancel()
+        reorienting.current = null
+      }
+      return
+    }
+    reorienting.current = animateReorient(
+      root,
+      frame,
+      reorientMotion(previous.orientation, next),
+      reorienting.current,
+    )
+  }, [session, scale])
 
   // No animation on the first paint, only on later changes.
   useEffect(() => {
@@ -501,7 +615,7 @@ export default function Canvas() {
         </Button>
       </div>
       <div ref={stageRef} className={classes.stage} {...noSelectProps}>
-        <div className={classes.frame} style={frame}>
+        <div ref={frameRef} className={classes.frame} style={frame}>
           <img
             className={classes.image}
             src={preview}

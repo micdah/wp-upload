@@ -2,6 +2,7 @@ import { act, screen, waitFor } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 import { http } from 'msw'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { page } from 'vitest/browser'
 import { centerApi } from '../../core/collection/centerApi'
 import { coreStore } from '../../core/state'
 import { urlStore } from '../../core/url/useUrlState'
@@ -376,6 +377,42 @@ describe('the grid keeps its place (spike C1 rules)', () => {
         (document.activeElement as HTMLElement | null)?.dataset.mmTile,
       ).toBe(String(id)),
     )
+  })
+
+  it('keeps the focused tile where it was, with DOM focus, when the width changes', async () => {
+    const user = userEvent.setup()
+    await renderLibrary()
+    scrollTo(600)
+    const view = scroller().getBoundingClientRect()
+    const tile = tiles().find((candidate) => {
+      const box = candidate.getBoundingClientRect()
+      return box.top > view.top + 100 && box.bottom < view.bottom - 100
+    }) as HTMLElement
+    const id = idOf(tile)
+    await user.click(tile)
+    const offset = () =>
+      tileOf(id).getBoundingClientRect().top -
+      scroller().getBoundingClientRect().top
+    const offsetBefore = offset()
+    expect(scroller().scrollTop).toBeGreaterThan(0)
+    // A wider window, then the old width again: one re-layout each (a panel
+    // toggle animates the width). Each restore rounds the scroll offset to a
+    // pixel, so two may add up to one.
+    try {
+      for (const width of [1440, 1280]) {
+        const widthBefore = scroller().clientWidth
+        await page.viewport(width, 800)
+        await waitFor(() =>
+          expect(scroller().clientWidth).not.toBe(widthBefore),
+        )
+        await waitFor(() => {
+          expect(Math.abs(offset() - offsetBefore)).toBeLessThanOrEqual(1)
+          expect(document.activeElement).toBe(tileOf(id))
+        })
+      }
+    } finally {
+      await page.viewport(1280, 800)
+    }
   })
 
   it('keeps exactly one tab stop, in view, when nothing is focused', async () => {

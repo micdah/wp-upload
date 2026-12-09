@@ -118,7 +118,10 @@ describe('file maintenance', () => {
     const task = await within(panel()).findByTestId('editor-task')
     expect(task.textContent).toMatch(/\d+ \/ 3/)
     await waitFor(
-      () => expect(said('Thumbnails regenerated for 3 images')).toBe(true),
+      () =>
+        expect(
+          said(/^Thumbnails regenerated for 3 images \(\d+ sizes\)$/),
+        ).toBe(true),
       { timeout: 8000 },
     )
   })
@@ -229,12 +232,14 @@ describe('commands and the session', () => {
   it('runs Regenerate from the palette on the current item, with a progress toast', async () => {
     await showEdit([1003])
     act(() => coreStore.getState().setPanels({ inspectorTab: 'info' }))
+    // Restore original stays available until the full item says there is
+    // no original to restore (runRestore checks again), so wait for that too.
     await waitFor(() => {
       expect(commandAvailability('editor.regenerate').ok).toBe(true)
       expect(commandAvailability('editor.replace-file')).toEqual({ ok: true })
-    })
-    expect(commandAvailability('editor.restore-original')).toMatchObject({
-      ok: false,
+      expect(commandAvailability('editor.restore-original')).toMatchObject({
+        ok: false,
+      })
     })
     let ran = false
     act(() => {

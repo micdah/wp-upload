@@ -1,6 +1,7 @@
 import { act, screen, waitFor, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { getCurrentCollection } from '../../core/collection/hooks'
 import { coreStore, isInspectorOpen } from '../../core/state'
 import { subscribeAnnouncements } from '../../core/ui/announce'
 import { answerPendingConfirm, pendingConfirm } from '../../core/ui/confirm'
@@ -11,6 +12,8 @@ import {
 } from '../../mocks/handlers/editor'
 import { failOnReactWarnings } from '../../test/consoleErrors'
 import { cleanupLibrary, renderLibrary } from '../../test/renderLibrary'
+import { startOver } from './actions'
+import { editorClient } from './client'
 import { editorStore } from './store'
 
 // The editor against the fake library (jobs settle at once; polling is the
@@ -99,6 +102,44 @@ describe('the canvas', () => {
       timeout: 5000,
     })
     expect(mock.library.item(ID)?.width).toBe(1572)
+  })
+
+  it('Reset changes is an outlined button, disabled while clean, that drops every edit', async () => {
+    const user = userEvent.setup()
+    const { canvas } = await openEditor()
+    const reset = within(panel()).getByRole('button', {
+      name: 'Reset changes',
+    }) as HTMLButtonElement
+    const dims = within(canvas).getByTestId('editor-dims')
+    expect(reset.disabled).toBe(true)
+
+    await user.click(
+      within(panel()).getByRole('button', { name: 'Rotate right' }),
+    )
+    await user.click(
+      within(panel()).getByRole('button', { name: 'Flip H (horizontal)' }),
+    )
+    expect(reset.disabled).toBe(false)
+    // A control with an edge, like the panel's other buttons (M4 feel review).
+    expect(reset.dataset.variant).toBe('default')
+    expect(getComputedStyle(reset).borderTopStyle).toBe('solid')
+
+    await user.click(reset)
+    expect(dims.textContent).toBe('1572 × 1179')
+    expect(reset.disabled).toBe(true)
+    expect(saveButton(canvas).disabled).toBe(true)
+    // Focus goes to the crop box, not the page (M4 feel review).
+    const crop = canvas.querySelector('[data-mm-crop]')
+    expect(document.activeElement).toBe(crop)
+
+    // By keyboard too.
+    await user.click(
+      within(panel()).getByRole('button', { name: 'Rotate right' }),
+    )
+    reset.focus()
+    await user.keyboard('{Enter}')
+    expect(reset.disabled).toBe(true)
+    expect(document.activeElement).toBe(crop)
   })
 
   it('crops with the keys on the crop box and records the nudges once', async () => {
@@ -402,6 +443,286 @@ describe('the canvas', () => {
   })
 })
 
+describe('turns and flips move the picture and the crop as one', () => {
+  type Box = { x: number; y: number; w: number; h: number }
+
+  function box(element: Element): Box {
+    const rect = element.getBoundingClientRect()
+    return { x: rect.x, y: rect.y, w: rect.width, h: rect.height }
+  }
+
+  function parts(canvas: HTMLElement) {
+    const crop = within(canvas).getByRole('group', { name: /^Crop area/ })
+    const frame = crop.parentElement as HTMLElement
+    const image = frame.querySelector('img') as HTMLImageElement
+    const hole = image.nextElementSibling?.firstElementChild as HTMLElement
+    return { frame, image, hole, crop }
+  }
+
+  function boxes(canvas: HTMLElement) {
+    const { image, hole, crop } = parts(canvas)
+    return { image: box(image), hole: box(hole), crop: box(crop) }
+  }
+
+  function expectSameBoxes(
+    actual: Record<string, Box>,
+    expected: Record<string, Box>,
+  ) {
+    for (const [name, value] of Object.entries(expected)) {
+      for (const key of ['x', 'y', 'w', 'h'] as const) {
+        expect(
+          Math.abs((actual[name]?.[key] ?? Number.NaN) - value[key]),
+          `${name}.${key}`,
+        ).toBeLessThan(1)
+      }
+    }
+  }
+
+  async function settle(canvas: HTMLElement) {
+    await Promise.all(
+      canvas
+        .getAnimations({ subtree: true })
+        .map((animation) => animation.finished.catch(() => undefined)),
+    )
+  }
+
+  async function openReady() {
+    const { canvas } = await openEditor()
+    await waitFor(() => expect(canvas.hasAttribute('data-ready')).toBe(true))
+    return canvas
+  }
+
+  async function pickRatio(canvas: HTMLElement, label: string) {
+    await userEvent.click(within(panel()).getByRole('button', { name: label }))
+    await settle(canvas)
+  }
+
+  /**
+   * Runs a turn or flip and checks the animation: only the frame moves, it
+   * starts exactly where the picture and crop were, and ends on the new
+   * layout with nothing else left to animate.
+   */
+  async function expectMovesAsOne(canvas: HTMLElement, button: string) {
+    await settle(canvas)
+    const before = boxes(canvas)
+    await userEvent.click(within(panel()).getByRole('button', { name: button }))
+    const { frame, image, hole, crop } = parts(canvas)
+    const animation = frame
+      .getAnimations()
+      .find((candidate) => candidate.id === 'mm-editor-reorient')
+    expect(animation, 'the frame animates').toBeDefined()
+    if (!animation) return
+    expect(canvas.hasAttribute('data-reorienting')).toBe(true)
+    for (const part of [image, hole, crop]) {
+      expect(part.getAnimations(), 'no transition of its own').toEqual([])
+    }
+    animation.pause()
+    animation.currentTime = 0
+    expectSameBoxes(boxes(canvas), before)
+    // Halfway, the hole still sits on the same part of the picture: both
+    // are inside the one frame transform.
+    animation.currentTime = Number(animation.effect?.getTiming().duration) / 2
+    const { image: halfImage, hole: halfHole } = boxes(canvas)
+    expect(halfHole.x).toBeGreaterThanOrEqual(halfImage.x - 1)
+    expect(halfHole.y).toBeGreaterThanOrEqual(halfImage.y - 1)
+    expect(halfHole.x + halfHole.w).toBeLessThanOrEqual(
+      halfImage.x + halfImage.w + 1,
+    )
+    animation.finish()
+    await waitFor(() =>
+      expect(canvas.hasAttribute('data-reorienting')).toBe(false),
+    )
+    expect(getComputedStyle(frame).transform).toBe('none')
+    return boxes(canvas)
+  }
+
+  it('crop, then turn either way', async () => {
+    const canvas = await openReady()
+    await pickRatio(canvas, '1:1')
+    const after = await expectMovesAsOne(canvas, 'Rotate right')
+    expect(Math.abs((after?.hole.w ?? 0) - (after?.hole.h ?? 1))).toBeLessThan(
+      1,
+    )
+    await expectMovesAsOne(canvas, 'Rotate left')
+  })
+
+  it('turn, then crop, then turn', async () => {
+    const canvas = await openReady()
+    await expectMovesAsOne(canvas, 'Rotate right')
+    await pickRatio(canvas, '1:1')
+    await expectMovesAsOne(canvas, 'Rotate left')
+  })
+
+  describe('a change during an animation carries on, the same way round', () => {
+    function reorientation(canvas: HTMLElement): Animation {
+      const animation = parts(canvas)
+        .frame.getAnimations()
+        .find((candidate) => candidate.id === 'mm-editor-reorient')
+      if (!animation) throw new Error('No reorientation running')
+      return animation
+    }
+
+    /** The running animation, paused `fraction` of the way through. */
+    function pauseAt(canvas: HTMLElement, fraction: number): Animation {
+      const animation = reorientation(canvas)
+      animation.pause()
+      animation.currentTime =
+        Number(animation.effect?.getTiming().duration) * fraction
+      return animation
+    }
+
+    /** The first keyframe's angle and scale (`rotate(…deg) scale(…, …)`). */
+    function startOf(animation: Animation) {
+      const effect = animation.effect as KeyframeEffect
+      const transform = String(effect.getKeyframes()[0]?.transform)
+      const match =
+        /^rotate\((-?[\d.e-]+)deg\) scale\((-?[\d.e-]+), (-?[\d.e-]+)\)$/.exec(
+          transform,
+        )
+      if (!match) throw new Error(`Unexpected keyframe ${transform}`)
+      return {
+        angle: Number(match[1]),
+        sx: Number(match[2]),
+        sy: Number(match[3]),
+        transform,
+      }
+    }
+
+    /** Clicks `button` with the running animation paused at `fraction`;
+     * the new one starts exactly where the picture and crop were. */
+    async function clickDuring(
+      canvas: HTMLElement,
+      fraction: number,
+      button: string,
+      scope: HTMLElement = panel(),
+    ) {
+      pauseAt(canvas, fraction)
+      const was = boxes(canvas)
+      await userEvent.click(within(scope).getByRole('button', { name: button }))
+      const start = startOf(pauseAt(canvas, 0))
+      expectSameBoxes(boxes(canvas), was)
+      reorientation(canvas).play()
+      return start
+    }
+
+    it('three quick rights keep turning clockwise', async () => {
+      const canvas = await openReady()
+      await pickRatio(canvas, '1:1')
+      await userEvent.click(
+        within(panel()).getByRole('button', { name: 'Rotate right' }),
+      )
+      expect(startOf(reorientation(canvas)).angle).toBe(-90)
+      const second = await clickDuring(canvas, 0.1, 'Rotate right')
+      expect(second.angle).toBeLessThan(-90)
+      const third = await clickDuring(canvas, 0.05, 'Rotate right')
+      // More than half a turn to go, still clockwise (to 0deg).
+      expect(third.angle).toBeLessThan(-180)
+      await settle(canvas)
+      await waitFor(() =>
+        expect(canvas.hasAttribute('data-reorienting')).toBe(false),
+      )
+      expect(editorStore.getState().session?.turns).toBe(270)
+    })
+
+    it('right, then left turns back', async () => {
+      const canvas = await openReady()
+      await userEvent.click(
+        within(panel()).getByRole('button', { name: 'Rotate right' }),
+      )
+      const start = await clickDuring(canvas, 0.5, 'Rotate left')
+      expect(start.angle).toBeGreaterThan(0)
+      expect(start.angle).toBeLessThan(90)
+    })
+
+    it('a flip mid-turn squashes while it turns on, without a spin', async () => {
+      const canvas = await openReady()
+      await userEvent.click(
+        within(panel()).getByRole('button', { name: 'Rotate right' }),
+      )
+      const start = await clickDuring(canvas, 0.5, 'Flip H (horizontal)')
+      expect(start.angle).toBeLessThan(0)
+      expect(start.angle).toBeGreaterThan(-90)
+      expect(start.sx).toBeLessThan(0)
+      expect(start.sy).toBeGreaterThan(0)
+    })
+
+    it('Undo mid-turn goes back the way it came', async () => {
+      const canvas = await openReady()
+      await userEvent.click(
+        within(panel()).getByRole('button', { name: 'Rotate right' }),
+      )
+      const start = await clickDuring(canvas, 0.5, 'Undo', canvas)
+      expect(start.angle).toBeGreaterThan(0)
+      expect(editorStore.getState().session?.turns).toBe(0)
+    })
+
+    it('Start over shows the new session without a turn', async () => {
+      const canvas = await openReady()
+      await userEvent.click(
+        within(panel()).getByRole('button', { name: 'Rotate right' }),
+      )
+      await settle(canvas)
+      // A new session on the same image (Start over, or the panel following
+      // another item) begins upright: nothing to animate from.
+      const token = editorStore.getState().token
+      const client = editorClient()
+      if (!client) throw new Error('No editor client')
+      await act(() => startOver(client))
+      expect(editorStore.getState().token).not.toBe(token)
+      await waitFor(() => expect(editorStore.getState().session?.turns).toBe(0))
+      expect(
+        parts(canvas)
+          .frame.getAnimations()
+          .filter((animation) => animation.id === 'mm-editor-reorient'),
+      ).toEqual([])
+    })
+  })
+
+  it('flips, cropped and turned', async () => {
+    const canvas = await openReady()
+    await pickRatio(canvas, '1:1')
+    await expectMovesAsOne(canvas, 'Flip H (horizontal)')
+    await expectMovesAsOne(canvas, 'Rotate right')
+    await expectMovesAsOne(canvas, 'Flip V (vertical)')
+    await expectMovesAsOne(canvas, 'Rotate left')
+  })
+
+  it('fades instead under reduced motion, already on the new layout', async () => {
+    const matchMedia = window.matchMedia.bind(window)
+    const spy = vi
+      .spyOn(window, 'matchMedia')
+      .mockImplementation((query: string) =>
+        query.includes('prefers-reduced-motion')
+          ? ({ ...matchMedia(query), matches: true } as MediaQueryList)
+          : matchMedia(query),
+      )
+    try {
+      const canvas = await openReady()
+      await pickRatio(canvas, '1:1')
+      await userEvent.click(
+        within(panel()).getByRole('button', { name: 'Rotate right' }),
+      )
+      const { frame, image, hole, crop } = parts(canvas)
+      const effect = frame.getAnimations()[0]?.effect as
+        | KeyframeEffect
+        | undefined
+      const keyframes = effect?.getKeyframes() ?? []
+      expect(keyframes.map((frame) => frame.transform)).toEqual([
+        undefined,
+        undefined,
+      ])
+      expect(keyframes[0]?.opacity).toBe('0.4')
+      for (const part of [image, hole, crop]) {
+        expect(part.getAnimations()).toEqual([])
+      }
+      expect(getComputedStyle(frame).transform).toBe('none')
+      await settle(canvas)
+    } finally {
+      spy.mockRestore()
+    }
+  })
+})
+
 describe('other states', () => {
   it('says what editing covers for several items, an SVG and a PDF', async () => {
     await renderLibrary()
@@ -434,6 +755,31 @@ describe('other states', () => {
         name: 'Regenerate preview',
       }),
     ).toBeTruthy()
+  })
+
+  it('offers the first image of several, not the first item (inspector review fix 11)', async () => {
+    const user = userEvent.setup()
+    const { mock } = await renderLibrary()
+    // Collection order (newest first), which the panel's targets follow.
+    const order = getCurrentCollection()?.ids ?? []
+    const kindOf = (id: number) => mock.library.item(id)?.kind
+    const video = order.find((id) => kindOf(id) === 'video') as number
+    const image = order
+      .slice(order.indexOf(video))
+      .find((id) => kindOf(id) === 'image') as number
+    act(() => {
+      const core = coreStore.getState()
+      core.setPanels({ inspectorOpen: true, inspectorTab: 'edit' })
+      core.setSelection([video, image])
+    })
+    await user.click(
+      await within(
+        await screen.findByTestId('inspector-panel', {}, { timeout: 5000 }),
+      ).findByRole('button', {
+        name: `Edit “${mock.library.item(image)?.title}”`,
+      }),
+    )
+    expect([...coreStore.getState().selection]).toEqual([image])
   })
 
   it('locks an Author out of others’ media, naming the uploader', async () => {

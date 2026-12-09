@@ -30,7 +30,24 @@ export function retryDelay(attempt: number): number {
   return Math.min(1000 * 2 ** attempt, 8000)
 }
 
-export function createLibraryQueryClient(): QueryClient {
+export interface LibraryClientOptions {
+  /**
+   * The pause before each job poll, image jobs and uploads alike (default:
+   * their own, editor.ts and upload/queue/model.ts). Tests shorten it.
+   */
+  jobPollMs?: number
+}
+
+const jobPollOverrides = new WeakMap<QueryClient, number>()
+
+/** The client's `jobPollMs`, when it was created with one. */
+export function jobPollMsOf(client: QueryClient | null): number | undefined {
+  return client ? jobPollOverrides.get(client) : undefined
+}
+
+export function createLibraryQueryClient(
+  options: LibraryClientOptions = {},
+): QueryClient {
   // Assigned below; the caches' callbacks only run after construction.
   let client: QueryClient | null = null
 
@@ -57,6 +74,9 @@ export function createLibraryQueryClient(): QueryClient {
       },
     },
   })
+  if (options.jobPollMs !== undefined) {
+    jobPollOverrides.set(client, options.jobPollMs)
+  }
   return client
 }
 

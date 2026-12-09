@@ -1,0 +1,60 @@
+/* The update popover and the phone's update dialog (D94). Lazy chunk.
+   Their text is content: it stays selectable. */
+
+.header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4);
+  border-bottom: 1px solid var(--line-1);
+}
+
+.title {
+  flex: 1;
+  margin: 0;
+  color: var(--text-1);
+  font-size: var(--fs-14);
+  font-weight: var(--fw-semibold);
+}
+
+/* The popover's scroller: positioned so `.srOnly` text can't escape (iPad). */
+.body {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  max-height: calc(100dvh - var(--toolbar-h) - 120px);
+  padding: var(--space-3) var(--space-4) var(--space-4);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* In the dialog, the Modal scrolls instead. */
+.dialogBody .body {
+  max-height: none;
+  padding: 0;
+  overflow: visible;
+}
+
+.text {
+  margin: 0;
+  color: var(--text-2);
+  font-size: var(--fs-12);
+  line-height: 1.45;
+}
+
+.text strong {
+  color: var(--text-1);
+}
+
+.subhead {
+  margin: 0 0 var(--space-2);
+  color: var(--text-1);
+  font-size: var(--fs-12);
+  font-weight: var(--fw-semibold);
+}
+
+.dialogContent {
+  position: relative;
+  overscroll-behavior: contain;
+}

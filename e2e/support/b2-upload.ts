@@ -101,10 +101,14 @@ export async function dropFiles(
   }, serialise(files))
 }
 
-/** Picks files with the native picker the Upload button opens. */
+/**
+ * Picks files with the native picker the Upload button opens: in-memory
+ * files, or paths, which the browser reads from disk. Relies on the
+ * fixtures' file-chooser interception being on before `open` runs.
+ */
 export async function pickFiles(
   page: Page,
-  files: UploadFile[],
+  files: UploadFile[] | string[],
   open: () => Promise<void> = () => uploadButton(page).click(),
 ): Promise<void> {
   const chooser = page.waitForEvent('filechooser')
@@ -137,4 +141,26 @@ export async function expectDone(
     timeout,
   })
   await expect(pendingTiles(page)).toHaveCount(0)
+}
+
+/** A multipart request the mock read (client/src/media-manager/mocks/uploadLog.ts). */
+export interface UploadRecord {
+  route: string
+  send: 'bytes' | 'form'
+  path: string
+  bytes: number
+  files: { name: string; size: number; type: string }[]
+  error: string | null
+}
+
+/** The multipart requests the mock has read, newest first. */
+export async function uploadRecords(page: Page): Promise<UploadRecord[]> {
+  const records = await page.evaluate(() =>
+    (
+      window as unknown as {
+        __wpuMock?: { uploads(): UploadRecord[] }
+      }
+    ).__wpuMock?.uploads(),
+  )
+  return records ?? []
 }

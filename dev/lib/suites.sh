@@ -2,10 +2,16 @@
 # Test suites for `dev/run test <suite>` (plan §5.2). Every suite runs inside `runner` (or the
 # PHP services), always in a `test` mode project, so local runs and CI are identical.
 # Output goes to test-results/<suite>/.
+#
+# The three tiers (D95, test-speed.md §6):
+# - `changed`: while a track works, only the suites and specs its diff can affect
+#   (dev/lib/changed.sh);
+# - `all`: the full gate once at the end of a track, in parallel (suite_all);
+# - `perf-tier`: opt-in, when performance-relevant code changed (suite_perf_tier).
 
-# What `dev/run test all` runs: everything except perf and version-bump.
+# What `dev/run test all` runs: everything except perf, perf-tier and version-bump.
 GATE_SUITES="lint typecheck unit plugin-static plugin-contract server-live e2e-mock e2e-live"
-ALL_SUITE_NAMES="$GATE_SUITES perf version-bump all"
+ALL_SUITE_NAMES="$GATE_SUITES perf perf-tier version-bump changed all"
 
 suite_results_dir() {
   local suite="$1"
@@ -48,6 +54,8 @@ check_playwright_pin() {
 }
 
 RUNNER_READY=false
+RUNNER_DEPENDENCIES_READY=false
+PLUGIN_BUILT=false
 
 # Arguments after `--` on `dev/run test <suite> -- ...`, for the suite's test runner.
 SUITE_EXTRA_ARGS=()
@@ -60,6 +68,101 @@ ensure_runner_ready() {
   build_runner_image
   prepare_runner_volumes
   RUNNER_READY=true
+}
+
+# `npm ci` into the node_modules volume when the lockfile changed since the last install. Every
+# runner script starts with it; it is a no-op once the marker matches.
+# Single-quoted on purpose: it expands inside the runner.
+# shellcheck disable=SC2016
+runner_install_dependencies_script() {
+  printf '%s\n' '
+    set -euo pipefail
+    lock_hash="$(sha256sum package-lock.json | cut -d" " -f1)"
+    marker="node_modules/.wpu-lockfile-sha256"
+    if [ "$(cat "$marker" 2>/dev/null || true)" != "$lock_hash" ]; then
+      echo "==> npm ci (the lockfile changed)"
+      npm ci --no-audit --no-fund
+      echo "$lock_hash" > "$marker"
+    fi
+  '
+}
+
+# Installs once, before suites run in parallel: two runners starting at once must never both
+# run `npm ci` into the same volume (every test stack of the worktree shares it).
+ensure_runner_dependencies() {
+  if [ "$RUNNER_DEPENDENCIES_READY" = "true" ]; then
+    return 0
+  fi
+  ensure_runner_ready
+  log_step "Checking the runner's node_modules against package-lock.json"
+  compose_run runner bash -c "$(runner_install_dependencies_script)"
+  RUNNER_DEPENDENCIES_READY=true
+}
+
+# Builds the companion plugin once per dev/run invocation. Everything after it (plugin-static,
+# plugin-contract, the seeds, perf, the extra stacks) uses that build, and nothing rebuilds
+# plugin/dist while a parallel suite copies it into WordPress.
+ensure_plugin_built() {
+  local suite="$1"
+  local results_subdirectory="${2:-}"
+  if [ "$PLUGIN_BUILT" = "true" ]; then
+    return 0
+  fi
+  if [ ! -f "$PLUGIN_BUILD_SCRIPT" ]; then
+    return 0
+  fi
+  build_plugin "$suite" "$results_subdirectory"
+  PLUGIN_BUILT=true
+}
+
+# What plugin/scripts/build.mjs reads. Their hash is stamped next to every build, so `up` can
+# tell a current build from a missing or stale one without rebuilding.
+PLUGIN_BUILD_INPUT_PATHS=(
+  plugin/wp-upload-companion
+  plugin/scripts/build.mjs
+  plugin/CHANGELOG.md
+  plugin/package.json
+)
+PLUGIN_BUILD_STAMP_FILE="$REPO_ROOT/plugin/dist/.dev-run-build-inputs.sha256"
+
+plugin_build_inputs_hash() {
+  hash_input_files "${PLUGIN_BUILD_INPUT_PATHS[@]}" | sha256_of_stdin
+}
+
+# True when plugin/dist holds a build of the current sources. The stamp lives inside
+# plugin/dist, so deleting the build (or build.mjs emptying it) also drops the stamp.
+plugin_build_is_current() {
+  if [ ! -f "$PLUGIN_DIST_FILE" ]; then
+    return 1
+  fi
+  if [ ! -f "$PLUGIN_BUILD_STAMP_FILE" ]; then
+    return 1
+  fi
+  local stamped_hash
+  stamped_hash="$(cat "$PLUGIN_BUILD_STAMP_FILE")"
+  if [ "$stamped_hash" != "$(plugin_build_inputs_hash)" ]; then
+    return 1
+  fi
+  return 0
+}
+
+# `up` runs the stack on plugin/dist (test mode installs it; the dev server offers its zip), so
+# a fresh worktree needs a build. Hashing the sources is quick, so an unchanged build costs
+# nothing; a missing or stale one is built like `test all` and `seed` do.
+ensure_plugin_build_current() {
+  local suite="$1"
+  if [ "$PLUGIN_BUILT" = "true" ]; then
+    return 0
+  fi
+  if [ ! -f "$PLUGIN_BUILD_SCRIPT" ]; then
+    return 0
+  fi
+  if plugin_build_is_current; then
+    log_info "The companion plugin build in plugin/dist/ is current."
+    return 0
+  fi
+  log_step "Building the companion plugin (plugin/dist/ is missing or older than its sources)"
+  ensure_plugin_built "$suite"
 }
 
 # Extra `--env NAME=value` arguments for the next run_in_runner call (plugin-contract tells
@@ -81,35 +184,43 @@ run_in_runner() {
   mkdir -p "$results_dir"
   ensure_runner_ready
 
-  # Single-quoted on purpose: it expands inside the runner.
-  # shellcheck disable=SC2016
-  local install_dependencies='
-    set -euo pipefail
-    lock_hash="$(sha256sum package-lock.json | cut -d" " -f1)"
-    marker="node_modules/.wpu-lockfile-sha256"
-    if [ "$(cat "$marker" 2>/dev/null || true)" != "$lock_hash" ]; then
-      echo "==> npm ci (the lockfile changed)"
-      npm ci --no-audit --no-fund
-      echo "$lock_hash" > "$marker"
-    fi
-  '
   log_step "Suite $suite${results_subdirectory:+ ($results_subdirectory)}"
   compose_run \
     --env WPU_SUITE_RESULTS_DIR="$results_dir" \
     ${RUNNER_EXTRA_ENV[@]+"${RUNNER_EXTRA_ENV[@]}"} \
-    runner bash -c "$install_dependencies
+    runner bash -c "$(runner_install_dependencies_script)
 $script" 2>&1 | tee "$results_dir/output.log"
+}
+
+# Checked under the stack's lock, so lanes that ask at once bring it up once.
+ensure_test_stack_running() {
+  with_stack_lock test bring_up_test_stack_unless_ready
+}
+
+bring_up_test_stack_unless_ready() {
+  if ! stack_is_ready; then
+    cmd_up test
+    prepare_stack test
+  fi
+}
+
+# The test stack with a `small` snapshot: seeded (or restored from the seed cache) when the
+# stack has none yet. `dev/run test all` runs this once up front, beside the static suites.
+ensure_seeded_test_stack() {
+  ensure_test_stack_running
+  with_stack_lock test seed_small_unless_current
+}
+
+# Checked under the stack's lock, so a lane that waited for another lane's seed reuses it.
+seed_small_unless_current() {
+  if ! seeded_snapshot_is_current small; then
+    seed_small_profile
+  fi
 }
 
 # Live suites need the test stack with the seeded `small` profile, freshly restored.
 prepare_live_stack() {
-  if ! stack_is_running; then
-    cmd_up test
-    prepare_stack test
-  fi
-  if ! snapshot_exists small; then
-    seed_small_profile
-  fi
+  ensure_seeded_test_stack
   log_step "Restoring the 'small' snapshot"
   restore_snapshot small
   after_restore
@@ -117,9 +228,11 @@ prepare_live_stack() {
 
 collect_stack_logs() {
   local logs_dir="$RESULTS_DIR/logs"
+  local label
+  label="$(stack_label "$WPU_MODE")"
   mkdir -p "$logs_dir"
-  compose logs --no-color --timestamps > "$logs_dir/$WPU_MODE-compose.log" 2>&1 || true
-  wpcli_shell 'cat /var/www/html/wp-content/debug.log 2>/dev/null || true' > "$logs_dir/$WPU_MODE-wp-debug.log" || true
+  compose logs --no-color --timestamps > "$logs_dir/$label-compose.log" 2>&1 || true
+  wpcli_shell 'cat /var/www/html/wp-content/debug.log 2>/dev/null || true' > "$logs_dir/$label-wp-debug.log" || true
   log_info "Logs saved to ${logs_dir#"$REPO_ROOT"/}/"
 }
 
@@ -156,10 +269,14 @@ suite_unit() {
 build_plugin() {
   local suite="$1"
   local results_subdirectory="${2:-}"
+  local inputs_hash
+  # Hashed before the build, so a source edited while it runs leaves the stamp stale.
+  inputs_hash="$(plugin_build_inputs_hash)"
   run_in_runner "$suite" 'node plugin/scripts/build.mjs' "$results_subdirectory"
   if [ ! -f "$PLUGIN_DIST_FILE" ]; then
     die "plugin/scripts/build.mjs didn't produce ${PLUGIN_DIST_FILE#"$REPO_ROOT"/} (D30)."
   fi
+  printf '%s\n' "$inputs_hash" > "$PLUGIN_BUILD_STAMP_FILE"
 }
 
 # php -l over everything under plugin/ (sources, scripts and, once built, the single file in
@@ -241,7 +358,7 @@ suite_plugin_static() {
   local missing=""
 
   if [ -f "$PLUGIN_BUILD_SCRIPT" ]; then
-    build_plugin plugin-static
+    ensure_plugin_built plugin-static
     lint_shipped_plugin_php74 "$results_dir"
   else
     missing="$missing plugin/scripts/build.mjs (track P1);"
@@ -376,17 +493,57 @@ install_companion_for_contract_run() {
   esac
 }
 
-# One contract run. The tests get WPU_PLUGIN_INSTALL=plugin|oldest|mu-plugin, and their results
-# go to test-results/plugin-contract/<install>/. Records a failed run in CONTRACT_FAILED_RUNS.
+# The installs plugin-contract runs on: WPU_CONTRACT_INSTALLS (space-separated), default all
+# three. Targeted runs while a track works use `WPU_CONTRACT_INSTALLS=plugin` (test-speed.md §6a).
+CONTRACT_INSTALL_NAMES="plugin oldest mu-plugin"
+
+contract_installs() {
+  local installs="${WPU_CONTRACT_INSTALLS:-$CONTRACT_INSTALL_NAMES}"
+  local install_name
+  if [ -z "${installs// /}" ]; then
+    die "WPU_CONTRACT_INSTALLS is empty; use any of: $CONTRACT_INSTALL_NAMES."
+  fi
+  for install_name in $installs; do
+    case " $CONTRACT_INSTALL_NAMES " in
+      *" $install_name "*)
+        ;;
+      *)
+        die "Unknown install '$install_name' in WPU_CONTRACT_INSTALLS; use any of: $CONTRACT_INSTALL_NAMES."
+        ;;
+    esac
+  done
+  echo "$installs"
+}
+
+# The full contract runs on the regular install and on `oldest`: that is a different code
+# version, so anything in the contract can differ there. `mu-plugin` is the same code in another
+# place and runs the install-sensitive subset (plugin/tests/contract/install-sensitive.ts, which
+# states the rule for adding a spec to it).
+contract_scope_for_install() {
+  local install_name="$1"
+  if [ "$install_name" = "mu-plugin" ]; then
+    echo "install-sensitive"
+  else
+    echo "all"
+  fi
+}
+
+# One contract run. The tests get WPU_PLUGIN_INSTALL=plugin|oldest|mu-plugin and
+# WPU_CONTRACT_SCOPE=all|install-sensitive (plugin/vitest.config.ts), and their results go to
+# test-results/plugin-contract/<install>/. Records a failed run in CONTRACT_FAILED_RUNS.
 run_contract_tests_on() {
   local install_name="$1"
-  local status
-  log_step "plugin-contract: the '$install_name' install"
+  local scope status
+  scope="$(contract_scope_for_install "$install_name")"
+  log_step "plugin-contract: the '$install_name' install ($scope)"
   set +e
   (
     set -e
     install_companion_for_contract_run "$install_name"
-    RUNNER_EXTRA_ENV=(--env "WPU_PLUGIN_INSTALL=$install_name")
+    RUNNER_EXTRA_ENV=(
+      --env "WPU_PLUGIN_INSTALL=$install_name"
+      --env "WPU_CONTRACT_SCOPE=$scope"
+    )
     run_in_runner plugin-contract \
       "cd plugin && npx vitest run --config vitest.config.ts $(quoted_extra_args)" \
       "$install_name"
@@ -398,21 +555,8 @@ run_contract_tests_on() {
   fi
 }
 
-# plan §6 and contract §2.4: the contract tests (P1's plugin/vitest.config.ts, run from
-# plugin/) against the current build as a regular plugin, against the oldest supported build,
-# and once with the build in mu-plugins/. The plugin is built first, so the integration job
-# needs no plugin-static run. All three run even after a failure; the stack ends on the
-# regular install again.
-suite_plugin_contract() {
-  if [ ! -f "$REPO_ROOT/plugin/vitest.config.ts" ]; then
-    not_available "plugin-contract: plugin/vitest.config.ts and plugin/tests/contract/ don't exist yet (track P1)."
-  fi
-  if [ ! -f "$PLUGIN_BUILD_SCRIPT" ]; then
-    not_available "plugin-contract: plugin/scripts/build.mjs doesn't exist yet (track P1)."
-  fi
-  build_plugin plugin-contract build
-  prepare_live_stack
-
+# Sets OLDEST_PLUGIN_DIST_DIR: the oldest supported release's build, or the current build.
+prepare_oldest_plugin_build() {
   local oldest_ref
   oldest_ref="$(oldest_supported_plugin_ref)"
   if [ -n "$oldest_ref" ]; then
@@ -421,29 +565,141 @@ suite_plugin_contract() {
     log_info "No plugin-v* release meets the server's PLUGIN_API_REQUIRED yet: the oldest supported build is the current build."
     OLDEST_PLUGIN_DIST_DIR="$PLUGIN_DIST_DIR"
   fi
+}
+
+# plan §6 and contract §2.4: the contract tests (P1's plugin/vitest.config.ts, run from
+# plugin/) against the current build as a regular plugin and against the oldest supported
+# build (every spec), and the install-sensitive subset with the current build in mu-plugins/. The plugin is built first, so the integration job needs no plugin-static run.
+# Every install runs even after a failure; the main stack ends on the regular install again.
+#
+# The installs run at once, each on its own stack (WPU_CONTRACT_PARALLEL=false: one after
+# another on the main stack): `plugin` on the main stack, the others on extra stacks from
+# CONTRACT_FIRST_EXTRA_STACK on, restored from the main stack's `small` snapshot, so the
+# full run on `oldest` and the subset on `mu-plugin` run beside the full run on `plugin`
+# instead of after it. `test all` moves them past the stacks e2e-live uses.
+CONTRACT_FIRST_EXTRA_STACK=2
+
+contract_runs_in_parallel() {
+  local installs="$1"
+  if [ "${WPU_CONTRACT_PARALLEL:-true}" = "false" ]; then
+    return 1
+  fi
+  # shellcheck disable=SC2086
+  set -- $installs
+  [ "$#" -gt 1 ]
+}
+
+# One install on the current (extra) stack: the main stack's snapshot first, then the run.
+run_contract_tests_on_extra_stack() {
+  local install_name="$1"
+  ensure_extra_test_stack_running
+  import_snapshot_from_file small "$SHARD_SNAPSHOT_FILE"
+  CONTRACT_FAILED_RUNS=""
+  run_contract_tests_on "$install_name"
+  collect_stack_logs
+  if [ -n "$CONTRACT_FAILED_RUNS" ]; then
+    return 1
+  fi
+}
+
+run_contract_tests_on_main_stack() {
+  local install_name="$1"
+  CONTRACT_FAILED_RUNS=""
+  run_contract_tests_on "$install_name"
+  if [ -n "$CONTRACT_FAILED_RUNS" ]; then
+    return 1
+  fi
+}
+
+# Every install at once; sets CONTRACT_FAILED_RUNS from their results. Each run's log and
+# status are in test-results/plugin-contract/stacks/.
+run_contract_installs_in_parallel() {
+  local installs="$1"
+  local install_name stack_index
+  local next_extra_stack="$CONTRACT_FIRST_EXTRA_STACK"
+  local step_names=()
+  ensure_runner_dependencies
+  export_main_snapshot_for_extra_stacks
+  parallel_begin "$(suite_results_dir plugin-contract)/stacks"
+  for install_name in $installs; do
+    step_names+=("$install_name")
+    if [ "$install_name" = "plugin" ]; then
+      start_timed_job "$install_name" run_contract_tests_on_main_stack "$install_name"
+      continue
+    fi
+    stack_index="$next_extra_stack"
+    next_extra_stack=$(( next_extra_stack + 1 ))
+    if [ "$stack_index" -gt "$MAX_TEST_STACKS" ]; then
+      die "plugin-contract has no test stack left for '$install_name' (a worktree has $MAX_TEST_STACKS)."
+    fi
+    log_info "plugin-contract: '$install_name' runs on test stack $stack_index"
+    start_timed_job "$install_name" in_test_stack "$stack_index" \
+      run_contract_tests_on_extra_stack "$install_name"
+  done
+  wait_for_background_jobs
+  # shellcheck disable=SC2046
+  stop_extra_test_stacks $(seq "$CONTRACT_FIRST_EXTRA_STACK" $(( next_extra_stack - 1 )))
+
+  CONTRACT_FAILED_RUNS=""
+  for install_name in "${step_names[@]}"; do
+    if [ "$(step_exit_status "$install_name")" -ne 0 ]; then
+      CONTRACT_FAILED_RUNS="$CONTRACT_FAILED_RUNS $install_name"
+    fi
+  done
+  if [ -n "$CONTRACT_FAILED_RUNS" ]; then
+    # shellcheck disable=SC2086
+    print_failed_step_tails $CONTRACT_FAILED_RUNS
+  fi
+}
+
+suite_plugin_contract() {
+  if [ ! -f "$REPO_ROOT/plugin/vitest.config.ts" ]; then
+    not_available "plugin-contract: plugin/vitest.config.ts and plugin/tests/contract/ don't exist yet (track P1)."
+  fi
+  if [ ! -f "$PLUGIN_BUILD_SCRIPT" ]; then
+    not_available "plugin-contract: plugin/scripts/build.mjs doesn't exist yet (track P1)."
+  fi
+  local installs
+  installs="$(contract_installs)"
+  ensure_plugin_built plugin-contract build
+  prepare_live_stack
+
+  case " $installs " in
+    *" oldest "*)
+      prepare_oldest_plugin_build
+      ;;
+  esac
 
   CONTRACT_FAILED_RUNS=""
   local install_name
-  for install_name in plugin oldest mu-plugin; do
-    run_contract_tests_on "$install_name"
-  done
+  if contract_runs_in_parallel "$installs"; then
+    run_contract_installs_in_parallel "$installs"
+  else
+    for install_name in $installs; do
+      run_contract_tests_on "$install_name"
+    done
+  fi
+  local failed_runs="$CONTRACT_FAILED_RUNS"
 
   log_step "Back to the regular install"
   restore_snapshot small
   after_restore
   collect_stack_logs
-  if [ -n "$CONTRACT_FAILED_RUNS" ]; then
-    log_warn "plugin-contract failed on:$CONTRACT_FAILED_RUNS"
+  if [ -n "$failed_runs" ]; then
+    log_warn "plugin-contract failed on:$failed_runs"
     return 1
   fi
 }
 
+# The server's live specs against the restored `small` seed. Arguments after `--` go to
+# Vitest (e.g. one spec file, relative to server/). The heavy upload spec
+# (*.heavy.live.spec.ts) only runs with WPU_PERF=1, which the perf tier sets.
 suite_server_live() {
   if [ ! -f "$REPO_ROOT/server/vitest.live.config.ts" ]; then
     not_available "server-live: server/vitest.live.config.ts doesn't exist yet (track S1)."
   fi
   prepare_live_stack
-  run_in_runner server-live 'cd server && npx vitest run --config vitest.live.config.ts'
+  run_in_runner server-live "cd server && npx vitest run --config vitest.live.config.ts $(quoted_extra_args)"
   collect_stack_logs
 }
 
@@ -473,13 +729,12 @@ mock_build_script() {
 }
 
 # The mock project needs only the proxy (which serves the mock build), but the proxy is part
-# of the test stack, so the stack must be up. No WordPress data is involved.
+# of the test stack, so the stack must be up. No WordPress data is involved, so `test all`
+# runs it beside the WordPress suites. WPU_PERF=1 (the perf tier) reaches the runner through
+# compose.test.yml.
 suite_e2e_mock() {
   require_e2e_workspace e2e-mock
-  if ! stack_is_running; then
-    cmd_up test
-    prepare_stack test
-  fi
+  ensure_test_stack_running
   run_in_runner e2e-mock "
     ( $(mock_build_script) )
     npx playwright test --config e2e/playwright.config.ts --project=mock $(quoted_extra_args)
@@ -488,15 +743,158 @@ suite_e2e_mock() {
 
 # The live project drives the production image under /wp-upload/ against the restored
 # `small` seed. The app is rebuilt first (cached layers), so it always runs this worktree's
-# code. Live specs share one WordPress, so they run one at a time.
+# code. Live specs share one WordPress, so within a stack they run one file at a time; the
+# files are spread over WPU_LIVE_SHARDS stacks (dev/lib/shards.sh). A targeted run
+# (`-- <files or options>`) uses one stack.
+#
+# E2E_LIVE_FIRST_STACK is the first stack it uses: 1 (the main stack) on its own; `test all`
+# sets 2, so e2e-live runs on extra stacks while plugin-contract and server-live use the main one.
+E2E_LIVE_FIRST_STACK=1
+
 suite_e2e_live() {
   require_e2e_workspace e2e-live
+  local shard_count
+  shard_count="$(live_shard_count)"
+  if [ "${#SUITE_EXTRA_ARGS[@]}" -gt 0 ]; then
+    shard_count=1
+  fi
+  if [ $(( E2E_LIVE_FIRST_STACK + shard_count - 1 )) -gt "$MAX_TEST_STACKS" ]; then
+    die "e2e-live can't use stacks $E2E_LIVE_FIRST_STACK to $(( E2E_LIVE_FIRST_STACK + shard_count - 1 )): a worktree has $MAX_TEST_STACKS. Lower WPU_LIVE_SHARDS."
+  fi
+  if [ "$shard_count" -eq 1 ] && [ "$E2E_LIVE_FIRST_STACK" -eq 1 ]; then
+    run_e2e_live_on_main_stack
+  else
+    run_e2e_live_sharded "$shard_count" "$E2E_LIVE_FIRST_STACK"
+  fi
+}
+
+run_e2e_live_on_main_stack() {
+  local status
   prepare_live_stack
   start_test_app
+  set +e
   run_in_runner e2e-live "
     npx playwright test --config e2e/playwright.config.ts --project=live --workers=1 $(quoted_extra_args)
   "
+  status=$?
+  set -e
+  # A targeted run may time only part of a file.
+  if [ "${#SUITE_EXTRA_ARGS[@]}" -eq 0 ]; then
+    record_spec_durations "$E2E_LIVE_DURATIONS_FILE" "$(suite_results_dir e2e-live)/junit.xml"
+  fi
   collect_stack_logs
+  return "$status"
+}
+
+# One shard on the current stack, its results in test-results/e2e-live/shard-<n>/: the spec
+# files plan_live_shards gave shard n, or Playwright's --shard=n/N when it planned none (a
+# targeted run passes its own arguments instead).
+run_e2e_live_shard() {
+  local shard_number="$1"
+  local shard_count="$2"
+  local shard_selection status
+  if [ "${#SUITE_EXTRA_ARGS[@]}" -gt 0 ]; then
+    shard_selection="$(quoted_extra_args)"
+  elif [ -n "$SHARD_SPEC_ASSIGNMENT" ]; then
+    shard_selection="$(shard_spec_files "$shard_number" | tr '\n' ' ')"
+  else
+    shard_selection="--shard=$shard_number/$shard_count"
+  fi
+  set +e
+  run_in_runner e2e-live "
+    npx playwright test --config e2e/playwright.config.ts --project=live --workers=1 $shard_selection
+  " "shard-$shard_number"
+  status=$?
+  set -e
+  collect_stack_logs
+  return "$status"
+}
+
+restore_and_run_e2e_live_shard() {
+  local shard_number="$1"
+  local shard_count="$2"
+  restore_extra_test_stack "$SHARD_SNAPSHOT_FILE"
+  run_e2e_live_shard "$shard_number" "$shard_count"
+}
+
+# e2e-live as <count> shards on the stacks from <first stack> on. First the main stack is
+# brought up and seeded, the app image rebuilt and the `small` snapshot exported, while the
+# extra stacks start (once per worktree; later runs find them running). Then every stack
+# restores that snapshot and runs its shard, all at once. The main stack is only restored and
+# used when it is one of the shard stacks. Each shard's log and status are in
+# test-results/e2e-live/stacks/, its results in test-results/e2e-live/shard-<n>/.
+run_e2e_live_sharded() {
+  local shard_count="$1"
+  local first_stack="$2"
+  local last_stack=$(( first_stack + shard_count - 1 ))
+  local step_names=()
+  local stack_index shard_number failed_shards=""
+  ensure_runner_dependencies
+  ensure_test_stack_running
+  if [ "$first_stack" -eq 1 ]; then
+    start_test_app
+  else
+    build_test_app_image
+  fi
+
+  # Shard results of an earlier run (perhaps with more stacks) would mix with this one's.
+  rm -rf "$(suite_results_dir e2e-live)"/shard-*
+  parallel_begin "$(suite_results_dir e2e-live)/stacks"
+  log_step "e2e-live on test stacks $first_stack to $last_stack (logs in ${PARALLEL_DIR#"$REPO_ROOT"/}/)"
+  for (( stack_index = first_stack; stack_index <= last_stack; stack_index++ )); do
+    if [ "$stack_index" -gt 1 ]; then
+      step_names+=("stack-$stack_index-up")
+      start_timed_job "stack-$stack_index-up" in_test_stack "$stack_index" ensure_extra_test_stack_running
+    fi
+  done
+  if [ "$first_stack" -eq 1 ]; then
+    prepare_live_stack
+  else
+    ensure_seeded_test_stack
+  fi
+  export_main_snapshot_for_extra_stacks
+  if [ "${#SUITE_EXTRA_ARGS[@]}" -eq 0 ]; then
+    plan_live_shards "$shard_count"
+  fi
+  wait_for_background_jobs
+
+  step_names=()
+  for (( shard_number = 1; shard_number <= shard_count; shard_number++ )); do
+    stack_index=$(( first_stack + shard_number - 1 ))
+    step_names+=("shard-$shard_number")
+    if [ "$stack_index" -eq 1 ]; then
+      start_timed_job "shard-$shard_number" run_e2e_live_shard "$shard_number" "$shard_count"
+    else
+      start_timed_job "shard-$shard_number" in_test_stack "$stack_index" \
+        restore_and_run_e2e_live_shard "$shard_number" "$shard_count"
+    fi
+  done
+  wait_for_background_jobs
+
+  if [ "${#SUITE_EXTRA_ARGS[@]}" -eq 0 ]; then
+    local junit_reports=()
+    for (( shard_number = 1; shard_number <= shard_count; shard_number++ )); do
+      junit_reports+=("$(suite_results_dir e2e-live)/shard-$shard_number/junit.xml")
+    done
+    record_spec_durations "$E2E_LIVE_DURATIONS_FILE" "${junit_reports[@]}"
+  fi
+
+  # shellcheck disable=SC2046
+  stop_extra_test_stacks $(seq "$first_stack" "$last_stack")
+
+  for (( shard_number = 1; shard_number <= shard_count; shard_number++ )); do
+    if [ "$(step_exit_status "shard-$shard_number")" -ne 0 ]; then
+      failed_shards="$failed_shards $shard_number"
+    fi
+    grep -E '^ +[0-9]+ (passed|failed|flaky|skipped|did not run)' \
+      "$(parallel_log_file "shard-$shard_number")" \
+      | sed "s/^ */    shard $shard_number: /" >&2 || true
+  done
+  if [ -n "$failed_shards" ]; then
+    print_failed_step_tails "${step_names[@]}"
+    log_warn "e2e-live failed on shard(s):$failed_shards"
+    return 1
+  fi
 }
 
 # plan §9 and spike X4: times the plugin's /collection, /facets and Uncategorized query (p95
@@ -506,14 +904,9 @@ suite_e2e_live() {
 # D46: a run over budget fails, unless WPU_PERF_REPORT_ONLY=true (the `[perf]` CI job: GitHub's
 # runners are slower than the reference machine), which records and reports it only.
 suite_perf() {
-  if [ -f "$PLUGIN_BUILD_SCRIPT" ]; then
-    build_plugin perf build
-  fi
-  if ! stack_is_running; then
-    cmd_up test
-    prepare_stack test
-  fi
-  if ! snapshot_exists large; then
+  ensure_plugin_built perf build
+  ensure_test_stack_running
+  if ! seeded_snapshot_is_current large; then
     seed_large_profile
   fi
   log_step "Restoring the 'large' snapshot"
@@ -550,36 +943,161 @@ suite_version_bump() {
   run_in_runner version-bump "node plugin/scripts/check-version-bump.mjs --base '$base_commit'"
 }
 
-# Runs every gate suite, even after a failure, then prints a summary. Fails when any suite
-# failed or isn't available yet: a gate must never pass with suites missing.
-suite_all() {
-  local suite status
-  local failed_suites=""
-  local unavailable_suites=""
-  local passed_suites=""
+# ---- all (the full gate, in parallel) ------------------------------------------------------
+#
+# Two phases, each suite with its own log in test-results/all/<suite>.log (the runner's output
+# also stays in test-results/<suite>/output.log):
+# 1. No stack needed, while the stack starts:
+#      static:  lint, typecheck, unit one after another (typecheck and the client build share
+#               tsbuildinfo files), and plugin-static beside them;
+#      stack:   up, then seed small (a restore from the seed cache when its key matches).
+# 2. Once both are done, three lanes at once:
+#      wordpress: plugin-contract, then server-live, on the main stack (they share its WordPress;
+#                 contract's `oldest` and `mu-plugin` runs use extra stacks N+2 and N+3);
+#      e2e-live:  sharded over the extra stacks 2..N+1 (WPU_LIVE_SHARDS), restored from the main
+#                 stack's `small` snapshot;
+#      e2e-mock:  needs only the main stack's proxy.
+#    Phase 2 waits for `unit`: its browser project and the e2e suites are CPU-heavy, and under
+#    a loaded machine together they slow each other into timing failures (measured: the client
+#    browser specs failed at load 40 with plugin-contract's image work beside them).
+# Shared things are prepared before anything runs in parallel: the runner image and volumes,
+# `npm ci`, and the plugin build. Every suite runs even after a failure; the run fails when any
+# suite (or the stack step) failed or isn't available yet.
 
-  # Each suite runs in a subshell, so build the runner image once up front.
-  ensure_runner_ready
+run_static_lane() {
+  run_timed_step lint run_suite lint
+  run_timed_step typecheck run_suite typecheck
+  run_timed_step unit run_suite unit
+}
 
-  for suite in $GATE_SUITES; do
-    set +e
-    (set -e; run_suite "$suite")
-    status=$?
-    set -e
-    if [ "$status" -eq 0 ]; then
-      passed_suites="$passed_suites $suite"
-    elif [ "$status" -eq "$EXIT_NOT_AVAILABLE" ]; then
-      unavailable_suites="$unavailable_suites $suite"
+run_wordpress_lane() {
+  # The extra stacks after e2e-live's (2..N+1) take plugin-contract's other installs.
+  CONTRACT_FIRST_EXTRA_STACK=$(( 2 + $(live_shard_count) ))
+  run_timed_step plugin-contract run_suite plugin-contract
+  run_timed_step server-live run_suite server-live
+}
+
+run_e2e_live_on_extra_stacks() {
+  E2E_LIVE_FIRST_STACK=2
+  run_suite e2e-live
+}
+
+# The WordPress suites and e2e-live need the seeded stack. When the `stack` step failed they
+# don't start (the summary says "did not run"): started anyway, each would try to bring up and
+# seed the same broken stack again. e2e-mock needs only the proxy, so it still runs.
+start_wordpress_dependent_lanes() {
+  if ! all_steps_passed stack; then
+    log_warn "The stack step failed: plugin-contract, server-live and e2e-live don't run."
+    return 0
+  fi
+  start_background_job run_wordpress_lane
+  start_timed_job e2e-live run_e2e_live_on_extra_stacks
+}
+
+print_all_summary() {
+  local all_steps="$1"
+  local step_name status_text seconds
+  log_step "Summary of 'dev/run test all' ($(parallel_elapsed) s wall time)"
+  for step_name in $all_steps; do
+    if step_has_finished "$step_name"; then
+      status_text="$(describe_exit_status "$(step_exit_status "$step_name")")"
+      seconds="$(step_seconds "$step_name") s"
     else
-      failed_suites="$failed_suites $suite"
+      status_text="did not run"
+      seconds="-"
     fi
+    log_info "$(printf '%-16s %-18s %6s' "$step_name" "$status_text" "$seconds")"
   done
+  log_info "Logs: test-results/all/<suite>.log"
+}
 
-  log_step "Summary of 'dev/run test all'"
-  log_info "passed:            ${passed_suites:- none}"
-  log_info "failed:            ${failed_suites:- none}"
-  log_info "not available yet: ${unavailable_suites:- none}"
-  if [ -n "$failed_suites" ] || [ -n "$unavailable_suites" ]; then
+suite_all() {
+  local all_steps="stack lint typecheck unit plugin-static plugin-contract server-live e2e-mock e2e-live"
+  parallel_begin "$RESULTS_DIR/all"
+  log_step "dev/run test all: the static suites while the stack starts, then the WordPress suites, e2e-live and e2e-mock at once"
+
+  ensure_runner_dependencies
+  ensure_plugin_built all build
+
+  start_background_job run_static_lane
+  start_timed_job plugin-static run_suite plugin-static
+  start_timed_job stack ensure_seeded_test_stack
+
+  wait_for_steps stack unit
+  start_wordpress_dependent_lanes
+  start_timed_job e2e-mock run_suite e2e-mock
+
+  wait_for_background_jobs
+  # shellcheck disable=SC2046
+  stop_extra_test_stacks $(recorded_extra_test_stack_indexes)
+  print_all_summary "$all_steps"
+  # shellcheck disable=SC2086
+  print_failed_step_tails $all_steps
+  # A step that failed, didn't run, or isn't available yet fails the gate.
+  # shellcheck disable=SC2086
+  if ! all_steps_passed $all_steps; then
+    return 1
+  fi
+}
+
+# ---- perf-tier (D95: opt-in) -----------------------------------------------------------------
+#
+# Run when performance-relevant code changed, and in the final run before a milestone is
+# approved. Its steps run one after another on a quiet machine, because timing budgets are only
+# enforced when a check runs alone (D46):
+#   client-timing  the client's timing specs alone (--maxWorkers=1)
+#   a1-perf        e2e-mock's 50k flow alone (WPU_PERF=1 lets the @perf-tagged spec run)
+#   heavy-upload   one real 24 MP upload that outlasts PHP's time limit (server-live, WPU_PERF=1)
+#   perf           seed large (from the seed cache when it matches), then the `perf` suite
+# Every step runs even after a failure. WPU_PERF_REPORT_ONLY=true (the `[perf]` CI job) reaches
+# `perf` and the runner's environment.
+
+PERF_TIER_CLIENT_TIMING_SPECS="src/media-manager/features/grid/perf.browser.spec.tsx"
+PERF_TIER_A1_PERF_SPEC="mock/a1-perf.spec.ts"
+PERF_TIER_HEAVY_UPLOAD_SPEC="src/routes/library/upload.heavy.live.spec.ts"
+
+perf_tier_client_timing() {
+  run_in_runner perf-tier \
+    "npm run test:browser -w client -- --maxWorkers=1 $PERF_TIER_CLIENT_TIMING_SPECS" \
+    client-timing
+}
+
+perf_tier_a1_perf() {
+  export WPU_PERF=1
+  SUITE_EXTRA_ARGS=("$PERF_TIER_A1_PERF_SPEC" --workers=1)
+  suite_e2e_mock
+}
+
+perf_tier_heavy_upload() {
+  export WPU_PERF=1
+  SUITE_EXTRA_ARGS=("$PERF_TIER_HEAVY_UPLOAD_SPEC")
+  suite_server_live
+}
+
+perf_tier_perf() {
+  ensure_plugin_built perf build
+  ensure_test_stack_running
+  seed_large_profile
+  SUITE_EXTRA_ARGS=()
+  suite_perf
+}
+
+suite_perf_tier() {
+  local tier_steps="client-timing a1-perf heavy-upload perf"
+  parallel_begin "$(suite_results_dir perf-tier)/steps"
+  log_step "dev/run test perf-tier: $tier_steps, one at a time (logs in ${PARALLEL_DIR#"$REPO_ROOT"/}/)"
+  ensure_runner_dependencies
+  ensure_plugin_built perf-tier build
+
+  run_timed_step client-timing perf_tier_client_timing
+  run_timed_step a1-perf perf_tier_a1_perf
+  run_timed_step heavy-upload perf_tier_heavy_upload
+  run_timed_step perf perf_tier_perf
+
+  # shellcheck disable=SC2086
+  print_failed_step_tails $tier_steps
+  # shellcheck disable=SC2086
+  if ! all_steps_passed $tier_steps; then
     return 1
   fi
 }
@@ -615,8 +1133,14 @@ run_suite() {
     perf)
       suite_perf
       ;;
+    perf-tier)
+      suite_perf_tier
+      ;;
     version-bump)
       suite_version_bump "$@"
+      ;;
+    changed)
+      suite_changed "$@"
       ;;
     all)
       suite_all

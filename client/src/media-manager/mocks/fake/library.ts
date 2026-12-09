@@ -87,6 +87,7 @@ import {
   runQuery,
   searchText,
 } from './query.ts'
+import { type RenderImage, renderEditedImage } from './render.ts'
 import type {
   FakeDataset,
   FakeFolder,
@@ -115,12 +116,17 @@ export interface FakeLibraryConfig {
   jobSpeed?: number
   /** the first rev */
   rev?: string
+  /** draws an edit into an uploaded file's bytes (default: the browser's canvas) */
+  renderImage?: RenderImage
 }
 
 /** What the media route serves for a rendition or file. */
 export interface MediaFile {
   item: FakeItem
-  blob: Blob | null
+  /** an uploaded file's bytes; null: draw a placeholder */
+  blob: Promise<Blob> | null
+  /** its bytes as uploaded, before any edit (`variant=original`) */
+  original: Promise<Blob> | null
 }
 
 export interface UploadInput {
@@ -1091,6 +1097,28 @@ export class FakeLibrary {
     }
   }
 
+  /**
+   * An uploaded file gets the edit drawn into its bytes, kept for Undo and
+   * Restore; the media route waits for the drawing.
+   */
+  private renderEdit(item: FakeItem, request: EditRequest): void {
+    const source = item.blob
+    if (!source) {
+      return
+    }
+    const render = this.config.renderImage ?? renderEditedImage
+    item.blobBeforeEdit = source
+    item.pristineBlob ??= source
+    item.blob = (async () => {
+      const before = await source
+      try {
+        return await render(before, request, item.mime)
+      } catch {
+        return before
+      }
+    })()
+  }
+
   private finishImageChange(
     item: FakeItem,
     width: number,
@@ -1133,8 +1161,10 @@ export class FakeLibrary {
           checked.restorable = true
           // Only the thumbnail changes with applyTo: 'thumbnail' (§5.11).
           if (request.applyTo === 'thumbnail') {
+            checked.blobBeforeEdit = undefined
             this.finishImageChange(checked, checked.width, checked.height)
           } else {
+            this.renderEdit(checked, request)
             this.finishImageChange(checked, dims.width, dims.height)
           }
           return { state: 'succeeded', result: this.imageResult(checked) }
@@ -1163,6 +1193,10 @@ export class FakeLibrary {
           const { width, height } = checked.beforeEdit
           checked.beforeEdit = null
           checked.undoable = false
+          if (checked.blobBeforeEdit) {
+            checked.blob = checked.blobBeforeEdit
+            checked.blobBeforeEdit = undefined
+          }
           checked.edited =
             checked.pristine !== null &&
             (checked.pristine.width !== width ||
@@ -1195,6 +1229,10 @@ export class FakeLibrary {
             )
           }
           const { width, height } = checked.pristine
+          if (checked.pristineBlob) {
+            checked.blob = checked.pristineBlob
+          }
+          checked.blobBeforeEdit = undefined
           checked.beforeEdit = null
           checked.undoable = false
           checked.restorable = false
@@ -1236,6 +1274,8 @@ export class FakeLibrary {
             return checked
           }
           checked.blob = file.blob
+          checked.pristineBlob = file.blob
+          checked.blobBeforeEdit = undefined
           checked.filesize = file.size
           checked.beforeEdit = null
           checked.undoable = false
@@ -1441,7 +1481,15 @@ export class FakeLibrary {
 
   mediaFile(id: number): MediaFile | null {
     const item = this.itemMap.get(id)
-    return item ? { item, blob: item.blob ?? null } : null
+    if (!item) {
+      return null
+    }
+    const original = item.pristineBlob ?? item.blob
+    return {
+      item,
+      blob: item.blob ? Promise.resolve(item.blob) : null,
+      original: original ? Promise.resolve(original) : null,
+    }
   }
 
   /** Changes an item behind the client's back (devtools: test the rev poll). */

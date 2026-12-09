@@ -44,8 +44,12 @@ import { pluginClient, TIMEOUTS } from '../../lib/library/pluginClient.ts'
 // What this server needs from the plugin
 // ---------------------------------------------------------------------------
 
-/** The plugin API level this server needs (blocking check). */
-export const PLUGIN_API_REQUIRED = { major: 1, minMinor: 0 } as const
+/**
+ * The plugin API level this server needs (blocking check). 1.2 for
+ * `upload-token`: without it, an upload WordPress dies making sub-sizes for
+ * can't be recovered exactly (D92).
+ */
+export const PLUGIN_API_REQUIRED = { major: 1, minMinor: 2 } as const
 
 /** The route guards re-read `/info` when their copy is older than this. */
 export const PLUGIN_STATE_MAX_AGE_MS = 5 * 60_000

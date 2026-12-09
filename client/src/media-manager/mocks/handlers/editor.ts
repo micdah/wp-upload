@@ -27,6 +27,7 @@ import { mockContext } from '../context'
 import { isoTime } from '../fake/dto'
 import type { FakeLibrary } from '../fake/library'
 import { sniffDimensions } from '../fake/sniff'
+import { readMultipartForm } from '../multipart'
 import { json } from '../respond'
 import { LIBRARY_PREFIX } from '../routes/define'
 
@@ -197,7 +198,7 @@ function startSynthetic(
 
 /** Reads a replacement upload the way the core route does. */
 async function readUpload(request: Request) {
-  const form = await request.formData()
+  const form = await readMultipartForm(request, 'editor replace')
   const file = form.get('file')
   if (!(file instanceof File)) {
     return null

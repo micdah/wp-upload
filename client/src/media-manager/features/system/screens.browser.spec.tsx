@@ -145,11 +145,11 @@ describe('plugin-state screens', () => {
     const title = await heading('Update the companion plugin')
     await waitFor(() => expect(document.activeElement).toBe(title))
     const main = screen.getByRole('main')
-    expect(main.textContent).toContain('API 1.1 or newer')
-    expect(main.textContent).toContain('version 1.0.3 (API 1.0)')
+    expect(main.textContent).toContain('API 1.2 or newer')
+    expect(main.textContent).toContain('version 1.0.3 (API 1.1)')
     expect(
       within(main).getByText(
-        'The companion plugin is version 1.0.3; this app needs API 1.1 or newer.',
+        'The companion plugin is version 1.0.3; this app needs API 1.2 or newer.',
       ),
     ).toBeTruthy()
     const link = within(main).getByRole('link', {

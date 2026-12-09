@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest'
 import { MEDIA_KINDS, ROW_STRIDE } from '../../../../../shared/library-api'
-import { syntheticCollectionRows } from '../../test/spikes/c1/syntheticCollection'
 import {
   aspectRatio,
   captureScrollAnchor,
@@ -16,6 +15,7 @@ import {
   verticalNeighbour,
   withPinnedIndex,
 } from './justifiedLayout'
+import { syntheticCollectionRows } from './syntheticCollection'
 
 // Spike C1, the pure part: correctness of the ported justified layout and the
 // helpers around it, plus its speed at 50k and 100k items (plan §9: ≤ 50 ms

@@ -68,8 +68,11 @@ export interface CoreCommandMap {
   'upload.pick': undefined
   /** Retry on a failed upload's tile; keyed like the tile upload state. */
   'upload.retry': { key: TileKey }
-  /** `Delete`: remove from the folder in a folder, otherwise delete. */
-  'items.delete': { fromLibrary?: boolean; ids?: number[] } | undefined
+  /**
+   * `Delete`: move to the Trash; `permanent` (`Shift+Delete`): delete
+   * permanently (D93). `ids`: those items instead of the targets.
+   */
+  'items.delete': { permanent?: boolean; ids?: number[] } | undefined
   'items.download': undefined
   // General
   'help.shortcuts': undefined
@@ -159,7 +162,7 @@ const DECLARED: { [K in keyof CoreCommandMap]: CommandInfo } = {
   'folders.context-menu': { label: 'Folder menu', group: 'Folders' },
   'upload.pick': { label: 'Upload files', group: 'Files' },
   'upload.retry': { label: 'Retry upload', group: 'Files' },
-  'items.delete': { label: 'Delete', group: 'Files' },
+  'items.delete': { label: 'Move to Trash', group: 'Files' },
   'items.download': { label: 'Download', group: 'Files' },
   'help.shortcuts': { label: 'Keyboard shortcuts', group: 'General' },
   'palette.open': { label: 'Command palette', group: 'General' },

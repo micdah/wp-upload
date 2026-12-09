@@ -16,6 +16,8 @@ export interface UploadResult {
   mimeType: string
   // Only present when the upload asked to be filed into a FileBird folder.
   folder?: FolderAssignment
+  // WordPress saved the file but answered with an error (a 4xx) all the same.
+  warning?: string
 }
 
 export interface StartedUpload {

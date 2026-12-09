@@ -113,11 +113,29 @@ describe('commandActions', () => {
       (entry) =>
         entry.icon.kind === 'command' && entry.icon.name === 'items.delete',
     )
-    expect(labels(deletes)).toEqual(['Delete', 'Delete from library'])
+    expect(labels(deletes)).toEqual(['Move to Trash', 'Delete permanently…'])
     expect(deletes[0]?.hint).toBe('3 items')
     expect(deletes[0]?.chord?.key).toBe('Delete')
     expect(deletes[1]?.chord).toMatchObject({ key: 'Delete', shift: true })
     expect(labels(actions)).toContain('Download')
+  })
+
+  it('leaves out Move to Trash where it is refused (D93), keeping Delete permanently…', () => {
+    const context = env({
+      targets: 1,
+      availability: (name, args) =>
+        name === 'items.delete' &&
+        !(args as { permanent?: boolean } | undefined)?.permanent
+          ? { ok: false, code: 'refused', reason: 'Trash is off' }
+          : AVAILABLE,
+    })
+    const deletes = commandActions(context).filter(
+      (entry) =>
+        entry.icon.kind === 'command' && entry.icon.name === 'items.delete',
+    )
+    expect(labels(deletes)).toEqual(['Delete permanently…'])
+    deletes[0]?.run()
+    expect(context.ran).toEqual([['items.delete', { permanent: true }]])
   })
 
   it('shows the chord that works in the current mode', () => {
@@ -202,7 +220,7 @@ describe('suggestedActions', () => {
     expect(labels(suggestedActions(actions, 3))).toEqual([
       'Upload files',
       'Download',
-      'Delete',
+      'Move to Trash',
     ])
   })
 })

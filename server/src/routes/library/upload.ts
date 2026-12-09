@@ -6,6 +6,7 @@ import {
   type UploadCheckResponse,
   type UploadJobResult,
 } from '../../../../shared/library-api.ts'
+import { UPLOAD_TOKEN_FIELD } from '../../../../shared/plugin-api.ts'
 import {
   expireRevPoll,
   knownPluginInfo,
@@ -40,6 +41,10 @@ import {
   wpGet,
 } from '../../lib/library/pluginClient.ts'
 import { type FileInto, fileIntoFolder } from '../../lib/uploadJobs.ts'
+import {
+  createAttachment,
+  UnfinishedUploadError,
+} from '../../lib/uploadResume.ts'
 import { filenameToSlug } from '../../lib/wpUpload.ts'
 import { jobsResponse } from './jobs.ts'
 
@@ -65,11 +70,6 @@ export function parseFolderField(raw: unknown): number | null {
     )
   }
   return Number(raw)
-}
-
-/** What WordPress answers to `POST /wp/v2/media` (only what we read). */
-interface WpCreatedMedia {
-  id: number
 }
 
 /**
@@ -120,24 +120,67 @@ async function fileUpload(
     : { id: folderId, assigned: false, message: outcome.message }
 }
 
-/** The upload job: send the bytes, file the item, read it back. */
+/**
+ * The upload job: send the bytes, file the item, read it back. When
+ * WordPress dies making the sub-sizes, or a retry sends a file whose earlier
+ * upload did, the item is finished instead (uploadResume.ts).
+ */
 async function runUpload(
   file: Express.Multer.File,
   folderId: number | null,
   context: JobContext,
 ): Promise<UploadJobResult> {
+  let createdId: number
+  let warning: string | undefined
+  try {
+    const created = await createAttachment(
+      file,
+      (token) => send(file, token, context),
+      {
+        signal: context.signal,
+        onResume: () => context.setProcessing(),
+        onWarning: (message) => {
+          warning = message
+        },
+      },
+    )
+    createdId = created.id
+  } catch (err) {
+    if (!(err instanceof UnfinishedUploadError)) throw err
+    // The item exists, only without every sub-size: the library lists it.
+    expireRevPoll()
+    throw new LibraryError(err.status, err.code, err.message, {
+      itemId: err.attachmentId,
+    })
+  }
+  // Core's answer carries no library rev: the next cached read (collection,
+  // facets, …) must poll `/rev` to see the new item (server-api.md §3.1).
+  expireRevPoll()
+
+  // The item exists from here on: filing and reading back never fail the
+  // upload in a way that invites a retry (see readBack).
+  const folder = await fileUpload(createdId, folderId)
+  const item = await readBack(createdId, 'tile')
+  return warning === undefined ? { item, folder } : { item, folder, warning }
+}
+
+/** `POST /wp/v2/media` with the file (streamed, with progress) and its upload token. */
+async function send(
+  file: Express.Multer.File,
+  token: string,
+  context: JobContext,
+): Promise<{ id: number }> {
   const body = multipartFileBody(
     file,
-    {},
+    { [UPLOAD_TOKEN_FIELD]: token },
     {
       onProgress: (done, total) =>
         context.setProgress({ done, total, unit: 'bytes' }),
       onSent: () => context.setProcessing(),
     },
   )
-  let created: WpCreatedMedia
   try {
-    created = await wpCall<WpCreatedMedia>({
+    return await wpCall<{ id: number }>({
       method: 'POST',
       path: '/wp-json/wp/v2/media',
       data: body.body,
@@ -154,15 +197,6 @@ async function runUpload(
     // Closes the temp file if the request failed part-way.
     body.body.destroy()
   }
-  // Core's answer carries no library rev: the next cached read (collection,
-  // facets, …) must poll `/rev` to see the new item (server-api.md §3.1).
-  expireRevPoll()
-
-  // The item exists from here on: filing and reading back never fail the
-  // upload in a way that invites a retry (see readBack).
-  const folder = await fileUpload(created.id, folderId)
-  const item = await readBack(created.id, 'tile')
-  return { item, folder }
 }
 
 uploadRouter.post('/upload', (req, res, next) => {

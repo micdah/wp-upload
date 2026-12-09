@@ -9,7 +9,7 @@ import type { PluginStatus } from '../../../../../../shared/library-api'
 import { PluginIcon } from '../../../core/ui/icons'
 import { Changelog } from '../shared/Changelog'
 import { PluginDownload } from '../shared/PluginDownload'
-import { bundleIsNewer, missingFeaturesText } from '../shared/plugin'
+import { UpdateSummary } from '../shared/Update'
 import { Banner } from './Banner'
 import classes from './Banners.module.css'
 
@@ -23,8 +23,6 @@ export function UpdateBanner({
   const changesId = useId()
   const [showChanges, setShowChanges] = useState(false)
   const changes = plugin.bundled?.changelog ?? []
-  const newer = bundleIsNewer(plugin) ? plugin.bundled : null
-  const missing = missingFeaturesText(plugin.missingFeatures)
   return (
     <Banner
       kind='update'
@@ -58,17 +56,7 @@ export function UpdateBanner({
         </>
       }
     >
-      <p className={classes.text}>
-        {newer ? (
-          <>
-            <strong>Companion plugin {newer.version} is available.</strong> This
-            site has {plugin.version ?? 'an older version'}.
-          </>
-        ) : (
-          !missing && plugin.message
-        )}
-        {missing && <> {missing}</>}
-      </p>
+      <UpdateSummary plugin={plugin} className={classes.text} />
       {showChanges && (
         <div id={changesId} className={classes.changes}>
           <Changelog entries={changes} />

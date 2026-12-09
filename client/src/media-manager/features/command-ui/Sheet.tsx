@@ -80,6 +80,7 @@ export function Sheet({ close }: { close: () => void }) {
       onClose={() => dismiss()}
       size={880}
       fullScreen={phone}
+      yOffset={24}
       returnFocus={false}
       // Not Modal.Content's className: Mantine puts that on the fixed inner
       // wrapper too.

@@ -2,7 +2,7 @@
 // §7–§9). Info for 0 / 1 / N targets (summary, one item's autosaving
 // fields and sections, batch editing), Save & next and the alt pass, the
 // Usage panel, and the Edit tab, which hosts the image editor's panel
-// (track B1 registers it with `registerEditPanel`; until then a stub).
+// (track B1 registers it with `registerEditPanel`).
 //
 // The shell renders InspectorPanel inside its inspector column (a flex
 // <aside>, 48 px wide when closed, 48 + 312 px when open) and calls

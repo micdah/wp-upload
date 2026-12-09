@@ -1,5 +1,4 @@
 import type { Page } from '@playwright/test'
-import { COLOR_SCHEMES } from '../support/axe.ts'
 import {
   axe,
   boxOf,
@@ -42,86 +41,82 @@ function discardPrompt(page: Page) {
   return page.getByRole('dialog', { name: 'Discard your edits?' })
 }
 
-for (const colorScheme of COLOR_SCHEMES) {
-  test.describe(`editor and URL changes (${colorScheme})`, () => {
-    test.use({ colorScheme })
+test.describe('editor and URL changes', () => {
+  test('going to another folder asks first: Keep editing stays, Discard goes', async ({
+    page,
+  }, testInfo) => {
+    await openLibrary(page)
+    await openEditorOn(page, PORTRAIT)
 
-    test('going to another folder asks first: Keep editing stays, Discard goes', async ({
-      page,
-    }, testInfo) => {
-      await openLibrary(page)
-      await openEditorOn(page, PORTRAIT)
+    // D87: the canvas covers the filter bar; the folder tree is inert.
+    const filters = await boxOf(page.getByRole('group', { name: 'Filters' }))
+    const editor = await boxOf(canvas(page))
+    expect(editor.y).toBeLessThanOrEqual(filters.y + 1)
+    await expect(
+      page.getByRole('complementary', { name: 'Folders' }),
+    ).toHaveAttribute('inert')
 
-      // D87: the canvas covers the filter bar; the folder tree is inert.
-      const filters = await boxOf(page.getByRole('group', { name: 'Filters' }))
-      const editor = await boxOf(canvas(page))
-      expect(editor.y).toBeLessThanOrEqual(filters.y + 1)
+    await editRotated(page)
+    const goToSpring = async () => {
+      await page.keyboard.press('ControlOrMeta+k')
+      const input = page.getByRole('combobox', {
+        name: 'Search actions, folders and media',
+      })
+      await expect(input).toBeFocused()
+      await input.fill('spring')
       await expect(
-        page.getByRole('complementary', { name: 'Folders' }),
-      ).toHaveAttribute('inert')
+        page.getByRole('option', { name: /^Spring campaign/ }),
+      ).toBeVisible()
+      await page.keyboard.press('Enter')
+    }
 
-      await editRotated(page)
-      const goToSpring = async () => {
-        await page.keyboard.press('ControlOrMeta+k')
-        const input = page.getByRole('combobox', {
-          name: 'Search actions, folders and media',
-        })
-        await expect(input).toBeFocused()
-        await input.fill('spring')
-        await expect(
-          page.getByRole('option', { name: /^Spring campaign/ }),
-        ).toBeVisible()
-        await page.keyboard.press('Enter')
-      }
+    await goToSpring()
+    await expect(discardPrompt(page)).toBeVisible()
+    await axe(page, testInfo, AXE_EXCLUDE)
+    await discardPrompt(page)
+      .getByRole('button', { name: 'Keep editing' })
+      .click()
+    await expect(discardPrompt(page)).toBeHidden()
+    expect(param(page, 'folder')).toBeNull()
+    await expect(canvas(page)).toBeVisible()
+    await expect(saveButton(page)).toBeEnabled()
 
-      await goToSpring()
-      await expect(discardPrompt(page)).toBeVisible()
-      await axe(page, testInfo, colorScheme, AXE_EXCLUDE)
-      await discardPrompt(page)
-        .getByRole('button', { name: 'Keep editing' })
-        .click()
-      await expect(discardPrompt(page)).toBeHidden()
-      expect(param(page, 'folder')).toBeNull()
-      await expect(canvas(page)).toBeVisible()
-      await expect(saveButton(page)).toBeEnabled()
-
-      await goToSpring()
-      await discardPrompt(page)
-        .getByRole('button', { name: 'Discard edits' })
-        .click()
-      await expect.poll(() => param(page, 'folder')).toBe(SPRING)
-      await expect(canvas(page)).toBeHidden()
-    })
-
-    test('Back out of detail asks first: Keep editing stays in detail, Discard goes back', async ({
-      page,
-    }) => {
-      await openLibrary(page)
-      await tile(page, PORTRAIT).dblclick()
-      await expect.poll(() => param(page, 'item')).toBe(String(PORTRAIT))
-      await page.keyboard.press('e')
-      await expectCanvasOpen(page)
-      await editRotated(page)
-
-      await page.goBack()
-      await expect(discardPrompt(page)).toBeVisible()
-      await discardPrompt(page)
-        .getByRole('button', { name: 'Keep editing' })
-        .click()
-      await expect(discardPrompt(page)).toBeHidden()
-      expect(param(page, 'item')).toBe(String(PORTRAIT))
-      await expect(canvas(page)).toBeVisible()
-      await expect(saveButton(page)).toBeEnabled()
-
-      await page.goBack()
-      await discardPrompt(page)
-        .getByRole('button', { name: 'Discard edits' })
-        .click()
-      await expect.poll(() => param(page, 'item')).toBeNull()
-      await expect(canvas(page)).toBeHidden()
-      await expect(page.locator('[data-mm-detail]')).toBeHidden()
-      // One Back left detail: the grid entry is where it was.
-      expect(param(page, 'q')).toBe('portrait-cornelia')
-    })
+    await goToSpring()
+    await discardPrompt(page)
+      .getByRole('button', { name: 'Discard edits' })
+      .click()
+    await expect.poll(() => param(page, 'folder')).toBe(SPRING)
+    await expect(canvas(page)).toBeHidden()
   })
-}
+
+  test('Back out of detail asks first: Keep editing stays in detail, Discard goes back', async ({
+    page,
+  }) => {
+    await openLibrary(page)
+    await tile(page, PORTRAIT).dblclick()
+    await expect.poll(() => param(page, 'item')).toBe(String(PORTRAIT))
+    await page.keyboard.press('e')
+    await expectCanvasOpen(page)
+    await editRotated(page)
+
+    await page.goBack()
+    await expect(discardPrompt(page)).toBeVisible()
+    await discardPrompt(page)
+      .getByRole('button', { name: 'Keep editing' })
+      .click()
+    await expect(discardPrompt(page)).toBeHidden()
+    expect(param(page, 'item')).toBe(String(PORTRAIT))
+    await expect(canvas(page)).toBeVisible()
+    await expect(saveButton(page)).toBeEnabled()
+
+    await page.goBack()
+    await discardPrompt(page)
+      .getByRole('button', { name: 'Discard edits' })
+      .click()
+    await expect.poll(() => param(page, 'item')).toBeNull()
+    await expect(canvas(page)).toBeHidden()
+    await expect(page.locator('[data-mm-detail]')).toBeHidden()
+    // One Back left detail: the grid entry is where it was.
+    expect(param(page, 'q')).toBe('portrait-cornelia')
+  })
+})

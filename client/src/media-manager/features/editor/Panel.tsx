@@ -629,12 +629,17 @@ function SessionTools({
       </section>
       <div className={classes.footer}>
         <Button
-          variant='subtle'
-          color='gray'
+          variant='default'
           size='xs'
           leftSection={<UndoIcon size={14} aria-hidden />}
           disabled={!dirty || saving}
-          onClick={() => updateSession(resetAll)}
+          onClick={() => {
+            updateSession(resetAll)
+            // The button disables itself; keep the keyboard in the editor.
+            document
+              .querySelector<HTMLElement>('[data-mm-crop]')
+              ?.focus({ preventScroll: true })
+          }}
         >
           Reset changes
         </Button>

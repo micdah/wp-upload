@@ -2,7 +2,9 @@ import { focusManager } from '@tanstack/react-query'
 import { act, cleanup, render, screen } from '@testing-library/react'
 import type { RequestHandler } from 'msw'
 import MediaManagerApp from '../app/MediaManagerApp'
+import { createLibraryQueryClient } from '../core/data/client'
 import { coreStore } from '../core/state'
+import { answerPendingConfirm, pendingConfirm } from '../core/ui/confirm'
 import { createUrlStore } from '../core/url/history'
 import {
   createMemoryHistory,
@@ -24,6 +26,10 @@ import { mockNetwork } from './msw'
 //
 // It resolves once the grid shows its first tile (or the boot screen, with
 // `waitForGrid: false`).
+
+// The fake settles jobs at once (jobSpeed 0), so the real 1–1.5 s pause
+// before each job poll would only make specs wait.
+const CLIENT = { jobPollMs: 50 }
 
 export interface RenderLibraryOptions {
   /** A `?mock-scenario=` value. Default `normal`. */
@@ -57,7 +63,7 @@ export async function renderLibrary({
   }
   const history = createMemoryHistory(`https://example.com/wp-upload/${search}`)
   setUrlStoreForTesting(createUrlStore(history))
-  render(<MediaManagerApp />)
+  render(<MediaManagerApp queryClient={createLibraryQueryClient(CLIENT)} />)
   if (waitForGrid) {
     await screen.findAllByRole('gridcell', {}, { timeout: 5000 })
   }
@@ -92,4 +98,9 @@ export function cleanupLibrary(): void {
   coreStore.getState().closeOverlay()
   coreStore.getState().setBootstrap(null)
   focusManager.setFocused(undefined)
+  // A prompt a test left open (Delete with no media trash) would sit in
+  // front of the next test's dialogs: the queue outlives the render.
+  while (pendingConfirm() !== null) {
+    answerPendingConfirm(false)
+  }
 }

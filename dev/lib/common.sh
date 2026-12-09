@@ -90,3 +90,62 @@ require_docker() {
 is_ci() {
   [ "${CI:-false}" = "true" ]
 }
+
+# ---- Locks -------------------------------------------------------------------------------
+# Why: parallel lanes (`test all`, the sharded suites) and other worktrees share stacks and
+# seed cache entries. Two `up`s, seeds or imports on one stack at once corrupt it, so those
+# steps hold a lock file while they run.
+
+# The lock files this process holds, so a nested call in the holder doesn't wait for itself.
+HELD_LOCK_FILES=" "
+FLOCK_WARNING_SHOWN=false
+
+lock_is_held() {
+  local lock_file="$1"
+  case "$HELD_LOCK_FILES" in
+    *" $lock_file "*)
+      return 0
+      ;;
+  esac
+  return 1
+}
+
+# flock(1) is part of util-linux; without it (macOS) steps run unlocked, as before.
+warn_once_without_flock() {
+  if [ "$FLOCK_WARNING_SHOWN" = "true" ]; then
+    return 0
+  fi
+  log_warn "flock isn't installed: parallel steps on one stack aren't serialised."
+  FLOCK_WARNING_SHOWN=true
+}
+
+# Runs a command while holding an exclusive lock on <lock file>, waiting while another process
+# holds it. The lock goes with the process if the command fails under `set -e`. Returns the
+# command's status.
+with_lock() {
+  local lock_file="$1"
+  shift
+  if lock_is_held "$lock_file"; then
+    "$@"
+    return
+  fi
+  if ! command -v flock >/dev/null 2>&1; then
+    warn_once_without_flock
+    "$@"
+    return
+  fi
+  mkdir -p "$(dirname "$lock_file")"
+  local lock_fd
+  exec {lock_fd}>>"$lock_file"
+  if ! flock --nonblock "$lock_fd"; then
+    log_info "Waiting for ${lock_file#"$REPO_ROOT"/} (another dev/run step holds it)"
+    flock "$lock_fd"
+  fi
+  HELD_LOCK_FILES="$HELD_LOCK_FILES$lock_file "
+  "$@"
+  local status=$?
+  HELD_LOCK_FILES="${HELD_LOCK_FILES/ $lock_file / }"
+  flock --unlock "$lock_fd"
+  exec {lock_fd}>&-
+  return "$status"
+}

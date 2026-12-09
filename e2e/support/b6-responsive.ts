@@ -1,21 +1,15 @@
 import type { CDPSession, Locator, Page, TestInfo } from '@playwright/test'
-import { COLOR_SCHEMES, expectNoAxeViolations } from './axe.ts'
+import { expectNoAxeViolationsInBothSchemes } from './axe.ts'
 import { expect, test } from './fixtures.ts'
 
-// Track B6 (responsive layouts) end to end, shared by the mock and live
-// projects: the toolbar and panels at the owner's iPad sizes (834×1194 and
+// Track B6 (responsive layouts) end to end in the mock project: the toolbar and panels at the owner's iPad sizes (834×1194 and
 // 1194×834), a small and a large desktop, and a phone (390×844), with axe in
 // both colour schemes on every screen: the drawer, the inspector sheet (open,
 // tabs, drag to close), the More menu, the collapsed search, detail full
 // screen with swipe, and toasts. Rotating keeps the focused tile in view.
-//
-// - mock: the VITE_MOCK build under /wp-upload-mock/;
-// - live: the production image under /wp-upload/ against the stack's
-//   WordPress with the `small` seed. Nothing here changes WordPress.
+// Pure client layout, so there is no live copy.
 
 export type ResponsiveOptions = {
-  // Runs before each test, e.g. logging in for the live project.
-  prepare?: (page: Page) => Promise<void>
   // Elements axe should skip (the mock's dev scenario switcher).
   axeExclude?: string[]
 }
@@ -49,22 +43,14 @@ async function openLibrary(page: Page, query = ''): Promise<void> {
   await expect(tiles(page).nth(2)).not.toHaveAttribute('aria-label', 'Loading')
 }
 
-/** Axe in both colour schemes, once fades and transitions have settled. */
 async function axeBoth(
   page: Page,
   testInfo: TestInfo,
   options: ResponsiveOptions,
 ): Promise<void> {
-  await page.waitForTimeout(400)
-  for (const colorScheme of COLOR_SCHEMES) {
-    // The scheme switch runs colour transitions; axe measures the end.
-    await page.emulateMedia({ colorScheme })
-    await page.waitForTimeout(300)
-    await expectNoAxeViolations(page, testInfo, {
-      colorScheme,
-      exclude: options.axeExclude,
-    })
-  }
+  await expectNoAxeViolationsInBothSchemes(page, testInfo, {
+    exclude: options.axeExclude,
+  })
 }
 
 /** The document never scrolls (core/ui/pageOverscroll.ts). */
@@ -131,10 +117,6 @@ async function focusedTileInView(page: Page): Promise<boolean> {
 
 export function defineResponsiveTests(options: ResponsiveOptions): void {
   test.describe('responsive layouts (B6)', () => {
-    test.beforeEach(async ({ page }) => {
-      await options.prepare?.(page)
-    })
-
     test.describe('1280×800', () => {
       test.use({ viewport: { width: 1280, height: 800 } })
 

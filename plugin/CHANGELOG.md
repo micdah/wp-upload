@@ -10,6 +10,13 @@ Release headings read `## 1.0.0 (2026-12-01)` (or `## 1.0.0 - 2026-12-01`), with
 
 ## Unreleased
 
+- 1.0.0-dev.7: upload tokens (M4 integration, D92). API level 1.2.
+- Uploads can carry a token in the `_wpu_upload_token` attachment meta, and
+  `GET /media/by-upload-token/{token}` finds the item an upload created, also after PHP died making its
+  sub-sizes (feature `upload-token`). The app needs this to finish such uploads without uploading a
+  duplicate.
+- The token shows only in edit-context media responses, and the lookup finds only the current user's own
+  items (409 `wpu_upload_token_conflict` when several carry the token).
 - 1.0.0-dev.6: faceted filter counts (M3 feel review).
 - `/facets` answers `controls`: counts for the filter controls, each dimension with every other active
   filter applied but not its own (feature `facets-controls`, D67). API level 1.1.

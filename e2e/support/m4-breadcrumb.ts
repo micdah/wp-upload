@@ -1,5 +1,5 @@
 import type { Locator, Page, TestInfo } from '@playwright/test'
-import { COLOR_SCHEMES, expectNoAxeViolations } from './axe.ts'
+import { expectNoAxeViolationsInBothSchemes } from './axe.ts'
 import { expect, test } from './fixtures.ts'
 
 // The toolbar's folder breadcrumb (D91) end to end, shared by the mock and
@@ -82,15 +82,9 @@ async function axeBoth(
   testInfo: TestInfo,
   options: BreadcrumbOptions,
 ): Promise<void> {
-  for (const colorScheme of COLOR_SCHEMES) {
-    await page.emulateMedia({ colorScheme })
-    // The scheme switch runs colour transitions; axe measures the end.
-    await page.waitForTimeout(300)
-    await expectNoAxeViolations(page, testInfo, {
-      colorScheme,
-      exclude: options.axeExclude,
-    })
-  }
+  await expectNoAxeViolationsInBothSchemes(page, testInfo, {
+    exclude: options.axeExclude,
+  })
 }
 
 async function historyLength(page: Page): Promise<number> {

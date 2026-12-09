@@ -248,6 +248,47 @@ restore_snapshot() {
   wpcli_shell 'sh /opt/wpu/snapshot.sh restore "$1"' "$profile"
 }
 
+# Records the key a snapshot was made from (snapshot.sh stamp), after taking or importing it.
+# shellcheck disable=SC2016
+stamp_snapshot() {
+  local profile="$1"
+  local key="$2"
+  wpcli_shell 'sh /opt/wpu/snapshot.sh stamp "$1" "$2"' "$profile" "$key"
+}
+
+# The key a snapshot was stamped with; empty when it has none (taken before stamps, or retaken).
+# shellcheck disable=SC2016
+snapshot_stamp() {
+  local profile="$1"
+  wpcli_shell 'sh /opt/wpu/snapshot.sh stamp-of "$1"' "$profile" | tr -d '\r'
+}
+
+# Writes a snapshot to one host file (snapshot.sh export): checksums, the database and the
+# uploads. Runs as the host user, so the file stays deletable without root.
+export_snapshot_to_file() {
+  local profile="$1"
+  local host_file="$2"
+  local host_dir
+  host_dir="$(dirname "$host_file")"
+  mkdir -p "$host_dir"
+  compose_run \
+    --user "$WPU_UID:$WPU_GID" \
+    --volume "$host_dir:/transfer" \
+    wpcli sh /opt/wpu/snapshot.sh export "$profile" "/transfer/$(basename "$host_file")"
+}
+
+# Makes a host file from export_snapshot_to_file this stack's snapshot, after checking its
+# checksums. Returns snapshot.sh's status: 4 means the file is damaged (the snapshot is left
+# as it was).
+import_snapshot_from_file() {
+  local profile="$1"
+  local host_file="$2"
+  # Two imports at once would share /snapshots/<profile>.import and fail their checksums.
+  with_stack_lock "$WPU_MODE" compose_run \
+    --volume "$(dirname "$host_file"):/transfer:ro" \
+    wpcli sh /opt/wpu/snapshot.sh import "$profile" "/transfer/$(basename "$host_file")"
+}
+
 # A snapshot can predate the companion plugin (track P1 adds it later), Visual Portfolio or the
 # Author user, so activate the plugins and check the users after every restore. Variants come
 # back as they were when the snapshot was taken: the defaults.
@@ -258,6 +299,75 @@ after_restore() {
 }
 
 seed_small_profile() {
+  seed_profile small
+}
+
+seed_large_profile() {
+  seed_profile large
+}
+
+# `dev/run seed <profile>`, and the suites when a stack has no snapshot yet: restore the seed
+# from the seed cache when its key matches (dev/lib/seed-cache.sh), else seed and store it.
+# In test mode the companion plugin is built first, so the plugin that runs during the seed is
+# the one the cache key describes.
+seed_profile() {
+  local profile="$1"
+  with_stack_lock "$WPU_MODE" seed_profile_on_locked_stack "$profile"
+}
+
+seed_profile_on_locked_stack() {
+  local profile="$1"
+  if [ "$WPU_MODE" = "test" ]; then
+    ensure_plugin_built seed
+  fi
+  if ! seed_cache_enabled; then
+    log_info "The seed cache is off (WPU_SEED_CACHE=off)."
+    seed_profile_from_scratch "$profile"
+    stamp_snapshot "$profile" "$(seed_cache_key "$profile")"
+    return 0
+  fi
+  local cache_key
+  cache_key="$(seed_cache_key "$profile")"
+  if restore_seed_from_cache "$profile" "$cache_key"; then
+    stamp_snapshot "$profile" "$cache_key"
+    return 0
+  fi
+  seed_profile_from_scratch "$profile"
+  stamp_snapshot "$profile" "$cache_key"
+  store_seed_in_cache "$profile" "$cache_key"
+}
+
+# True when the stack's snapshot of a profile was made from the current seed inputs. A snapshot
+# from older inputs (or one taken before stamps existed) must not be reused, nor copied to the
+# extra stacks.
+seeded_snapshot_is_current() {
+  local profile="$1"
+  if ! snapshot_exists "$profile"; then
+    return 1
+  fi
+  if [ "$(snapshot_stamp "$profile")" != "$(seed_cache_key "$profile")" ]; then
+    log_info "The stack's '$profile' snapshot was made from other seed inputs; seeding it again."
+    return 1
+  fi
+  return 0
+}
+
+seed_profile_from_scratch() {
+  local profile="$1"
+  case "$profile" in
+    small)
+      seed_small_from_scratch
+      ;;
+    large)
+      seed_large_from_scratch
+      ;;
+    *)
+      die "Unknown seed profile '$profile'."
+      ;;
+  esac
+}
+
+seed_small_from_scratch() {
   log_step "Seeding the 'small' profile (deterministic; about a minute)"
   restore_snapshot base
   after_restore
@@ -268,7 +378,7 @@ seed_small_profile() {
 # The perf profile (plan §5.4, spike X4): 50k attachments, 300 folders, 5k posts. The wp-cli
 # image's PHP has a 128 MB memory limit; the seed gets more headroom. It ends by running the
 # companion plugin's maintenance until its index is complete, so the snapshot holds it.
-seed_large_profile() {
+seed_large_from_scratch() {
   log_step "Seeding the 'large' profile (50k attachments; several minutes)"
   restore_snapshot base
   after_restore

@@ -3,11 +3,26 @@ import os from 'node:os'
 import path from 'node:path'
 import { Readable } from 'node:stream'
 import type { AxiosResponse } from 'axios'
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest'
 import { pluginInfo } from '../../../shared/fixtures/index.ts'
 import { connectionState, wpAxios } from '../config/wpClient.ts'
 import { currentRev, noteRev, resetCacheForTests } from './library/cache.ts'
-import { callsTo, fakeWordPress, plugin } from './library/specSupport.ts'
+import {
+  callsTo,
+  fakeWordPress,
+  httpError,
+  plugin,
+} from './library/specSupport.ts'
+import { resetUploadResumeForTests, resumePolicy } from './uploadResume.ts'
 import {
   filenameToSlug,
   findExistingMediaBySlug,
@@ -150,6 +165,12 @@ describe('uploadToWordPress', () => {
     size: 42,
   } as Express.Multer.File
 
+  beforeEach(() => {
+    // A 5xx without the attachment header makes uploadResume look for the
+    // attachment; no WordPress here, so that lookup finds nothing.
+    vi.spyOn(wpAxios, 'request').mockRejectedValue(new Error('no WordPress'))
+  })
+
   it('returns a mapped UploadResult on success', async () => {
     vi.spyOn(wpAxios, 'post').mockResolvedValue({
       data: {
@@ -278,6 +299,159 @@ describe('uploadToWordPress', () => {
   })
 })
 
+// Plain describe: spies on the shared wpAxios instance and the module state
+// of uploadResume.ts.
+describe('uploadToWordPress when WordPress dies making the sub-sizes', () => {
+  const policy = { ...resumePolicy }
+  let dir: string
+  let file: Express.Multer.File
+
+  beforeEach(() => {
+    resumePolicy.backoffMs = [0]
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wp-upload-resume-'))
+    file = {
+      path: path.join(dir, 'upload'),
+      mimetype: 'image/jpeg',
+      originalname: 'IMG_0042.jpg',
+      size: 10,
+    } as Express.Multer.File
+    fs.writeFileSync(file.path, 'jpeg bytes')
+  })
+
+  afterEach(() => {
+    Object.assign(resumePolicy, policy)
+    resetUploadResumeForTests()
+    fs.rmSync(dir, { recursive: true, force: true })
+  })
+
+  const fatal = () =>
+    httpError(500, '<html>critical error</html>', {
+      'x-wp-upload-attachment-id': '77',
+    })
+  const finished = {
+    id: 77,
+    title: { raw: 'IMG_0042', rendered: 'IMG_0042' },
+    source_url: 'https://example.invalid/IMG_0042-scaled.jpg',
+    mime_type: 'image/jpeg',
+  }
+
+  it('finishes the attachment through post-process and returns it', async () => {
+    const post = vi.spyOn(wpAxios, 'post').mockRejectedValue(fatal())
+    const request = vi
+      .spyOn(wpAxios, 'request')
+      .mockRejectedValueOnce(fatal())
+      .mockResolvedValueOnce({ data: finished } as AxiosResponse)
+
+    await expect(uploadToWordPress(file)).resolves.toEqual({
+      id: 77,
+      title: 'IMG_0042',
+      sourceUrl: 'https://example.invalid/IMG_0042-scaled.jpg',
+      mimeType: 'image/jpeg',
+    })
+    expect(post).toHaveBeenCalledTimes(1)
+    expect(request).toHaveBeenCalledTimes(2)
+    expect(request.mock.calls[0]?.[0]).toMatchObject({
+      method: 'POST',
+      url: '/wp-json/wp/v2/media/77/post-process',
+      data: { action: 'create-image-subsizes' },
+    })
+  })
+
+  it('passes a post-process 401 on as the credentials being rejected', async () => {
+    connectionState.connected = true
+    vi.spyOn(wpAxios, 'post').mockRejectedValue(fatal())
+    vi.spyOn(wpAxios, 'request').mockRejectedValue(
+      httpError(401, { code: 'incorrect_password', message: 'Nope.' }),
+    )
+
+    await expect(uploadToWordPress(file)).rejects.toEqual({
+      status: 401,
+      code: 'incorrect_password',
+      message: 'Nope.',
+    })
+    expect(connectionState.connected).toBe(false)
+  })
+
+  it('keeps the connection on a post-process 403, which is about that item', async () => {
+    connectionState.connected = true
+    connectionState.reason = null
+    vi.spyOn(wpAxios, 'post').mockRejectedValue(fatal())
+    vi.spyOn(wpAxios, 'request').mockRejectedValue(
+      httpError(403, { code: 'rest_cannot_edit', message: 'No.' }),
+    )
+
+    await expect(uploadToWordPress(file)).rejects.toMatchObject({
+      status: 403,
+      code: 'rest_cannot_edit',
+    })
+    expect(connectionState.connected).toBe(true)
+    expect(connectionState.reason).toBeNull()
+  })
+
+  it('invalidates the connection on a create 403, after a lookup finds nothing', async () => {
+    connectionState.connected = true
+    vi.spyOn(wpAxios, 'post').mockRejectedValue(
+      httpError(403, { code: 'rest_cannot_create', message: 'No.' }),
+    )
+    const request = vi
+      .spyOn(wpAxios, 'request')
+      .mockRejectedValue(
+        httpError(403, { code: 'rest_forbidden', message: 'No.' }),
+      )
+
+    await expect(uploadToWordPress(file)).rejects.toMatchObject({
+      status: 403,
+      code: 'rest_cannot_create',
+    })
+    expect(connectionState.connected).toBe(false)
+    expect(request).toHaveBeenCalledTimes(1)
+    expect(request.mock.calls[0]?.[0].url).toMatch(/by-upload-token/)
+  })
+
+  it('finishes an item WordPress refused with a 4xx after saving it, with a warning', async () => {
+    connectionState.connected = true
+    vi.spyOn(wpAxios, 'post').mockRejectedValue(
+      httpError(
+        400,
+        { code: 'rest_invalid_param', message: 'Invalid parameter(s): terms' },
+        { 'x-wp-upload-attachment-id': '77' },
+      ),
+    )
+    vi.spyOn(wpAxios, 'request').mockResolvedValue({
+      data: finished,
+    } as AxiosResponse)
+
+    await expect(uploadToWordPress(file)).resolves.toEqual({
+      id: 77,
+      title: 'IMG_0042',
+      sourceUrl: 'https://example.invalid/IMG_0042-scaled.jpg',
+      mimeType: 'image/jpeg',
+      warning:
+        'WordPress saved the file but then refused part of the upload (HTTP 400: Invalid parameter(s): terms). Some of its details may be missing.',
+    })
+    expect(connectionState.connected).toBe(true)
+  })
+
+  it('fails with the attachment id when post-process keeps failing; a retry resumes', async () => {
+    resumePolicy.attempts = 2
+    const post = vi.spyOn(wpAxios, 'post').mockRejectedValue(fatal())
+    const request = vi.spyOn(wpAxios, 'request').mockRejectedValue(fatal())
+
+    await expect(uploadToWordPress(file)).rejects.toEqual({
+      status: 502,
+      code: 'wp_upload_unfinished',
+      message: expect.stringContaining('media item 77'),
+      attachmentId: 77,
+    })
+    expect(request).toHaveBeenCalledTimes(2)
+
+    request.mockReset().mockResolvedValue({ data: finished } as AxiosResponse)
+    await expect(uploadToWordPress(file)).resolves.toMatchObject({ id: 77 })
+    expect(post).toHaveBeenCalledTimes(1)
+  })
+})
+
 // Plain describe: spies on the shared wpAxios.post instance. Uses a real
 // temp file, so the request body can be read back and checked byte for byte.
 describe('uploadToWordPress multipart body', () => {
@@ -340,16 +514,25 @@ describe('uploadToWordPress multipart body', () => {
     return { body, headers, boundary }
   }
 
-  it('sends the file as a single "file" part with an exact Content-Length', async () => {
+  it('sends the upload token, then the file as the "file" part, with an exact Content-Length', async () => {
     const { body, headers, boundary } = await captureRequest(
       multerFile('photo.png'),
     )
 
     expect(boundary).toBeTruthy()
     expect(headers['Content-Length']).toBe(body.length)
+    const token =
+      /name="meta\[_wpu_upload_token\]"\r\n\r\n([0-9a-f-]{36})\r\n/.exec(
+        body.toString('latin1'),
+      )?.[1]
+    expect(token).toBeTruthy()
     const expected = Buffer.concat([
       Buffer.from(
         `--${boundary}\r\n` +
+          'Content-Disposition: form-data; name="meta[_wpu_upload_token]"\r\n' +
+          '\r\n' +
+          `${token}\r\n` +
+          `--${boundary}\r\n` +
           'Content-Disposition: form-data; name="file"; filename="photo.png"\r\n' +
           'Content-Type: image/png\r\n' +
           '\r\n',
@@ -386,6 +569,8 @@ describe('uploadToWordPress multipart body', () => {
       fileStreams.push(stream)
       return stream
     })
+    // The token lookup after the 500 finds nothing: no WordPress here.
+    vi.spyOn(wpAxios, 'request').mockRejectedValue(new Error('no WordPress'))
     let sentBody: Readable | null = null
     vi.spyOn(wpAxios, 'post').mockImplementation(async (_url, body) => {
       sentBody = body as Readable

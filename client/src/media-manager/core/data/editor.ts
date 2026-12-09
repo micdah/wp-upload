@@ -21,12 +21,14 @@ import type {
   JobProgress,
 } from '../../../../../shared/library-api'
 import { notifyUnauthorized } from '../../../lib/api'
-import { uploadError } from '../uploads/transport'
+import { unreadableFile, uploadError } from '../uploads/transport'
 import { libraryApi } from './api'
+import { jobPollMsOf } from './client'
 import { isAbortError, LibraryError } from './errors'
 import { libraryUrl } from './http'
 import { invalidateFor } from './invalidate'
 import { beginItemWrite } from './itemWrites'
+import { sendMultipart } from './multipartSend'
 import { applyJobItem } from './results'
 
 /** server-api.md §7.13: image jobs are polled every 1.5 s. */
@@ -37,7 +39,7 @@ const MAX_POLL_BACKOFF_MS = 10_000
 export interface JobWaitOptions {
   signal?: AbortSignal
   onProgress?: (progress: JobProgress | null, state: string) => void
-  /** Tests shorten it. */
+  /** Default JOB_POLL_MS, or the QueryClient's `jobPollMs`. */
   pollMs?: number
 }
 
@@ -153,7 +155,10 @@ export async function runImageJob(
   let outcome: ImageJobOutcome
   try {
     const { jobId } = await options.start(options.signal)
-    const job = await waitForJob(jobId, options)
+    const job = await waitForJob(jobId, {
+      ...options,
+      pollMs: options.pollMs ?? jobPollMsOf(queryClient),
+    })
     if (job.state === 'not_found') {
       outcome = { kind: 'lost' }
     } else if (job.state === 'succeeded' && 'itemId' in job && job.result) {
@@ -239,7 +244,7 @@ export async function runRegenerate(
       const accepted = await start(chunk, signal)
       job = await waitForJob(accepted.jobId, {
         signal,
-        pollMs: options.pollMs,
+        pollMs: options.pollMs ?? jobPollMsOf(queryClient),
         onProgress: (progress) => {
           if (progress) {
             options.onProgress?.(finished + progress.done, ids.length)
@@ -307,9 +312,6 @@ export function uploadReplacement(
   }
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest()
-    const form = new FormData()
-    form.append('file', file, file.name)
-    form.append('expectedModified', expectedModified)
     const onAbort = () => xhr.abort()
     const detach = () => signal?.removeEventListener('abort', onAbort)
     xhr.open('POST', libraryUrl(`items/${id}/replace`))
@@ -368,6 +370,17 @@ export function uploadReplacement(
       reject(abortError())
     }
     signal?.addEventListener('abort', onAbort, { once: true })
-    xhr.send(form)
+    sendMultipart(
+      xhr,
+      [
+        ['file', file],
+        ['expectedModified', expectedModified],
+      ],
+      signal,
+      (error) => {
+        detach()
+        reject(unreadableFile(error))
+      },
+    )
   })
 }

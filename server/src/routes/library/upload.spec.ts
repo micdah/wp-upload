@@ -27,6 +27,7 @@ import {
   callsTo,
   type FakeHandler,
   fakeLibrary,
+  httpError,
   libraryApp,
   plugin,
   type RecordedCall,
@@ -35,6 +36,10 @@ import {
   wpErrorResponse,
   wpMediaFor,
 } from '../../lib/library/specSupport.ts'
+import {
+  resetUploadResumeForTests,
+  resumePolicy,
+} from '../../lib/uploadResume.ts'
 
 const originalWpUrl = env.wpUrl
 beforeEach(() => {
@@ -43,6 +48,7 @@ beforeEach(() => {
 afterEach(async () => {
   await jobsSettled()
   resetJobsForTests()
+  resetUploadResumeForTests()
   env.wpUrl = originalWpUrl
   await resetLibrary()
 })
@@ -329,6 +335,204 @@ describe('POST upload', () => {
   })
 })
 
+describe('POST upload when WordPress dies making the sub-sizes', () => {
+  const POST_PROCESS = `POST /wp-json/wp/v2/media/${NEW_ID}/post-process`
+  const BY_TOKEN = plugin('GET', '/media/by-upload-token/')
+  const policy = { ...resumePolicy }
+  beforeEach(() => {
+    resumePolicy.backoffMs = [0]
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+  })
+  afterEach(() => {
+    Object.assign(resumePolicy, policy)
+  })
+
+  /** PHP's max_execution_time fatal: an HTML 500 that still names the attachment. */
+  const fatal = () =>
+    httpError(500, '<html>critical error</html>', {
+      'x-wp-upload-attachment-id': String(NEW_ID),
+    })
+  const dies: FakeHandler = async (call) => {
+    await readBody(call)
+    throw fatal()
+  }
+
+  /** A WordPress that stores each create's token on NEW_ID, then fails with `failure`. */
+  function tokenStore(failure: () => unknown) {
+    const tokens = new Set<string>()
+    const create: FakeHandler = async (call) => {
+      const body = await readBody(call)
+      const token = /name="meta\[_wpu_upload_token\]"\r\n\r\n([^\r]+)\r\n/.exec(
+        body,
+      )?.[1]
+      if (token) tokens.add(token)
+      throw failure()
+    }
+    const lookup: FakeHandler = (call) => {
+      if (!tokens.has(call.url.split('/').pop() ?? '')) {
+        throw wpErrorResponse(404, 'wpu_not_found', 'No such token.')
+      }
+      return { id: NEW_ID, status: 'inherit' }
+    }
+    return { tokens, create, lookup }
+  }
+
+  it('finishes the item through post-process, then files and reads it back', async () => {
+    let failures = 1
+    const spy = fakeLibrary({
+      [CREATE]: dies,
+      [POST_PROCESS]: () => {
+        if (failures-- > 0) throw fatal()
+        return { id: NEW_ID }
+      },
+      [ASSIGN]: () => assigned,
+      'GET /wp-json/wp/v2/media': media,
+    })
+    const job = await settled(await upload({ folder: '14' }))
+    expect(job).toMatchObject({ state: 'succeeded', error: null })
+    expect(job.result?.item.id).toBe(NEW_ID)
+    expect(job.result?.folder).toMatchObject({ id: 14, assigned: true })
+    expect(callsTo(spy, CREATE)).toHaveLength(1)
+    expect(callsTo(spy, POST_PROCESS)).toHaveLength(2)
+    expect(callsTo(spy, POST_PROCESS)[0]?.data).toEqual({
+      action: 'create-image-subsizes',
+    })
+  })
+
+  it('fails as before when the 500 names no attachment and none turns up', async () => {
+    const spy = fakeLibrary({
+      [CREATE]: async (call) => {
+        await readBody(call)
+        throw httpError(500, '<html>critical error</html>')
+      },
+    })
+    const job = await settled(await upload())
+    expect(job.state).toBe('failed')
+    expect(job.error).toEqual({
+      code: 'wp_unexpected_response',
+      message: expect.stringContaining('HTTP 500'),
+      details: { upstreamStatus: 500 },
+    })
+    expect(callsTo(spy, POST_PROCESS)).toHaveLength(0)
+  })
+
+  it('keeps the item id when post-process keeps failing, and a retry resumes it', async () => {
+    resumePolicy.attempts = 2
+    let finishes = false
+    const spy = fakeLibrary({
+      [CREATE]: dies,
+      [POST_PROCESS]: () => {
+        if (!finishes) throw fatal()
+        return { id: NEW_ID }
+      },
+      [ASSIGN]: () => assigned,
+      'GET /wp-json/wp/v2/media': media,
+      // Read before the retry finishes it: not trashed meanwhile.
+      [`GET /wp-json/wp/v2/media/${NEW_ID}`]: () => ({
+        id: NEW_ID,
+        status: 'inherit',
+      }),
+    })
+    const failed = await settled(await upload({ folder: '14' }))
+    expect(failed.state).toBe('failed')
+    expect(failed.error).toMatchObject({
+      code: 'wp_upload_unfinished',
+      details: { itemId: NEW_ID },
+    })
+    expect(failed.error?.details?.applied).toBeUndefined()
+    expect(callsTo(spy, POST_PROCESS)).toHaveLength(2)
+
+    // The client's Retry sends the same file again.
+    finishes = true
+    const retried = await settled(await upload({ folder: '14' }))
+    expect(retried).toMatchObject({ state: 'succeeded', error: null })
+    expect(retried.result?.item.id).toBe(NEW_ID)
+    expect(callsTo(spy, CREATE)).toHaveLength(1)
+    expect(callsTo(spy, POST_PROCESS)).toHaveLength(3)
+    expect(callsTo(spy, ASSIGN)).toHaveLength(1)
+  })
+
+  it('finds the item by its upload token when PHP was killed and the proxy answered 502', async () => {
+    const wp = tokenStore(() => httpError(502, '<html>502 Bad Gateway</html>'))
+    const spy = fakeLibrary({
+      [CREATE]: wp.create,
+      [`${BY_TOKEN}*`]: wp.lookup,
+      [POST_PROCESS]: () => ({ id: NEW_ID }),
+      'GET /wp-json/wp/v2/media': media,
+    })
+    const res = await upload()
+    const job = await settled(res)
+    expect(job).toMatchObject({ state: 'succeeded', error: null })
+    expect(job.result?.item.id).toBe(NEW_ID)
+    expect(wp.tokens.size).toBe(1)
+    expect(callsTo(spy, POST_PROCESS)).toHaveLength(1)
+    const poll = await request(libraryApp()).get(
+      `/upload/jobs?ids=${res.body.jobId}`,
+    )
+    expect(poll.body.jobs[0].result).not.toHaveProperty('warning')
+  })
+
+  it('finishes, files and reads back an item WordPress refused with a 400 after the insert, with a warning', async () => {
+    // e.g. handle_terms failing after the meta (with the token) was stored.
+    const wp = tokenStore(() =>
+      wpErrorResponse(400, 'rest_invalid_param', 'Invalid parameter(s): terms'),
+    )
+    const spy = fakeLibrary({
+      [CREATE]: wp.create,
+      [`${BY_TOKEN}*`]: wp.lookup,
+      [POST_PROCESS]: () => ({ id: NEW_ID }),
+      [ASSIGN]: () => assigned,
+      'GET /wp-json/wp/v2/media': media,
+    })
+    const res = await upload({ folder: '14' })
+    const job = await settled(res)
+    expect(job).toMatchObject({ state: 'succeeded', error: null })
+    expect(job.result?.item.id).toBe(NEW_ID)
+    expect(job.result?.folder).toMatchObject({ id: 14, assigned: true })
+    expect(callsTo(spy, CREATE)).toHaveLength(1)
+    expect(callsTo(spy, POST_PROCESS)).toHaveLength(1)
+    const poll = await request(libraryApp()).get(
+      `/upload/jobs?ids=${res.body.jobId}`,
+    )
+    expect(poll.body.jobs[0].result.warning).toBe(
+      'WordPress saved the file but then refused part of the upload (HTTP 400: Invalid parameter(s): terms). Some of its details may be missing.',
+    )
+  })
+
+  it('fails as before after WordPress’s own JSON 500 when no item has the token', async () => {
+    const spy = fakeLibrary({
+      [CREATE]: async (call) => {
+        await readBody(call)
+        throw wpErrorResponse(500, 'db_update_error', 'Could not insert.')
+      },
+      [`${BY_TOKEN}*`]: () => {
+        throw wpErrorResponse(404, 'wpu_not_found', 'No such token.')
+      },
+    })
+    const job = await settled(await upload())
+    expect(job.state).toBe('failed')
+    expect(job.error).toMatchObject({
+      code: 'wp_error',
+      details: { upstreamCode: 'db_update_error' },
+    })
+    const urls = spy.mock.calls.map(([config]) => config.url)
+    expect(urls).toContainEqual(expect.stringMatching(/by-upload-token/))
+    expect(urls).not.toContainEqual(expect.stringMatching(/post-process/))
+  })
+
+  it('maps a post-process 401 like any other WordPress answer', async () => {
+    fakeLibrary({
+      [CREATE]: dies,
+      [POST_PROCESS]: () => {
+        throw wpErrorResponse(401, 'incorrect_password', 'Nope.')
+      },
+    })
+    const job = await settled(await upload())
+    expect(job.state).toBe('failed')
+    expect(job.error?.code).toBe('wp_auth_failed')
+  })
+})
+
 describe('upload jobs', () => {
   it('finds only upload jobs', async () => {
     fakeLibrary()
@@ -350,12 +554,23 @@ describe('upload jobs', () => {
     expect(all.body.jobs[0]).toMatchObject({ id: edit, state: 'failed' })
   })
 
-  it('cancels a running upload (204), then it reads not_found', async () => {
-    const spy = fakeLibrary()
+  it('cancels a running upload (204), then it reads not_found; a re-upload finishes what WordPress made', async () => {
+    const BY_TOKEN = plugin('GET', '/media/by-upload-token/*')
+    const spy = fakeLibrary({
+      // WordPress created the item before the cancel reached it.
+      [BY_TOKEN]: () => ({ id: NEW_ID, status: 'inherit' }),
+      [`POST /wp-json/wp/v2/media/${NEW_ID}/post-process`]: () => ({
+        id: NEW_ID,
+      }),
+      'GET /wp-json/wp/v2/media': media,
+    })
     const fallback = spy.getMockImplementation()
     let aborted = false
+    let creates = 0
     spy.mockImplementation(async (config) => {
-      if (routeKey(config) !== CREATE) return fallback?.(config) as never
+      if (routeKey(config) !== CREATE || creates++ > 0) {
+        return fallback?.(config) as never
+      }
       // WordPress never answers; only the cancel ends the request.
       return new Promise((_resolve, reject) => {
         config.signal?.addEventListener?.('abort', () => {
@@ -375,6 +590,18 @@ describe('upload jobs', () => {
     expect(aborted).toBe(true)
     const poll = await request(libraryApp()).get(`/upload/jobs?ids=${jobId}`)
     expect(poll.body.jobs[0]).toEqual({ id: jobId, state: 'not_found' })
+    await jobsSettled()
+    const lookups = () =>
+      spy.mock.calls.filter(([config]) =>
+        routeKey(config).startsWith(BY_TOKEN.slice(0, -1)),
+      )
+    expect(lookups()).toHaveLength(0)
+
+    const reupload = await settled(await upload())
+    expect(reupload).toMatchObject({ state: 'succeeded', error: null })
+    expect(reupload.result?.item.id).toBe(NEW_ID)
+    expect(lookups()).toHaveLength(1)
+    expect(creates).toBe(1)
   })
 
   it('answers 404 job_not_found for an unknown or finished job', async () => {

@@ -3,8 +3,9 @@
 //
 // - Breadcrumb: the brand mark and the current folder, where the wordmark
 //   and the toolbar's view controls were;
-// - MoreMenu: what the toolbar drops on a phone (sort, layout, thumbnail
-//   size, Show/Hide info, theme, Log out), from the commands and the URL;
+// - MoreMenu: what the toolbar drops on a phone (the plugin update, sort,
+//   layout, thumbnail size, Show/Hide info, theme, Log out), from the
+//   commands and the URL;
 // - SheetHandle: the inspector sheet's grab handle. A tap or a drag down
 //   closes the sheet.
 
@@ -34,6 +35,12 @@ import {
 } from '../../core/ui/icons'
 import { urlStore, useUrlState } from '../../core/url/useUrlState'
 import { useCachedFolderTree } from '../breadcrumb/useCachedFolderTree'
+import {
+  PluginUpdateDialog,
+  UPDATE_LABEL,
+  UpdateIcon,
+  usePluginUpdate,
+} from '../system'
 import { folderPath, SORT_LABELS } from './model'
 import classes from './Phone.module.css'
 
@@ -225,82 +232,111 @@ function MoreMenu() {
   const info = useCommand('panels.toggle-inspector')
   const theme = useCommand('theme.toggle')
   const logout = useCommand('session.logout')
+  const update = usePluginUpdate()
+  const [updateOpen, setUpdateOpen] = useState(false)
+  const button = useRef<HTMLButtonElement>(null)
   return (
-    <Menu
-      opened={opened}
-      onChange={setOpened}
-      position='bottom-end'
-      width={240}
-      withinPortal
-      withInitialFocusPlaceholder={false}
-      returnFocus
-    >
-      <Menu.Target>
-        <ActionIcon
-          type='button'
-          variant='subtle'
-          color='gray'
-          size='lg'
-          className={classes.button}
-          aria-label='More'
-        >
-          <MoreIcon size={20} aria-hidden />
-        </ActionIcon>
-      </Menu.Target>
-      <Menu.Dropdown className={classes.menu}>
-        {/* The Trash has its own order (server-api.md §6). */}
-        {!inTrash && (
-          <>
-            <SortItems />
-            <Menu.Divider />
-          </>
-        )}
-        <CommandItem
-          command={toggleLayout}
-          label={layout === 'justified' ? 'Square layout' : 'Justified layout'}
-          icon={
-            layout === 'justified' ? (
-              <SquareIcon size={16} aria-hidden />
-            ) : (
-              <JustifiedIcon size={16} aria-hidden />
-            )
-          }
+    <>
+      <Menu
+        opened={opened}
+        onChange={setOpened}
+        position='bottom-end'
+        width={240}
+        withinPortal
+        withInitialFocusPlaceholder={false}
+        returnFocus
+      >
+        <Menu.Target>
+          <ActionIcon
+            ref={button}
+            type='button'
+            variant='subtle'
+            color='gray'
+            size='lg'
+            className={classes.button}
+            aria-label='More'
+          >
+            <MoreIcon size={20} aria-hidden />
+          </ActionIcon>
+        </Menu.Target>
+        <Menu.Dropdown className={classes.menu}>
+          {/* D94: the toolbar's update icon, on a phone. */}
+          {update && (
+            <>
+              <Menu.Item
+                className={classes.item}
+                leftSection={<UpdateIcon size={16} aria-hidden />}
+                onClick={() => setUpdateOpen(true)}
+              >
+                {UPDATE_LABEL}…
+              </Menu.Item>
+              <Menu.Divider />
+            </>
+          )}
+          {/* The Trash has its own order (server-api.md §6). */}
+          {!inTrash && (
+            <>
+              <SortItems />
+              <Menu.Divider />
+            </>
+          )}
+          <CommandItem
+            command={toggleLayout}
+            label={
+              layout === 'justified' ? 'Square layout' : 'Justified layout'
+            }
+            icon={
+              layout === 'justified' ? (
+                <SquareIcon size={16} aria-hidden />
+              ) : (
+                <JustifiedIcon size={16} aria-hidden />
+              )
+            }
+          />
+          <CommandItem
+            command={larger}
+            label='Larger thumbnails'
+            icon={<ZoomInIcon size={16} aria-hidden />}
+          />
+          <CommandItem
+            command={smaller}
+            label='Smaller thumbnails'
+            icon={<ZoomOutIcon size={16} aria-hidden />}
+          />
+          <Menu.Divider />
+          <CommandItem
+            command={info}
+            label={infoOpen ? 'Hide info' : 'Show info'}
+            icon={<InfoIcon size={16} aria-hidden />}
+          />
+          <CommandItem
+            command={theme}
+            label={dark ? 'Light theme' : 'Dark theme'}
+            icon={
+              dark ? (
+                <SunIcon size={16} aria-hidden />
+              ) : (
+                <MoonIcon size={16} aria-hidden />
+              )
+            }
+          />
+          <Menu.Divider />
+          <CommandItem
+            command={logout}
+            label='Log out'
+            icon={<LogoutIcon size={16} aria-hidden />}
+          />
+        </Menu.Dropdown>
+      </Menu>
+      {updateOpen && (
+        <PluginUpdateDialog
+          onClose={() => {
+            setUpdateOpen(false)
+            button.current?.focus({ preventScroll: true })
+          }}
         />
-        <CommandItem
-          command={larger}
-          label='Larger thumbnails'
-          icon={<ZoomInIcon size={16} aria-hidden />}
-        />
-        <CommandItem
-          command={smaller}
-          label='Smaller thumbnails'
-          icon={<ZoomOutIcon size={16} aria-hidden />}
-        />
-        <Menu.Divider />
-        <CommandItem
-          command={info}
-          label={infoOpen ? 'Hide info' : 'Show info'}
-          icon={<InfoIcon size={16} aria-hidden />}
-        />
-        <CommandItem
-          command={theme}
-          label={dark ? 'Light theme' : 'Dark theme'}
-          icon={
-            dark ? (
-              <SunIcon size={16} aria-hidden />
-            ) : (
-              <MoonIcon size={16} aria-hidden />
-            )
-          }
-        />
-        <Menu.Divider />
-        <CommandItem
-          command={logout}
-          label='Log out'
-          icon={<LogoutIcon size={16} aria-hidden />}
-        />
-      </Menu.Dropdown>
-    </Menu>
+      )}
+    </>
   )
 }
 

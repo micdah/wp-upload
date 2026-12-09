@@ -17,6 +17,11 @@ export function bindTrashQueryClient(next: QueryClient | null): void {
   }
 }
 
+/** The bound client now, or null (availability checks can't wait). */
+export function boundTrashQueryClient(): QueryClient | null {
+  return client
+}
+
 /** The bound client; waits for the runtime when a command beats it. */
 export function trashQueryClient(): Promise<QueryClient> {
   return client

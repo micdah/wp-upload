@@ -23,8 +23,11 @@ import { bindFolderQueryClient } from './runtime'
 
 declare module '../../core/commands/registry' {
   interface CommandMap {
-    /** `Delete` inside a folder: the targets go to Uncategorized (system.md §2). */
-    'folders.remove-from-folder': undefined
+    /**
+     * Inside a folder: the targets (or `ids`) go to Uncategorized. Menus and
+     * the palette only, no key (D93).
+     */
+    'folders.remove-from-folder': { ids?: number[] } | undefined
     'folders.expand-all': undefined
     'folders.collapse-all': undefined
   }
@@ -74,7 +77,7 @@ export function register(): void {
   }
   registered = true
 
-  // The keys (N, R, M, ContextMenu, Delete) are core's DEFAULT_BINDINGS. The
+  // The keys (N, R, M, ContextMenu) are core's DEFAULT_BINDINGS. The
   // commands stay available even when they can't do anything, so a press
   // always explains itself in a toast (folders.md §9) instead of doing
   // nothing.
@@ -108,9 +111,9 @@ export function register(): void {
     'folders.remove-from-folder',
     {
       available: removeAvailability,
-      run: async () => {
+      run: async (args) => {
         const actions = await loadActions()
-        await actions.removeTargetsFromFolder()
+        await actions.removeTargetsFromFolder(args?.ids)
       },
     },
     { label: 'Remove from folder', group: 'Folders' },

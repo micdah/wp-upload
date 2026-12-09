@@ -107,8 +107,9 @@ describe('the ? sheet', () => {
     expect(kbds(back)).toEqual(['Esc', 'G'])
     // Ctrl off a Mac (the browser here is on Linux).
     expect(kbds(sheetRow(sheet, 'Command palette'))).toEqual(['Ctrl', 'K'])
-    // B3 registers D81's Backspace aliases: they join the Delete rows.
-    expect(kbds(sheetRow(sheet, 'Delete from library'))).toEqual([
+    // B3 registers D81's Backspace aliases: they join the Delete rows (D93).
+    expect(kbds(sheetRow(sheet, 'Move to Trash'))).toEqual(['Del', 'Backspace'])
+    expect(kbds(sheetRow(sheet, 'Delete permanently…'))).toEqual([
       'Shift',
       'Del',
       'Shift',
@@ -323,18 +324,42 @@ describe('the Mod+K palette', () => {
     expect(input.hasAttribute('aria-activedescendant')).toBe(false)
   })
 
-  it('offers Delete and Download only with a target', async () => {
+  it('offers Move to Trash and Delete permanently… only with a target; Remove from folder stays (D93)', async () => {
     const user = userEvent.setup()
-    await renderLibrary({ search: '?view=library&folder=7' })
+    await renderLibrary({ scenario: 'trash', search: '?view=library&folder=7' })
+    const isDelete = (text: string) =>
+      text.startsWith('Delete') || text.startsWith('Move to Trash')
     const input = await openPalette(user)
     await user.type(input, 'delete')
-    expect(options().some((text) => text.startsWith('Delete'))).toBe(false)
+    expect(options().some(isDelete)).toBe(false)
     await user.keyboard('{Escape}')
     await closed()
 
     await user.click(firstTile())
     const again = await openPalette(user)
     await user.type(again, 'delete')
-    expect(options().some((text) => text.startsWith('Delete'))).toBe(true)
+    const offered = (label: string) =>
+      options().some((text) => text.startsWith(label))
+    expect(offered('Move to Trash')).toBe(true)
+    expect(offered('Delete permanently…')).toBe(true)
+    await user.clear(again)
+    await user.type(again, 'remove from')
+    expect(offered('Remove from folder')).toBe(true)
+  })
+
+  it('with the Trash off, offers Delete permanently… but not Move to Trash (D93)', async () => {
+    const user = userEvent.setup()
+    await renderLibrary()
+    await user.click(firstTile())
+    const input = await openPalette(user)
+    await user.type(input, 'trash')
+    expect(options().some((text) => text.startsWith('Move to Trash'))).toBe(
+      false,
+    )
+    await user.clear(input)
+    await user.type(input, 'delete perm')
+    expect(
+      options().some((text) => text.startsWith('Delete permanently…')),
+    ).toBe(true)
   })
 })

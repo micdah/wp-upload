@@ -251,11 +251,12 @@ describe('the More menu', () => {
     // (Edit image) is mocked out in this file.
     expect(disabled(/^Move to folder/)).toBe(false)
     expect(disabled(/^Edit image/)).toBe(true)
-    expect(disabled(/^Delete/)).toBe(false)
-    // Delete from the library is Shift+Delete.
+    expect(disabled(/^Delete permanently…/)).toBe(false)
+    // The Trash is off: Delete is Delete permanently…, Shift+Delete (D93).
     expect(
-      within(menu).getByRole('menuitem', { name: /^Delete/ }).textContent,
-    ).toMatch(/Shift|⇧/)
+      within(menu).getByRole('menuitem', { name: /^Delete permanently…/ })
+        .textContent,
+    ).toMatch(/Shift\+Del$|⇧⌫$/)
   })
 
   it('without FileBird there is no Move to folder', async () => {

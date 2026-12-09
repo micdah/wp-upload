@@ -18,6 +18,19 @@ import { defineConfig, devices } from '@playwright/test'
 // e2e-mock` covers it. It sets `browserName: 'webkit'` itself and accepts the
 // proxy's certificate, as it needs nothing else from the stack.
 //
+// Mock tests share no state (each loads its own page, and the fake library
+// starts fresh on every load), so the mock project runs them fully parallel.
+// Live specs share one WordPress and its stack-wide variants: their tests
+// run in order, one file at a time (`dev/run test e2e-live` passes
+// --workers=1).
+//
+// Tests tagged @perf (the 50k flow, mock/a1-perf.spec.ts) belong to the perf
+// tier and are left out unless WPU_PERF=1. The tier runs them alone, where
+// their budgets are enforced:
+//
+//   WPU_PERF=1 npx playwright test --config e2e/playwright.config.ts \
+//     --project=mock --workers=1 mock/a1-perf.spec.ts
+//
 // Results go to WPU_SUITE_RESULTS_DIR (test-results/<suite>/ on the host).
 // Traces are off by default; pass `-- --trace on` to dev/run to record them.
 
@@ -27,6 +40,7 @@ const resultsDir =
 
 const mockUrl = process.env.WPU_MOCK_URL
 const liveUrl = process.env.WPU_APP_URL
+const perfTier = process.env.WPU_PERF === '1'
 
 export default defineConfig({
   testDir: '.',
@@ -34,8 +48,6 @@ export default defineConfig({
   forbidOnly: process.env.CI === 'true',
   // A flaky e2e test is a bug to fix, not to retry away.
   retries: 0,
-  // Tests in one file run in order. Live specs share one WordPress and its
-  // stack-wide variants, so `dev/run test e2e-live` also passes --workers=1.
   fullyParallel: false,
   reporter: [
     ['list'],
@@ -58,6 +70,8 @@ export default defineConfig({
     {
       name: 'mock',
       testDir: './mock',
+      fullyParallel: true,
+      grepInvert: perfTier ? undefined : /@perf/,
       use: { ...devices['Desktop Chrome'], baseURL: mockUrl },
     },
     {
