@@ -861,6 +861,12 @@ export async function moveFolderTo(
   if (move.parent !== ROOT_ID) {
     expandFolders([move.parent])
   }
+  // Move to… closed before its row could take focus (it was under a closed
+  // parent): the keyboard goes to the moved row.
+  const active = document.activeElement
+  if (active === null || active === document.body || !active.isConnected) {
+    requestRowFocus(id)
+  }
   flashRow(id)
   const message =
     move.parent === before.parent
