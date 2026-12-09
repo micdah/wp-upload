@@ -110,6 +110,37 @@ test('the library: landmarks, headings, and the grid’s and tree’s names and 
   )
 })
 
+test('the login screen and every system screen: one main landmark with one h1', async ({
+  page,
+}) => {
+  for (const scenario of [
+    'no-plugin',
+    'plugin-outdated',
+    'plugin-too-new',
+    'plugin-forbidden',
+    'wp-unreachable',
+    'wp-auth-failed',
+  ]) {
+    await page.goto(`./?mock-scenario=${scenario}`)
+    const title = page.getByRole('heading', { level: 1 })
+    await expect(title).toBeVisible({ timeout: 20_000 })
+    await expect(page.getByRole('main')).toHaveCount(1)
+    await expect(
+      page.getByRole('main').getByRole('heading', { level: 1 }),
+    ).toHaveCount(1)
+  }
+  await openLibrary(page, '?mock-scenario=normal')
+  await page.getByRole('button', { name: 'Account' }).focus()
+  await page.keyboard.press('Enter')
+  await expectFocusWithin(page.getByRole('menu'))
+  await page.keyboard.press('ArrowDown')
+  await expect(page.getByRole('menuitem', { name: 'Log out' })).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(
+    page.getByRole('main').getByRole('heading', { level: 1, name: 'Log in' }),
+  ).toBeVisible({ timeout: 20_000 })
+})
+
 test('detail: the title heading, the filmstrip’s current item and the last item', async ({
   page,
 }) => {
