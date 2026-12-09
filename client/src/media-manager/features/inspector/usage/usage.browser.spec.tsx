@@ -517,6 +517,46 @@ describe('permissions and states', () => {
     expect(batch.container.textContent).not.toContain('Internal')
   })
 
+  it('says only that an item is attached to a post the Author can’t view, and still detaches it with Undo', async () => {
+    start('author')
+    const writes = recordWrites()
+    // 1003 is the Author's own photo; 210 is another user's private page.
+    const own = mock.library.item(1003)
+    if (!own) throw new Error('no item 1003')
+    own.postParent = 210
+    const panel = renderPanel([1003])
+    const attached = await screen.findByTestId('attached-to')
+    expect(attached.textContent).toBe('Attached to a post you can’t view')
+    expect(within(attached).queryByRole('link')).toBeNull()
+    expect(panel.container.textContent).not.toContain('Internal')
+
+    await userEvent
+      .setup()
+      .click(await screen.findByRole('button', { name: 'Detach' }))
+    await waitFor(() => expect(attachedPost(1003)).toBeNull())
+    expect((await screen.findByTestId('attached-to')).textContent).toBe(
+      'Not attached',
+    )
+    await act(async () => {
+      await undoLast()
+    })
+    await waitFor(() => expect(attachedPost(1003)).toBe(210))
+    expect(writes.patches).toEqual([{ post: null }, { post: 210 }])
+    await waitFor(() =>
+      expect(screen.getByTestId('attached-to').textContent).toBe(
+        'Attached to a post you can’t view',
+      ),
+    )
+    panel.unmount()
+
+    const item = mock.library.items([1003], 'full').items[0]
+    if (!item) throw new Error('no item')
+    renderWithProviders(<AttachedToRow item={item} />)
+    expect(screen.getByTestId('attached-to-row').textContent).toBe(
+      'A post you can’t viewDetach',
+    )
+  })
+
   it('disables the controls with the reason when offline', async () => {
     start()
     renderPanel([1003])

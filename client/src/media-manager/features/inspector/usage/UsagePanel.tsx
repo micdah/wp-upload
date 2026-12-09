@@ -57,10 +57,12 @@ import {
   featuredCount,
   featuredWarning,
   groupUsage,
+  isAttached,
   mixedNotice,
   moreLine,
   refKey,
   statusLabel,
+  UNREADABLE_PARENT_LINE,
   unreadableItemCount,
   unreadableLine,
   unusedCount,
@@ -308,7 +310,7 @@ function AttachControls({
   const detachButton = useRef<HTMLButtonElement | null>(null)
   const refocus = useRef(false)
   const refocusDetach = useRef(false)
-  const attached = item.attachedTo !== null
+  const attached = isAttached(item)
 
   // Detach removes its own button (at once: the change is optimistic), so
   // focus moves to the picker's button instead of falling to the page. In
@@ -413,11 +415,15 @@ export function AttachedToRow({ item }: { item: LibraryItemFull }) {
     <div className={classes.attachedRow} data-testid='attached-to-row'>
       <span
         className={classes.attachedValue}
-        data-empty={post ? undefined : ''}
+        data-empty={isAttached(item) ? undefined : ''}
         title={post?.title}
       >
         {post === null ? (
-          'Not attached'
+          item.attachedToUnreadable ? (
+            'A post you can’t view'
+          ) : (
+            'Not attached'
+          )
         ) : post.viewUrl ? (
           <a href={post.viewUrl} target='_blank' rel='noopener noreferrer'>
             {post.title}
@@ -552,6 +558,10 @@ function SingleUsage({ id }: { id: number }) {
               <ul className={classes.list} data-testid='attached-to'>
                 <PlaceRow place={item.attachedTo} />
               </ul>
+            ) : item.attachedToUnreadable ? (
+              <ul className={classes.list} data-testid='attached-to'>
+                <UnreadableRow>{UNREADABLE_PARENT_LINE}</UnreadableRow>
+              </ul>
             ) : (
               <p className={classes.empty} data-testid='attached-to'>
                 Not attached
@@ -648,8 +658,8 @@ function BatchUsage({ ids, hidden }: { ids: number[]; hidden: number }) {
   }
   const actionable = allowed.length + notNow.length
   const blocked = allowed.length === 0 ? (notNow[0]?.reason ?? null) : null
-  const attachedCount = items.filter((item) => item.attachedTo !== null).length
-  const toDetach = allowed.filter((item) => item.attachedTo !== null)
+  const attachedCount = items.filter(isAttached).length
+  const toDetach = allowed.filter(isAttached)
   const busy = pending !== null
   const count = allowed.length > 0 ? allowed.length : notNow.length
 

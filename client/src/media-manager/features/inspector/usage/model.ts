@@ -5,6 +5,7 @@
 
 import type {
   ItemUsage,
+  LibraryItemFull,
   UsageContext,
   UsageRef,
 } from '../../../../../../shared/library-api'
@@ -78,6 +79,16 @@ export function refMeta(ref: UsageRef): {
 /** "Used in 2 places" / "Not used anywhere". */
 export function usedInLine(count: number): string {
   return count > 0 ? `Used in ${plural(count, 'place')}` : 'Not used anywhere'
+}
+
+/** What the panels say for a parent post the user can't read. */
+export const UNREADABLE_PARENT_LINE = 'Attached to a post you can’t view'
+
+/** Attached to a post, whether or not the user can read it. */
+export function isAttached(
+  item: Pick<LibraryItemFull, 'attachedTo' | 'attachedToUnreadable'>,
+): boolean {
+  return item.attachedTo !== null || item.attachedToUnreadable
 }
 
 /** Places in posts the user can't read: only their number is known. */

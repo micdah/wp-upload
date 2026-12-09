@@ -751,7 +751,10 @@ export interface LibraryItemFull extends LibraryItemBase {
   description: string
   /** id 0 and name '' when the item has no author */
   author: { id: number; name: string }
+  /** null when not attached, or attached to a post the user can't read */
   attachedTo: PostRef | null
+  /** attached to a post the user can't read: nothing else about it is sent */
+  attachedToUnreadable: boolean
   /** the untouched upload when WordPress scaled or rotated it */
   original: OriginalFile | null
   /** every generated size, smallest first, ending with `full` */

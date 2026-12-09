@@ -1269,7 +1269,8 @@ fields:
 |---|---|---|
 | `caption`, `description` | string | `wpu.raw.caption`, `wpu.raw.description` (raw, may contain HTML) |
 | `author` | `{id, name}` | `wpu.author` |
-| `attachedTo` | `PostRef` \| null | `post` + `_embedded["wp:attached-to"]` (or one `GET /wp/v2/posts/{id}`); null when 0 |
+| `attachedTo` | `PostRef` \| null | `post` + `_embedded["wp:attached-to"]` (or one `GET /wp/v2/posts/{id}`); null when 0, and null when the user can't read the post (`attachedToUnreadable`) |
+| `attachedToUnreadable` | boolean | true when the item is attached to a post the user can't read (WordPress answers its `context=view` read with 403). Nothing else about that post is sent; the panels say "Attached to a post you can't view". Detaching works as usual, and the item's `PATCH` answer's `previous.post` holds the id, so Undo can restore it |
 | `original` | `{url, width, height, filename}` \| null | `wpu.original`: the untouched upload when WordPress scaled (`-scaled`) or rotated it |
 | `sizes` | `NamedSize[]` | every entry of `media_details.sizes` (`name`, `url`, `width`, `height`, `mime`, `filesize`), in the order of `bootstrap.site.imageSizes` (the registered sizes), then other sizes by pixel count, ending with `full`. A PDF's `full.filesize` is null (REST replaces that entry with the PDF's MIME type and no size). SVG: just `full`. Video, audio, archives: `[]` |
 | `exif` | `ExifInfo` \| null | `media_details.image_meta` (images only; null when it has no useful value). `shutter` is formatted from `shutter_speed` ("1/60", "2s"); `takenAt` from `created_timestamp`; `lens` from the plugin's `lens` key when present |
@@ -1316,6 +1317,7 @@ The full view of an edited, attached, scaled image (item 1009) adds:
   "author": { "id": 1, "name": "Site Admin" },
   "attachedTo": { "postId": 203, "postType": "page", "postTypeLabel": "Page", "title": "About us", "status": "publish",
     "editUrl": "https://example.com/wp-admin/post.php?post=203&action=edit", "viewUrl": "https://example.com/?p=203" },
+  "attachedToUnreadable": false,
   "original": { "url": "https://example.com/wp-content/uploads/2025/04/travel-fre-sonneveld-314.jpg", "width": 4608, "height": 3072, "filename": "travel-fre-sonneveld-314.jpg" },
   "sizes": [
     { "name": "thumbnail", "url": "https://example.com/wp-content/uploads/2025/04/travel-fre-sonneveld-314-150x150.jpg", "width": 150, "height": 150, "mime": "image/jpeg", "filesize": 8262 },

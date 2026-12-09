@@ -376,7 +376,7 @@ describe('hydrateItems', () => {
     expect(callsTo(spy, 'GET /wp-json/wp/v2/pages/203')).toHaveLength(2)
   })
 
-  it('shows a post the user cannot read as "Private post"', async () => {
+  it('says no more about a parent the user cannot read than that there is one', async () => {
     const item = byId(fullItems, 1009)
     fakeWordPress({
       'GET /wp-json/wp/v2/media': () => [wpMediaFor(item)],
@@ -386,15 +386,8 @@ describe('hydrateItems', () => {
       },
     })
     const [full] = (await hydrateItems([1009], 'full')).items
-    expect(full?.attachedTo).toEqual({
-      postId: 203,
-      postType: 'page',
-      postTypeLabel: 'Pages',
-      title: 'Private post',
-      status: 'private',
-      editUrl: null,
-      viewUrl: null,
-    })
+    expect(full).toMatchObject({ attachedTo: null, attachedToUnreadable: true })
+    expect(JSON.stringify(full)).not.toMatch(/"postId":203|Private post/)
   })
 
   /** Item 1009 (attached to page 203), linked to its parent through `href`. */
