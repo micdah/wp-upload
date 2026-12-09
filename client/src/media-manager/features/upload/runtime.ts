@@ -254,8 +254,8 @@ let previous = new Map<string, UploadEntry>()
 const counted = new Map<string, number>()
 /** Batches whose duplicate prompt was announced. */
 const announcedPrompts = new Set<number>()
-/** Something was still being sent or processed at the last sync. */
-let busy = false
+/** Something was still being sent, processed or asked at the last sync. */
+let unsettled = false
 /** Successes still landing (their preview is in use until then). */
 const landing = new Set<string>()
 const revokeAfterLanding = new Map<string, string>()
@@ -455,20 +455,24 @@ function changed(before: UploadEntry, after: UploadEntry): void {
  */
 function announceSettled(entries: readonly UploadEntry[]): void {
   const stats = computeUploadStats(entries)
-  const wasBusy = busy
-  busy =
+  const wasUnsettled = unsettled
+  // A likely duplicate waiting for its answer isn't settled either.
+  unsettled =
     stats.checking +
       stats.queued +
       stats.uploading +
       stats.waiting +
-      stats.processing >
+      stats.processing +
+      stats.duplicate >
     0
-  if (!wasBusy || busy || stats.duplicate > 0 || stats.uploaded === 0) return
+  if (!wasUnsettled || unsettled || stats.uploaded === 0) return
   const failed = stats.failed + stats.rejected
+  // After a failure spoken in the same moment, not instead of it.
   announce(
     failed > 0
       ? `${fileCount(stats.uploaded)} uploaded, ${failed} failed`
       : `Upload done: ${fileCount(stats.uploaded)} uploaded`,
+    { append: true },
   )
 }
 
@@ -560,7 +564,7 @@ export function resetUploads(): void {
   queue.reset()
   removePendingRows(keys)
   announcedPrompts.clear()
-  busy = false
+  unsettled = false
   trayStore.setState({ open: false, collapsed: false })
 }
 
