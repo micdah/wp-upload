@@ -4,7 +4,7 @@
 //
 // - Every route refuses callers without `upload_files` with 403 `wpu_forbidden`, never 401.
 // - Cookie-authenticated calls rely on core's REST nonce check.
-// - Usage never shows the title of a post the caller can't read.
+// - Usage only counts the places in posts the caller can't read.
 // - The upload token is validated on every write path.
 // - Image operations never touch files outside the uploads folder, name their backups with
 //   unguessable tokens, send no server paths in errors, and refuse replacements whose
@@ -186,7 +186,7 @@ describe.skipIf(!wpEvalAvailable)('cookie-authenticated calls', () => {
 })
 
 describe.skipIf(author === null)('usage as seen by an Author', () => {
-  it('shows another user’s draft as "Private post" without links', async () => {
+  it('counts another user’s draft without its id, type, status, title or links', async () => {
     const image = await upload(
       'security-usage-draft.png',
       makePng(64, 64),
@@ -200,24 +200,38 @@ describe.skipIf(author === null)('usage as seen by an Author', () => {
       },
     })
     expect(created.status).toBe(201)
+    const postId = created.json.id as number
     try {
       const asEditor = await plugin('GET', `/usage?ids=${image.id}`)
-      expect(asEditor.json.items[0].refs[0].title).toBe(
-        'Unannounced product launch',
-      )
+      expect(asEditor.json.items[0]).toMatchObject({
+        count: 1,
+        unreadable: 0,
+        refs: [
+          {
+            postId,
+            postType: 'post',
+            title: 'Unannounced product launch',
+            status: 'draft',
+          },
+        ],
+      })
       const asAuthor = await plugin('GET', `/usage?ids=${image.id}`, {
         as: author,
       })
       expect(asAuthor.status).toBe(200)
-      expect(asAuthor.json.items[0].refs[0]).toMatchObject({
-        postId: created.json.id,
-        title: 'Private post',
-        editUrl: null,
-        viewUrl: null,
+      expect(asAuthor.json.items[0]).toEqual({
+        id: image.id,
+        count: 1,
+        unreadable: 1,
+        refs: [],
       })
-      expect(JSON.stringify(asAuthor.json)).not.toContain('Unannounced')
+      expect(Object.keys(asAuthor.json).sort()).toEqual([
+        'complete',
+        'items',
+        'rev',
+      ])
     } finally {
-      await rest('DELETE', `/wp/v2/posts/${created.json.id}?force=true`)
+      await rest('DELETE', `/wp/v2/posts/${postId}?force=true`)
       await deleteItem(image.id)
     }
   })

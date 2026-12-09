@@ -634,13 +634,13 @@ way; `POST` exists for proxies that limit URL length).
   "rev": "1795867200000",
   "complete": true,
   "items": [
-    { "id": 1003, "count": 2, "refs": [
+    { "id": 1003, "count": 2, "unreadable": 0, "refs": [
       { "postId": 205, "postType": "post", "postTypeLabel": "Post", "title": "Conference 2025 recap", "status": "publish",
         "editUrl": "https://example.com/wp-admin/post.php?post=205&action=edit", "viewUrl": "https://example.com/?p=205", "contexts": ["gallery-block"] },
       { "postId": 206, "postType": "post", "postTypeLabel": "Post", "title": "Five ideas for summer", "status": "publish",
         "editUrl": "https://example.com/wp-admin/post.php?post=206&action=edit", "viewUrl": "https://example.com/?p=206", "contexts": ["image-block"] }
     ] },
-    { "id": 1000, "count": 0, "refs": [] }
+    { "id": 1000, "count": 0, "unreadable": 0, "refs": [] }
   ]
 }
 ```
@@ -651,8 +651,9 @@ way; `POST` exists for proxies that limit URL length).
 - `postTypeLabel` = the post type's `labels->singular_name`. `editUrl` = `get_edit_post_link($id, 'raw')`
   when the user can `edit_post` it, else null. `viewUrl` = `get_permalink()` when the post is publicly
   viewable (`is_post_publicly_viewable`), else null.
-- Posts the user can't `read_post` (another user's private post, for an Author) appear as
-  `title: "Private post"` with both URLs null.
+- Posts the user can't `read_post` (another user's private post or draft, for an Author) are not
+  listed: `unreadable` is their number, and `count` includes them. Nothing else about them is sent.
+  Builds before 1.0.0-dev.8 listed them as `title: "Private post"` refs and sent no `unreadable`.
 - Site-level uses: `postId: null`, `postType: "site"`, `postTypeLabel: "Site"`, title "Site logo" /
   "Site icon", `editUrl` = the Site Editor or Customizer when the user has `edit_theme_options`; and
   Visual Portfolio's placeholder (D44, §8.2): title "Visual Portfolio placeholder image", `viewUrl` null,

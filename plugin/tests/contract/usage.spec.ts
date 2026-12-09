@@ -95,8 +95,18 @@ describe.skipIf(!ready)('GET|POST /usage', () => {
     expect(contextsIn(usage.get(b.id), post)).toEqual(['gallery-block'])
     expect(contextsIn(usage.get(c.id), post)).toEqual(['content'])
     expect(contextsIn(usage.get(d.id), post)).toEqual(['shortcode-gallery'])
-    expect(usage.get(unused.id)).toEqual({ id: unused.id, count: 0, refs: [] })
-    expect(usage.get(999999)).toEqual({ id: 999999, count: 0, refs: [] })
+    expect(usage.get(unused.id)).toEqual({
+      id: unused.id,
+      count: 0,
+      unreadable: 0,
+      refs: [],
+    })
+    expect(usage.get(999999)).toEqual({
+      id: 999999,
+      count: 0,
+      unreadable: 0,
+      refs: [],
+    })
 
     const ref = usage.get(a.id).refs[0]
     expect(ref).toMatchObject({
@@ -233,7 +243,7 @@ describe.skipIf(!ready)('GET|POST /usage', () => {
   })
 
   describe.skipIf(author === null)('as the Author', () => {
-    it('shows another user’s private post as "Private post" without links', async () => {
+    it('only counts another user’s private post', async () => {
       const image = await upload(
         'p2-usage-private.png',
         makePng(64, 64),
@@ -246,14 +256,15 @@ describe.skipIf(!ready)('GET|POST /usage', () => {
           content: imageBlock(image),
         },
       })
+      expect(created.status).toBe(201)
       const asEditor = await usageOf([image.id])
       expect(asEditor.get(image.id).refs[0].title).toBe('P2 private user')
       const asAuthor = await usageOf([image.id], author)
-      expect(asAuthor.get(image.id).refs[0]).toMatchObject({
-        postId: created.json.id,
-        title: 'Private post',
-        editUrl: null,
-        viewUrl: null,
+      expect(asAuthor.get(image.id)).toEqual({
+        id: image.id,
+        count: 1,
+        unreadable: 1,
+        refs: [],
       })
     })
   })

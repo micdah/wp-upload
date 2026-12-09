@@ -163,6 +163,25 @@ describe('file maintenance', () => {
     await user.click(document.body)
   })
 
+  it('names no post in the replace confirm when the only uses are in posts the user can’t view', async () => {
+    const { mock } = await showEdit([1003], 'author')
+    const item = mock.library.item(1003)
+    if (!item) throw new Error('no item 1003')
+    // 210 is another user's private page.
+    item.usage = [{ postId: 210, contexts: ['image-block'] }]
+    const input = (await within(panel()).findByTestId(
+      'replace-input',
+    )) as HTMLInputElement
+    fireEvent.change(input, { target: { files: [jpeg('new.jpg')] } })
+    await waitFor(() => expect(pendingConfirm()).not.toBeNull())
+    const body = String(pendingConfirm()?.body)
+    expect(body).toContain(
+      'Used in 1 place — they show the new file right away.',
+    )
+    expect(body).not.toContain('Internal')
+    act(() => answerPendingConfirm(false))
+  })
+
   it('says why a replace failed, after the confirm', async () => {
     await showEdit([1003])
     const input = (await within(panel()).findByTestId(

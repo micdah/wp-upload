@@ -16,12 +16,14 @@ import type {
   ImageSizeDef,
   IndexStatus,
   ItemPerms,
+  ItemUsage,
   MediaKind,
   OriginalFile,
   PluginFeature,
   RestoreItemResult,
   TrashConfig,
   UploadConfig,
+  UsageResponse,
   WpUser,
 } from './library-api.ts'
 
@@ -152,6 +154,14 @@ export interface PluginMaintenanceResponse {
   /** call again: something is left to do */
   more: boolean
   index: IndexStatus
+}
+
+/**
+ * `/usage` as the plugin answers it. Builds before `unreadable` existed list
+ * those posts as "Private post" refs instead and don't send the field.
+ */
+export interface PluginUsageResponse extends Omit<UsageResponse, 'items'> {
+  items: Array<Omit<ItemUsage, 'unreadable'> & { unreadable?: number }>
 }
 
 /**

@@ -321,15 +321,22 @@ function postTypeLabel(type: string): string {
   return type === 'page' ? 'Page' : 'Post'
 }
 
+function canEditPost(context: DtoContext, post: FakePost): boolean {
+  return context.viewer.editOthers || post.authorId === context.viewer.id
+}
+
+/** Whether the viewer may read the post: others' private posts need edit rights. */
+function canReadPost(context: DtoContext, post: FakePost): boolean {
+  return post.status !== 'private' || canEditPost(context, post)
+}
+
 /**
  * A post as the viewer may see it: `editUrl` only when they can edit it,
  * `viewUrl` only when it is public. Others' private posts are anonymised.
  */
 export function postRef(context: DtoContext, post: FakePost): PostRef {
   const { siteUrl } = context.urls
-  const own = post.authorId === context.viewer.id
-  const canEditPost = context.viewer.editOthers || own
-  if (post.status === 'private' && !canEditPost) {
+  if (!canReadPost(context, post)) {
     return {
       postId: post.id,
       postType: post.type,
@@ -346,7 +353,7 @@ export function postRef(context: DtoContext, post: FakePost): PostRef {
     postTypeLabel: postTypeLabel(post.type),
     title: post.title || '(no title)',
     status: post.status,
-    editUrl: canEditPost
+    editUrl: canEditPost(context, post)
       ? `${siteUrl}wp-admin/post.php?post=${post.id}&action=edit`
       : null,
     viewUrl: post.status === 'publish' ? `${siteUrl}?p=${post.id}` : null,
@@ -358,12 +365,16 @@ const SITE_TITLES: Record<string, string> = {
   'site-icon': 'Site icon',
 }
 
-/** Usage refs, sorted: site-level first, then featured, then by title. */
+/**
+ * Usage refs, sorted: site-level first, then featured, then by title. Posts
+ * the viewer can't read are only counted.
+ */
 export function usageRefs(
   context: DtoContext,
   usage: readonly FakeUsage[],
-): UsageRef[] {
+): { refs: UsageRef[]; unreadable: number } {
   const refs: UsageRef[] = []
+  let unreadable = 0
   for (const entry of usage) {
     if (entry.postId === null) {
       const context0 = entry.contexts[0] ?? 'site-logo'
@@ -383,13 +394,16 @@ export function usageRefs(
     if (!post) {
       continue
     }
+    if (!canReadPost(context, post)) {
+      unreadable += 1
+      continue
+    }
     refs.push({ ...postRef(context, post), contexts: [...entry.contexts] })
   }
   const rank = (ref: UsageRef) =>
     ref.postId === null ? 0 : ref.contexts.includes('featured') ? 1 : 2
-  return refs.sort(
-    (a, b) => rank(a) - rank(b) || a.title.localeCompare(b.title),
-  )
+  refs.sort((a, b) => rank(a) - rank(b) || a.title.localeCompare(b.title))
+  return { refs, unreadable }
 }
 
 export function toFullDto(

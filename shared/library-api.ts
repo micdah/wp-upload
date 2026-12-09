@@ -925,8 +925,10 @@ export interface EmptyTrashResponse {
 
 export interface ItemUsage {
   id: number
-  /** number of distinct places (refs) */
+  /** number of distinct places, `unreadable` included */
   count: number
+  /** places in posts the user can't read: counted, never listed */
+  unreadable: number
   /** at most 200, featured uses first */
   refs: UsageRef[]
 }

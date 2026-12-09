@@ -692,7 +692,9 @@ Where items are used: the Usage panel, the rail count, the delete confirm's wher
 interface UsageResponse {
   rev: string
   complete: boolean          // false while the usage index is building: say "may be incomplete"
-  items: { id: number; count: number; refs: UsageRef[] }[]   // in request order; count = refs found (refs capped at 200)
+  items: { id: number; count: number; unreadable: number; refs: UsageRef[] }[]
+  // in request order; count = places found (refs capped at 200), unreadable included;
+  // unreadable = places in posts the user can't read, never listed
 }
 
 interface UsageRef {         // the one unified UsageRef (implementation plan §2.1)
@@ -720,12 +722,12 @@ with `featured`, then by post title.
   "rev": "1795867200000",
   "complete": true,
   "items": [
-    { "id": 1003, "count": 2, "refs": [
+    { "id": 1003, "count": 2, "unreadable": 0, "refs": [
       { "postId": 205, "postType": "post", "postTypeLabel": "Post", "title": "Conference 2025 recap", "status": "publish",
         "editUrl": "https://example.com/wp-admin/post.php?post=205&action=edit", "viewUrl": "https://example.com/?p=205", "contexts": ["gallery-block"] },
       "…"
     ] },
-    { "id": 1000, "count": 0, "refs": [] }
+    { "id": 1000, "count": 0, "unreadable": 0, "refs": [] }
   ]
 }
 ```
@@ -737,8 +739,9 @@ A site-level use (fixture `usageSiteLogo`):
   "editUrl": "https://example.com/wp-admin/site-editor.php", "viewUrl": "https://example.com/", "contexts": ["site-logo"] }
 ```
 
-Refs to posts the user can't read (another user's private post, for an Author) appear with the title
-"Private post" and both URLs null. Unknown ids are returned with `count: 0`.
+Posts the user can't read (another user's private post or draft, for an Author) are only counted, in
+`unreadable`: the panel says "Used in N places you can't view". A plugin that doesn't send `unreadable`
+reads as 0. Unknown ids are returned with `count: 0`.
 
 **Errors:** 400 `invalid_request`; §2.3. Caching: §3.
 

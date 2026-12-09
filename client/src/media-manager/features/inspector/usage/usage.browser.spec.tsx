@@ -181,6 +181,7 @@ describe('one item', () => {
         {
           id: 1000,
           count: 1,
+          unreadable: 0,
           refs: [
             {
               postId: null,
@@ -481,6 +482,39 @@ describe('permissions and states', () => {
     await waitFor(() => expect(attachedPost(1003)).toBe(207))
     expect(writes.batches).toEqual([{ ids: [1001, 1003], set: { post: 207 } }])
     expect(attachedPost(1000)).toBeNull()
+  })
+
+  it('shows only how many places an Author can’t view, nothing about those posts', async () => {
+    start('author')
+    // 210 is another user's private page, "Internal: brand guidelines".
+    for (const id of [1003, 1004]) {
+      mock.library.item(id)?.usage.push({ postId: 210, contexts: ['featured'] })
+    }
+    const single = renderPanel([1003])
+    const hidden = await screen.findByTestId('usage-unreadable')
+    expect(hidden.textContent).toBe('Used in 1 place you can’t view')
+    expect(within(hidden).queryByRole('link')).toBeNull()
+    expect(screen.getByTestId('usage-count').textContent).toBe(
+      'Used in 3 places',
+    )
+    expect(
+      within(screen.getByTestId('usage-list')).getAllByTestId('usage-row'),
+    ).toHaveLength(2)
+    const panel = single.container.textContent ?? ''
+    expect(panel).not.toContain('Internal')
+    expect(panel).not.toContain('Private')
+    expect(panel).not.toContain('and 1 more')
+    // Its featured use there stays unknown too: only the readable post counts.
+    expect(screen.getByTestId('featured-warning').textContent).toContain(
+      'Featured image of 1 post.',
+    )
+    single.unmount()
+
+    const batch = renderPanel([1003, 1004])
+    expect((await screen.findByTestId('usage-unreadable')).textContent).toBe(
+      '2 selected items are used in places you can’t view',
+    )
+    expect(batch.container.textContent).not.toContain('Internal')
   })
 
   it('disables the controls with the reason when offline', async () => {

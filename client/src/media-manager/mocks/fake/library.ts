@@ -710,10 +710,15 @@ export class FakeLibrary {
       items: ids.map((id) => {
         const item = this.itemMap.get(id)
         if (!item) {
-          return { id, count: 0, refs: [] }
+          return { id, count: 0, unreadable: 0, refs: [] }
         }
-        const refs = usageRefs(context, item.usage)
-        return { id, count: refs.length, refs: refs.slice(0, 200) }
+        const { refs, unreadable } = usageRefs(context, item.usage)
+        return {
+          id,
+          count: refs.length + unreadable,
+          unreadable,
+          refs: refs.slice(0, 200),
+        }
       }),
     }
   }
