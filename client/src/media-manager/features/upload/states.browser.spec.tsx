@@ -107,7 +107,7 @@ describe('upload states', () => {
   it('uploads a drop in the Trash view to Uncategorized, and the overlay says so', async () => {
     await renderLibrary({
       scenario: 'trash',
-      search: '?view=library&folder=trash',
+      search: '?folder=trash',
       settings: { jobSpeed: 0.2 },
       waitForGrid: false,
     })
@@ -128,7 +128,7 @@ describe('upload states', () => {
   it('says when per-user FileBird left the file in Uncategorized', async () => {
     await renderLibrary({
       scenario: 'per-user',
-      search: '?view=library&folder=7',
+      search: '?folder=7',
       settings: { jobSpeed: 0.2 },
     })
     dispatch('drop', [await png('per-user.png')])
@@ -164,7 +164,7 @@ describe('upload states', () => {
 
   it('keeps an upload the filters hide in the tray only, with Clear filters to show', async () => {
     await renderLibrary({
-      search: '?view=library&type=video',
+      search: '?type=video',
       settings: { jobSpeed: 0.2 },
     })
     dispatch('drop', [await png('hidden-by-filter.png')])

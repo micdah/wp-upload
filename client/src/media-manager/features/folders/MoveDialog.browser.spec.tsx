@@ -430,7 +430,7 @@ describe('Move to… for media', () => {
 
   it('triage: in a folder, the moved item leaves and focus goes to the next tile', async () => {
     const user = userEvent.setup()
-    const library = await renderLibrary({ search: '?view=library&folder=7' })
+    const library = await renderLibrary({ search: '?folder=7' })
     const [first, second] = tiles().map(idOf) as [number, number]
     await user.click(tileOf(first))
     await openWithM(user, `Move “${titleOf(library, first)}”`)

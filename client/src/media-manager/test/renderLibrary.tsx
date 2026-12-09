@@ -22,7 +22,7 @@ import { mockNetwork } from './msw'
 // the real grid.
 //
 //   afterEach(cleanupLibrary)
-//   const { mock, history } = await renderLibrary({ search: '?view=library' })
+//   const { mock, history } = await renderLibrary({ search: '?folder=7' })
 //
 // It resolves once the grid shows its first tile (or the boot screen, with
 // `waitForGrid: false`).
@@ -35,7 +35,7 @@ export interface RenderLibraryOptions {
   /** A `?mock-scenario=` value. Default `normal`. */
   scenario?: string
   settings?: Partial<MockSettings>
-  /** The page's query string. Default `?view=library`. */
+  /** The page's query string, e.g. `?folder=7`. Default none. */
   search?: string
   /** Wait for the first gridcell. Default true. */
   waitForGrid?: boolean
@@ -53,7 +53,7 @@ export interface RenderedLibrary {
 export async function renderLibrary({
   scenario = 'normal',
   settings = {},
-  search = '?view=library',
+  search = '',
   waitForGrid = true,
   handlers = [],
 }: RenderLibraryOptions = {}): Promise<RenderedLibrary> {

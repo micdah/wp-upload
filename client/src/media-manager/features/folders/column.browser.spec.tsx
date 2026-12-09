@@ -40,7 +40,7 @@ function countOf(item: HTMLElement): string {
   )
 }
 
-async function renderColumn(search = '?view=library', scenario = 'normal') {
+async function renderColumn(search = '', scenario = 'normal') {
   const library = await renderLibrary({ search, scenario })
   await screen.findByRole('tree', { name: 'Folders' })
   return library
@@ -243,7 +243,7 @@ describe('the folder column', () => {
   })
 
   it('reveals the folder of a deep link', async () => {
-    await renderColumn('?view=library&folder=7')
+    await renderColumn('?folder=7')
     await waitFor(() =>
       expect(row(/^Spring campaign/).getAttribute('aria-current')).toBe('true'),
     )
@@ -279,7 +279,7 @@ describe('scenarios', () => {
   })
 
   it('per-user mode: a notice, browsing works, changes explain why', async () => {
-    const library = await renderColumn('?view=library', 'per-user')
+    const library = await renderColumn('', 'per-user')
     expect(screen.getByRole('note')).toBeTruthy()
     expect(screen.getByText('Per-user folders aren’t supported')).toBeTruthy()
     const user = userEvent.setup()
@@ -297,7 +297,7 @@ describe('scenarios', () => {
   })
 
   it('Pro: colours tint the icons and the options offer folder sort', async () => {
-    await renderColumn('?view=library', 'pro')
+    await renderColumn('', 'pro')
     const brandIcon = row(/^Brand/).querySelector('[class*="icon"] svg')
     expect(brandIcon?.getAttribute('style') ?? '').toContain('--folder-color')
     const user = userEvent.setup()
@@ -335,7 +335,7 @@ describe('scenarios', () => {
   })
 
   it('shows the Trash row when the Trash is on', async () => {
-    const library = await renderColumn('?view=library', 'trash')
+    const library = await renderColumn('', 'trash')
     const user = userEvent.setup()
     await user.click(row(/^Trash/))
     await waitFor(() => expect(library.search()).toContain('folder=trash'))
@@ -377,7 +377,7 @@ describe('details', () => {
     }
     await renderLibrary({
       scenario: 'large',
-      search: `?view=library&folder=${deepest?.id}`,
+      search: `?folder=${deepest?.id}`,
     })
     const treeElement = await screen.findByRole('tree', { name: 'Folders' })
     expect(treeElement.scrollHeight).toBeGreaterThan(treeElement.clientHeight)

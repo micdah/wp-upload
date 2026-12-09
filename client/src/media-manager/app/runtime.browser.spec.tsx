@@ -113,7 +113,7 @@ afterEach(() => {
 describe('core commands and the collection on screen', () => {
   it('enables ←/→ in detail once a deep link’s collection has loaded (C-8)', async () => {
     serveFolders({ all: [1, 2, 3] })
-    useUrl('?view=library&item=2')
+    useUrl('?item=2')
     renderApp()
     // The toolbar doesn't re-render with the collection: only a command
     // change notification makes it re-check.
@@ -124,7 +124,7 @@ describe('core commands and the collection on screen', () => {
 
   it('select all and ←/→ wait while the previous folder’s rows are shown (C-7)', async () => {
     const server = serveFolders({ all: [1, 2, 3], '6': [7, 8] })
-    useUrl('?view=library&item=2')
+    useUrl('?item=2')
     renderApp()
     await waitFor(() => {
       expect(screen.getByTestId('all').textContent).toBe('on')
@@ -153,7 +153,7 @@ describe('core commands and the collection on screen', () => {
 describe('undo.last (C-17)', () => {
   it('is available only while an undoable toast is on screen', async () => {
     serveFolders({ all: [] })
-    useUrl('?view=library')
+    useUrl('')
     renderApp()
     expect(screen.getByTestId('undo').textContent).toBe('nothing-to-undo')
     let close = () => {}

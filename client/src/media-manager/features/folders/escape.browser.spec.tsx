@@ -41,7 +41,7 @@ function gridScroller(): HTMLElement {
   return scroller
 }
 
-async function renderColumn(search = '?view=library') {
+async function renderColumn(search = '') {
   const library = await renderLibrary({ search })
   // The column is a lazy chunk; the first test in a file may wait for it.
   await screen.findByRole('tree', { name: 'Folders' }, { timeout: 5000 })

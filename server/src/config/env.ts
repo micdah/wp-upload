@@ -37,7 +37,6 @@ export interface Env {
   authUsername: string
   authPassword: string
   trustProxy: TrustProxy
-  filebirdApiKey: string | null
   // HMAC key that signs session cookies.
   sessionSecret: Buffer
   sessionMaxAgeDays: number
@@ -72,6 +71,8 @@ export function loadEnv(): Env {
     process.exit(1)
   }
 
+  warnAboutRetiredVars()
+
   return {
     wpUrl: wpUrl.toString().replace(/\/$/, ''),
     wpUsername: process.env.WP_USERNAME as string,
@@ -90,8 +91,6 @@ export function loadEnv(): Env {
     // leftmost entry, which the client controls unless the proxy overwrites
     // the header. Either way, the app must only be reachable via the proxy.
     trustProxy: parseTrustProxy(process.env.TRUST_PROXY),
-    // Optional - setting it is what enables FileBird folder support (#38).
-    filebirdApiKey: process.env.FILEBIRD_API_KEY?.trim() || null,
     sessionSecret: parseSessionSecret(process.env.SESSION_SECRET, {
       wpAppPassword: process.env.WP_APP_PASSWORD as string,
       authUsername: process.env.AUTH_USERNAME as string,
@@ -100,6 +99,16 @@ export function loadEnv(): Env {
     sessionMaxAgeDays: parseSessionMaxAgeDays(process.env.SESSION_MAX_AGE_DAYS),
     pluginBundleDir:
       process.env.WPU_PLUGIN_BUNDLE_DIR?.trim() || DEFAULT_PLUGIN_BUNDLE_DIR,
+  }
+}
+
+// Variables earlier versions read. A leftover one only warns, so existing
+// compose files keep starting.
+function warnAboutRetiredVars(): void {
+  if (process.env.FILEBIRD_API_KEY?.trim()) {
+    console.warn(
+      'FILEBIRD_API_KEY is no longer used: folders come from the companion plugin.',
+    )
   }
 }
 

@@ -1,40 +1,9 @@
-import { randomBytes } from 'node:crypto'
-import fs from 'node:fs'
-import { Readable } from 'node:stream'
 import axios from 'axios'
-import { UPLOAD_TOKEN_FIELD } from '../../../shared/plugin-api.ts'
-import { invalidateConnection, wpAxios } from '../config/wpClient.ts'
-import {
-  createAttachment,
-  UnfinishedUploadError,
-  type WpAttachment,
-} from './uploadResume.ts'
-
-// Listeners told after every successful write through WordPress core REST.
-// The library cache registers one (lib/library/cache.ts) to expire its rev
-// poll. A registry rather than an import: cache.ts already depends on this
-// module (through pluginClient.ts and errors.ts), and importing it here made
-// a cycle whose evaluation order depended on the entry module.
-const coreWriteListeners = new Set<() => void>()
-
-/** Calls `listener` after every successful core-REST write; returns an unsubscribe. */
-export function onCoreWrite(listener: () => void): () => void {
-  coreWriteListeners.add(listener)
-  return () => {
-    coreWriteListeners.delete(listener)
-  }
-}
-
-function notifyCoreWrite(): void {
-  for (const listener of coreWriteListeners) listener()
-}
 
 export interface WpError {
   status: number
   code: string
   message: string
-  /** `wp_upload_unfinished`: the media item WordPress created (see uploadResume.ts) */
-  attachmentId?: number
 }
 
 export function isWpError(e: unknown): e is WpError {
@@ -45,21 +14,6 @@ export function isWpError(e: unknown): e is WpError {
     'code' in e &&
     'message' in e
   )
-}
-
-export interface UploadResult {
-  id: number
-  title: string
-  sourceUrl: string
-  mimeType: string
-  /** WordPress answered with a 4xx after saving the file (uploadResume.ts) */
-  warning?: string
-}
-
-export interface ExistingMedia {
-  id: number
-  title: string
-  sourceUrl: string
 }
 
 // Approximates WordPress's sanitize_title_with_dashes() closely enough to
@@ -85,36 +39,6 @@ export function filenameToSlug(filename: string): string {
     .replace(/^-+|-+$/g, '')
 }
 
-// Looks up existing media by the filename's likely slug. WordPress only
-// dedupes filenames within the same year/month upload folder, so this is a
-// best-effort "have I already uploaded this?" nudge, not a guarantee - see
-// the investigation notes on issue #28.
-//
-// The slug WordPress gives an upload comes from its title, which (unless the
-// image has an EXIF/IPTC title) is the uploaded filename minus its extension -
-// see uploadToWordPress. Media uploaded before uploads were sent as multipart
-// got titles from a mangled filename (e.g. "my20photo" for "my photo.jpg"),
-// so it isn't matched here.
-export async function findExistingMediaBySlug(
-  filename: string,
-): Promise<ExistingMedia[]> {
-  const slug = filenameToSlug(filename)
-  if (!slug) return []
-
-  try {
-    const { data } = await wpAxios.get('/wp-json/wp/v2/media', {
-      params: { slug, _fields: 'id,title,source_url' },
-    })
-    return (Array.isArray(data) ? data : []).map((item) => ({
-      id: item.id,
-      title: item.title?.rendered ?? slug,
-      sourceUrl: item.source_url,
-    }))
-  } catch (err) {
-    throw normaliseWpError(err)
-  }
-}
-
 // The quoted `filename` parameter of a multipart part header. The name is
 // sent as raw UTF-8, which PHP passes through as-is - unlike a percent-encoded
 // value, which PHP doesn't decode and WordPress's sanitize_file_name() then
@@ -134,170 +58,6 @@ export function multipartFilename(name: string): string {
   return cleaned
 }
 
-interface MultipartEnvelope {
-  contentType: string
-  head: Buffer
-  tail: Buffer
-}
-
-// The bytes around the file in a multipart/form-data body: the upload token
-// (uploadResume.ts), then the file. The file's field must be named "file":
-// WordPress reads $_FILES['file'].
-function multipartEnvelope(
-  file: Express.Multer.File,
-  token: string,
-): MultipartEnvelope {
-  const boundary = `----wp-upload-${randomBytes(16).toString('hex')}`
-  const partContentType = (file.mimetype || 'application/octet-stream').replace(
-    /[\r\n]/g,
-    '',
-  )
-  const head = Buffer.from(
-    `--${boundary}\r\n` +
-      `Content-Disposition: form-data; name="${UPLOAD_TOKEN_FIELD}"\r\n` +
-      '\r\n' +
-      `${token}\r\n` +
-      `--${boundary}\r\n` +
-      `Content-Disposition: form-data; name="file"; filename="${multipartFilename(file.originalname)}"\r\n` +
-      `Content-Type: ${partContentType}\r\n` +
-      '\r\n',
-    'utf8',
-  )
-  const tail = Buffer.from(`\r\n--${boundary}--\r\n`, 'utf8')
-  return {
-    contentType: `multipart/form-data; boundary=${boundary}`,
-    head,
-    tail,
-  }
-}
-
-// Read lazily, so only one chunk of the file is in memory at a time. If the
-// request is aborted, destroying the body ends this generator, which closes
-// the file stream.
-async function* multipartBody(
-  envelope: MultipartEnvelope,
-  filePath: string,
-): AsyncGenerator<Buffer> {
-  yield envelope.head
-  yield* fs.createReadStream(filePath)
-  yield envelope.tail
-}
-
-// Streams a multer temp file to WordPress's media endpoint. Never buffers
-// the whole file in memory. Throws a normalised { status, code, message }
-// on any failure so the route handler can respond consistently. When
-// WordPress dies after creating the attachment, its sub-sizes are finished
-// instead (uploadResume.ts).
-//
-// Sent as multipart/form-data rather than a raw body with a
-// Content-Disposition header, for two reasons:
-// - PHP spools a multipart file to a temp file, whereas WordPress reads a raw
-//   body whole into a PHP string, so large files could exceed memory_limit.
-// - WordPress takes a raw body's filename from Content-Disposition without
-//   decoding it, so it can't carry spaces or non-ASCII names intact. In a
-//   multipart part header it can (see multipartFilename), and WordPress then
-//   also uses it, minus its extension, as the default title.
-//
-// The body is built by hand, rather than with the form-data package or native
-// FormData/fetch, so it keeps wpAxios's WP_REQUEST_TIMEOUT_MS handling (fetch
-// adds its own 5-minute limit on waiting for the response, which WordPress's
-// thumbnail generation can exceed - see wpClient.ts), has an exact
-// Content-Length (chunked request bodies don't work on every PHP host), and
-// controls how the filename is quoted.
-export async function uploadToWordPress(
-  file: Express.Multer.File,
-  options: { signal?: AbortSignal } = {},
-): Promise<UploadResult> {
-  let createError: unknown = null
-  let warning: string | undefined
-  try {
-    const data = await createAttachment(
-      file,
-      (token) =>
-        postMultipart(file, token, options.signal).catch((err: unknown) => {
-          createError = err
-          throw err
-        }),
-      {
-        signal: options.signal,
-        onWarning: (message) => {
-          warning = message
-        },
-      },
-    )
-    // The library changed, but core's answer carries no library rev: make
-    // the media manager's next read ask the plugin for it.
-    notifyCoreWrite()
-
-    return {
-      id: data.id,
-      title: data.title?.rendered ?? file.originalname,
-      sourceUrl: data.source_url ?? '',
-      mimeType: data.mime_type ?? file.mimetype,
-      ...(warning === undefined ? {} : { warning }),
-    }
-  } catch (err) {
-    if (err instanceof UnfinishedUploadError) {
-      notifyCoreWrite()
-      throw {
-        status: err.status,
-        code: err.code,
-        message: err.message,
-        attachmentId: err.attachmentId,
-      } satisfies WpError
-    }
-    const wpError = normaliseWpError(err)
-    // A 403 on post-process is about that one item, not the credentials.
-    const refusedCreate = wpError.status === 403 && err === createError
-    if (wpError.status === 401 || refusedCreate) {
-      invalidateConnection('WordPress rejected the configured credentials.')
-    }
-    throw wpError
-  }
-}
-
-async function postMultipart(
-  file: Express.Multer.File,
-  token: string,
-  signal: AbortSignal | undefined,
-): Promise<WpAttachment> {
-  const envelope = multipartEnvelope(file, token)
-  const body = Readable.from(multipartBody(envelope, file.path))
-  try {
-    const { data } = await wpAxios.post('/wp-json/wp/v2/media', body, {
-      headers: {
-        'Content-Type': envelope.contentType,
-        'Content-Length':
-          envelope.head.length + file.size + envelope.tail.length,
-      },
-      maxBodyLength: Infinity,
-      maxContentLength: Infinity,
-      // Without this, axios sends the request through follow-redirects, which
-      // keeps a copy of the whole request body (up to maxBodyLength) so it can
-      // replay it after a redirect - i.e. the entire file, in memory. A
-      // redirect is reported as an unexpected response instead.
-      maxRedirects: 0,
-      signal,
-    })
-    return data
-  } finally {
-    // axios pipes the body into the request, which doesn't destroy the body
-    // when the request fails or is aborted part-way. Destroying it closes the
-    // temp file; after a completed upload it's a no-op.
-    body.destroy()
-  }
-}
-
-// The HTTP status to answer the browser with for an upstream (WordPress or
-// FileBird) error. A 401/403 from upstream means the server's own
-// credentials were rejected, so it becomes a 502: under /api, a 401 must only
-// ever mean "this browser's session is gone", which makes the client show
-// its login form.
-export function upstreamErrorStatus(status: number): number {
-  if (!status || status === 401 || status === 403) return 502
-  return status
-}
-
 export function normaliseWpError(err: unknown): WpError {
   if (axios.isAxiosError(err)) {
     if (err.code === 'ECONNABORTED') {
@@ -311,9 +71,9 @@ export function normaliseWpError(err: unknown): WpError {
 
     if (err.response) {
       const { status, data, headers } = err.response
-      // Uploads don't follow redirects (see uploadToWordPress), so a redirect
-      // means WP_URL doesn't point at where the site actually lives - e.g.
-      // http:// for an https:// site.
+      // Requests to WordPress don't follow redirects (maxRedirects: 0), so a
+      // redirect means WP_URL doesn't point at where the site actually
+      // lives - e.g. http:// for an https:// site.
       if (status >= 300 && status < 400) {
         const location = headers?.location
         return {

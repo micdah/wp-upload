@@ -213,7 +213,7 @@ describe('faceted counts (D67)', () => {
   it('count each control with the other filters, and keep the folder’s types at 0', async () => {
     const user = userEvent.setup()
     const { mock } = await renderLibrary({
-      search: '?view=library&alt=missing',
+      search: '?alt=missing',
     })
     const { controls } = mock.library.facets({ ...ALL, alt: 'missing' })
     await waitFor(() => expect(countOf(segment(/^All/))).toBe(19))
@@ -292,7 +292,7 @@ describe('faceted counts (D67)', () => {
     const user = userEvent.setup()
     const { mock } = await renderLibrary({
       scenario: 'no-facets-controls',
-      search: '?view=library&alt=missing',
+      search: '?alt=missing',
       handlers: [
         http.get('*/api/library/facets', async ({ request }) => {
           if (new URL(request.url).searchParams.get('type') === 'video') {
@@ -329,7 +329,7 @@ describe('Clear all', () => {
   it('shows with any filter or search, and clears them all, keeping the folder and sort', async () => {
     const user = userEvent.setup()
     const { history, search } = await renderLibrary({
-      search: '?view=library&folder=all&sort=title-asc',
+      search: '?folder=all&sort=title-asc',
     })
     expect(
       within(bar()).queryByRole('button', { name: 'Clear all filters' }),
@@ -363,7 +363,7 @@ describe('Clear all', () => {
   it('keeps keyboard focus in the bar, on All', async () => {
     const user = userEvent.setup()
     const { search } = await renderLibrary({
-      search: '?view=library&type=video',
+      search: '?type=video',
     })
     const clear = chip('Clear all filters')
     clear.focus()

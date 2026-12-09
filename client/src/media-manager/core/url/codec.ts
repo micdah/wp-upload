@@ -44,11 +44,6 @@ export interface UrlState {
   density: Density
   /** The open item: present means detail mode. */
   item: number | null
-  /**
-   * `?view=library` selects the media manager over the old upload page until
-   * M5 (implementation plan §4). Carried through every write untouched.
-   */
-  view: string | null
 }
 
 export const DEFAULT_URL_STATE: UrlState = Object.freeze({
@@ -63,12 +58,10 @@ export const DEFAULT_URL_STATE: UrlState = Object.freeze({
   layout: 'justified',
   density: 2,
   item: null,
-  view: null,
 })
 
 /** The parameters this codec owns, in the order they are written. */
 export const URL_PARAMS = [
-  'view',
   'folder',
   'q',
   'type',
@@ -81,6 +74,24 @@ export const URL_PARAMS = [
   'density',
   'item',
 ] as const satisfies readonly (keyof UrlState)[]
+
+/**
+ * A parameter the app no longer reads. Bookmarks from when the library sat
+ * beside an older upload page carry `view=library`: they still open the
+ * library, and the parameter is dropped.
+ */
+const RETIRED_PARAM = 'view'
+
+/** `search` without the retired parameter, or null when it has none. */
+export function withoutRetiredParams(search: string): string | null {
+  const params = new URLSearchParams(search)
+  if (!params.has(RETIRED_PARAM)) {
+    return null
+  }
+  params.delete(RETIRED_PARAM)
+  const query = params.toString()
+  return query === '' ? '' : `?${query}`
+}
 
 const MONTH_REGEX = new RegExp(MONTH_PATTERN)
 const POSITIVE_INT = /^[1-9][0-9]{0,15}$/
@@ -146,7 +157,6 @@ export function parseUrlState(search: string): UrlState {
     layout: oneOf(LAYOUTS, params.get('layout')) ?? DEFAULT_URL_STATE.layout,
     density: parseDensity(params.get('density')),
     item: parseItem(params.get('item')),
-    view: params.get('view'),
   }
 }
 
@@ -160,7 +170,8 @@ function paramValue(state: UrlState, name: keyof UrlState): string | null {
 
 /**
  * Writes `state` over `currentSearch`: owned parameters are rewritten in a
- * fixed order (defaults left out), foreign ones are kept as they were.
+ * fixed order (defaults left out), foreign ones are kept as they were,
+ * the retired one dropped.
  * Returns the search string with a leading `?`, or '' when empty.
  */
 export function serializeUrlState(state: UrlState, currentSearch = ''): string {
@@ -174,7 +185,7 @@ export function serializeUrlState(state: UrlState, currentSearch = ''): string {
   }
   const owned = new Set<string>(URL_PARAMS)
   for (const [name, value] of current) {
-    if (!owned.has(name)) {
+    if (!owned.has(name) && name !== RETIRED_PARAM) {
       params.append(name, value)
     }
   }

@@ -29,11 +29,11 @@ import type { MultipartBody } from './pluginClient.ts'
 // The job registry of /api/library/* (server-api.md §7.13): uploads and the
 // long image operations run as in-memory background jobs that the client
 // polls with `jobs` and `upload/jobs`. A job waits in `queued` for a slot of
-// the server's WordPress concurrency budget, which it shares with the legacy
-// upload page (acquireSlot/releaseSlot in uploadJobs.ts). Most jobs hold that
-// slot until they finish; a long job of many small steps (regenerate) takes it
-// per step instead, so uploads interleave (D48). Finished jobs stay readable
-// for LIMITS.finishedJobTtlMs; a restart forgets every job.
+// the server's WordPress concurrency budget (acquireSlot/releaseSlot in
+// uploadJobs.ts). Most jobs hold that slot until they finish; a long job of
+// many small steps (regenerate) takes it per step instead, so uploads
+// interleave (D48). Finished jobs stay readable for
+// LIMITS.finishedJobTtlMs; a restart forgets every job.
 //
 // Also here: the streamed multipart bodies the upload and replace jobs send.
 
@@ -334,7 +334,7 @@ export async function readBack(
 
 /**
  * Receives one multipart `file` part into a temp file (the upload and
- * replace routes), as the legacy upload does: UTF-8 file names kept, at
+ * replace routes): UTF-8 file names kept, at
  * most MAX_FILE_SIZE_MB (413 `file_too_large` from the app's error
  * handler). Built per request, so the limit is read when it applies.
  *
@@ -396,10 +396,11 @@ export interface TempFile {
  * `onProgress` gets the file bytes read so far; `onSent` fires once the
  * whole body has been handed to the connection.
  *
- * The file name is quoted the way the legacy upload does it
- * (multipartFilename in wpUpload.ts), so UTF-8 names reach WordPress
- * intact. Field names and values must not contain CR, LF or `"`: callers
- * pass only validated values.
+ * Multipart rather than a raw body: PHP spools a multipart file to disk but
+ * reads a raw body whole into memory, and a part header carries a UTF-8 file
+ * name intact (multipartFilename in wpUpload.ts), which WordPress also uses,
+ * minus its extension, as the default title. Field names and values must
+ * not contain CR, LF or `"`: callers pass only validated values.
  */
 export function multipartFileBody(
   file: TempFile,

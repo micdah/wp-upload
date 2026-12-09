@@ -25,7 +25,7 @@ export type B5Options = {
   hiddenPdf: { query: string; name: RegExp }
 }
 
-const LIBRARY = './?view=library'
+const LIBRARY = './'
 
 function tiles(page: Page): Locator {
   return page.getByRole('gridcell')
@@ -36,7 +36,7 @@ function param(page: Page, name: string): string | null {
 }
 
 async function openLibrary(page: Page, query = ''): Promise<Locator> {
-  await page.goto(`${LIBRARY}${query}`)
+  await page.goto(`${LIBRARY}?${query.replace(/^&/, '')}`)
   const tile = tiles(page).first()
   await expect(tile).toBeVisible({ timeout: 20_000 })
   // A click focuses the tile (D75), so the keys reach the keymap.
