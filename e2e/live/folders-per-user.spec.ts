@@ -190,11 +190,18 @@ test.describe('switching to per-user mode while the app is open', () => {
     await expect(folderRow(page, 'Products')).toBeVisible()
     await expect(perUserNotice(page)).toHaveCount(0)
 
-    // The app hasn't polled the new rev yet when the user acts: its rev
-    // polls wait until the folder change has been answered.
+    // The app hasn't seen the new rev yet when the user acts: until then its
+    // rev polls get the rev from before the switch, so none is left waiting.
+    // From the moment the user acts, they are held.
+    const before = await (await page.request.get('api/library/rev')).json()
+    let holding = false
     const held: Route[] = []
-    await page.route('**/api/library/rev', (route) => {
-      held.push(route)
+    await page.route('**/api/library/rev', async (route) => {
+      if (holding) {
+        held.push(route)
+      } else {
+        await route.fulfill({ json: before })
+      }
     })
     await setVariant(page.request, { peruser: 'on' })
 
@@ -211,6 +218,7 @@ test.describe('switching to per-user mode while the app is open', () => {
         response.request().method() === 'POST' &&
         response.url().endsWith('/api/library/folders'),
     )
+    holding = true
     await input.press('Enter')
     const answer = await refused
     expect(answer.status()).toBe(409)
@@ -225,14 +233,14 @@ test.describe('switching to per-user mode while the app is open', () => {
     ).toBeVisible()
     await expect(folderRow(page, name)).toHaveCount(0)
 
-    // The refusal makes the app poll the rev at once (held until now) and
-    // the server ask the plugin again rather than answer from its last poll,
-    // so that poll sees the switch, well within the app's own 15 s poll.
-    await expect.poll(() => held.length).toBeGreaterThan(0)
+    // The refusal makes the app poll the rev at once, not at its next 15 s
+    // poll, and the server ask the plugin again rather than answer from its
+    // last poll, so that poll sees the switch.
+    await expect.poll(() => held.length, { timeout: 1_000 }).toBeGreaterThan(0)
     for (const route of held) {
       await route.continue()
     }
-    // Releases any poll held since, too.
+    // Lets any poll held since through, too.
     await page.unroute('**/api/library/rev')
     await expect(perUserNotice(page)).toBeVisible({ timeout: 5_000 })
     await expect(folderRow(page, 'Products')).toHaveCount(0)
