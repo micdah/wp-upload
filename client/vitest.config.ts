@@ -46,6 +46,8 @@ export default defineConfig({
           name: 'browser',
           include: ['src/**/*.browser.spec.{ts,tsx}'],
           setupFiles: [`${setupDir}/browser.ts`],
+          // test/timingBudgets.ts: `enforce` only in the local perf tier.
+          provide: { timingBudgets: process.env.WPU_TIMING_BUDGETS ?? '' },
           browser: {
             enabled: true,
             headless: true,
