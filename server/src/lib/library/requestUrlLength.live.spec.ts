@@ -31,12 +31,15 @@ const LONGEST_IDS = Array.from(
 async function urlsOf(run: () => Promise<unknown>): Promise<string[]> {
   const urls: string[] = []
   const record = (response: AxiosResponse) => {
+    // The Host header carries a non-default port; ClientRequest.host doesn't.
     const request = response.request as {
       protocol: string
-      host: string
       path: string
+      getHeader(name: string): unknown
     }
-    urls.push(`${request.protocol}//${request.host}${request.path}`)
+    urls.push(
+      `${request.protocol}//${request.getHeader('host')}${request.path}`,
+    )
     return response
   }
   const interceptor = wpAxios.interceptors.response.use(record)

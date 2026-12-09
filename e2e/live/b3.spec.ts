@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test'
 import {
   deletePermanentlyFlow,
+  expectTrashCount,
   folderRow,
   LIBRARY,
   mediaTiles,
@@ -68,7 +69,7 @@ test.describe('delete with the Trash off', () => {
   test('with the Trash off, Delete says why and Shift+Delete asks first and deletes for good', async ({
     page,
   }, testInfo) => {
-    const name = uniqueName('bthree')
+    const name = uniqueName('trashtest')
     const id = await upload(page, name)
 
     await openUpload(page, name, id)
@@ -85,25 +86,24 @@ test.describe('delete with the Trash on', () => {
   test('with the Trash on, Delete moves to the Trash after its confirm, and Restore brings it back', async ({
     page,
   }, testInfo) => {
-    const name = uniqueName('bthree')
+    const name = uniqueName('trashtest')
     const id = await upload(page, name)
 
     await openUpload(page, name, id)
     const before = await trashCount(page)
-    const trashRowName = (count: number) =>
-      new RegExp(`^Trash\\s*, ${count} files?$`)
-    // Watched while the flow runs: the row counts the trashed item.
-    const countedOneMore = expect(
-      folderRow(page, 'Trash'),
-    ).toHaveAccessibleName(trashRowName(before + 1), { timeout: 60_000 })
-    await trashAndRestoreFlow(page, testInfo, { id })
-    await countedOneMore
+    await Promise.all([
+      // Watched while the flow runs, which takes its time before the
+      // confirm (axe): the row counts the trashed item.
+      expect(folderRow(page, 'Trash')).toHaveAccessibleName(
+        new RegExp(`^Trash\\s*, ${before + 1} files?$`),
+        { timeout: 60_000 },
+      ),
+      trashAndRestoreFlow(page, testInfo, { id }),
+    ])
     await expect
       .poll(async () => (await wpMedia(page.request, id))?.status)
       .toBe('inherit')
     // After the restore, the row counts what WordPress holds in the Trash.
-    await expect(folderRow(page, 'Trash')).toHaveAccessibleName(
-      trashRowName(before),
-    )
+    await expectTrashCount(page, before)
   })
 })

@@ -33,6 +33,7 @@ import {
   deleteMediaNamed,
   deletePost,
   mediaNamed,
+  TestData,
   uniqueName,
   uploadImage,
   wpJson,
@@ -47,36 +48,21 @@ import {
 // as the app user, and another user's, uploaded as the separate Author user.
 // One unique word in their names shows only them in a search.
 
-type Fixture = {
-  name: string
-  ids: number[]
-  posts: number[]
-  folders: number[]
-}
+// Variant switches, test data and uploads take longer than the default.
+test.describe.configure({ timeout: 120_000 })
 
-let fixture: Fixture = { name: '', ids: [], posts: [], folders: [] }
+/** The word every test image's name starts with. */
+let name = ''
+let data = new TestData()
 
-async function removeFixture(page: Page): Promise<void> {
-  for (const id of fixture.ids) {
-    await deleteMedia(page.request, id)
-  }
-  await deleteMediaNamed(page.request, fixture.name)
-  for (const id of fixture.posts) {
-    await deletePost(page.request, id)
-  }
-  for (const id of fixture.folders) {
-    await deleteFolder(page.request, id)
-  }
-}
-
-/** Uploads `<fixture name><suffix>.png` as `user`; its id. */
+/** Uploads `<name><suffix>.png` as `user`; its id. */
 async function upload(
   page: Page,
   user: 'app' | 'author',
   suffix: string,
 ): Promise<number> {
-  const id = await uploadImage(page.request, user, `${fixture.name}${suffix}`)
-  fixture.ids.push(id)
+  const id = await uploadImage(page.request, user, `${name}${suffix}`)
+  data.add(() => deleteMedia(page.request, id))
   return id
 }
 
@@ -88,12 +74,15 @@ async function selectOnly(page: Page, id: number): Promise<void> {
   ).toHaveCount(1)
 }
 
-test.beforeEach(() => {
-  fixture = { name: uniqueName('author'), ids: [], posts: [], folders: [] }
+test.beforeEach(({ page }) => {
+  name = uniqueName('author')
+  data = new TestData()
+  // Uploads made through the app, found by name.
+  data.add(() => deleteMediaNamed(page.request, name))
 })
 
-test.afterEach(async ({ page }) => {
-  await removeFixture(page)
+test.afterEach(async () => {
+  await data.remove()
 })
 
 test.describe('as an Author', () => {
@@ -104,7 +93,7 @@ test.describe('as an Author', () => {
   }, testInfo) => {
     const own = [await upload(page, 'app', 'a'), await upload(page, 'app', 'b')]
     const theirs = await upload(page, 'author', 'c')
-    await openLibraryAt(page, `q=${fixture.name}`, 3)
+    await openLibraryAt(page, `q=${name}`, 3)
     await expect(banner(page, 'Your access')).toContainText(
       'You’re signed in as an Author.',
     )
@@ -132,8 +121,9 @@ test.describe('as an Author', () => {
         'Changes apply to the 2 items you uploaded. 1 uploaded by others stay as they are.',
       ),
     ).toBeVisible({ timeout: SLOW_MS })
+    await expectNoAxeViolationsInBothSchemes(page, testInfo)
     const caption = inspector(page).getByLabel('Caption', { exact: true })
-    const text = `Caption ${fixture.name}`
+    const text = `Caption ${name}`
     await caption.fill(text)
     await page.keyboard.press('ControlOrMeta+Enter')
     await expect(toast(page, 'Updated caption on 2 items')).toBeVisible({
@@ -156,6 +146,7 @@ test.describe('as an Author', () => {
     await expect(dialog).toContainText(
       '1 item uploaded by others stays: you can only delete your own media.',
     )
+    await expectNoAxeViolationsInBothSchemes(page, testInfo)
     await dialog.getByRole('button', { name: 'Delete permanently' }).click()
     await expect(
       toast(
@@ -176,15 +167,15 @@ test.describe('as an Author with the Trash on', () => {
 
   test('the Author’s own upload can be edited, moved to the Trash beside another user’s item, and restored', async ({
     page,
-  }) => {
+  }, testInfo) => {
     const theirs = await upload(page, 'author', 'theirs')
-    await openLibraryAt(page, `q=${fixture.name}`, 1)
-    const name = `${fixture.name}mine`
-    await pickFiles(page, [png(`${name}.png`, 80, 50)])
+    await openLibraryAt(page, `q=${name}`, 1)
+    const mineName = `${name}mine`
+    await pickFiles(page, [png(`${mineName}.png`, 80, 50)])
     await expectDone(page, 1, 60_000)
-    const [mine] = await mediaNamed(page.request, name)
+    const [mine] = await mediaNamed(page.request, mineName)
     expect(mine, 'WordPress has the upload').toBeGreaterThan(0)
-    fixture.ids.push(mine as number)
+    data.add(() => deleteMedia(page.request, mine as number))
     await expect(mediaTiles(page)).toHaveCount(2)
 
     await selectOnly(page, mine as number)
@@ -193,13 +184,13 @@ test.describe('as an Author with the Trash on', () => {
       exact: true,
     })
     await expect(title).toBeEditable({ timeout: SLOW_MS })
-    await title.fill(`${name} edited`)
+    await title.fill(`${mineName} edited`)
     await page.keyboard.press('ControlOrMeta+Enter')
     await expect
       .poll(
         async () => (await wpMedia(page.request, mine as number))?.title.raw,
       )
-      .toBe(`${name} edited`)
+      .toBe(`${mineName} edited`)
 
     await ctrlClick([tileById(page, theirs)])
     const focus = tileById(page, mine as number)
@@ -208,18 +199,22 @@ test.describe('as an Author with the Trash on', () => {
     await page.keyboard.press('Delete')
     const dialog = confirmDialog(page)
     await expect(
-      dialog.getByRole('heading', { name: `Move “${name} edited” to Trash?` }),
+      dialog.getByRole('heading', {
+        name: `Move “${mineName} edited” to Trash?`,
+      }),
     ).toBeVisible({ timeout: SLOW_MS })
     await expect(dialog).toContainText(
       '1 item uploaded by others stays: you can only delete your own media.',
     )
     const confirm = dialog.getByRole('button', { name: 'Move to Trash' })
     await expect(confirm).toBeFocused()
+    await expectNoAxeViolationsInBothSchemes(page, testInfo)
+    await expect(confirm).toBeFocused()
     await page.keyboard.press('Enter')
     await expect(
       toast(
         page,
-        `Moved “${name} edited” to Trash · 1 item skipped: you can only delete your own media`,
+        `Moved “${mineName} edited” to Trash · 1 item skipped: you can only delete your own media`,
       ),
     ).toBeVisible({ timeout: SLOW_MS })
     expect((await wpMedia(page.request, mine as number))?.status).toBe('trash')
@@ -228,9 +223,10 @@ test.describe('as an Author with the Trash on', () => {
     await openTrash(page)
     const trashed = trashTileById(page, mine as number)
     await expect(trashed).toBeVisible()
+    await expectNoAxeViolationsInBothSchemes(page, testInfo)
     await ctrlClick([trashed])
     await trashView(page).getByRole('button', { name: 'Restore' }).click()
-    await expect(toast(page, `Restored “${name} edited”`)).toBeVisible({
+    await expect(toast(page, `Restored “${mineName} edited”`)).toBeVisible({
       timeout: SLOW_MS,
     })
     await expect
@@ -256,19 +252,19 @@ test.describe('an Author’s folder counts', () => {
     const visible = await upload(page, 'author', 'visible')
     const hidden = await upload(page, 'author', 'hidden')
     const draft = await createPost(page.request, 'author', {
-      title: `${fixture.name} draft`,
+      title: `${name} draft`,
       status: 'draft',
     })
-    fixture.posts.push(draft)
+    data.add(() => deletePost(page.request, draft))
     await wpJson(page.request, 'author', 'POST', `wp/v2/media/${hidden}`, {
       post: draft,
     })
     const created = await page.request.post('api/library/folders', {
-      data: { name: fixture.name, parent: 0 },
+      data: { name, parent: 0 },
     })
     expect(created.status()).toBe(201)
     const { folder } = (await created.json()) as { folder: { id: number } }
-    fixture.folders.push(folder.id)
+    data.add(() => deleteFolder(page.request, folder.id))
     const assigned = await page.request.post('api/library/folders/assign', {
       data: { folder: folder.id, ids: [own, visible, hidden] },
     })
@@ -276,14 +272,14 @@ test.describe('an Author’s folder counts', () => {
 
     // An Editor sees all three.
     await openLibraryAt(page, `folder=${folder.id}`, 3)
-    await expect(folderRow(page, fixture.name)).toHaveAccessibleName(
-      `${fixture.name} , 3 files`,
+    await expect(folderRow(page, name)).toHaveAccessibleName(
+      `${name} , 3 files`,
     )
 
     await switchVariant(page, { role: 'author' })
     await openLibraryAt(page, `folder=${folder.id}`, 2)
-    await expect(folderRow(page, fixture.name)).toHaveAccessibleName(
-      `${fixture.name} , 2 files`,
+    await expect(folderRow(page, name)).toHaveAccessibleName(
+      `${name} , 2 files`,
     )
     await expect(tileById(page, hidden)).toHaveCount(0)
   })

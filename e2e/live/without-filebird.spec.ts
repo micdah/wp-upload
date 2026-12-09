@@ -69,6 +69,9 @@ async function wordpressTypeCounts(
   }
 }
 
+// Variant switches and an upload take longer than the default.
+test.describe.configure({ timeout: 120_000 })
+
 test.describe('without FileBird', () => {
   useVariant({ filebird: 'off' })
 
