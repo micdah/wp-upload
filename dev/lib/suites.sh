@@ -9,9 +9,10 @@
 # - `all`: the full gate once at the end of a track, in parallel (suite_all);
 # - `perf-tier`: opt-in, when performance-relevant code changed (suite_perf_tier).
 
-# What `dev/run test all` runs: everything except perf, perf-tier and version-bump.
+# What `dev/run test all` runs: everything except perf, perf-tier, version-bump and audit
+# (audit needs the npm registry).
 GATE_SUITES="lint typecheck unit plugin-static plugin-contract server-live e2e-mock e2e-live"
-ALL_SUITE_NAMES="$GATE_SUITES perf perf-tier version-bump changed all"
+ALL_SUITE_NAMES="$GATE_SUITES perf perf-tier version-bump audit changed all"
 
 suite_results_dir() {
   local suite="$1"
@@ -943,6 +944,12 @@ suite_version_bump() {
   run_in_runner version-bump "node plugin/scripts/check-version-bump.mjs --base '$base_commit'"
 }
 
+# Fails on high or critical npm advisories (scripts/audit-dependencies.mjs). Needs the npm
+# registry, so it isn't part of `all`; an unreachable registry fails it rather than passing.
+suite_audit() {
+  run_in_runner audit "node scripts/audit-dependencies.mjs"
+}
+
 # ---- all (the full gate, in parallel) ------------------------------------------------------
 #
 # Two phases, each suite with its own log in test-results/all/<suite>.log (the runner's output
@@ -1171,6 +1178,9 @@ run_suite() {
       ;;
     version-bump)
       suite_version_bump "$@"
+      ;;
+    audit)
+      suite_audit
       ;;
     changed)
       suite_changed "$@"

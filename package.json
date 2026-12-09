@@ -24,6 +24,7 @@
     "lint:fix": "biome lint --write .",
     "check": "biome ci .",
     "check:fix": "biome check --write .",
+    "audit:deps": "node scripts/audit-dependencies.mjs",
     "prepare": "husky || true"
   },
   "devDependencies": {
