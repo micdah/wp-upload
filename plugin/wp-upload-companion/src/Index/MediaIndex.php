@@ -1028,7 +1028,7 @@ final class MediaIndex {
 			return 0;
 		}
 		global $wpdb;
-		$table    = self::table();
+		$table          = self::table();
 		$relation_table = Adapter::relation_table();
 		$folder_table   = Adapter::folder_table();
 		return (int) $wpdb->query(

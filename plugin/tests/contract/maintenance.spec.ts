@@ -325,53 +325,85 @@ describe.skipIf(!wpEvalAvailable)(
         return
       }
       const file = 'wp-upload-companion/wp-upload-companion.php'
-      // An edited item (its undo backups), and an upload token.
+      // An edited item: a crop renames its medium size, so the old one is kept by the undo
+      // stack, as are the backups of the files it overwrote. And an upload token.
       const edited = await upload(
         'uninstall-edited.png',
-        makePng(64, 48),
+        makePng(400, 300),
         'image/png',
       )
-      const modified = await rest(
-        'GET',
-        `/wp/v2/media/${edited.id}?context=edit`,
-      )
-      const edit = await plugin('POST', `/media/${edited.id}/edit`, {
-        body: {
-          ops: [{ op: 'flipH' }],
-          applyTo: 'all',
-          expectedModified: `${modified.json.modified_gmt}Z`,
-        },
-      })
-      expect(edit.status).toBe(200)
-      wpEval(
-        `update_post_meta( ${edited.id}, '_wpu_upload_token', '3f2a9c1e-0b4d-4c3a-9e2f-1a2b3c4d5e6f' );`,
-      )
-      const files = wpEvalJson(`
-        $dir   = dirname( get_attached_file( ${edited.id} ) );
-        $stack = get_post_meta( ${edited.id}, '_wpu_edit_backups', true );
-        echo wp_json_encode( array(
-          'current' => get_attached_file( ${edited.id} ),
-          'backups' => array_map( function ( $name ) use ( $dir ) { return $dir . '/' . $name; }, array_values( $stack[0]['saved'] ) ),
-        ) );
-      `) as { current: string; backups: string[] }
-      expect(files.backups.length).toBeGreaterThan(0)
-      const leftovers = wpEval(
-        `deactivate_plugins( '${file}' ); uninstall_plugin( '${file}' ); global $wpdb; echo json_encode( array( 'tables' => $wpdb->get_col( "SHOW TABLES LIKE '%wpu_media_index%'" ), 'options' => $wpdb->get_col( "SELECT option_name FROM {$wpdb->options} WHERE option_name LIKE 'wpu\\\\_%' AND option_name NOT LIKE 'wpu\\\\_dev\\\\_%'" ), 'meta' => $wpdb->get_col( "SELECT DISTINCT meta_key FROM {$wpdb->postmeta} WHERE meta_key LIKE '\\\\_wpu\\\\_%'" ) ) );`,
-      )
       try {
-        expect(JSON.parse(leftovers)).toEqual({
-          tables: [],
-          options: [],
-          meta: [],
+        const modified = await rest(
+          'GET',
+          `/wp/v2/media/${edited.id}?context=edit`,
+        )
+        const edit = await plugin('POST', `/media/${edited.id}/edit`, {
+          body: {
+            ops: [{ op: 'crop', x: 50, y: 0, width: 300, height: 300 }],
+            applyTo: 'all',
+            expectedModified: `${modified.json.modified_gmt}Z`,
+          },
         })
-        // The undo backups go (nothing would ever delete them now); the item's file stays.
-        const exists = wpEvalJson(
-          `echo wp_json_encode( array_map( 'file_exists', ${JSON.stringify([files.current, ...files.backups])} ) );`,
-        ) as boolean[]
-        expect(exists).toEqual([true, ...files.backups.map(() => false)])
+        expect(edit.status).toBe(200)
+        wpEval(
+          `update_post_meta( ${edited.id}, '_wpu_upload_token', '3f2a9c1e-0b4d-4c3a-9e2f-1a2b3c4d5e6f' );`,
+        )
+        const before = wpEvalJson(`
+          $stack = get_post_meta( ${edited.id}, '_wpu_edit_backups', true );
+          echo wp_json_encode( array(
+            'backups'   => array_values( $stack[0]['saved'] ),
+            'oldMedium' => $stack[0]['meta']['sizes']['medium']['file'],
+          ) );
+        `) as { backups: string[]; oldMedium: string }
+        expect(before.backups.length).toBeGreaterThan(0)
+        let leftovers = ''
+        try {
+          leftovers = wpEval(
+            `deactivate_plugins( '${file}' ); uninstall_plugin( '${file}' ); global $wpdb; echo json_encode( array( 'tables' => $wpdb->get_col( "SHOW TABLES LIKE '%wpu_media_index%'" ), 'options' => $wpdb->get_col( "SELECT option_name FROM {$wpdb->options} WHERE option_name LIKE 'wpu\\\\_%' AND option_name NOT LIKE 'wpu\\\\_dev\\\\_%'" ), 'meta' => $wpdb->get_col( "SELECT DISTINCT meta_key FROM {$wpdb->postmeta} WHERE meta_key LIKE '\\\\_wpu\\\\_%'" ) ) );`,
+          )
+          expect(JSON.parse(leftovers)).toEqual({
+            tables: [],
+            options: [],
+            meta: [],
+          })
+          const after = wpEvalJson(`
+            $dir     = dirname( get_attached_file( ${edited.id} ) );
+            $exists  = static function ( $name ) use ( $dir ) {
+              return file_exists( $dir . '/' . $name );
+            };
+            $backups = (array) get_post_meta( ${edited.id}, '_wp_attachment_backup_sizes', true );
+            $kept    = array_map( static function ( $size ) { return $size['file']; }, array_values( $backups ) );
+            echo wp_json_encode( array(
+              'current'   => file_exists( get_attached_file( ${edited.id} ) ),
+              'backups'   => array_map( $exists, ${JSON.stringify(before.backups)} ),
+              'oldMedium' => $exists( ${JSON.stringify(before.oldMedium)} ),
+              'recorded'  => in_array( ${JSON.stringify(before.oldMedium)}, $kept, true ),
+              'kept'      => array_map( $exists, $kept ),
+              'original'  => isset( $backups['full-orig'] ),
+            ) );
+          `) as {
+            current: boolean
+            backups: boolean[]
+            oldMedium: boolean
+            recorded: boolean
+            kept: boolean[]
+            original: boolean
+          }
+          // The item's file stays; the undo backups go (nothing would ever delete them now).
+          expect(after.current).toBe(true)
+          expect(after.backups).toEqual(before.backups.map(() => false))
+          // A post may embed the old medium size: it stays, recorded for WordPress to delete
+          // with the item, as does the original wp-admin's "Restore image" needs.
+          expect(after.oldMedium).toBe(true)
+          expect(after.recorded).toBe(true)
+          expect(after.original).toBe(true)
+          expect(after.kept).toEqual(after.kept.map(() => true))
+        } finally {
+          // Reinstalled even when a check failed, so the specs after this one find the plugin.
+          wpEval(`activate_plugin( '${file}' );`)
+        }
       } finally {
-        // Reinstalled even when a check failed, so the specs after this one find the plugin.
-        wpEval(`activate_plugin( '${file}' );`)
+        await plugin('POST', '/media/delete', { body: { ids: [edited.id] } })
       }
       const reinstalled = await info()
       expect(reinstalled.index.media.state).toBe('building')

@@ -10,10 +10,11 @@
  *
  * - an integer, or a constant scalar (a class constant, a literal);
  * - a `$wpdb` property (core table names, `$wpdb->prefix`);
- * - a variable, method or function whose name ends in `table`: the plugin's
- *   table names, which are `$wpdb->prefix` plus a constant;
- * - a method or function whose name ends in `_sql`: a condition builder that
- *   uses `$wpdb->prepare()` itself, reviewed where it is defined;
+ * - a variable, method or function named `table` or ending in `_table`: the
+ *   plugin's table names, which are `$wpdb->prefix` plus a constant;
+ * - a method whose name ends in `_sql`: a condition builder that uses
+ *   `$wpdb->prepare()` itself, reviewed where it is defined (not functions:
+ *   core's `esc_sql()` protects nothing outside quotes);
  * - inside `prepare()` only, a variable named `placeholders` or ending in
  *   `_placeholders`: the `%d` lists of `IN (…)` clauses.
  *
@@ -139,10 +140,10 @@ final class InterpolatedSqlRule implements Rule {
 		if ( null === $name ) {
 			return false;
 		}
-		if ( str_ends_with( $name, 'table' ) ) {
+		if ( 'table' === $name || str_ends_with( $name, '_table' ) ) {
 			return true;
 		}
-		if ( ! $expr instanceof Expr\Variable && str_ends_with( $name, '_sql' ) ) {
+		if ( ( $expr instanceof Expr\MethodCall || $expr instanceof Expr\StaticCall ) && str_ends_with( $name, '_sql' ) ) {
 			return true;
 		}
 		return $in_prepare && $expr instanceof Expr\Variable

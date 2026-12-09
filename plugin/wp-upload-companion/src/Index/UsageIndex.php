@@ -627,7 +627,7 @@ final class UsageIndex {
 		global $wpdb;
 		$parent_ids          = array_map( 'intval', array_keys( $parents ) );
 		$parent_placeholders = implode( ',', array_fill( 0, count( $parent_ids ), '%d' ) );
-		$rows                      = $wpdb->get_results(
+		$rows                = $wpdb->get_results(
 			$wpdb->prepare(
 				"SELECT p.ID, p.post_content FROM {$wpdb->posts} p WHERE " . self::indexable_sql() . " AND p.post_content LIKE %s AND (p.ID IN ({$parent_placeholders}) OR p.post_content LIKE %s) ORDER BY p.ID", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 				array_merge(
