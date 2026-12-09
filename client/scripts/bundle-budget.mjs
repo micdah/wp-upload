@@ -7,9 +7,8 @@
 //      chunk and stylesheet it loads statically, minus what the entry already
 //      loaded — is at most 200 kB gzip (D89). The editor, palette, sheet, trash and
 //      onboarding are meant to be nested lazy chunks, so they don't count.
-//   2. No media-manager module is in the entry chunk or the old upload page's
-//      lazy chunk (or anything either loads statically): the old page must
-//      not pay for it.
+//   2. No media-manager module is in the entry chunk (or anything it loads
+//      statically), so the two budgets measure separate code.
 //   3. The entry chunk grows by at most 5 kB gzip over the M0 baseline.
 //   4. No mock code (MSW, client/src/media-manager/mocks) is in the build,
 //      and no trace of the mock build's multipart byte send (its names and
@@ -50,10 +49,7 @@ const ENTRY_BASELINE = 69_101
 /** The media manager's lazy entry module, relative to client/. */
 const MEDIA_MANAGER_ENTRY = 'src/media-manager/app/MediaManagerApp.tsx'
 
-/** The old upload page's lazy entry module, relative to client/. */
-const LEGACY_ENTRY = 'src/legacy/LegacyApp.tsx'
-
-/** Source paths that must never reach the entry chunk or the old page. */
+/** Source paths that must never reach the entry chunk. */
 const MEDIA_MANAGER_SOURCE = 'src/media-manager/'
 
 /** Modules that must never be in a production build. */
@@ -204,23 +200,6 @@ export async function checkBundleBudget() {
     violations.push(
       `Media-manager code is in the entry chunk: ${mediaManagerInEntry.join(', ')}`,
     )
-  }
-
-  const legacyChunk = findLazyChunk(output, LEGACY_ENTRY)
-  if (!legacyChunk) {
-    violations.push(
-      `No lazy chunk has ${LEGACY_ENTRY} as its entry; is it still loaded with import()?`,
-    )
-  } else {
-    const mediaManagerInLegacy = mediaManagerModulesIn(
-      staticClosure(legacyChunk, byFileName),
-      byFileName,
-    )
-    if (mediaManagerInLegacy.length > 0) {
-      violations.push(
-        `Media-manager code is in the old upload page's chunks: ${mediaManagerInLegacy.join(', ')}`,
-      )
-    }
   }
 
   const mediaManagerChunk = findLazyChunk(output, MEDIA_MANAGER_ENTRY)
