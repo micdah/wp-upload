@@ -325,9 +325,9 @@ function canEditPost(context: DtoContext, post: FakePost): boolean {
   return context.viewer.editOthers || post.authorId === context.viewer.id
 }
 
-/** Whether the viewer may read the post: others' private posts need edit rights. */
+/** Whether the viewer may read the post: as core's `read_post`, others' unpublished posts need edit rights. */
 function canReadPost(context: DtoContext, post: FakePost): boolean {
-  return post.status !== 'private' || canEditPost(context, post)
+  return post.status === 'publish' || canEditPost(context, post)
 }
 
 /**
