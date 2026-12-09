@@ -56,6 +56,7 @@ import {
   setMediaDropTarget,
 } from '../../core/dnd'
 import { topKeyLayer } from '../../core/keymap/layers'
+import { returnFocusToCenter } from '../../core/ui/focusCenter'
 import {
   ChevronRightIcon,
   DeleteIcon,
@@ -564,7 +565,7 @@ export function Tree({
           // giving focus back to its opener.
           handled = false
         } else {
-          actions.returnFocusToCenter()
+          returnFocusToCenter()
         }
         break
       }

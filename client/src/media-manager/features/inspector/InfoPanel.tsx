@@ -115,7 +115,6 @@ function ItemDetails({
     id: item.id,
     locked: !item.perms.edit || trashed,
     refused: !verdict.ok,
-    detailMode,
   }
   const altMissing = item.alt.trim() === ''
   return (

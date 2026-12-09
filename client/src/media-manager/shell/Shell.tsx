@@ -152,6 +152,7 @@ export function Shell() {
         ref={inspector}
         className={classes.inspector}
         aria-label='Inspector'
+        data-mm-inspector=''
       >
         <SheetHandle />
         <InspectorPanel />
