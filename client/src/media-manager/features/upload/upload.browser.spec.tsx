@@ -151,6 +151,27 @@ describe('upload', () => {
         () => expect(spoken).toContain('2 files uploaded, 1 failed'),
         { timeout: 10_000 },
       )
+      // A duplicate answered after the others finished ends the batch.
+      act(() => resetUploads())
+      spoken.length = 0
+      drop([
+        await png('portrait-cornelia-bu-chse-337.png'),
+        await png('later.png'),
+      ])
+      const skip = await screen.findByRole('button', { name: 'Skip' })
+      await waitFor(
+        () =>
+          expect(
+            row('later.png').querySelector('[title="Uploaded"]'),
+          ).not.toBeNull(),
+        { timeout: 10_000 },
+      )
+      expect(spoken.some((text) => text.startsWith('Upload done'))).toBe(false)
+      skip.focus()
+      await userEvent.keyboard('{Enter}')
+      await waitFor(() =>
+        expect(spoken).toContain('Upload done: 1 file uploaded'),
+      )
     } finally {
       stop()
     }
