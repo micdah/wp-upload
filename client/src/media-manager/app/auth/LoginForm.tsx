@@ -18,9 +18,8 @@ function errorMessage(result: Exclude<LoginResult, { ok: true }>): string {
   }
 }
 
-// The media manager's login form, in its own theme (a copy of the old page's
-// form without the old styling). A real <form> with standard field names and
-// autocomplete hints, so password managers offer to fill and save it.
+// The login form. A real <form> with standard field names and autocomplete
+// hints, so password managers offer to fill and save it.
 export function LoginForm({
   onLoggedIn,
 }: {

@@ -1,7 +1,6 @@
-// The media manager's providers: the theme (F3's MediaManagerThemeProvider:
-// tokens, fonts, its own colour-scheme key so the old page's choice never
-// leaks in), notifications, the data layer's QueryClient (F2), and the
-// single confirm dialog and live region.
+// The media manager's providers: the theme (MediaManagerThemeProvider:
+// tokens, fonts, its own colour-scheme key), notifications, the data layer's
+// QueryClient, and the single confirm dialog and live region.
 //
 // The colour scheme follows the OS until the user picks one with the theme
 // toggle; the choice is remembered under `wpu-mm-color-scheme` (D48).
