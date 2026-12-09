@@ -538,8 +538,8 @@ final class MediaIndex {
 				$updates[] = "{$column} = VALUES({$column})";
 			}
 		}
-		// Every value above went through prepare() or is the literal NULL.
 		$wpdb->query(
+			// @phpstan-ignore wpdb.interpolatedSql (Columns from the COLUMNS constant; every value went through prepare() above or is the literal NULL.)
 			"INSERT INTO {$table} (" . implode( ',', $columns ) . ',indexed_gmt) VALUES '
 			. implode( ',', $values )
 			. ' ON DUPLICATE KEY UPDATE ' . implode( ',', $updates )
@@ -1029,10 +1029,10 @@ final class MediaIndex {
 		}
 		global $wpdb;
 		$table    = self::table();
-		$relation = Adapter::relation_table();
-		$folders  = Adapter::folder_table();
+		$relation_table = Adapter::relation_table();
+		$folder_table   = Adapter::folder_table();
 		return (int) $wpdb->query(
-			"UPDATE {$table} i LEFT JOIN (SELECT fa.attachment_id, MIN(fa.folder_id) AS folder_id FROM {$relation} fa INNER JOIN {$folders} f ON f.id = fa.folder_id AND f.created_by = 0 GROUP BY fa.attachment_id) r ON r.attachment_id = i.attachment_id SET i.folder_id = COALESCE(r.folder_id, 0) WHERE i.folder_id <> COALESCE(r.folder_id, 0)"
+			"UPDATE {$table} i LEFT JOIN (SELECT fa.attachment_id, MIN(fa.folder_id) AS folder_id FROM {$relation_table} fa INNER JOIN {$folder_table} f ON f.id = fa.folder_id AND f.created_by = 0 GROUP BY fa.attachment_id) r ON r.attachment_id = i.attachment_id SET i.folder_id = COALESCE(r.folder_id, 0) WHERE i.folder_id <> COALESCE(r.folder_id, 0)"
 		);
 	}
 
@@ -1046,20 +1046,24 @@ final class MediaIndex {
 		global $wpdb;
 		$table = self::table();
 		if ( $only_outdated ) {
-			$sql = $wpdb->prepare(
-				"SELECT p.ID FROM {$wpdb->posts} p LEFT JOIN {$table} i ON i.attachment_id = p.ID WHERE p.post_type = 'attachment' AND p.post_status <> 'auto-draft' AND p.ID > %d AND (i.attachment_id IS NULL OR i.row_version < %d OR NOT (i.modified_gmt <=> p.post_modified_gmt)) ORDER BY p.ID ASC LIMIT %d",
-				$cursor,
-				self::ROW_VERSION,
-				self::BATCH
+			$ids = $wpdb->get_col(
+				$wpdb->prepare(
+					"SELECT p.ID FROM {$wpdb->posts} p LEFT JOIN {$table} i ON i.attachment_id = p.ID WHERE p.post_type = 'attachment' AND p.post_status <> 'auto-draft' AND p.ID > %d AND (i.attachment_id IS NULL OR i.row_version < %d OR NOT (i.modified_gmt <=> p.post_modified_gmt)) ORDER BY p.ID ASC LIMIT %d",
+					$cursor,
+					self::ROW_VERSION,
+					self::BATCH
+				)
 			);
 		} else {
-			$sql = $wpdb->prepare(
-				"SELECT ID FROM {$wpdb->posts} WHERE post_type = 'attachment' AND post_status <> 'auto-draft' AND ID > %d ORDER BY ID ASC LIMIT %d",
-				$cursor,
-				self::BATCH
+			$ids = $wpdb->get_col(
+				$wpdb->prepare(
+					"SELECT ID FROM {$wpdb->posts} WHERE post_type = 'attachment' AND post_status <> 'auto-draft' AND ID > %d ORDER BY ID ASC LIMIT %d",
+					$cursor,
+					self::BATCH
+				)
 			);
 		}
-		return array_values( array_map( 'intval', (array) $wpdb->get_col( $sql ) ) );
+		return array_values( array_map( 'intval', (array) $ids ) );
 	}
 
 	private static function count_attachments_up_to( int $cursor ): int {
