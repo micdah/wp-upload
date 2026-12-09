@@ -325,10 +325,49 @@ describe.skipIf(!wpEvalAvailable)(
         return
       }
       const file = 'wp-upload-companion/wp-upload-companion.php'
-      const leftovers = wpEval(
-        `deactivate_plugins( '${file}' ); uninstall_plugin( '${file}' ); global $wpdb; echo json_encode( array( 'tables' => $wpdb->get_col( "SHOW TABLES LIKE '%wpu_media_index%'" ), 'options' => $wpdb->get_col( "SELECT option_name FROM {$wpdb->options} WHERE option_name LIKE 'wpu\\\\_%' AND option_name NOT LIKE 'wpu\\\\_dev\\\\_%'" ) ) );`,
+      // An edited item (its undo backups), and an upload token.
+      const edited = await upload(
+        'uninstall-edited.png',
+        makePng(64, 48),
+        'image/png',
       )
-      expect(JSON.parse(leftovers)).toEqual({ tables: [], options: [] })
+      const modified = await rest(
+        'GET',
+        `/wp/v2/media/${edited.id}?context=edit`,
+      )
+      const edit = await plugin('POST', `/media/${edited.id}/edit`, {
+        body: {
+          ops: [{ op: 'flipH' }],
+          applyTo: 'all',
+          expectedModified: `${modified.json.modified_gmt}Z`,
+        },
+      })
+      expect(edit.status).toBe(200)
+      wpEval(
+        `update_post_meta( ${edited.id}, '_wpu_upload_token', '3f2a9c1e-0b4d-4c3a-9e2f-1a2b3c4d5e6f' );`,
+      )
+      const files = wpEvalJson(`
+        $dir   = dirname( get_attached_file( ${edited.id} ) );
+        $stack = get_post_meta( ${edited.id}, '_wpu_edit_backups', true );
+        echo wp_json_encode( array(
+          'current' => get_attached_file( ${edited.id} ),
+          'backups' => array_map( function ( $name ) use ( $dir ) { return $dir . '/' . $name; }, array_values( $stack[0]['saved'] ) ),
+        ) );
+      `) as { current: string; backups: string[] }
+      expect(files.backups.length).toBeGreaterThan(0)
+      const leftovers = wpEval(
+        `deactivate_plugins( '${file}' ); uninstall_plugin( '${file}' ); global $wpdb; echo json_encode( array( 'tables' => $wpdb->get_col( "SHOW TABLES LIKE '%wpu_media_index%'" ), 'options' => $wpdb->get_col( "SELECT option_name FROM {$wpdb->options} WHERE option_name LIKE 'wpu\\\\_%' AND option_name NOT LIKE 'wpu\\\\_dev\\\\_%'" ), 'meta' => $wpdb->get_col( "SELECT DISTINCT meta_key FROM {$wpdb->postmeta} WHERE meta_key LIKE '\\\\_wpu\\\\_%'" ) ) );`,
+      )
+      expect(JSON.parse(leftovers)).toEqual({
+        tables: [],
+        options: [],
+        meta: [],
+      })
+      // The undo backups go (nothing would ever delete them now); the item's file stays.
+      const exists = wpEvalJson(
+        `echo wp_json_encode( array_map( 'file_exists', ${JSON.stringify([files.current, ...files.backups])} ) );`,
+      ) as boolean[]
+      expect(exists).toEqual([true, ...files.backups.map(() => false)])
       wpEval(`activate_plugin( '${file}' );`)
       const reinstalled = await info()
       expect(reinstalled.index.media.state).toBe('building')

@@ -39,4 +39,7 @@ export const INSTALL_SENSITIVE_SPECS = [
   'trash.spec.ts',
   // The dev eval route the PHP-level checks above use, beside a mu-plugins install.
   'dev-stack.spec.ts',
+  // What runs on a page load (mu-plugins load first; the uninstall callback is a
+  // regular plugin's) and the file's own URL.
+  'page-footprint.spec.ts',
 ] as const
