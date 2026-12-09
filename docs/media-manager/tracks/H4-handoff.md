@@ -199,15 +199,15 @@ code and behaviour), **design** (the token contrast report). Result: Pass, Parti
 | 1.4.11 Non-text contrast | design (token report, focus ring 3:1); manual | Pass |
 | 1.4.12 Text spacing | display spec | Pass |
 | 1.4.13 Content on hover or focus | existing tooltip specs (Esc hides, D74 behaviour); manual | Pass |
-| 2.1.1 Keyboard | keyboard-only spec | Pass, except folder reorder within a parent (drag only; open question 2) |
+| 2.1.1 Keyboard | keyboard-only spec, now with Move up in the folder menu, the width presets and the crop's X and Y (D108) | Pass |
 | 2.1.2 No keyboard trap | focus-order and keyboard-only specs; fix 6e9345e | Pass |
-| 2.1.4 Character key shortcuts | manual: single-letter shortcuts (F, I, E, A, N, R, M, U, X, L, Z, G, ?) work page-wide and can't be turned off or remapped | **Fail** (open question 1) |
-| 2.2.1 Timing adjustable | manual: an Undo toast closes after 8 s and its Undo (also Ctrl+Z) goes with it; hover pauses it, focus doesn't | **Partial** (open question 4) |
+| 2.1.4 Character key shortcuts | manual: single-letter shortcuts (F, I, E, A, N, R, M, U, X, L, Z, G, ?) work page-wide and can't be turned off or remapped | **Accepted exception** for 1.0 (D107) |
+| 2.2.1 Timing adjustable | `toast.browser.spec.tsx` (the timer waits while hovered or focused), `undo.spec.ts` and `commandUi.browser.spec.tsx` (Ctrl/Cmd+Z and the palette's "Undo: …" after the toast closed, until the next undoable change) (D109) | Pass |
 | 2.2.2 Pause, stop, hide | manual: skeleton shimmer stops when loaded and with reduced motion | Pass |
 | 2.3.1 Three flashes | manual: one fade | Pass |
 | 2.4.1 Bypass blocks | semantics spec: landmarks and headings | Pass |
 | 2.4.2 Page titled | manual: "WP Media Uploader" | Pass |
-| 2.4.3 Focus order | focus-order and keyboard-only specs; fixes 14ad7a2, fa82910 | Pass |
+| 2.4.3 Focus order | focus-order and keyboard-only specs; fixes 14ad7a2, fa82910; Esc out of an inspector field returns to the tile, the stage or the crop box (`fieldEscape.browser.spec.tsx`, D110) | Pass |
 | 2.4.4 Link purpose | axe; manual | Pass |
 | 2.4.5 Multiple ways | manual: one view; search, folders and the palette | N/A |
 | 2.4.6 Headings and labels | semantics spec | Pass |
@@ -217,8 +217,8 @@ code and behaviour), **design** (the token contrast report). Result: Pass, Parti
 | 2.5.2 Pointer cancellation | manual: actions on click (up) | Pass |
 | 2.5.3 Label in name | axe (`label-content-name-mismatch`); semantics spec | Pass |
 | 2.5.4 Motion actuation | none used | N/A |
-| 2.5.7 Dragging movements | keyboard-only spec (Move to… for media and folders, crop by keys and numbers) | **Partial**: folder reorder, the crop box's position and the folder column's width have no single-pointer, non-drag way (open questions 2, 3) |
-| 2.5.8 Target size (minimum) | display spec (desktop, phone) | **Partial**: the folder resizer is 7 px (open question 3) |
+| 2.5.7 Dragging movements | keyboard-only spec and browser specs: Move to… for media and folders, Move up / Move down for folder order, Column width presets in Folder options, the crop's X and Y fields (D108) | Pass |
+| 2.5.8 Target size (minimum) | display spec (desktop, phone); the 7 px folder resizer meets the criterion's "equivalent" exception through the Column width presets (D108) | Pass |
 | 3.1.1 Language of page | axe (`lang="en"`) | Pass |
 | 3.2.1 On focus, 3.2.2 On input | manual: focus moves the inspector's subject, no change of context | Pass |
 | 3.2.3, 3.2.4 Consistent navigation and identification | manual | Pass |
@@ -237,6 +237,9 @@ nothing to undo) do nothing for everyone, silently, as for sighted users; keys t
 through the live region (tested). That met the M4 carry-over, so the dispatcher is unchanged.
 
 ## 11. Open questions for the owner
+
+**Decided at integration (2026-12-09):** 1 → D107 (shortcuts stay; 2.1.4 accepted), 2 and 3 → D108 (Move up / Move
+down, width presets and the crop's X and Y; the resizer itself unchanged), 4 → D109, 5 → D110. 6 needs nothing.
 
 1. **Single-letter shortcuts (2.1.4, level A).** They work anywhere on the page, so speech-input users can trigger
    them by accident. *Recommended:* a "Single-key shortcuts" switch in the `?` sheet (stored per browser, on by
