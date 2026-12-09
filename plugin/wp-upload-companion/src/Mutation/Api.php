@@ -56,6 +56,15 @@ final class Api {
 	}
 
 	/**
+	 * A message from WordPress or an image library without server paths: the
+	 * folders of every absolute path are dropped, its file name stays
+	 * (Imagick names the file it failed on). URLs are left alone.
+	 */
+	public static function without_paths( string $message ): string {
+		return (string) preg_replace( '#(?<![\w.:/])/(?:[^\s\'"`/]+/)+#', '', $message );
+	}
+
+	/**
 	 * The baseline permission of every route (§1.3). Never returns false, so
 	 * WordPress never answers 401 on the plugin's behalf (§1.4).
 	 *

@@ -81,12 +81,18 @@ final class Plugin {
 		// (`/wp/v2/plugins`), so the deactivation hook is always registered (it is
 		// only an add_action()).
 		register_deactivation_hook( WPU_FILE, array( self::class, 'deactivate' ) );
-		// register_uninstall_hook() reads and may write an option, so it runs only
-		// where plugins are usually managed; WordPress keeps the stored callback.
-		$can_manage_plugins = is_admin() || ( defined( 'WP_CLI' ) && WP_CLI );
-		if ( $can_manage_plugins ) {
-			register_uninstall_hook( WPU_FILE, array( self::class, 'uninstall' ) );
+		// register_uninstall_hook() reads an option that isn't autoloaded (and may
+		// write it), so it runs only where plugins are deleted: the Plugins screen and
+		// WP-CLI. Activation records it too; WordPress keeps the stored callback.
+		if ( defined( 'WP_CLI' ) && WP_CLI ) {
+			self::register_uninstall();
+		} else {
+			add_action( 'load-plugins.php', array( self::class, 'register_uninstall' ) );
 		}
+	}
+
+	public static function register_uninstall(): void {
+		register_uninstall_hook( WPU_FILE, array( self::class, 'uninstall' ) );
 	}
 
 	/**
@@ -145,8 +151,8 @@ final class Plugin {
 	}
 
 	/**
-	 * Regular plugin only: drops the plugin's tables, options and edit-backup
-	 * meta. Media files, including edit backups, stay (§9.4).
+	 * Regular plugin only: drops the plugin's tables, options and meta, and
+	 * the undo backups nothing else would ever delete. Media files stay.
 	 */
 	public static function uninstall(): void {
 		global $wpdb;
@@ -165,6 +171,8 @@ final class Plugin {
 		foreach ( (array) $options as $option ) {
 			delete_option( (string) $option );
 		}
-		delete_post_meta_by_key( '_wpu_edit_backups' );
+		Images\Engine::drop_every_stack();
+		delete_post_meta_by_key( Images\EditStack::META_KEY );
+		delete_post_meta_by_key( Rest\UploadTokenController::META_KEY );
 	}
 }
