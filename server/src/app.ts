@@ -6,10 +6,7 @@ import { env } from './config/env.ts'
 import { errorHandler } from './middleware/errorHandler.ts'
 import { requireSession } from './middleware/requireSession.ts'
 import { sameOriginOnly } from './middleware/sameOriginOnly.ts'
-import { foldersRouter } from './routes/folders.ts'
 import { libraryRouter } from './routes/library/index.ts'
-import { mediaRouter } from './routes/media.ts'
-import { serverLoadRouter } from './routes/serverLoad.ts'
 import { sessionRouter } from './routes/session.ts'
 import { statusRouter } from './routes/status.ts'
 
@@ -40,10 +37,8 @@ app.use('/api', requireSession)
 // The media manager's API (docs/media-manager/contracts/server-api.md).
 app.use('/api/library', libraryRouter)
 
-app.use('/api', mediaRouter)
-app.use('/api', foldersRouter)
+// Whether the server can reach WordPress; for health checks, not the app.
 app.use('/api', statusRouter)
-app.use('/api', serverLoadRouter)
 
 app.use('/api', (_req, res) => {
   res.status(404).json({
