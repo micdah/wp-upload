@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { subscribeAnnouncements } from './announce'
 import {
+  canUndo,
+  lastUndoLabel,
   setToastBackendForTesting,
   type ToastBackend,
   toast,
@@ -11,19 +13,39 @@ import { createUndoRegistry } from './undoRegistry'
 describe('undo registry', () => {
   it('takes the newest entry first, and each entry once', () => {
     const registry = createUndoRegistry()
-    registry.push({ key: 'a', label: 'A', run: () => {} })
-    registry.push({ key: 'b', label: 'B', run: () => {} })
+    registry.push({ key: 'a', label: 'A', run: () => {}, done: 'Undone' })
+    registry.push({ key: 'b', label: 'B', run: () => {}, done: 'Undone' })
     expect(registry.takeLast()?.key).toBe('b')
     expect(registry.take('b')).toBeNull()
     expect(registry.take('a')?.key).toBe('a')
     expect(registry.takeLast()).toBeNull()
   })
 
+  it('keeps the newest entry after its toast closes, until the next one', () => {
+    const registry = createUndoRegistry()
+    const entry = (key: string) => ({
+      key,
+      label: key,
+      run: () => {},
+      done: 'Undone',
+    })
+    registry.push(entry('a'))
+    registry.push(entry('b'))
+    registry.close('a')
+    registry.close('b')
+    expect(registry.size()).toBe(1)
+    expect(registry.last()?.key).toBe('b')
+    registry.push(entry('c'))
+    expect(registry.size()).toBe(1)
+    expect(registry.takeLast()?.key).toBe('c')
+    expect(registry.takeLast()).toBeNull()
+  })
+
   it('re-pushing a key moves it to the top', () => {
     const registry = createUndoRegistry()
-    registry.push({ key: 'a', label: 'A', run: () => {} })
-    registry.push({ key: 'b', label: 'B', run: () => {} })
-    registry.push({ key: 'a', label: 'A2', run: () => {} })
+    registry.push({ key: 'a', label: 'A', run: () => {}, done: 'Undone' })
+    registry.push({ key: 'b', label: 'B', run: () => {}, done: 'Undone' })
+    registry.push({ key: 'a', label: 'A2', run: () => {}, done: 'Undone' })
     expect(registry.size()).toBe(2)
     expect(registry.takeLast()?.label).toBe('A2')
   })
@@ -86,12 +108,32 @@ describe('toast() and undoLast()', () => {
     expect(await undoLast()).toBe(false)
   })
 
-  it('a toast that closed can no longer be undone', async () => {
-    const run = vi.fn()
-    const handle = toast({ message: 'Moved', undo: { run } })
-    handle.close()
+  it('the newest change stays undoable after its toast closes, until the next undoable change', async () => {
+    const older = vi.fn()
+    const newest = vi.fn()
+    const first = toast({ message: 'Moved', undo: { run: older } })
+    const second = toast({
+      message: 'Renamed folder',
+      undo: { run: newest, done: 'Rename undone' },
+    })
+    first.close()
+    second.close()
+    expect(canUndo()).toBe(true)
+    expect(lastUndoLabel()).toBe('Renamed folder')
+    expect(await undoLast()).toBe(true)
+    expect(newest).toHaveBeenCalledTimes(1)
+    expect(spoken.at(-1)).toBe('Rename undone')
+    // The older one's toast closed while a newer change was there.
     expect(await undoLast()).toBe(false)
-    expect(run).not.toHaveBeenCalled()
+    expect(older).not.toHaveBeenCalled()
+
+    const replaced = vi.fn()
+    toast({ message: 'Moved again', undo: { run: replaced } }).close()
+    toast({ message: 'Deleted', undo: { run: () => {} } })
+    expect(lastUndoLabel()).toBe('Deleted')
+    expect(await undoLast()).toBe(true)
+    expect(await undoLast()).toBe(false)
+    expect(replaced).not.toHaveBeenCalled()
   })
 
   it('a failed undo says so', async () => {

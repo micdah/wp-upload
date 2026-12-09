@@ -1,6 +1,7 @@
 import { cleanup, configure } from '@testing-library/react'
 import { setupWorker } from 'msw/browser'
 import { afterAll, afterEach, beforeAll, expect } from 'vitest'
+import { clearUndoHistory } from '../../core/ui/toast'
 import {
   installMockNetwork,
   onUnhandledFrame,
@@ -25,6 +26,8 @@ beforeAll(async () => {
 
 afterEach(() => {
   cleanup()
+  // The newest Undo outlives its toast, so it would reach the next test.
+  clearUndoHistory()
   localStorage.clear()
   worker.resetHandlers()
   expect(

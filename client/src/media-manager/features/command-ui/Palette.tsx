@@ -70,6 +70,7 @@ import {
   VideoIcon,
 } from '../../core/ui/icons'
 import { noSelectProps } from '../../core/ui/noSelect'
+import { lastUndoLabel } from '../../core/ui/toast'
 import { urlStore, useUrlState } from '../../core/url/useUrlState'
 import { offeredDeleteAvailability } from '../trash'
 import { focusedElement, isPaletteKey, returnFocusLater } from './dialog'
@@ -297,6 +298,7 @@ function useSources(query: string) {
       url,
       run,
       navigate: (patch) => urlStore().navigate(patch),
+      undoLabel: lastUndoLabel(),
     }),
     ...urlActions(url, (patch) => urlStore().navigate(patch)),
   ]
