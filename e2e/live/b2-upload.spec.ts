@@ -9,7 +9,7 @@ import { logIn } from '../support/session.ts'
 // spec uploads has a unique `e2e-b2-` name and is deleted in afterEach,
 // because other suites share the seed.
 
-const LIBRARY = './?view=library'
+const LIBRARY = './?'
 
 let uploaded: string[] = []
 

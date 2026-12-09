@@ -7,7 +7,7 @@ import { expect, test } from '../support/fixtures.ts'
 // batch editing with Undo, the item's sections, and the Usage panel, with
 // axe in both colour schemes on each screen.
 
-const LIBRARY = './?view=library'
+const LIBRARY = './?'
 
 function tiles(page: Page): Locator {
   return page.getByRole('gridcell')

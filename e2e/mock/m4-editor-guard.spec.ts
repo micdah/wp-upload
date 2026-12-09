@@ -28,7 +28,7 @@ function param(page: Page, name: string): string | null {
 }
 
 async function openLibrary(page: Page): Promise<void> {
-  await page.goto('./?view=library&q=portrait-cornelia')
+  await page.goto('./?q=portrait-cornelia')
   await expect(tiles(page).first()).toBeVisible({ timeout: 20_000 })
 }
 

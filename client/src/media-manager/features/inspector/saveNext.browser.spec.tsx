@@ -150,7 +150,7 @@ describe('Save & next in grid mode', () => {
 
   it('nudges and announces at either end of the view', async () => {
     const user = userEvent.setup()
-    const library = await renderLibrary({ search: '?view=library&folder=14' })
+    const library = await renderLibrary({ search: '?folder=14' })
     await waitForTiles([1083, 1058, 1040, 1086, 1014, 1004])
     listen()
     await user.click(tileOf(1004))
@@ -186,7 +186,7 @@ describe('Save & next in grid mode', () => {
 
   it('skips items without alt text when Save & next moves from Alt text', async () => {
     const user = userEvent.setup()
-    const library = await renderLibrary({ search: '?view=library&folder=14' })
+    const library = await renderLibrary({ search: '?folder=14' })
     await waitForTiles([1083, 1058, 1040, 1086, 1014, 1004])
     // 1086 is a video: no alt field to land in.
     expect(library.mock.library.item(1086)?.kind).toBe('video')
@@ -217,7 +217,7 @@ describe('Save & next in grid mode', () => {
 describe('Save & next in detail mode', () => {
   it('saves the alt text and steps the stage, replacing `?item=`', async () => {
     const user = userEvent.setup()
-    const library = await renderLibrary({ search: '?view=library&folder=14' })
+    const library = await renderLibrary({ search: '?folder=14' })
     await waitForTiles([1083, 1058, 1040, 1086, 1014, 1004])
     await user.click(tileOf(1083))
     await user.keyboard('x')
@@ -261,7 +261,7 @@ describe('Save & next in detail mode', () => {
 describe('Save & next with nothing selected (D68)', () => {
   it('moves the focus, and the inspector follows it', async () => {
     const user = userEvent.setup()
-    const library = await renderLibrary({ search: '?view=library&folder=14' })
+    const library = await renderLibrary({ search: '?folder=14' })
     await waitForTiles([1083, 1058, 1040, 1086, 1014, 1004])
     // A click only focuses (D75).
     await user.click(tileOf(1083))
@@ -283,7 +283,7 @@ describe('Save & next with nothing selected (D68)', () => {
 describe('the alt-text pass', () => {
   it('walks the images without alt text, then turns the filter off and celebrates once', async () => {
     const user = userEvent.setup()
-    const library = await renderLibrary({ search: '?view=library&folder=5' })
+    const library = await renderLibrary({ search: '?folder=5' })
     await waitFor(() => expect(tileIds()).toHaveLength(6))
     listen()
     await user.click(
@@ -334,7 +334,7 @@ describe('the alt-text pass', () => {
 describe('the end of an alt-text pass (D56)', () => {
   it('steps back to an earlier image still missing alt text, then finishes once', async () => {
     const user = userEvent.setup()
-    const library = await renderLibrary({ search: '?view=library&folder=5' })
+    const library = await renderLibrary({ search: '?folder=5' })
     await waitFor(() => expect(tileIds()).toHaveLength(6))
     listen()
     await user.click(

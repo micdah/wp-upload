@@ -6,7 +6,7 @@ import { expect, test } from '../support/fixtures.ts'
 // them and zooms continuously around the pointer (M3 feel review). And the
 // mock's `?mock-gesturelog` diagnostic shows what arrived.
 
-const IMAGES = './?view=library&type=image'
+const IMAGES = './?type=image'
 
 function detailOf(page: Page): Locator {
   return page.getByRole('region', { name: 'Detail' })

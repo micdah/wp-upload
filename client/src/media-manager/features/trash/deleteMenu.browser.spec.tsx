@@ -27,7 +27,7 @@ afterEach(() => {
   act(() => notifications.clean())
 })
 
-const PRESS_KIT = '?view=library&folder=15'
+const PRESS_KIT = '?folder=15'
 
 function tiles(): HTMLElement[] {
   return screen.getAllByRole('gridcell')
@@ -283,7 +283,7 @@ describe('Delete outside a folder', () => {
   })
 
   it('in Uncategorized, Delete deletes from the library too', async () => {
-    await renderLibrary({ search: '?view=library&folder=0' })
+    await renderLibrary({ search: '?folder=0' })
     await selectTwo()
     await userEvent.setup().click(await barDelete())
     expect(

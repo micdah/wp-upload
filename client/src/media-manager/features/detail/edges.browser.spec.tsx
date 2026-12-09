@@ -58,7 +58,7 @@ describe('deep links', () => {
     const image = firstOfKind(probeLibrary(), 'image')
     const videos = rowsOf(probeLibrary(), { ...ALL_FILES, type: 'video' })
     const { search } = await renderLibrary({
-      search: `?view=library&type=video&item=${image.id}`,
+      search: `?type=video&item=${image.id}`,
       waitForGrid: false,
     })
     const detail = await detailRegion()
@@ -88,7 +88,7 @@ describe('deep links', () => {
   it('to an item that doesn’t exist: "Item not found" with a way back', async () => {
     const user = userEvent.setup()
     const { search } = await renderLibrary({
-      search: '?view=library&item=987654',
+      search: '?item=987654',
       waitForGrid: false,
     })
     const detail = await detailRegion()
@@ -103,7 +103,7 @@ describe('deep links', () => {
     await waitFor(() =>
       expect(screen.queryByRole('region', { name: 'Detail' })).toBeNull(),
     )
-    expect(search()).toBe('?view=library')
+    expect(search()).toBe('')
   })
 })
 
@@ -113,7 +113,7 @@ describe('the item on stage is removed while open', () => {
     const shown = rows[4] as { id: number }
     const after = rows[5] as { id: number }
     const { mock, search } = await renderLibrary({
-      search: `?view=library&item=${shown.id}`,
+      search: `?item=${shown.id}`,
     })
     await detailRegion()
     await findStageMedia()
@@ -129,7 +129,7 @@ describe('the item on stage is removed while open', () => {
     const ids = rows.map((row) => row.id)
     const shown = ids[4] as number
     const { mock, search } = await renderLibrary({
-      search: `?view=library&item=${shown}`,
+      search: `?item=${shown}`,
     })
     await detailRegion()
     await findStageMedia()
@@ -153,7 +153,7 @@ describe('the item on stage is removed while open', () => {
     const shown = (inFolder[1] as { id: number }).id
     const after = (inFolder[2] as { id: number }).id
     const { mock, search } = await renderLibrary({
-      search: `?view=library&folder=${folder}&item=${shown}`,
+      search: `?folder=${folder}&item=${shown}`,
     })
     await detailRegion()
     await findStageMedia()
@@ -169,7 +169,7 @@ describe('the item on stage is removed while open', () => {
     const after = rows[3] as { id: number }
     const { mock, search } = await renderLibrary({
       scenario: 'trash',
-      search: `?view=library&item=${shown.id}`,
+      search: `?item=${shown.id}`,
     })
     await detailRegion()
     await findStageMedia()
@@ -183,7 +183,7 @@ describe('the item on stage is removed while open', () => {
     const audios = rowsOf(probeLibrary(), { ...ALL_FILES, type: 'audio' })
     expect(audios).toHaveLength(1)
     const { mock, search } = await renderLibrary({
-      search: `?view=library&type=audio&item=${audio.id}`,
+      search: `?type=audio&item=${audio.id}`,
     })
     await detailRegion()
     await findStageMedia()
@@ -192,7 +192,7 @@ describe('the item on stage is removed while open', () => {
     await waitFor(() =>
       expect(screen.queryByRole('region', { name: 'Detail' })).toBeNull(),
     )
-    expect(search()).toBe('?view=library&type=audio')
+    expect(search()).toBe('?type=audio')
   })
 })
 
@@ -202,7 +202,7 @@ describe('the More menu', () => {
     const image = firstOfKind(probeLibrary(scenario), 'image')
     const rendered = await renderLibrary({
       scenario,
-      search: `?view=library&item=${image.id}`,
+      search: `?item=${image.id}`,
       waitForGrid: false,
     })
     const detail = await detailRegion()

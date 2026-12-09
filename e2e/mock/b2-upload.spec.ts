@@ -21,7 +21,7 @@ import { expect, test } from '../support/fixtures.ts'
 // is in axe-sweep.spec.ts. The mock's upload handlers fail or slow a file
 // by a marker in its name (mocks/handlers/upload.ts).
 
-const LIBRARY = './?view=library'
+const LIBRARY = './?'
 /** Spring campaign: a FileBird folder of the prototype's tree. */
 const SPRING = 7
 

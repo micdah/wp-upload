@@ -13,7 +13,7 @@ import { logIn } from '../support/session.ts'
 // own API), and afterEach writes the snapshot back, so a failing test
 // doesn't leave the seed changed.
 
-const LIBRARY = './?view=library'
+const LIBRARY = './'
 
 type Snapshot = {
   id: number

@@ -18,7 +18,7 @@ export type B3Options = {
   axeExclude?: string[]
 }
 
-export const LIBRARY = './?view=library'
+export const LIBRARY = './?'
 
 /** The library grid's tiles (not the Trash's). */
 export function mediaTiles(page: Page): Locator {

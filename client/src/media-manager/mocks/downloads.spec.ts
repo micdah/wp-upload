@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { attachmentName, type LinkClick, mockDownloadUrl } from './downloads'
 
-const PAGE = 'https://example.com/wp-upload-mock/?view=library'
+const PAGE = 'https://example.com/wp-upload-mock/'
 
 function click(href: string, patch: Partial<LinkClick> = {}): LinkClick {
   return {

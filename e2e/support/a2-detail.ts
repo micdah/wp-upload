@@ -23,7 +23,7 @@ export type DetailOptions = {
   videoPosters: boolean
 }
 
-const LIBRARY = './?view=library'
+const LIBRARY = './?'
 
 function tiles(page: Page): Locator {
   return page.locator('[data-mm-tile]')

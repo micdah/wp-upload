@@ -8,7 +8,7 @@ import { expect, test } from '../support/fixtures.ts'
 // `session` requests reach the network. Chromium only (playwright.config.ts);
 // the WebKit case behind it is in the M2 feel handoff.
 
-const LIBRARY = './?view=library'
+const LIBRARY = './?'
 
 type BackendResponse = { url: string; status: number; fromWorker: boolean }
 

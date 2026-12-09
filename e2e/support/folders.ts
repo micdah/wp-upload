@@ -27,7 +27,7 @@ export type FolderOptions = {
   axeExclude?: string[]
 }
 
-const LIBRARY = './?view=library'
+const LIBRARY = './?'
 
 function tree(page: Page): Locator {
   return page.getByRole('tree', { name: 'Folders' })

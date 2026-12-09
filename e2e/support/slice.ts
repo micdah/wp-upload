@@ -28,7 +28,7 @@ export type SliceOptions = {
 
 const WRITE_DELAY_MS = 600
 
-const LIBRARY = './?view=library'
+const LIBRARY = './?'
 
 function base(baseURL: string | undefined): URL {
   expect(baseURL, 'baseURL must be set; run through dev/run').toBeTruthy()
@@ -184,7 +184,7 @@ export function defineSliceTests(options: SliceOptions): void {
     test('a ?item= deep link opens detail over the grid', async ({ page }) => {
       await openLibrary(page)
       const id = await itemOf(tiles(page).nth(3))
-      await page.goto(`./?view=library&item=${id}`)
+      await page.goto(`./?item=${id}`)
       const detail = page.getByRole('region', { name: 'Detail' })
       await expect(detail).toBeVisible({ timeout: 20_000 })
       await expect(detail.getByText(/^4 \/ \d+$/)).toBeVisible()

@@ -90,7 +90,7 @@ async function hydrated(): Promise<void> {
 
 describe('tile badges', () => {
   it('marks every image without alt text, for eyes and screen readers', async () => {
-    await renderLibrary({ search: '?view=library&alt=missing' })
+    await renderLibrary({ search: '?alt=missing' })
     await hydrated()
     for (const tile of tiles()) {
       expect(badgesOf(tile)).toContain('Alt')
@@ -99,7 +99,7 @@ describe('tile badges', () => {
   })
 
   it('shows the duration of videos and audio, and the page count of PDFs', async () => {
-    await renderLibrary({ search: '?view=library&type=video' })
+    await renderLibrary({ search: '?type=video' })
     await hydrated()
     for (const tile of tiles()) {
       expect(badgesOf(tile).join()).toMatch(/^\d+:\d\d(:\d\d)?$/)
@@ -114,7 +114,7 @@ describe('tile badges', () => {
   })
 
   it('shows non-images as cards with a type icon, and SVG and PNG on a checkerboard', async () => {
-    await renderLibrary({ search: '?view=library&type=audio' })
+    await renderLibrary({ search: '?type=audio' })
     await hydrated()
     const audio = tiles()[0] as HTMLElement
     expect(audio.querySelector('svg.tabler-icon-music')).not.toBeNull()
@@ -137,7 +137,7 @@ describe('the click target', () => {
   // click for Chromium, so a click on a "Loading" tile selected nothing
   // (M3 integration). The tile itself must be what the pointer hits.
   it('is the tile itself, over its picture or card', async () => {
-    await renderLibrary({ search: '?view=library' })
+    await renderLibrary()
     await hydrated()
     const inView = tiles().filter((tile) => {
       const box = tile.getBoundingClientRect()

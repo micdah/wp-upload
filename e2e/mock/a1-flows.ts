@@ -22,7 +22,7 @@ export type A1Options = {
   axeExclude?: string[]
 }
 
-const LIBRARY = './?view=library'
+const LIBRARY = './?'
 
 function base(baseURL: string | undefined): URL {
   expect(baseURL, 'baseURL must be set; run through dev/run').toBeTruthy()

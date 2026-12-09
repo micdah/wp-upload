@@ -130,7 +130,7 @@ function captions(ids: number[]): string[] {
 
 beforeEach(() => {
   setUrlStoreForTesting(
-    createUrlStore(createMemoryHistory('http://localhost/?view=library')),
+    createUrlStore(createMemoryHistory('http://localhost/')),
   )
   act(() => {
     const state = coreStore.getState()
