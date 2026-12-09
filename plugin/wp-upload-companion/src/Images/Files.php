@@ -122,17 +122,18 @@ final class Files {
 	}
 
 	/**
-	 * Whether an existing file lies inside the uploads folder once `..` and
-	 * symlinks are resolved. The stored relative path decides where an item's
-	 * files are, so this keeps a crafted one from reaching other files.
+	 * Whether a path lies inside the uploads folder: under its base dir and
+	 * without `..` segments. The stored relative path decides where an item's
+	 * files are, so this keeps a crafted one from reaching other files. Checked
+	 * by text, not realpath(), so symlinked year folders and stream-wrapper
+	 * uploads still work.
 	 */
 	public static function in_uploads( string $path ): bool {
-		$base = realpath( wp_get_upload_dir()['basedir'] );
-		$real = realpath( $path );
-		if ( false === $base || false === $real ) {
+		$path = wp_normalize_path( $path );
+		if ( 1 === preg_match( '#(^|/)\.\.(/|$)#', $path ) ) {
 			return false;
 		}
-		return str_starts_with( wp_normalize_path( $real ), trailingslashit( wp_normalize_path( $base ) ) );
+		return str_starts_with( $path, trailingslashit( wp_normalize_path( wp_get_upload_dir()['basedir'] ) ) );
 	}
 
 	public static function exists( string $dir, string $name ): bool {

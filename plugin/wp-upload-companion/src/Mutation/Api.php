@@ -57,10 +57,16 @@ final class Api {
 
 	/**
 	 * A message from WordPress or an image library without server paths: the
-	 * folders of every absolute path are dropped, its file name stays
-	 * (Imagick names the file it failed on). URLs are left alone.
+	 * site's own folders first (they may hold spaces), then the folders of any
+	 * other absolute path; the file name stays (Imagick names the file it
+	 * failed on). URLs are left alone.
 	 */
 	public static function without_paths( string $message ): string {
+		$roots = array( wp_get_upload_dir()['basedir'], WP_CONTENT_DIR, ABSPATH );
+		foreach ( $roots as $root ) {
+			$root    = untrailingslashit( (string) $root );
+			$message = str_replace( array( $root . '/', wp_normalize_path( $root ) . '/' ), '', $message );
+		}
 		return (string) preg_replace( '#(?<![\w.:/])/(?:[^\s\'"`/]+/)+#', '', $message );
 	}
 

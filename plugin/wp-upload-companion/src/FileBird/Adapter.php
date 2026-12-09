@@ -268,7 +268,7 @@ final class Adapter {
 		}
 		global $wpdb;
 		$relation_table = self::relation_table();
-		$placeholders = implode( ',', array_fill( 0, count( $folder_ids ), '%d' ) );
+		$placeholders   = implode( ',', array_fill( 0, count( $folder_ids ), '%d' ) );
 		return (int) $wpdb->get_var(
 			$wpdb->prepare(
 				"SELECT COUNT(DISTINCT fa.attachment_id) FROM {$relation_table} fa INNER JOIN {$wpdb->posts} p ON p.ID = fa.attachment_id AND p.post_type = 'attachment' AND p.post_status NOT IN ('trash', 'auto-draft') WHERE fa.folder_id IN ({$placeholders})",

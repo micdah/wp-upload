@@ -109,6 +109,37 @@ describe('routes refuse callers without upload_files', () => {
     }
     expect(refused).toEqual([])
   })
+
+  it.skipIf(!wpEvalAvailable)(
+    'answers 403 wpu_forbidden to a logged-in Contributor on every route and method',
+    async () => {
+      const login = `contributor-${randomUUID().slice(0, 8)}`
+      wpEval(
+        `wp_insert_user( array( 'user_login' => '${login}', 'user_pass' => wp_generate_password(), 'user_email' => '${login}@example.com', 'role' => 'contributor' ) );`,
+      )
+      const session = cookieLogin(login)
+      try {
+        const served: string[] = []
+        for (const route of await registeredRoutes()) {
+          const reply = await call(route, {
+            Cookie: session.cookie,
+            'X-WP-Nonce': session.nonce,
+          })
+          if (reply.status !== 403 || reply.json?.code !== 'wpu_forbidden') {
+            served.push(
+              `${route.method} ${route.path}: ${reply.status} ${reply.json?.code}`,
+            )
+          }
+        }
+        expect(served).toEqual([])
+      } finally {
+        session.logout()
+        wpEval(
+          `require_once ABSPATH . 'wp-admin/includes/user.php'; wp_delete_user( get_user_by( 'login', '${login}' )->ID );`,
+        )
+      }
+    },
+  )
 })
 
 describe.skipIf(!wpEvalAvailable)('cookie-authenticated calls', () => {
@@ -256,6 +287,7 @@ describe.skipIf(!wpEvalAvailable)('image operations', () => {
       'image/png',
     )
     const folder = `wpu-outside-uploads-${randomUUID()}`
+    let deleted = false
     const listOutside = () =>
       wpEvalJson(`
         $dir   = WP_CONTENT_DIR . '/${folder}';
@@ -288,9 +320,18 @@ describe.skipIf(!wpEvalAvailable)('image operations', () => {
       })
       expect(edit.status).toBe(500)
       expect(edit.json.code).toBe('wpu_io_error')
+      // The plugin's own deletes (an undo stack's files on attachment delete, clean-up after
+      // an operation) refuse a path that leaves the uploads folder.
+      wpEval(`
+        $uploads = wp_get_upload_dir()['basedir'];
+        \\WpUpload\\Companion\\Images\\Files::delete( $uploads . '/../${folder}', 'outside.png' );
+        \\WpUpload\\Companion\\Images\\Files::delete( WP_CONTENT_DIR . '/${folder}', 'outside.png' );
+      `)
       await deleteItem(item.id)
+      deleted = true
       expect(listOutside()).toEqual(before)
     } finally {
+      if (!deleted) await deleteItem(item.id)
       wpEval(`
         $dir = WP_CONTENT_DIR . '/${folder}';
         array_map( 'unlink', (array) glob( $dir . '/*' ) );

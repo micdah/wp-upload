@@ -156,6 +156,10 @@ final class Plugin {
 	 */
 	public static function uninstall(): void {
 		global $wpdb;
+		// Where the plugin also runs in this request (WP-CLI uninstalling an active
+		// plugin), the end-of-request bump would recreate the rev option.
+		remove_action( 'shutdown', array( Rev::class, 'finish' ), 0 );
+		remove_filter( 'rest_post_dispatch', array( Rev::class, 'finish_filter' ), 1000 );
 		foreach ( self::TABLES as $table ) {
 			$wpdb->query( 'DROP TABLE IF EXISTS ' . $wpdb->prefix . $table ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
 		}

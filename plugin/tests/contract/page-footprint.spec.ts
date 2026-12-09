@@ -17,6 +17,7 @@ import {
   WP_EVAL_SKIP_REASON,
   wpEval,
   wpEvalAvailable,
+  wpEvalInWebRequest,
   wpEvalJson,
 } from './support/variants.ts'
 
@@ -139,34 +140,38 @@ describe.skipIf(!wpEvalAvailable)('the plugin outside its REST routes', () => {
     }
   })
 
-  it('records its uninstall callback when the Plugins screen loads', async () => {
-    const { install } = await info()
-    if (install !== 'plugin') {
-      return // A mu-plugin can't be uninstalled.
-    }
-    const file = 'wp-upload-companion/wp-upload-companion.php'
-    const stored = `
+  // In WP-CLI the plugin records the callback on every load, so this needs the eval route.
+  it.skipIf(!wpEvalInWebRequest)(
+    'records its uninstall callback when the Plugins screen loads',
+    async () => {
+      const { install } = await info()
+      if (install !== 'plugin') {
+        return // A mu-plugin can't be uninstalled.
+      }
+      const file = 'wp-upload-companion/wp-upload-companion.php'
+      const stored = `
       $stored = (array) get_option( 'uninstall_plugins', array() );
       echo wp_json_encode( $stored['${file}'] ?? null );
     `
-    wpEval(`
+      wpEval(`
       $stored = (array) get_option( 'uninstall_plugins', array() );
       unset( $stored['${file}'] );
       update_option( 'uninstall_plugins', $stored );
     `)
-    expect(wpEvalJson(stored)).toBeNull()
-    const login = cookieLogin('administrator')
-    try {
-      const page = await probe('/wp-admin/plugins.php', login.cookie)
-      expect(page.status).toBe(200)
-    } finally {
-      login.logout()
-    }
-    expect(wpEvalJson(stored)).toEqual([
-      'WpUpload\\Companion\\Plugin',
-      'uninstall',
-    ])
-  })
+      expect(wpEvalJson(stored)).toBeNull()
+      const login = cookieLogin('administrator')
+      try {
+        const page = await probe('/wp-admin/plugins.php', login.cookie)
+        expect(page.status).toBe(200)
+      } finally {
+        login.logout()
+      }
+      expect(wpEvalJson(stored)).toEqual([
+        'WpUpload\\Companion\\Plugin',
+        'uninstall',
+      ])
+    },
+  )
 
   it('registers no admin-ajax, admin-post, XML-RPC, shortcode or page-output hooks', () => {
     const hooks = wpEvalJson(`

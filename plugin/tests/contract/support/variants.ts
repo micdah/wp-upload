@@ -147,6 +147,12 @@ const useEvalRoute = evalRouteAvailable()
  */
 export const wpEvalAvailable = useEvalRoute || useDocker
 
+/**
+ * Whether PHP runs inside a web request (the eval route) rather than in WP-CLI, where code
+ * that only runs outside WP-CLI is skipped.
+ */
+export const wpEvalInWebRequest = useEvalRoute
+
 /** Whether variants can be switched from where the tests run. */
 export const variantsAvailable = useDocker || variantRouteAvailable()
 
