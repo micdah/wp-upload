@@ -215,7 +215,7 @@ code and behaviour), **design** (the token contrast report). Result: Pass, Parti
 | 2.4.11 Focus not obscured (minimum) | focus-order spec with tray, toast and banner; fixes e1fa4f4, b75ef65, 2d298d1 | Pass |
 | 2.5.1 Pointer gestures | manual: pinch has Z, +/−, the Zoom button; swipes have Prev/Next; the sheet has its scrim | Pass |
 | 2.5.2 Pointer cancellation | manual: actions on click (up) | Pass |
-| 2.5.3 Label in name | axe (`label-content-name-mismatch`); semantics spec | Pass |
+| 2.5.3 Label in name | axe (`label-content-name-mismatch`, which only checks text inside the control); semantics spec. axe can't see a visible label beside a field: the image editor's W, H, X and Y fields were named "Crop width in pixels" and so on without their visible letter, found in the integration review and fixed (names now start with it, e.g. "W, crop width in pixels") | Pass (after that fix) |
 | 2.5.4 Motion actuation | none used | N/A |
 | 2.5.7 Dragging movements | keyboard-only spec and browser specs: Move to… for media and folders, Move up / Move down for folder order, Column width presets in Folder options, the crop's X and Y fields (D108) | Pass |
 | 2.5.8 Target size (minimum) | display spec (desktop, phone); the 7 px folder resizer meets the criterion's "equivalent" exception through the Column width presets (D108) | Pass |

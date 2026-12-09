@@ -110,10 +110,10 @@ test.describe('image editor', () => {
 
     // A typed size applies on Enter (free ratio: the height stays).
     const width = panel(page).getByRole('textbox', {
-      name: 'Crop width in pixels',
+      name: 'W, crop width in pixels',
     })
     const height = await panel(page)
-      .getByRole('textbox', { name: 'Crop height in pixels' })
+      .getByRole('textbox', { name: 'H, crop height in pixels' })
       .inputValue()
     await width.fill('800')
     await width.press('Enter')
@@ -153,13 +153,13 @@ test.describe('image editor', () => {
 
     // Scale down: proportional, applied on blur too.
     const outWidth = panel(page).getByRole('textbox', {
-      name: 'Output width in pixels',
+      name: 'W, output width in pixels',
     })
     await outWidth.fill('600')
     await outWidth.press('Tab')
     await expect(dims(page)).toHaveText('1572 × 1179 → 600 × 800')
     await expect(
-      panel(page).getByRole('textbox', { name: 'Output height in pixels' }),
+      panel(page).getByRole('textbox', { name: 'H, output height in pixels' }),
     ).toHaveValue('800')
     await expect(panel(page).getByText('Unsaved changes')).toBeVisible()
     await expect(
