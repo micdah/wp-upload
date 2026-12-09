@@ -23,7 +23,7 @@ function param(page: Page, name: string): string | null {
 }
 
 async function openLibrary(page: Page): Promise<void> {
-  await page.goto('./?view=library')
+  await page.goto('./')
   await expect(tiles(page).first()).toBeVisible({ timeout: 20_000 })
   await tiles(page).first().tap()
   await expect(tiles(page).first()).toBeFocused()

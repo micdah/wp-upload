@@ -37,7 +37,7 @@ afterEach(async () => {
   await page.viewport(1280, 800)
 })
 
-const SPRING = '?view=library&folder=7' // Blog › 2026 › Spring campaign
+const SPRING = '?folder=7' // Blog › 2026 › Spring campaign
 
 function nav(): HTMLElement {
   return screen.getByRole('navigation', { name: 'Folder path' })
@@ -205,9 +205,9 @@ describe('the folder breadcrumb', () => {
 
   it('shows All files, Uncategorized and Trash as a single segment', async () => {
     for (const [search, name] of [
-      ['?view=library', 'All files'],
-      ['?view=library&folder=0', 'Uncategorized'],
-      ['?view=library&folder=trash', 'Trash'],
+      ['', 'All files'],
+      ['?folder=0', 'Uncategorized'],
+      ['?folder=trash', 'Trash'],
     ] as const) {
       await renderLibrary({ search, waitForGrid: false })
       await waitFor(() => expect(segments()).toEqual([name]))
@@ -219,7 +219,7 @@ describe('the folder breadcrumb', () => {
 
   it('falls back to "Folder" under All files for a folder the tree lacks', async () => {
     await renderLibrary({
-      search: '?view=library&folder=999',
+      search: '?folder=999',
       waitForGrid: false,
     })
     await screen.findByRole('tree', {}, { timeout: 5000 })

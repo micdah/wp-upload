@@ -20,7 +20,7 @@ export type BreadcrumbOptions = {
   nested: [string, string, string]
 }
 
-const LIBRARY = './?view=library'
+const LIBRARY = './?'
 
 function nav(page: Page): Locator {
   return page.getByRole('navigation', { name: 'Folder path' })

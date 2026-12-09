@@ -106,7 +106,7 @@ describe('Delete with the Trash on (scenario trash)', () => {
   it('in a folder: Backspace moves to the Trash, Shift+Delete and Shift+Backspace delete permanently (D93)', async () => {
     const library = await renderLibrary({
       scenario: 'trash',
-      search: '?view=library&folder=15',
+      search: '?folder=15',
     })
     const user = userEvent.setup()
     await waitFor(() => expect(tiles()).toHaveLength(6))

@@ -14,7 +14,7 @@ export type ResponsiveOptions = {
   axeExclude?: string[]
 }
 
-const LIBRARY = './?view=library'
+const LIBRARY = './?'
 
 function app(page: Page): Locator {
   return page.locator('[data-mm-app]')

@@ -104,7 +104,7 @@ describe('the palette’s command contract', () => {
   })
 
   it('every implemented command answers available() without arguments or is on the list (detail)', async () => {
-    const library = await renderLibrary({ search: '?view=library&item=1000' })
+    const library = await renderLibrary({ search: '?item=1000' })
     await waitFor(() => expect(library.search()).toContain('item=1000'))
     await act(async () => {})
     expect(unlisted()).toEqual([])

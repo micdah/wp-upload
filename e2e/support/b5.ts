@@ -25,7 +25,7 @@ export type B5Options = {
   hiddenPdf: { query: string; name: RegExp }
 }
 
-const LIBRARY = './?view=library'
+const LIBRARY = './?'
 
 function tiles(page: Page): Locator {
   return page.getByRole('gridcell')

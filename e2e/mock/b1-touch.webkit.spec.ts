@@ -36,7 +36,7 @@ test.use(iPad)
 const PORTRAIT = 1003
 
 async function openByTouch(page: Page): Promise<void> {
-  await page.goto('./?view=library&q=portrait-cornelia')
+  await page.goto('./?q=portrait-cornelia')
   await expect(tiles(page).first()).toBeVisible({ timeout: 20_000 })
   await expect(tile(page, PORTRAIT)).not.toHaveAttribute(
     'aria-label',

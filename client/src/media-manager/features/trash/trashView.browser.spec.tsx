@@ -43,7 +43,7 @@ function selectedIds(): number[] {
   return [...coreStore.getState().selection]
 }
 
-async function openTrash(search = '?view=library&folder=trash') {
+async function openTrash(search = '?folder=trash') {
   const library = await renderLibrary({
     scenario: 'trash',
     search,
@@ -151,7 +151,7 @@ describe('the Trash view', () => {
   it('arrows move the focus; Esc clears the selection, then leaves for the folder you came from', async () => {
     await renderLibrary({
       scenario: 'trash',
-      search: '?view=library&folder=15',
+      search: '?folder=15',
     })
     act(() => urlStore().navigate({ folder: 'trash' }))
     await screen.findByRole('grid', { name: 'Trash' })

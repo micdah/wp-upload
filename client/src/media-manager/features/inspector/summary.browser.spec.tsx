@@ -132,7 +132,7 @@ function countPatches(): { count: number } {
 
 beforeEach(() => {
   setUrlStoreForTesting(
-    createUrlStore(createMemoryHistory('http://localhost/?view=library')),
+    createUrlStore(createMemoryHistory('http://localhost/')),
   )
   act(() => {
     const state = coreStore.getState()

@@ -106,7 +106,7 @@ function summary(tasks: number[]): string {
 }
 
 async function openLarge(page: Page): Promise<void> {
-  await page.goto('./?view=library&mock-scenario=large')
+  await page.goto('./?mock-scenario=large')
   await expect(page.getByRole('gridcell').first()).toBeVisible({
     timeout: 60_000,
   })

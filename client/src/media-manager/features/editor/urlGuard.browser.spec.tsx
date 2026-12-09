@@ -22,7 +22,7 @@ afterEach(() => {
 
 const ID = 1003
 
-async function openEditor(search = '?view=library') {
+async function openEditor(search = '') {
   const user = userEvent.setup()
   const rendered = await renderLibrary({ search })
   // Tiles read "Loading" until their items are in the cache.
@@ -138,7 +138,7 @@ describe('URL changes while editing', () => {
   })
 
   it('holds a folder change in detail mode without a word, even to the folder shown', async () => {
-    const { user, search } = await openEditor('?view=library&folder=7')
+    const { user, search } = await openEditor('?folder=7')
     act(() => urlStore().openItem(ID))
     act(() => coreStore.getState().selectInspectorTab('edit'))
     await screen.findByRole('region', { name: /^Editing / })
@@ -179,14 +179,14 @@ describe('URL changes while editing', () => {
   })
 
   it('puts Back out of detail back on Keep editing, and goes back on Discard', async () => {
-    const { user, history, search } = await openEditor('?view=library')
+    const { user, history, search } = await openEditor('')
     act(() => urlStore().openItem(ID))
     // Entering detail closes the canvas: open it again on the stage item.
     act(() => coreStore.getState().selectInspectorTab('edit'))
     await screen.findByRole('region', { name: /^Editing / })
     await makeEdit(user)
     expect(history.entries()).toEqual({
-      searches: ['?view=library', `?view=library&item=${ID}`],
+      searches: ['', `?item=${ID}`],
       index: 1,
     })
 
@@ -197,7 +197,7 @@ describe('URL changes while editing', () => {
     await asked()
     // The detail entry is back on top; the app never left it.
     expect(history.entries()).toEqual({
-      searches: ['?view=library', `?view=library&item=${ID}`],
+      searches: ['', `?item=${ID}`],
       index: 1,
     })
     expect(urlStore().get().item).toBe(ID)
@@ -212,14 +212,14 @@ describe('URL changes while editing', () => {
     await asked()
     act(() => answerPendingConfirm(true))
     act(() => history.flush())
-    await waitFor(() => expect(search()).toBe('?view=library'))
+    await waitFor(() => expect(search()).toBe(''))
     expect(history.entries().index).toBe(0)
     expect(urlStore().get().item).toBeNull()
     await closedForGood()
   })
 
   it('asks once for two Backs while the prompt is open; Discard goes back once', async () => {
-    const { user, history, search } = await openEditor('?view=library')
+    const { user, history, search } = await openEditor('')
     act(() => urlStore().openItem(ID))
     act(() => coreStore.getState().selectInspectorTab('edit'))
     await screen.findByRole('region', { name: /^Editing / })
@@ -236,13 +236,13 @@ describe('URL changes while editing', () => {
       history.flush()
     })
     expect(history.entries()).toEqual({
-      searches: ['?view=library', `?view=library&item=${ID}`],
+      searches: ['', `?item=${ID}`],
       index: 1,
     })
     act(() => answerPendingConfirm(true))
     act(() => history.flush())
     expect(pendingConfirm()).toBeNull()
-    await waitFor(() => expect(search()).toBe('?view=library'))
+    await waitFor(() => expect(search()).toBe(''))
     await closedForGood()
     // Nothing left to answer, and the inspector stays open on Info.
     expect(pendingConfirm()).toBeNull()

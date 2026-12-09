@@ -147,7 +147,7 @@ test.describe('image editor', () => {
   test('rotate and save in place, Undo from the toast, crop and save, then Restore original', async ({
     page,
   }, testInfo) => {
-    await page.goto('./?view=library&type=image')
+    await page.goto('./?type=image')
     await expect(tiles(page).first()).toBeVisible({ timeout: 20_000 })
     const image = await pickJpeg(page)
     touched = image.id

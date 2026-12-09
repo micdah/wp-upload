@@ -40,7 +40,7 @@ test('disk-backed files upload into a folder as bytes', async ({
     paths.push(path)
   }
 
-  await page.goto(`./?view=library&folder=${SPRING}`)
+  await page.goto(`./?folder=${SPRING}`)
   await expect(page.getByRole('gridcell').first()).toBeVisible({
     timeout: 20_000,
   })
@@ -72,7 +72,7 @@ test('disk-backed files upload into a folder as bytes', async ({
 })
 
 test('the editor’s replace sends its file as bytes', async ({ page }) => {
-  await page.goto('./?view=library&q=portrait-cornelia&mock-job-speed=0.1')
+  await page.goto('./?q=portrait-cornelia&mock-job-speed=0.1')
   await expect(tiles(page).first()).toBeVisible({ timeout: 20_000 })
   await openEditorOn(page, PORTRAIT)
 
