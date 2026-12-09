@@ -26,6 +26,7 @@ import {
   withFolderFields,
 } from '../../core/data/folders'
 import { cachedItem } from '../../core/data/items'
+import { libraryKeys } from '../../core/data/keys'
 import { can, type PermAction } from '../../core/perms'
 import { coreStore, isCompactViewport } from '../../core/state'
 import { announce, plural } from '../../core/ui/announce'
@@ -228,6 +229,18 @@ export function folderErrorMessage(
 /** Toasts a failed request in the folder feature's words. */
 export function toastFolderError(error: unknown, what: string): void {
   toast(folderErrorMessage(error, what))
+  // FileBird was turned off or switched to per-user mode since the tree was
+  // read: poll the rev now, so the column shows the change at once.
+  const setupChanged =
+    isLibraryError(error) &&
+    (error.code === 'wpu_filebird_per_user' ||
+      error.code === 'wpu_filebird_inactive')
+  if (setupChanged) {
+    void folderQueryClient()?.refetchQueries(
+      { queryKey: libraryKeys.rev(), type: 'active' },
+      { cancelRefetch: false },
+    )
+  }
 }
 
 // ---- Column -------------------------------------------------------------------------

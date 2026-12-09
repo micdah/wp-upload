@@ -150,6 +150,27 @@ describe('optimistic changes roll back when the server refuses', () => {
   })
 })
 
+describe('FileBird changed since the tree was read', () => {
+  it('a create refused for per-user mode turns the column read-only at once, without waiting for the next poll', async () => {
+    const library = await renderColumn()
+    const filebird = library.mock.library.config.filebird
+    if (filebird === null) {
+      throw new Error('the normal scenario has FileBird')
+    }
+    // FileBird's own settings change moves the rev on, as the plugin's hook does.
+    filebird.perUser = true
+    library.mock.library.bumpRev()
+    const user = userEvent.setup()
+    await user.click(screen.getByRole('button', { name: 'New folder' }))
+    await screen.findByRole('textbox', { name: 'New folder name' })
+    await user.keyboard('Drafts{Enter}')
+    await expectOneToast(MESSAGES.perUser)
+    expect(
+      await screen.findByText('Per-user folders aren’t supported'),
+    ).toBeTruthy()
+  })
+})
+
 describe('assigning items', () => {
   it('nothing reached the server: items, counts, selection and focus come back', async () => {
     const library = await renderColumn('?folder=15')
