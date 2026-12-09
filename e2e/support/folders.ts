@@ -239,7 +239,7 @@ export function defineFolderTests(options: FolderOptions): void {
         })
         const menu = page.getByRole('menu', { name: `Folder ${name}` })
         await expect(menu).toBeVisible()
-        await expect(menu.getByRole('menuitem')).toHaveCount(4)
+        await expect(menu.getByRole('menuitem')).toHaveCount(6)
         const menuBox = await menu.boundingBox()
         if (!menuBox) throw new Error('no menu box')
         const pointer = { x: rowBox.x + 40, y: rowBox.y + 10 }
