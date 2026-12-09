@@ -9,10 +9,9 @@ import { registerCoreCommands } from './runtime'
 registerCoreCommands()
 registerFeatures()
 
-// Entry of the lazily loaded media-manager chunk (`?view=library`). It mounts
-// its own Mantine provider, so the old upload page's theme and global CSS
-// never load here. Order: providers → session (login) → boot (plugin check
-// first) → shell.
+// Entry of the lazily loaded media-manager chunk, which mounts its own Mantine
+// provider. Order: providers → session (login) → boot (plugin check first) →
+// shell.
 export default function MediaManagerApp({
   queryClient,
 }: {
