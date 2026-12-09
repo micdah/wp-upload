@@ -25,6 +25,7 @@ import {
   lookupJob,
   multipartFileBody,
   readBack,
+  removeTempFile,
   resetJobsForTests,
   startJob,
 } from './jobs.ts'
@@ -582,5 +583,46 @@ describe('multipartFileBody', () => {
     expect(progress[0]).toBe(0)
     expect(progress.at(-1)).toBe(content.length)
     await vi.waitFor(() => expect(sent).toHaveBeenCalledTimes(1))
+  })
+
+  function oneByteFile(mimetype: string) {
+    const filePath = path.join(dir, 'upload')
+    fs.writeFileSync(filePath, 'x')
+    return { path: filePath, size: 1, originalname: 'notes.bin', mimetype }
+  }
+
+  it('labels a file without a MIME type application/octet-stream', async () => {
+    const body = multipartFileBody(oneByteFile(''))
+    expect((await collect(body.body)).toString('utf8')).toContain(
+      'Content-Type: application/octet-stream\r\n',
+    )
+  })
+
+  it('uses a new boundary for every body', async () => {
+    const file = oneByteFile('application/octet-stream')
+    const first = multipartFileBody(file)
+    const second = multipartFileBody(file)
+    first.body.destroy()
+    second.body.destroy()
+    expect(first.contentType).not.toBe(second.contentType)
+  })
+})
+
+describe('removeTempFile', () => {
+  it('logs a temp file it can’t remove, without throwing', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+    // A directory: unlink fails with something other than ENOENT.
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wpu-jobs-spec-'))
+    try {
+      removeTempFile(dir)
+      await vi.waitFor(() =>
+        expect(error).toHaveBeenCalledWith(
+          `Failed to remove temp upload file ${dir}:`,
+          expect.any(Error),
+        ),
+      )
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true })
+    }
   })
 })
