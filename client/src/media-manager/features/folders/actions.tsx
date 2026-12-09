@@ -953,6 +953,8 @@ export function folderStepRefusal(
   step: -1 | 1,
   manualOrder: boolean,
 ): string | null {
+  // Opening the menu clears the folder search (openContextMenu), so every
+  // sibling a step passes is in view.
   if (!manualOrder) {
     return 'Folders are sorted by name'
   }

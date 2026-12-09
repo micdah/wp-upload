@@ -47,6 +47,7 @@ import {
   MoveIcon,
   MoveUpIcon,
 } from '../../core/ui/icons'
+import { ReasonMenuItem } from '../../core/ui/ReasonMenuItem'
 import * as actions from './actions'
 import classes from './Column.module.css'
 import type { CountMode, FolderIndex, FolderSort } from './model'
@@ -326,34 +327,30 @@ export function FolderContextMenu({
             >
               Move to…
             </Menu.Item>
-            {([-1, 1] as const).map((step) => {
-              const reason = actions.folderStepRefusal(
-                index,
-                row,
-                step,
-                manualOrder,
-              )
-              return (
-                <Menu.Item
-                  key={step}
-                  leftSection={
-                    step < 0 ? (
-                      <MoveUpIcon size={16} aria-hidden />
-                    ) : (
-                      <MoveDownIcon size={16} aria-hidden />
-                    )
-                  }
-                  disabled={reason !== null}
-                  onClick={run(() => {
-                    requestRowFocus(row)
-                    void actions.moveFolderStep(row, step)
-                  })}
-                >
-                  {step < 0 ? 'Move up' : 'Move down'}
-                  {reason && <span className={classes.reason}>{reason}</span>}
-                </Menu.Item>
-              )
-            })}
+            {([-1, 1] as const).map((step) => (
+              <ReasonMenuItem
+                key={step}
+                reason={actions.folderStepRefusal(
+                  index,
+                  row,
+                  step,
+                  manualOrder,
+                )}
+                leftSection={
+                  step < 0 ? (
+                    <MoveUpIcon size={16} aria-hidden />
+                  ) : (
+                    <MoveDownIcon size={16} aria-hidden />
+                  )
+                }
+                onClick={run(() => {
+                  requestRowFocus(row)
+                  void actions.moveFolderStep(row, step)
+                })}
+              >
+                {step < 0 ? 'Move up' : 'Move down'}
+              </ReasonMenuItem>
+            ))}
             {pro && colorsWritable && (
               <Menu.Item
                 leftSection={
