@@ -24,7 +24,11 @@ export function StateScreen({
   wide,
 }: StateScreenProps) {
   return (
-    <Center className={classes.screen} data-mm-keymap-suspended=''>
+    <Center
+      component='main'
+      className={classes.screen}
+      data-mm-keymap-suspended=''
+    >
       <Stack gap='lg' w='100%' maw={wide ? 560 : 400} px='md'>
         <Text className={classes.brand} component='div'>
           Media
