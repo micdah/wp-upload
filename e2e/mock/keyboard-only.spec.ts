@@ -625,6 +625,11 @@ test('upload: U, a duplicate skipped, a failure retried, a slow one cancelled, t
   await expect(tray).not.toContainText('keys-mock-slow.png')
   await expectFocusWithin(tray)
   await expectAnnounced(page, /uploaded/, 15_000)
+  // The upload joins the grid after that. A new layout gives focus on the
+  // body back to the focused tile, so let it land before leaving the page.
+  await expect(
+    grid(page).getByRole('gridcell', { name: 'keys-mock-fail.png' }),
+  ).toBeVisible({ timeout: 15_000 })
 
   // Past the tray's last control, focus leaves the page.
   for (let press = 0; press < 12; press += 1) {
