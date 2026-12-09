@@ -122,10 +122,12 @@ export function Shell() {
           inert={!foldersOpen || editing}
         >
           <FolderColumn />
-          {!compact && foldersOpen && (
-            <FolderResizer onResizing={setResizing} />
-          )}
         </aside>
+      )}
+      {/* Outside the column, which clips: its target reaches into the
+          grid's gutter. */}
+      {hasFolders && !compact && foldersOpen && !editing && (
+        <FolderResizer onResizing={setResizing} />
       )}
 
       <main className={classes.center} aria-label='Media' inert={scrimmed}>
