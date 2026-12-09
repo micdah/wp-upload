@@ -151,6 +151,31 @@ describe('URL history policy', () => {
   })
 })
 
+describe('an old `?view=library` bookmark', () => {
+  it('opens the library and drops the parameter without a history entry', () => {
+    const bookmark =
+      'https://example.com/some/mount/?view=library&folder=12&mock-scenario=pro#x'
+    const env = createMemoryHistory(bookmark)
+    env.history.replaceState({ other: 1 }, '', bookmark)
+    const store = createUrlStore(env)
+    expect(env.entries()).toEqual({
+      searches: ['?folder=12&mock-scenario=pro'],
+      index: 0,
+    })
+    expect(env.location.pathname).toBe('/some/mount/')
+    expect(env.location.hash).toBe('#x')
+    expect(env.history.state).toEqual({ other: 1 })
+    expect(store.get().folder).toBe(12)
+  })
+
+  it('leaves a URL without it untouched', () => {
+    const env = createMemoryHistory('https://example.com/wp-upload/?folder=12')
+    const replace = vi.spyOn(env.history, 'replaceState')
+    createUrlStore(env)
+    expect(replace).not.toHaveBeenCalled()
+  })
+})
+
 describe('URL guards', () => {
   function holdAll() {
     let proceed: (() => void) | null = null
