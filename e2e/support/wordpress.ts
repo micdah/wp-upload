@@ -287,3 +287,50 @@ export async function deleteFolder(
      \\WpUpload\\Companion\\Rev::bump();`,
   )
 }
+
+/** Deletes every folder of that name, in any user's tree, as deleteFolder does. */
+export async function deleteFoldersNamed(
+  request: APIRequestContext,
+  name: string,
+): Promise<void> {
+  await wpEval(
+    request,
+    `global $wpdb;
+     $ids = $wpdb->get_col($wpdb->prepare("SELECT id FROM {$wpdb->prefix}fbv WHERE name = %s", ${JSON.stringify(name)}));
+     foreach ($ids as $id) {
+       \\FileBird\\Model\\Folder::deleteFolderAndItsChildren((int) $id);
+     }
+     if ($ids) {
+       \\WpUpload\\Companion\\Rev::bump();
+     }`,
+  )
+}
+
+/**
+ * What a test created, as steps that remove it again. `remove()` runs them
+ * newest first and runs every one even when another fails, so a failure
+ * halfway through setting up or cleaning up leaks nothing.
+ */
+export class TestData {
+  private steps: (() => Promise<void>)[] = []
+
+  add(step: () => Promise<void>): void {
+    this.steps.push(step)
+  }
+
+  async remove(): Promise<void> {
+    const steps = this.steps.reverse()
+    this.steps = []
+    const failures: unknown[] = []
+    for (const step of steps) {
+      try {
+        await step()
+      } catch (error) {
+        failures.push(error)
+      }
+    }
+    if (failures.length > 0) {
+      throw failures[0]
+    }
+  }
+}

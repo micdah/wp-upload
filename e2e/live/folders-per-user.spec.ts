@@ -9,7 +9,6 @@ import {
   folderTree,
   openLibraryAt,
   perUserNotice,
-  SLOW_MS,
 } from '../support/library.ts'
 import { logIn } from '../support/session.ts'
 import {
@@ -22,14 +21,15 @@ import {
   createPost,
   createUserFolder,
   deleteFolder,
+  deleteFoldersNamed,
   deleteMedia,
   deleteMediaNamed,
   deletePost,
   fileIntoUserFolder,
   mediaNamed,
+  TestData,
   uniqueName,
   uploadImage,
-  wpEval,
   wpJson,
   wpUserId,
 } from '../support/wordpress.ts'
@@ -44,45 +44,44 @@ import {
 // attached to that user's draft (which an Author can't see), and one in the
 // administrator's tree, which the app user must never see.
 
+// Variant switches, test data and uploads take longer than the default.
+test.describe.configure({ timeout: 120_000 })
+
 type Fixture = {
   name: string
   mine: number
-  theirs: number
   own: number
   hidden: number
-  draft: number
 }
 
-let fixture: Fixture | null = null
+let data = new TestData()
 
+/** Creates the fixture, registering each piece for removal as it is made. */
 async function createFixture(page: Page): Promise<Fixture> {
   const request = page.request
   const name = uniqueName('peruser')
+  data.add(() => deleteMediaNamed(request, name))
   const appUser = await wpUserId(request, 'app')
   const admin = await wpUserId(request, 'admin')
   const own = await uploadImage(request, 'app', `${name}own`)
+  data.add(() => deleteMedia(request, own))
   const hidden = await uploadImage(request, 'author', `${name}hidden`)
+  data.add(() => deleteMedia(request, hidden))
   const draft = await createPost(request, 'author', {
     title: `${name} draft`,
     status: 'draft',
   })
+  data.add(() => deletePost(request, draft))
   await wpJson(request, 'author', 'POST', `wp/v2/media/${hidden}`, {
     post: draft,
   })
   const mine = await createUserFolder(request, appUser, `${name}mine`)
+  data.add(() => deleteFolder(request, mine))
   const theirs = await createUserFolder(request, admin, `${name}theirs`)
+  data.add(() => deleteFolder(request, theirs))
   await fileIntoUserFolder(request, appUser, mine, [own, hidden])
-  return { name, mine, theirs, own, hidden, draft }
-}
-
-async function removeFixture(page: Page, made: Fixture): Promise<void> {
-  const request = page.request
-  await deleteMedia(request, made.own)
-  await deleteMedia(request, made.hidden)
-  await deletePost(request, made.draft)
-  await deleteFolder(request, made.mine)
-  await deleteFolder(request, made.theirs)
-  await deleteMediaNamed(request, made.name)
+  await waitForFolder(page, mine)
+  return { name, mine, own, hidden }
 }
 
 /** Waits until the app's folder tree lists the fixture's folder. */
@@ -108,25 +107,21 @@ async function folderRows(page: Page): Promise<string[]> {
   return names.slice(2)
 }
 
+test.beforeEach(() => {
+  data = new TestData()
+})
+
+test.afterEach(async () => {
+  await data.remove()
+})
+
 test.describe('per-user folders as an Editor', () => {
   useVariant({ peruser: 'on' })
-
-  test.beforeEach(async ({ page }) => {
-    fixture = await createFixture(page)
-    await waitForFolder(page, fixture.mine)
-  })
-
-  test.afterEach(async ({ page }) => {
-    if (fixture) {
-      await removeFixture(page, fixture)
-      fixture = null
-    }
-  })
 
   test('shows only the user’s own folders, read-only, filters by them, and files no upload into them', async ({
     page,
   }, testInfo) => {
-    const made = fixture as Fixture
+    const made = await createFixture(page)
     await openLibraryAt(page, '')
     await expect(perUserNotice(page)).toBeVisible()
     expect(await folderRows(page)).toEqual([`${made.name}mine , 2 files`])
@@ -148,39 +143,27 @@ test.describe('per-user folders as an Editor', () => {
     await expect(trayRow(page, upload)).toContainText(
       `not filed in “${made.name}mine”: FileBird is in per-user mode, where the app can’t file uploads into folders.`,
     )
+    await expectNoAxeViolationsInBothSchemes(page, testInfo)
     const [uploaded] = await mediaNamed(page.request, upload)
     expect(uploaded, 'WordPress has the upload').toBeGreaterThan(0)
+    // In per-user mode an item's folder is the one in the caller's own tree.
     const response = await page.request.get(`api/library/items?ids=${uploaded}`)
+    expect(response.ok()).toBe(true)
     const { items } = (await response.json()) as {
       items: { folder: number | null }[]
     }
+    expect(items).toHaveLength(1)
     expect(items[0]?.folder ?? 0).toBe(0)
-    await expect(folderRow(page, `${made.name}mine`)).toHaveAccessibleName(
-      `${made.name}mine , 2 files`,
-    )
-    await expect(mediaTiles(page)).toHaveCount(2)
   })
 })
 
 test.describe('per-user folders as an Author', () => {
   useVariant({ peruser: 'on', role: 'author' })
 
-  test.beforeEach(async ({ page }) => {
-    fixture = await createFixture(page)
-    await waitForFolder(page, fixture.mine)
-  })
-
-  test.afterEach(async ({ page }) => {
-    if (fixture) {
-      await removeFixture(page, fixture)
-      fixture = null
-    }
-  })
-
   test('shows only the Author’s own folders, counting only what the Author can see', async ({
     page,
   }) => {
-    const made = fixture as Fixture
+    const made = await createFixture(page)
     await openLibraryAt(page, `folder=${made.mine}`, 1)
     await expect(perUserNotice(page)).toBeVisible()
     expect(await folderRows(page)).toEqual([`${made.name}mine , 1 file`])
@@ -192,8 +175,6 @@ test.describe('switching to per-user mode while the app is open', () => {
   // The browser logs the refused request.
   test.use({ allowedConsoleErrors: [/status of 409 \(Conflict\)/] })
 
-  let folderName: string | null = null
-
   test.beforeEach(async ({ page }) => {
     await logIn(page)
   })
@@ -201,22 +182,11 @@ test.describe('switching to per-user mode while the app is open', () => {
   test.afterEach(async ({ page }) => {
     await logIn(page)
     await switchVariant(page, DEFAULT_VARIANT)
-    if (folderName) {
-      // Only if the refusal failed: a folder by this name in any tree.
-      await wpEval(
-        page.request,
-        `global $wpdb;
-         foreach ($wpdb->get_col($wpdb->prepare("SELECT id FROM {$wpdb->prefix}fbv WHERE name = %s", ${JSON.stringify(folderName)})) as $id) {
-           \\FileBird\\Model\\Folder::deleteFolderAndItsChildren((int) $id);
-         }`,
-      )
-      folderName = null
-    }
   })
 
   test('refuses a new folder, says why, and turns the column read-only', async ({
     page,
-  }) => {
+  }, testInfo) => {
     await openLibraryAt(page, '')
     await expect(folderRow(page, 'Products')).toBeVisible()
     await expect(perUserNotice(page)).toHaveCount(0)
@@ -229,11 +199,13 @@ test.describe('switching to per-user mode while the app is open', () => {
     })
     await setVariant(page.request, { peruser: 'on' })
 
-    folderName = uniqueName('refused')
+    const name = uniqueName('refused')
+    // A folder by this name exists only if the refusal failed.
+    data.add(() => deleteFoldersNamed(page.request, name))
     await page.getByRole('button', { name: 'New folder' }).click()
     const input = page.getByRole('textbox', { name: 'New folder name' })
     await expect(input).toBeFocused()
-    await input.fill(folderName)
+    await input.fill(name)
     // The app still thinks folders can change, so the plugin refuses.
     const refused = page.waitForResponse(
       (response) =>
@@ -241,8 +213,9 @@ test.describe('switching to per-user mode while the app is open', () => {
         response.url().endsWith('/api/library/folders'),
     )
     await input.press('Enter')
-    expect((await refused).status()).toBe(409)
-    expect(((await (await refused).json()) as { code: string }).code).toBe(
+    const answer = await refused
+    expect(answer.status()).toBe(409)
+    expect(((await answer.json()) as { code: string }).code).toBe(
       'wpu_filebird_per_user',
     )
     await expect(
@@ -251,7 +224,7 @@ test.describe('switching to per-user mode while the app is open', () => {
         'Folder changes are off: FileBird’s per-user folders aren’t supported.',
       ),
     ).toBeVisible()
-    await expect(folderRow(page, folderName)).toHaveCount(0)
+    await expect(folderRow(page, name)).toHaveCount(0)
 
     await page.unroute('**/api/library/rev')
     for (const route of held) {
@@ -259,10 +232,12 @@ test.describe('switching to per-user mode while the app is open', () => {
     }
     // The user comes back to the tab, so the app polls the rev at once. The
     // refusal made the server ask the plugin again rather than answer from
-    // its last poll, so that poll sees the switch.
+    // its last poll, so that poll sees the switch: the notice follows well
+    // within the app's own 15 s poll.
     await pollRevNow(page)
-    await expect(perUserNotice(page)).toBeVisible({ timeout: SLOW_MS })
+    await expect(perUserNotice(page)).toBeVisible({ timeout: 5_000 })
     await expect(folderRow(page, 'Products')).toHaveCount(0)
     await expect(folderTree(page)).toBeVisible()
+    await expectNoAxeViolationsInBothSchemes(page, testInfo)
   })
 })

@@ -1,5 +1,5 @@
 import type { Locator, Page } from '@playwright/test'
-import { mediaTiles } from './b3.ts'
+import { mediaTiles, openLibrary } from './b3.ts'
 import { expect } from './fixtures.ts'
 
 // Locators and steps the live variant specs share, by role and accessible
@@ -79,12 +79,7 @@ export async function openLibraryAt(
   query: string,
   tiles?: number,
 ): Promise<void> {
-  await page.goto(`./?${query}`)
-  await expect(mediaTiles(page).first()).toBeVisible({ timeout: 20_000 })
-  await expect(mediaTiles(page).first()).not.toHaveAttribute(
-    'aria-label',
-    'Loading',
-  )
+  await openLibrary(page, query)
   if (tiles !== undefined) {
     await expect(mediaTiles(page)).toHaveCount(tiles)
   }
