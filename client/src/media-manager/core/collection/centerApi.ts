@@ -1,6 +1,7 @@
 // centerApi: how code outside the grid and detail reaches into them, without
 // importing them. The grid registers revealItem, tileElement, heroElement,
-// focusTile and flashItems; detail registers stageElement and nudgeStage. The morph
+// focusTile and flashItems; detail registers stageElement, nudgeStage and
+// announceAtStage. The morph
 // (core/ui/morph) and commands use it: e.g. leaving detail first reveals the
 // tile you return to, which a virtualised grid may not have rendered (spike
 // C2).
@@ -39,11 +40,18 @@ export interface CenterApi {
    */
   nudgeStage(direction: 1 | -1): void
   /**
+   * Says something about the item on the stage (an edge stop), after the
+   * item's own announcement. Without detail it is said at once.
+   */
+  announceAtStage(message: string): void
+  /**
    * Flashes these items' tiles once ("just changed"), e.g. after a move, a
    * batch edit or an Undo. Tiles that aren't rendered are skipped.
    */
   flashItems(ids: readonly number[]): void
 }
+
+import { announce } from '../ui/announce'
 
 type Part = Partial<CenterApi>
 
@@ -91,6 +99,14 @@ export const centerApi: CenterApi = {
   },
   nudgeStage(direction) {
     find('nudgeStage')?.(direction)
+  },
+  announceAtStage(message) {
+    const announceThere = find('announceAtStage')
+    if (announceThere) {
+      announceThere(message)
+    } else {
+      announce(message)
+    }
   },
   flashItems(ids) {
     find('flashItems')?.(ids)

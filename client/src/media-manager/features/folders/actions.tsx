@@ -268,21 +268,29 @@ export function revealRow(id: number, includeSelf = false): void {
  * selection (core sync) and replaces `?folder=` (D16). Leaves detail mode.
  */
 export function openFolder(ref: FolderRef): void {
-  folderUiStore.setState({ focusedRow: ref })
   const url = urlStore()
   const current = url.get()
   if (current.folder === ref && current.item === null) {
+    folderUiStore.setState({ focusedRow: ref })
     return
   }
-  url.navigate({ folder: ref, item: null })
-  announce(
-    `Showing ${ref === 'all' || ref === 'trash' || ref === ROOT_ID ? rowName(ref) : quoted(rowName(ref))}`,
+  // A guard (unsaved edits, D86) may hold it: this follows once it applies.
+  url.navigate(
+    { folder: ref, item: null },
+    {
+      onApplied: () => {
+        folderUiStore.setState({ focusedRow: ref })
+        announce(
+          `Showing ${ref === 'all' || ref === 'trash' || ref === ROOT_ID ? rowName(ref) : quoted(rowName(ref))}`,
+        )
+        // Below 900 px the column is a drawer over the grid: out of the way.
+        const state = coreStore.getState()
+        if (isCompactViewport(state.viewport) && state.compactFoldersOpen) {
+          state.setFoldersOpen(false)
+        }
+      },
+    },
   )
-  // Below 900 px the column is a drawer over the grid: get out of the way.
-  const state = coreStore.getState()
-  if (isCompactViewport(state.viewport) && state.compactFoldersOpen) {
-    state.setFoldersOpen(false)
-  }
 }
 
 /** Expands every folder that has children (the options menu, the palette). */
@@ -803,8 +811,8 @@ export function moveTargetsToFolder(only?: readonly number[]): void {
 }
 
 /**
- * `Delete` inside a folder: the targets (or `only`) go to Uncategorized,
- * with Undo.
+ * Remove from folder (menus and the palette, D93): the targets (or `only`)
+ * go to Uncategorized, with Undo.
  */
 export async function removeTargetsFromFolder(
   only?: readonly number[],

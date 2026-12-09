@@ -1,10 +1,10 @@
 import type { Locator, Page, TestInfo } from '@playwright/test'
-import { COLOR_SCHEMES, expectNoAxeViolations } from './axe.ts'
+import { expectNoAxeViolationsInBothSchemes } from './axe.ts'
 import { expect, test } from './fixtures.ts'
 
 // Track B5's shortcut sheet (`?`) and command palette (Mod+K) end to end
-// (system.md §4), shared by the mock and live projects. Every flow runs in
-// both colour schemes, with axe on the open sheet and palette:
+// (system.md §4), shared by the mock and live projects, with axe in both
+// colour schemes on the open sheet and palette:
 //
 // - the sheet opens with `?`, lists the keymap, closes with Esc and gives
 //   focus back to the tile;
@@ -49,12 +49,8 @@ async function axe(
   page: Page,
   testInfo: TestInfo,
   options: B5Options,
-  colorScheme: (typeof COLOR_SCHEMES)[number],
 ): Promise<void> {
-  // Let the dialog's fade settle, so axe measures final colours.
-  await page.waitForTimeout(400)
-  await expectNoAxeViolations(page, testInfo, {
-    colorScheme,
+  await expectNoAxeViolationsInBothSchemes(page, testInfo, {
     exclude: options.axeExclude,
   })
 }
@@ -82,90 +78,84 @@ async function expectActive(page: Page, option: Locator): Promise<void> {
 }
 
 export function defineB5Tests(options: B5Options): void {
-  for (const colorScheme of COLOR_SCHEMES) {
-    test.describe(`shortcut sheet and palette (${colorScheme})`, () => {
-      test.use({ colorScheme })
-
-      test.beforeEach(async ({ page }) => {
-        await options.prepare?.(page)
-      })
-
-      test('the ? sheet lists the keymap, closes with Esc and returns focus', async ({
-        page,
-      }, testInfo) => {
-        const tile = await openLibrary(page)
-        await page.keyboard.press('?')
-        const sheet = page.getByRole('dialog', { name: 'Keyboard shortcuts' })
-        await expect(sheet).toBeVisible()
-        const move = sheet
-          .locator('div', {
-            has: page.getByText('Move focus', { exact: true }),
-          })
-          .last()
-        await expect(move.locator('kbd')).toHaveText(['←', '→', '↑', '↓'])
-        await expect(sheet.getByText('(detail)').first()).toBeVisible()
-        await expect(
-          sheet.getByRole('heading', { name: 'Mouse' }),
-        ).toBeVisible()
-        await axe(page, testInfo, options, colorScheme)
-
-        await page.keyboard.press('Escape')
-        await expect(sheet).toBeHidden()
-        await expect(tile).toBeFocused()
-      })
-
-      test('the palette runs an action after closing', async ({
-        page,
-      }, testInfo) => {
-        await openLibrary(page)
-        const input = await openPalette(page)
-        const dialog = page.getByRole('dialog', { name: 'Command palette' })
-        await expect(dialog.getByRole('option').first()).toBeVisible()
-        await axe(page, testInfo, options, colorScheme)
-
-        await input.fill('larg')
-        const larger = dialog.getByRole('option', {
-          name: /^Larger thumbnails/,
-        })
-        await expectActive(page, larger)
-        await page.keyboard.press('Enter')
-        await expect(dialog).toBeHidden()
-        await expect.poll(() => param(page, 'density')).toBe('3')
-      })
-
-      test('the palette goes to a folder by its name', async ({ page }) => {
-        await openLibrary(page)
-        const input = await openPalette(page)
-        await input.fill(options.nestedFolder.name)
-        const dialog = page.getByRole('dialog', { name: 'Command palette' })
-        const folder = dialog.getByRole('option', {
-          name: new RegExp(`^${options.nestedFolder.name}`),
-        })
-        await expect(folder).toContainText(options.nestedFolder.path)
-        await expectActive(page, folder)
-        await page.keyboard.press('Enter')
-        await expect(dialog).toBeHidden()
-        await expect.poll(() => param(page, 'folder')).toMatch(/^[1-9][0-9]*$/)
-      })
-
-      test('the palette opens a media item a filter hides', async ({
-        page,
-      }, testInfo) => {
-        await openLibrary(page, '&type=video')
-        const input = await openPalette(page)
-        await input.fill(options.hiddenPdf.query)
-        const dialog = page.getByRole('dialog', { name: 'Command palette' })
-        const media = dialog.getByRole('option', {
-          name: options.hiddenPdf.name,
-        })
-        await expect(media).toBeVisible({ timeout: 10_000 })
-        await expect(dialog.getByText('Media', { exact: true })).toBeVisible()
-        await axe(page, testInfo, options, colorScheme)
-        await media.click()
-        await expect(dialog).toBeHidden()
-        await expect.poll(() => param(page, 'item')).toMatch(/^[1-9][0-9]*$/)
-        expect(param(page, 'type')).toBeNull()
-      })
+  test.describe('shortcut sheet and palette', () => {
+    test.beforeEach(async ({ page }) => {
+      await options.prepare?.(page)
     })
-  }
+
+    test('the ? sheet lists the keymap, closes with Esc and returns focus', async ({
+      page,
+    }, testInfo) => {
+      const tile = await openLibrary(page)
+      await page.keyboard.press('?')
+      const sheet = page.getByRole('dialog', { name: 'Keyboard shortcuts' })
+      await expect(sheet).toBeVisible()
+      const move = sheet
+        .locator('div', {
+          has: page.getByText('Move focus', { exact: true }),
+        })
+        .last()
+      await expect(move.locator('kbd')).toHaveText(['←', '→', '↑', '↓'])
+      await expect(sheet.getByText('(detail)').first()).toBeVisible()
+      await expect(sheet.getByRole('heading', { name: 'Mouse' })).toBeVisible()
+      await axe(page, testInfo, options)
+
+      await page.keyboard.press('Escape')
+      await expect(sheet).toBeHidden()
+      await expect(tile).toBeFocused()
+    })
+
+    test('the palette runs an action after closing', async ({
+      page,
+    }, testInfo) => {
+      await openLibrary(page)
+      const input = await openPalette(page)
+      const dialog = page.getByRole('dialog', { name: 'Command palette' })
+      await expect(dialog.getByRole('option').first()).toBeVisible()
+      await axe(page, testInfo, options)
+
+      await input.fill('larg')
+      const larger = dialog.getByRole('option', {
+        name: /^Larger thumbnails/,
+      })
+      await expectActive(page, larger)
+      await page.keyboard.press('Enter')
+      await expect(dialog).toBeHidden()
+      await expect.poll(() => param(page, 'density')).toBe('3')
+    })
+
+    test('the palette goes to a folder by its name', async ({ page }) => {
+      await openLibrary(page)
+      const input = await openPalette(page)
+      await input.fill(options.nestedFolder.name)
+      const dialog = page.getByRole('dialog', { name: 'Command palette' })
+      const folder = dialog.getByRole('option', {
+        name: new RegExp(`^${options.nestedFolder.name}`),
+      })
+      await expect(folder).toContainText(options.nestedFolder.path)
+      await expectActive(page, folder)
+      await page.keyboard.press('Enter')
+      await expect(dialog).toBeHidden()
+      await expect.poll(() => param(page, 'folder')).toMatch(/^[1-9][0-9]*$/)
+    })
+
+    test('the palette opens a media item a filter hides', async ({
+      page,
+    }, testInfo) => {
+      await openLibrary(page, '&type=video')
+      const input = await openPalette(page)
+      await input.fill(options.hiddenPdf.query)
+      const dialog = page.getByRole('dialog', { name: 'Command palette' })
+      const media = dialog.getByRole('option', {
+        name: options.hiddenPdf.name,
+      })
+      await expect(media).toBeVisible({ timeout: 10_000 })
+      await expect(dialog.getByText('Media', { exact: true })).toBeVisible()
+      await axe(page, testInfo, options)
+      await media.click()
+      await expect(dialog).toBeHidden()
+      await expect.poll(() => param(page, 'item')).toMatch(/^[1-9][0-9]*$/)
+      expect(param(page, 'type')).toBeNull()
+    })
+  })
 }

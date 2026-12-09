@@ -211,7 +211,7 @@ describe('several trashed items (D79)', () => {
 })
 
 describe('a trashed item opened by its URL (detail mode)', () => {
-  it('offers the Trash actions, and Delete permanently deletes it for good', async () => {
+  it('offers the Trash actions; Delete says it is there already; Delete permanently deletes it for good', async () => {
     const library = await renderLibrary({
       scenario: 'trash',
       search: '?view=library&item=1017',
@@ -227,6 +227,12 @@ describe('a trashed item opened by its URL (detail mode)', () => {
     expect((await screen.findByTestId('trash-notice')).textContent).toMatch(
       /^In the Trash/,
     )
+    // D93: plain Delete on a trashed item only explains.
+    await user.keyboard('{Delete}')
+    await expectToast(
+      'Already in the Trash — use Shift+Delete to delete permanently',
+    )
+    expect(screen.queryByRole('dialog')).toBeNull()
     await user.click(
       within(actions).getByRole('button', { name: 'Delete permanently' }),
     )

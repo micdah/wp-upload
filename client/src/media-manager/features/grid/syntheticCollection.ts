@@ -1,9 +1,9 @@
-import { MEDIA_KINDS, ROW_STRIDE } from '../../../../../../shared/library-api'
+import { MEDIA_KINDS, ROW_STRIDE } from '../../../../../shared/library-api'
 
-// A deterministic, realistic-looking `CollectionResponse.rows` for the C1
-// measurements: mostly photos in common camera ratios, some portraits,
-// panoramas and odd sizes, a share of non-image kinds, and a few items with
-// unknown sizes (0). Seeded, so every run lays out the same rows.
+// A deterministic, realistic-looking `CollectionResponse.rows` for the layout
+// specs (from spike C1): mostly photos in common camera ratios, some
+// portraits, panoramas and odd sizes, a share of non-image kinds, and a few
+// items with unknown sizes (0). Seeded, so every run lays out the same rows.
 
 /** Mulberry32: a tiny seeded PRNG, good enough for test data. */
 function seededRandom(seed: number): () => number {

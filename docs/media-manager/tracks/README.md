@@ -44,8 +44,10 @@ follows. The brief adds what is specific to the track.
 ## Environment
 
 - **Your own stack:** your worktree gets its own Docker stack (plan §5). `dev/run up dev` gives
-  WordPress with FileBird, and `dev/run seed small` seeds it. `dev/run test <suite>` runs a suite
-  exactly as CI does.
+  WordPress with FileBird, and `dev/run seed small` seeds it (a restore from the seed cache shared by
+  every worktree when its inputs are unchanged). `dev/run test <suite>` runs a suite exactly as CI does;
+  `dev/run test e2e-live` and `plugin-contract` start extra test stacks in your worktree's port block,
+  and `dev/run down` stops them all.
 - **Stop it when done:** run `dev/run down` when you finish, but keep the volumes.
 - **No Docker:** if your environment has no Docker, say so in your handoff note. The orchestrator then
   runs the gate for you.
@@ -53,8 +55,15 @@ follows. The brief adds what is specific to the track.
 ## Done means
 
 1. The deliverables in your brief work, with tests.
-2. `dev/run test` passes for the suites your track touches, and nothing else got worse.
-   `dev/run test all` only passes once every track has landed.
+2. Tests follow D95 (`docs/media-manager/test-speed.md` §6):
+   - while working, run only what the change can affect (`dev/run test changed`, or the targeted
+     commands in your brief);
+   - before handing back, run the full gate **once**: `dev/run test all` (parallel), plus
+     `dev/run test perf-tier` only when performance-relevant code changed;
+   - zero flaky tests: a test that fails once is a bug to root-cause and fix; never rerun a suite to
+     prove stability;
+   - prune or refactor tests your work makes redundant or slow, and list what you removed and what
+     still covers it.
 3. Biome is clean (`npm run check`), and the typechecks you touch pass.
 4. A handoff note, `docs/media-manager/tracks/<id>-handoff.md`, is committed. It covers:
    - what works, with exact commands;

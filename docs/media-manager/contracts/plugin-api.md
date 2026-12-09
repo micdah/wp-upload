@@ -131,7 +131,7 @@ hooks fire. Reads may query FileBird's tables read-only. Details in §10.
 
 Both live in the entry file `plugin/wp-upload-companion/wp-upload-companion.php`, which only the
 orchestrator edits. Tracks never bump them (implementation plan §2.6). This document describes
-**API 1.1** (1.0 plus `facets-controls`); the first release is `1.0.0`.
+**API 1.2** (1.0 plus `facets-controls` in 1.1 and `upload-token` in 1.2); the first release is `1.0.0`.
 
 **Minimum versions:** the header declares `Requires at least: 7.0` (the REST `filename` field and the
 6.9 `wp:attached-to` link the server relies on) and `Requires PHP: 8.1` (CI lints 8.1 and 8.4).
@@ -158,9 +158,10 @@ server reports `plugin.state: "missing"` and onboarding names the minimums.
 | `maintenance` | `POST /maintenance/step` |
 | `usage-visual-portfolio` | The `visual-portfolio` usage context (D22); scanned only while the Visual Portfolio plugin is active |
 | `facets-controls` | `controls` in `GET /facets` (D67); the server lists it as optional, so an older build reports `update-available` |
+| `upload-token` | The `_wpu_upload_token` attachment meta and `GET /media/by-upload-token/{token}` (§5.22, D92); the server requires it (API 1.2) |
 
 A build lists the features it implements; a complete API 1.0 build lists the first twelve, API 1.1
-adds `facets-controls`, and later builds append theirs. `/info` and `/rev` are not features: every
+adds `facets-controls`, API 1.2 `upload-token`, and later builds append theirs. `/info` and `/rev` are not features: every
 build has them. A feature name is never removed or renamed within a major.
 
 ### 2.3 Additive-only policy
@@ -178,7 +179,9 @@ Within a major version:
 
 ### 2.4 Compatibility checks and tests
 
-- The server declares `PLUGIN_API_REQUIRED = {major: 1, minMinor: 0}` and `PLUGIN_FEATURES_OPTIONAL`; its
+- The server declares `PLUGIN_API_REQUIRED = {major: 1, minMinor: 2}` (raised from 0 for D92's
+  data-correctness fix: without upload tokens an interrupted upload can't be matched to its item) and
+  `PLUGIN_FEATURES_OPTIONAL`; its
   bootstrap derives `plugin.state` from `/info` (server-api.md §7.1).
 - **Contract tests assert `api >=` the level they need, never equality**, and skip feature-specific
   tests when the feature is absent. A track's new route therefore passes before the orchestrator raises
@@ -305,6 +308,7 @@ keys are listed per code; the server passes them on as `details`.
 | `wpu_invalid_edit` | 400 | Edit ops out of bounds, scale not proportional or not down, nothing to do | `reason` |
 | `wpu_nothing_to_undo` | 409 | `edit/undo` without an undoable edit | — |
 | `wpu_not_edited` | 409 | `restore` without an original to restore | — |
+| `wpu_upload_token_conflict` | 409 | Several of this user's items carry the upload token (§5.22) | — |
 | `wpu_image_error` | 500 | `WP_Image_Editor` failed (load, edit, save) | `reason` (WordPress's message) |
 | `wpu_io_error` | 500 | A file couldn't be written, moved or deleted | — |
 | `wpu_time_budget` | 503 | Reserved: a single item couldn't start within the budget (not used in 1.0) | — |
@@ -979,6 +983,41 @@ when it changed anything visible (index rows, usage rows, folder column).
 
 **Errors:** 400 `wpu_invalid_param`.
 
+### 5.22 `GET /media/by-upload-token/{token}`
+
+Finds the item an upload created (D92). The server sends a fresh token (a UUID) with every
+`POST /wp/v2/media` as the multipart field `meta[_wpu_upload_token]`. Core stores meta right after it
+inserts the attachment and before it makes the sub-sizes, so the token survives when PHP dies making
+them, even when it is killed outright and the `X-WP-Upload-Attachment-ID` header is lost with the
+response. The server then finds the item here and finishes it with core's
+`POST /wp/v2/media/{id}/post-process` (server-api.md §7.15). **Owner:** orchestrator (M4 integration).
+**Feature:** `upload-token`. **Bumps rev:** no.
+
+**The meta:** `_wpu_upload_token`, registered for attachments with `register_post_meta()`: a single
+string matching `^[A-Za-z0-9-]{8,64}$` (or empty), `show_in_rest` in the `edit` context only (never in
+view-context responses, anonymous ones included), writable by users with `upload_files` who may edit the
+item. Core answers 400 (`rest_invalid_pattern`) for any other value, but it checks meta after
+`wp_insert_attachment()`, so **the item is still created** (without a token). The token stays on the item
+after a successful upload (private, harmless meta).
+
+**Path:** `token` matches `[A-Za-z0-9-]{8,64}` (anything else is core's 404 `rest_no_route`).
+
+**Scope:** only the current user's own items (`post_author`). The user who uploads is the one who looks
+up, and any uploader can write the meta on their own items, so another user's copy of a token is never
+found.
+
+**Response 200:** `PluginUploadTokenMatch` = `{ id, status }`, `status` being the item's post status
+(`inherit`, or `trash` when it was trashed since). Trashed items are found too, so the server can tell
+"trashed" from "never created".
+
+```json
+{ "id": 1042, "status": "inherit" }
+```
+
+**Errors:** 404 `wpu_not_found` (none of this user's items has the token); 409
+`wpu_upload_token_conflict` (several of them have it: the plugin never guesses, and the server treats it
+as not found); 403 `wpu_forbidden` (this user may not edit the item).
+
 ## 6. The library revision (`wpu_rev`)
 
 `wpu_rev` is an option (not autoloaded) holding a monotonic integer. It replaces ETags and ID sweeps
@@ -1165,6 +1204,8 @@ overwrote, the `_wp_attachment_backup_sizes` keys it set, and a fingerprint of t
 uploads folder. Deleting the attachment deletes them. WordPress's own `_wp_attachment_backup_sizes` keeps
 the original, so wp-admin's "Restore image" keeps working.
 
+Upload tokens live in post meta `_wpu_upload_token` (§5.22).
+
 ### 8.4 Options
 
 | Option | Autoload | Owner | Holds |
@@ -1328,4 +1369,5 @@ server may use that instead; nothing in this contract changes.
 | DELETE | `/folders/{id}` | `folders` | `upload_files` | yes | P1 |
 | POST | `/folders/assign` | `folders` | + `edit_post` per item | yes | P1 |
 | POST | `/maintenance/step` | `maintenance` | `upload_files` | when it changed data | P1 |
+| GET | `/media/by-upload-token/{token}` | `upload-token` | + `edit_post` on the item | no | orchestrator |
 | (field) | `wpu` on `/wp/v2/media` | — | `upload_files` (else null) | — | P1 + P2 providers |

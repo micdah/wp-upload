@@ -247,9 +247,12 @@ function statusLine(entry: UploadEntry, now: number): ReactNode {
     case 'success': {
       const folder = entry.result?.folder
       const size = formatSize(entry.size)
-      return folder && !folder.assigned
-        ? `${size} · not filed in “${destinationName(folder.id)}”: ${folder.message ?? 'filing failed'}`
-        : size
+      const filed =
+        folder && !folder.assigned
+          ? `${size} · not filed in “${destinationName(folder.id)}”: ${folder.message ?? 'filing failed'}`
+          : size
+      const warning = entry.result?.warning
+      return warning ? `${filed} · ${warning}` : filed
     }
   }
 }

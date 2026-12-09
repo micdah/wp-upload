@@ -22,7 +22,11 @@ import { cachedItem, itemQueryOptions } from '../../core/data/items'
 import { can } from '../../core/perms'
 import { coreStore } from '../../core/state'
 import { announce, plural } from '../../core/ui/announce'
-import { confirm } from '../../core/ui/confirm'
+import {
+  type ConfirmOptions,
+  confirm,
+  isConfirmPending,
+} from '../../core/ui/confirm'
 import { toast } from '../../core/ui/toast'
 import type { UrlChange } from '../../core/url/history'
 import { formatBytes, subtypeOf } from './format'
@@ -34,6 +38,7 @@ import {
   startTask,
   updateTask,
 } from './store'
+import { reasonOf, regenerateSummary } from './wording'
 
 type AnyItem = LibraryItemTile | LibraryItemFull
 
@@ -56,25 +61,6 @@ function signal(): AbortSignal {
 // Wording
 // ---------------------------------------------------------------------------
 
-const CONNECTIVITY = new Set([
-  'wp_unreachable',
-  'wp_timeout',
-  'network_error',
-  'wp_unexpected_response',
-])
-
-/** Why something failed, as a sentence. */
-export function reasonOf(error: ApiError): string {
-  if (CONNECTIVITY.has(error.code)) {
-    return 'WordPress didn’t respond.'
-  }
-  if (error.code === 'wpu_locked') {
-    return 'Another change to this image is still running. Try again in a moment.'
-  }
-  const message = error.message.trim()
-  return message.endsWith('.') ? message : `${message}.`
-}
-
 function sizesText(result: ImageJobResult): string {
   return plural(result.sizesRegenerated, 'size')
 }
@@ -91,29 +77,39 @@ export function leaveEditor(): void {
   coreStore.getState().selectInspectorTab(editorStore.getState().returnTab)
 }
 
-/** "Discard your edits?" — true: discard. */
-export function confirmDiscard(): Promise<boolean> {
+function discardOptions(): ConfirmOptions {
   const { title } = editorStore.getState()
-  return confirm({
+  return {
     title: 'Discard your edits?',
     body: `The crop, rotation and other changes to “${title}” haven’t been saved.`,
     confirmLabel: 'Discard edits',
     cancelLabel: 'Keep editing',
     tone: 'danger',
-  })
+  }
 }
+
+/** The open "Discard your edits?" from leaveGuard, and its session. */
+let asking: { token: number; options: ConfirmOptions } | null = null
 
 /**
  * The core store's leave guard while a session is open: an unchanged
- * session (or one being saved) lets go; edits ask first.
+ * session (or one being saved) lets go; edits ask first. One prompt at a
+ * time: what comes while it is open is held without asking (a Back still
+ * has its URL put back), and an answer for a session that has since ended
+ * does nothing.
  */
 export function leaveGuard(proceed: () => void): boolean {
-  const { session, status } = editorStore.getState()
+  const { session, status, token } = editorStore.getState()
   if (!isDirty(session) || status === 'saving') {
     return true
   }
-  void confirmDiscard().then((discard) => {
-    if (discard) {
+  if (asking?.token === token && isConfirmPending(asking.options)) {
+    return false
+  }
+  const options = discardOptions()
+  asking = { token, options }
+  void confirm(options).then((discard) => {
+    if (discard && editorStore.getState().token === token) {
       // Nothing to ask again: the session is dropped as the tab goes.
       editorStore.setState({ session: null })
       proceed()
@@ -561,7 +557,7 @@ export async function regenerate(
       },
     })
     toast({
-      ...regenerateToast(outcome, one, items.length - allowed.length),
+      ...regenerateToast(outcome, one, items.length, allowed.length),
       id,
     })
   } catch (error) {
@@ -576,7 +572,8 @@ export async function regenerate(
 function regenerateToast(
   outcome: Awaited<ReturnType<typeof runRegenerate>>,
   one: AnyItem | null,
-  notAllowed: number,
+  requested: number,
+  allowed: number,
 ): Parameters<typeof toast>[0] {
   if (one) {
     const done = outcome.done[0]
@@ -599,33 +596,7 @@ function regenerateToast(
       tone: 'error',
     }
   }
-  const parts = [
-    `Thumbnails regenerated for ${plural(outcome.done.length, 'image')}`,
-  ]
-  const skipped = outcome.skipped.length + notAllowed
-  if (skipped > 0) {
-    parts.push(`${skipped.toLocaleString('en')} skipped`)
-  }
-  if (outcome.failed.length > 0) {
-    const first = outcome.failed[0]?.error
-    parts.push(
-      `${outcome.failed.length.toLocaleString('en')} failed${first ? ` (${reasonOf(first).replace(/\.$/, '')})` : ''}`,
-    )
-  }
-  if (outcome.lost.length > 0) {
-    parts.push(`${outcome.lost.length.toLocaleString('en')} unknown`)
-  }
-  if (outcome.error) {
-    parts.push(`stopped: ${reasonOf(outcome.error).replace(/\.$/, '')}`)
-  }
-  const clean =
-    outcome.failed.length === 0 &&
-    outcome.lost.length === 0 &&
-    outcome.error === null
-  return {
-    message: parts.join(' · '),
-    tone: clean ? 'success' : outcome.done.length > 0 ? 'warning' : 'error',
-  }
+  return regenerateSummary(outcome, requested, requested - allowed)
 }
 
 // ---------------------------------------------------------------------------

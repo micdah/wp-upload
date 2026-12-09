@@ -1,5 +1,5 @@
 import type { Locator, Page, TestInfo } from '@playwright/test'
-import { type ColorScheme, expectNoAxeViolations } from './axe.ts'
+import { expectNoAxeViolationsInBothSchemes } from './axe.ts'
 import { expect } from './fixtures.ts'
 
 // Helpers for track B4's system states (onboarding, plugin-state screens,
@@ -61,15 +61,9 @@ export async function pollRevNow(page: Page): Promise<void> {
   await page.evaluate(() => window.dispatchEvent(new Event('visibilitychange')))
 }
 
-/** Axe after fades settle, without the mock's own scenario switcher. */
-export async function axe(
-  page: Page,
-  testInfo: TestInfo,
-  colorScheme: ColorScheme,
-): Promise<void> {
-  await page.waitForTimeout(400)
-  await expectNoAxeViolations(page, testInfo, {
-    colorScheme,
+/** Axe in both schemes, without the mock's own scenario switcher. */
+export async function axe(page: Page, testInfo: TestInfo): Promise<void> {
+  await expectNoAxeViolationsInBothSchemes(page, testInfo, {
     exclude: ['[data-mock-devtools]'],
   })
 }

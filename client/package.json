@@ -8,9 +8,9 @@
     "build": "tsc -b --noEmit && vite build",
     "preview": "vite preview",
     "typecheck": "tsc -b --noEmit",
-    "test": "vitest run --passWithNoTests",
-    "test:unit": "vitest run --project unit",
-    "test:browser": "vitest run --project browser",
+    "test": "node scripts/isolated-network.mjs vitest run --passWithNoTests",
+    "test:unit": "node scripts/isolated-network.mjs vitest run --project unit",
+    "test:browser": "node scripts/isolated-network.mjs vitest run --project browser",
     "budget": "node scripts/bundle-budget.mjs",
     "dev:mock": "vite --config vite.mock.config.ts",
     "build:mock": "vite build --config vite.mock.config.ts"

@@ -17,7 +17,7 @@ export function missingFeaturesText(missing: readonly string[]): string | null {
   return PLUGIN_FEATURES_MISSING_MESSAGE.replace('{features}', names.join(', '))
 }
 
-/** "1.0.3 (API 1.0)", or just the version when the API level is unknown. */
+/** "1.0.3 (API 1.1)", or just the version when the API level is unknown. */
 export function installedVersion(plugin: PluginStatus): string {
   if (plugin.version === null) {
     return 'unknown'

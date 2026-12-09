@@ -103,18 +103,33 @@ function regenerateAvailability(): Availability {
   if (sizeOf(ids) === 0) {
     return unavailable('no-target', 'Select images first')
   }
+  // Not for this user at all: no item can change that.
+  const general = can('regenerate')
+  if (!general.ok) {
+    return general
+  }
   const client = editorClient()
+  let checked = 0
   for (const id of ids) {
     const item = client ? cachedItem(client, id) : null
-    const verdict = item ? canRegenerate(item) : null
-    if (verdict?.ok) {
+    // Not loaded yet (select all), or past the cap: the rest may qualify,
+    // and the run checks each again.
+    if (!item || checked === REGENERATE_CHECK_LIMIT) {
+      return general
+    }
+    const verdict = canRegenerate(item)
+    if (verdict.ok) {
       return verdict
     }
+    checked++
   }
-  // None allowed: the first known target's reason.
-  const first = firstCached(currentItemTargets())
-  return first ? canRegenerate(first) : can('regenerate')
+  // Every target known and none allowed: the first one's reason.
+  const first = firstCached(ids)
+  return first ? canRegenerate(first) : general
 }
+
+/** Targets regenerate's availability looks at, so it stays O(1) per change. */
+const REGENERATE_CHECK_LIMIT = 200
 
 function single(): AnyItem | Availability {
   const early = blocked()

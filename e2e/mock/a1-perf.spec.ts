@@ -18,17 +18,25 @@ import { expect, test } from '../support/fixtures.ts'
 //
 // The numbers are attached to the report and printed as `[A1 perf]` lines.
 //
-// Enforcing: other suites run in parallel workers, and the CPU they take
-// shows up here as long tasks. So the budget is enforced when this file
-// runs alone with one worker (as the A1 handoff's numbers were taken):
+// Both tests are tagged @perf: the default e2e-mock run leaves them out, and
+// the perf tier runs them with WPU_PERF=1 (playwright.config.ts).
 //
-//   dev/run test e2e-mock -- mock/a1-perf.spec.ts --workers=1
+// Enforcing: other tests running in parallel workers take CPU that shows up
+// here as long tasks. So the budget is enforced when this file runs alone
+// with one worker (as the A1 handoff's numbers were taken), as the perf
+// tier runs it:
 //
-// Inside the whole suite it fails only on a frozen UI (a long task over
-// FROZEN_MS) and reports the rest, like the report-only perf job (D46).
+//   WPU_PERF=1 npx playwright test --config e2e/playwright.config.ts \
+//     --project=mock --workers=1 mock/a1-perf.spec.ts
+//
+// With more workers it fails only on a frozen UI (a long task over
+// FROZEN_MS while scrolling, over PARALLEL_SWITCH_MS in the median select
+// all) and reports the rest, like the report-only perf job (D46).
 
 const LONG_TASK_MS = 50
 const FROZEN_MS = 250
+/** Select all and Move to… in a parallel run (D46): a frozen-UI bound. */
+const PARALLEL_SWITCH_MS = 1000
 const SELECT_ALL_RUNS = 5
 
 test.use({ viewport: { width: 1440, height: 900 } })
@@ -138,7 +146,7 @@ async function report(testInfo: TestInfo, line: string): Promise<void> {
   testInfo.annotations.push({ type: 'A1 perf', description: line })
 }
 
-test.describe('the grid at 50k (plan §9)', () => {
+test.describe('the grid at 50k (plan §9)', { tag: '@perf' }, () => {
   test.setTimeout(180_000)
 
   test('app: no long task while scrolling; switches stay responsive', async ({
@@ -213,18 +221,48 @@ test.describe('the grid at 50k (plan §9)', () => {
       )
     }
 
+    // Move to… (M) with all 50k selected: its "From" reads the cache for
+    // the targets, so it must not walk them all.
+    const moveRuns: number[][] = []
+    const moveDialog = page.getByRole('dialog', { name: /^Move / })
+    for (let run = 0; run < SELECT_ALL_RUNS; run++) {
+      await page.keyboard.press('ControlOrMeta+a')
+      await page.waitForTimeout(300)
+      moveRuns.push(
+        await longTasksDuring(page, async () => {
+          await page.keyboard.press('m')
+          await expect(moveDialog).toBeVisible()
+        }),
+      )
+      await page.keyboard.press('Escape')
+      await expect(moveDialog).toBeHidden()
+      await page.keyboard.press('Escape')
+      await page.waitForTimeout(300)
+    }
+    await report(
+      testInfo,
+      `app, select all then M: ${moveRuns.map(summary).join(' / ')}`,
+    )
+
     const alone = testInfo.config.workers === 1
     const limit = alone ? LONG_TASK_MS : FROZEN_MS
     expect(
       scrolling.filter((ms) => ms > limit),
       `long tasks over ${limit} ms while scrolling`,
     ).toEqual([])
-    // Select all is enforced alone only: in a parallel run the batch panel's
-    // mount competes with every other worker for the CPU (D46).
-    for (const [inspector, runs] of Object.entries(alone ? selectAll : {})) {
+    // In a parallel run a mount competes with every other worker for the
+    // CPU (D46): the median run is held to a frozen-UI bound only.
+    const switchLimit = alone ? LONG_TASK_MS : PARALLEL_SWITCH_MS
+    for (const [name, runs] of [
+      ...Object.entries(selectAll).map(
+        ([inspector, runs]) =>
+          [`select all (inspector ${inspector})`, runs] as const,
+      ),
+      ['select all then M', moveRuns] as const,
+    ]) {
       expect(
-        medianRun(runs).filter((ms) => ms > limit),
-        `long tasks over ${limit} ms on select all (inspector ${inspector}, median of ${runs.length} runs)`,
+        medianRun(runs).filter((ms) => ms > switchLimit),
+        `long tasks over ${switchLimit} ms on ${name}, median of ${runs.length} runs`,
       ).toEqual([])
     }
   })

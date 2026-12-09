@@ -1,5 +1,6 @@
 import { act, screen, waitFor, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
+import { http } from 'msw'
 import {
   afterAll,
   afterEach,
@@ -17,10 +18,16 @@ import {
 import { coreStore } from '../../core/state'
 import { failOnReactWarnings } from '../../test/consoleErrors'
 import { cleanupLibrary, renderLibrary } from '../../test/renderLibrary'
-import { detailRegion, findStageMedia, probeLibrary, rowsOf } from './testing'
+import {
+  ALL_FILES,
+  detailRegion,
+  findStageMedia,
+  probeLibrary,
+  rowsOf,
+} from './testing'
 
-// D54: the More menu's Move / Edit image / Delete act on the item on stage
-// only, whatever is selected. The menu passes `ids`; the commands'
+// D54: the More menu's Move / Remove from folder / Edit image / Delete act on
+// the item on stage only, whatever is selected. The menu passes `ids`; the commands'
 // implementations (folders, inspector) are spies here, so this checks what
 // the menu asks for, and that it asks availability with the same args.
 
@@ -46,8 +53,9 @@ vi.mock('../inspector', () => ({
   InspectorPanel: () => null,
   register: () => {},
 }))
-// The folders feature implements folders.move-to, the trash feature
-// items.delete; the spies below take their place.
+// The folders feature implements folders.move-to and
+// folders.remove-from-folder, the trash feature items.delete; the spies
+// below take their place.
 vi.mock('../folders', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../folders')>()),
   register: () => {},
@@ -118,8 +126,9 @@ describe('the More menu acts on the item on stage (D54)', () => {
     expect(move).toHaveBeenCalledWith({ ids: [shown] })
     await choose(/^Edit image/)
     expect(edit).toHaveBeenCalledWith({ ids: [shown] })
-    await choose(/^Delete/)
-    expect(remove).toHaveBeenCalledWith({ fromLibrary: true, ids: [shown] })
+    // The Trash is off: Delete permanently… (D93).
+    await choose(/^Delete permanently…/)
+    expect(remove).toHaveBeenCalledWith({ permanent: true, ids: [shown] })
     // The selection is untouched.
     expect([...coreStore.getState().selection]).toEqual([ids[0], ids[1]])
 
@@ -128,7 +137,100 @@ describe('the More menu acts on the item on stage (D54)', () => {
     stage = next
     await user.keyboard('{ArrowRight}')
     expect(search()).toContain(`item=${next}`)
-    await choose(/^Delete/)
-    expect(remove).toHaveBeenLastCalledWith({ fromLibrary: true, ids: [next] })
+    await choose(/^Delete permanently…/)
+    expect(remove).toHaveBeenLastCalledWith({ permanent: true, ids: [next] })
+  })
+
+  it('in a folder with the Trash on: Move to Trash and Remove from the folder (D93)', async () => {
+    const user = userEvent.setup()
+    const rows = rowsOf(probeLibrary('trash'), { ...ALL_FILES, folder: 15 })
+    const shown = rows[1]?.id as number
+    const others = rows.map((row) => row.id).filter((id) => id !== shown)
+    const remove = vi.fn()
+    const removeFromFolder = vi.fn()
+    cleanups.push(
+      implementCommand('items.delete', {
+        available: onlyFor(() => shown),
+        run: remove,
+      }),
+      implementCommand('folders.remove-from-folder', {
+        available: onlyFor(() => shown),
+        run: removeFromFolder,
+      }),
+    )
+    await renderLibrary({
+      scenario: 'trash',
+      search: `?view=library&folder=15&item=${shown}`,
+      waitForGrid: false,
+    })
+    const detail = await detailRegion()
+    await findStageMedia()
+    act(() => coreStore.getState().setSelection(others.slice(0, 2)))
+    const openMenu = async () => {
+      await user.click(
+        within(detail).getByRole('button', { name: 'More actions' }),
+      )
+      return screen.findByRole('menu')
+    }
+
+    let menu = await openMenu()
+    const trash = within(menu).getByRole('menuitem', { name: /^Move to Trash/ })
+    // Plain Delete's key; no Delete permanently… with the Trash on.
+    expect(trash.textContent).toBe('Move to TrashDel')
+    expect(
+      within(menu).queryByRole('menuitem', { name: /^Delete permanently/ }),
+    ).toBeNull()
+    await user.click(trash)
+    expect(remove).toHaveBeenCalledWith({ ids: [shown] })
+
+    menu = await openMenu()
+    const fromFolder = await within(menu).findByRole('menuitem', {
+      name: 'Remove from “Press kit”',
+    })
+    // No key: Remove from folder has none since D93.
+    expect(fromFolder.textContent).toBe('Remove from “Press kit”')
+    await user.click(fromFolder)
+    expect(removeFromFolder).toHaveBeenCalledWith({ ids: [shown] })
+    expect([...coreStore.getState().selection]).toEqual(others.slice(0, 2))
+  })
+
+  it('in the Trash view it offers Delete permanently, even before the item has loaded (D93)', async () => {
+    const user = userEvent.setup()
+    const rows = rowsOf(probeLibrary('trash'), {
+      ...ALL_FILES,
+      folder: 'trash',
+    })
+    const shown = rows[0]?.id as number
+    const remove = vi.fn()
+    cleanups.push(
+      implementCommand('items.delete', {
+        available: onlyFor(() => shown),
+        run: remove,
+      }),
+    )
+    await renderLibrary({
+      scenario: 'trash',
+      search: `?view=library&folder=trash&item=${shown}`,
+      waitForGrid: false,
+      // The stage item never loads.
+      handlers: [
+        http.get(
+          `*/api/library/items/${shown}`,
+          () => new Promise<never>(() => {}),
+        ),
+      ],
+    })
+    const detail = await detailRegion()
+    await user.click(
+      within(detail).getByRole('button', { name: 'More actions' }),
+    )
+    const menu = await screen.findByRole('menu')
+    expect(
+      within(menu).queryByRole('menuitem', { name: /^Move to Trash/ }),
+    ).toBeNull()
+    await user.click(
+      within(menu).getByRole('menuitem', { name: /^Delete permanently/ }),
+    )
+    expect(remove).toHaveBeenCalledWith({ permanent: true, ids: [shown] })
   })
 })

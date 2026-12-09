@@ -425,3 +425,357 @@ The budget script checks that the entry and the old page load no media-manager c
   `d7cc19e` and its fixes in `21cc570`: about 152 kB in about 7 files.
 - **The rotation backstop's race** is still not understood; the backstop is kept.
 - **Pre-logout:** a refused logout leaves uploads cancelled.
+
+## 11. Follow-ups
+
+After the fix pass: an upload bug and a rotation bug from the owner's iPad review, and the findings of the
+independent review of the fix pass (`1c40105..b738bff`), then the fixes from a second review of these
+follow-ups (`b738bff..b80fc8f`), folded into the text below. Commits: `git log --oneline b738bff..mm/m4-int`.
+
+### Uploads from an iPad in mock mode
+
+On a real iPad every file dropped on the mock failed as "The upload is not valid multipart data", the mock's
+answer when `request.formData()` throws.
+
+- **First guess, disproven below: WebKit bug 319985** (Safari 26.5 and later, fixed in WebKit main in October 2026). A File
+  picked or dropped from Photos or Files is backed by a disk path the network process can't read, and goes out
+  as an empty body. The service worker then forwards 0 bytes (or the part headers without the bytes), which
+  `formData()` can't parse. Linux WebKit has no such sandbox, so it can't be reproduced here; the new
+  diagnostics confirm it on the device.
+- **Our wrapper worker and MSW are not at fault.** `mock-sw.js` only bypasses navigations and other origins.
+  MSW's worker forwards `await request.arrayBuffer()` and every header, and the page rebuilds the request from
+  them unchanged.
+- **A second WebKit gap, found by the new e2e:** WebKit's `formData()` turns a file part whose name isn't ASCII
+  into an empty text field (the mock then said "No file was sent.").
+- **Fixes:**
+  - The app sent `new File([file], name, …)`, a blob reference without the disk path, for uploads, replace and
+    the legacy uploader (`sendableFile`). Removed again: see the last two points.
+  - The mock routes (upload, replace, the editor's replace) read the body once and parse it with a small
+    parser of their own (`mocks/multipart.ts`, zero-copy views into the body). The browser's `formData()` runs
+    only when that fails. When neither can read the body, the error names the content type, the byte count and
+    both errors.
+  - `?mock-uploadlog` lists every multipart request on screen (route, content type, size, how it was read,
+    the files or the error). `__wpuMock.uploads()` returns the same for tests.
+- **Production:** the Express route parses with multer (busboy) and keeps UTF-8 names, so the non-ASCII gap
+  doesn't apply. The empty body doesn't happen there (see the last point).
+- **Tests:**
+  - unit tests for the parser (boundary quoting, CRLF and bare LF, binary data, raw UTF-8 and RFC 5987 names,
+    several parts, every error);
+  - a browser test per uploader that checked the FormData held a File built from the picked one (removed with
+    `sendableFile`);
+  - a WebKit e2e (`b2-upload-sw.webkit.spec.ts`) that uploads five files from disk at once (one of 8 MB, two
+    with non-ASCII names) through the mock's service worker.
+- **To retry on the iPad:** drop the same 5 files with `?mock-uploadlog`. If an upload still fails, its tray
+  message and the log say what arrived.
+- **Retried on the iPad: still 0 bytes, with `sendableFile`.** The content type and boundary arrive but the body
+  doesn't, so iPad WebKit doesn't pass a FormData body into the service worker's fetch event at all. Production
+  has no service worker, so the fix is mock-only: in the mock build (`VITE_MOCK`), upload and replace build the
+  multipart body in memory and send it as bytes over the same XHR (`core/data/multipartSend.ts` loads
+  `mocks/multipartBytes.ts` with `import()`). Production still sends FormData, and `bundle-budget.mjs` checks
+  that none of the byte path reaches its build. The upload log records how each body was sent (`bytes` or
+  `form`).
+- **`sendableFile` removed.** Uploads from the iPad against the real local stack, from a build without it
+  (`1f49753`), arrived whole. The empty body happens only through the mock's service worker, so the WebKit bug
+  319985 premise didn't hold here, and the workaround went (D89: simple beats speculative). Production sends
+  the picked File in its FormData; `multipartSend.browser.spec.ts` checks that no File is built from it.
+
+### Editor: turns and flips with a crop
+
+With a 1:1 crop on a non-square image, the dimmed outside lagged the picture during a turn and flickered.
+
+- **Cause:** the picture turned with a 220 ms `transform` transition. The frame, the crop box and the shade's
+  hole moved their boxes over 150 ms, the box in a straight line rather than around the centre.
+- **Fix (FLIP):** a turn or flip lays the frame out in its new orientation at once, with the parts' own
+  transitions off (`data-reorienting`, set before anything reads style). The whole frame (picture, shade and
+  crop box) then animates from where it was on screen (`features/editor/reorient.ts`). Under reduced motion it's
+  a short fade.
+- **Quick changes keep their direction.** The start is kept as numbers (angle, flip signs, scale) and animated as
+  `rotate() scale()` keyframes, which interpolate per function. A single `matrix()` (the first version) is
+  interpolated the short way: a third quick turn spun backwards, and a flip mid-turn could spin and scale
+  through 0. A change during an animation carries on from where the frame is (three quick rights keep turning
+  clockwise; right then left, or Undo, turns back). A turn halfway through a flip snaps.
+- **A new session doesn't turn.** The orientation is stored with the session's token, so Start over (or the
+  panel following another item) starts without an animation.
+- **Tests:** unit tests for the math (every turn and flip against the image's own transform, and the carry-on
+  cases), and browser checks for crop then turn, turn then crop, flips, reduced motion, three quick rights,
+  right then left, a flip mid-turn, Undo mid-turn and Start over. The picture, hole and crop box start exactly
+  where they were; only the frame animates; at the end nothing is left over.
+
+### Review findings and fixes
+
+| # | Finding | Done |
+|---|---|---|
+| 2.1 | A second held navigation while "Discard your edits?" is open queued a second prompt (Back twice; palette, then Back) | One prompt at a time: what comes while it is open is held without asking (a Back still has its URL put back), and an answer for a session that has ended does nothing (token check). Browser specs for both scenarios |
+| 2.2 | A held Forward left a duplicate grid entry and lost Forward | It goes back to the grid entry with a pending marker, so that popstate isn't another user navigation; Discard pushes the detail entry again. Spec updated |
+| 2.3 | Held folder changes were announced and closed the drawer | `navigate()` takes `onApplied`, run when the change applies (at once, or once a held one proceeds), never for one a guard drops. The tree, the palette and the breadcrumb announce, focus and close the drawer there: nothing while held (also in detail mode, going to the folder shown), and everything after Discard |
+| 2.4 | `editor.regenerate` availability walked the whole selection | The user-level verdict first; the walk stops at the first target the cache doesn't have and after 200 targets at most (then the user-level verdict; the run checks each target again); the reason is the first target's |
+| 2.5 | Move to… with 50k selected | The first read is one pass over the cache (`cachedItemsById`) instead of two key hashes per target, stopping once 1,000 targets are missing; no second full read. The first 1,000 targets, cached or not, are followed, each change read with one lookup (`moveTargets.ts`, unit-tested). After a scroll through the grid, select all then M went from a 64–100 ms task to none in the median run |
+| 2.6 | Select all wasn't checked in parallel runs | Parallel runs hold the median select-all and select-all-then-M runs to 1,000 ms; alone, to 50 ms |
+| 2.7 | The breadcrumb never re-expanded | It measures the room the path could take (its width plus the toolbar centre's slack) and starts over from the whole path when that grows |
+
+Also from the second review: `cleanupLibrary()` now dismisses prompts a test left open (a no-trash "Delete
+permanently?" left by one folders test, depending on the fake's dates, hid the next test's Move dialog), and the
+unused `confirmDiscard` and `api.replaceImage` are gone.
+
+### Gate (follow-ups, after the second review)
+
+| Step | Result |
+|---|---|
+| `npm run check`, typecheck (client, server, e2e), build | clean |
+| `npm run test -w client` | 145 files, 1772 passed, twice in a row. One earlier run failed once in `banners.browser.spec.tsx` ("names every collapsed banner"): a full-item request from the test before it reached MSW after its handlers were reset. It fails 1 in 8 runs of that file without these changes too; not fixed |
+| `npm run budget -w client` | 158.43 kB of 200; entry 69.69 of 74.10; no mock code in `client/dist` |
+| e2e-mock | **220 passed** (the parallel select-all and Move checks included) |
+| e2e-live | **81 passed, 2 skipped** |
+| a1-perf alone | scrolling 0 long tasks; select all 0 in every run, inspector open and closed; select all then M 0 in the median run (two runs of five at 53 and 57 ms) |
+| `dev/run down` | done, volumes kept |
+
+## 12. Upload fixes merged
+
+Commits: `git log --oneline 0b8f088..mm/m4-int`.
+
+### Merges
+
+`mm/m4-upload-mock` (the mock build sends multipart uploads as bytes, `sendableFile` removed again), then
+`mm/m4-upload-resume` (D92: finishing uploads whose sub-sizes outlast PHP's time limit, through the
+`X-WP-Upload-Attachment-ID` header, else an exact upload token, else failing; `wp_upload_unfinished`;
+plugin 1.0.0-dev.7, API 1.2, `minMinor` 2). Both `--no-ff`, with no conflicts. Plan §0 lists D86–D92 in order
+and says "D12–D92".
+
+### Review of the D92 rework (`24f2a02`)
+
+| # | Finding | Done |
+|---|---|---|
+| 1 | The "deliberate JSON error without the header means nothing was created" skip was wrong: meta, REST fields, terms or a hook's `wp_die()` can fail between the insert and the header | Dropped. The token is looked up whenever the header is missing after a 5xx or no answer. server-api.md §7.15 and D92 updated |
+| 2 | A lookup that couldn't answer (5xx, no answer, cancel) threw the token away, so a retry uploaded a duplicate | The token is remembered with the file's name, size and SHA-256. A retry looks it up before uploading: its item is finished; none, or one in the Trash, means a fresh upload; while WordPress still can't say, the retry fails without uploading |
+| 3 | A remembered item trashed since was post-processed (core redoes a trashed item's sub-sizes) | A retry reads `GET /wp/v2/media/<id>?context=edit&_fields=id,status` first; `trash`, 404 and 410 mean a fresh upload without post-process. A lookup answering `status: trash` is never post-processed either |
+| 4 | Security: the token showed in every view-context media response, anonymous ones included, and any uploader could copy a victim's token onto their own older item, which the lookup (`ORDER BY ID ASC`) then returned | The meta's schema is `context: ['edit']`. The lookup finds only the current user's own items (the uploader is the one who looks up), keeps the `edit_post` check, and answers 409 `wpu_upload_token_conflict` when several carry the token (never a guess; the server treats it as not found). Contract tests: the token is absent anonymously and in the view context; an Author finds their own upload; another user's item with a copied token is never returned; two items with one token answer 409 |
+| 5 | The invalid-token contract test left an item behind | It finds and deletes it. plugin-api.md §5.22 says an invalid token is refused with 400 but the item is still created (core checks meta after `wp_insert_attachment()`) |
+| 6 | Old upload page: a post-process 403 marked the WordPress connection broken | Only a 401, or a 403 on the create itself, does. Tests for both |
+| 7 | Nits | `bootstrapPluginOutdated` mirrors the requirement (installed API 1.1 without `upload-token`, required `{1, 2}`, bundled API 1.2); unit tests for a lookup answering 403, 409 and `status: trash`; the plugin "PHP dies" contract test uses a 2 s limit, and still reproduces the kill |
+
+The plugin stays at 1.0.0-dev.7: version-bump passes against `feature/media-manager` and against `0b8f088`.
+
+Not changed (for the orchestrator; closed in §13): a 4xx after the insert (for example `handle_terms` answering 400) still fails
+without a lookup, so a retry would make a second item. A job cancelled *during the create* doesn't remember its
+token either; only a cancel during the lookup does.
+
+### The "U opens the picker" flake
+
+- **Cause: Playwright, not the app.** Playwright intercepts file choosers only while a `filechooser` listener
+  exists, and it turns that on and off with a fire-and-forget `updateSubscription`. So every
+  `waitForEvent('filechooser')` re-enabled interception (the first pick's wait had disabled it again).
+  `keyboard.press('u')` is a single message and could reach the page before Chromium applied it. Headless
+  Chromium then cancels the un-intercepted chooser, and the wait timed out after 30 s. The Upload button
+  survived because a click's locator and actionability round trips give it time.
+- **Why it hid:** tracing adds work before every action. Every earlier repro attempt and gate run used
+  `--trace retain-on-failure`, which always passed (0 of 16, 0 of 18, and here 0 of 60 and 0 of 168 under
+  load).
+- **How it was found:** without tracing, under load, it failed at least 30 of 100 runs. A diagnostic spec showed
+  the app doing everything right:
+  - a trusted `u` keydown, with focus on the gridcell;
+  - `navigator.userActivation.isActive` true;
+  - `input.click()` called synchronously in the handler;
+  - then the input's `cancel` event 1–10 ms later, and no `filechooser`.
+  The candidates in the brief were ruled out: focus, keymap layer, user activation, the lazy chunk.
+- **Fix (test only):** the shared fixtures add one `filechooser` listener for the whole test, before the first
+  navigation (`e2e/support/fixtures.ts`). Interception then stays on, and `pickFiles` no longer toggles it.
+- **Proof:** without tracing, at load average 15–28:
+  - the test passed 100 of 100 (`--repeat-each 50`, 10 workers), against 30+ failures before;
+  - every spec that uses the picker passed 115 of 115 (`--repeat-each 5`): `b2-upload`, `b2-upload-bytes`,
+    `b2-upload-sw.webkit`, `b2-touch.webkit` and `b5-touch.webkit`.
+
+### `banners.browser.spec` "names every collapsed banner" (§11's known flake)
+
+It failed 3 of 4 full client runs here. The test before it ends with a dismissal that sends focus to the first
+tile. The inspector then requests that tile's full item about 50 ms later, after the test's last assertion.
+Under load the request reached MSW after the handlers reset, and failed the next test as unhandled. The test
+now waits for that request. It then passed 8 of 8 alone, and the full client suite twice in a row.
+
+### Gate (`mm/m4-int` at `a252e74`, no tracing)
+
+| Step | Result |
+|---|---|
+| `npm ci` | lockfile unchanged from `0b8f088`; not run |
+| `npm run check` | clean (737 files) |
+| `npm run typecheck -w client -w server -w e2e` (and `-w plugin`) | clean |
+| `npm run build` | ok |
+| `npm run test -w server` | 41 files, 878 passed |
+| `npm run test -w client` | **146 files, 1784 passed, twice in a row.** Earlier runs failed the banners test above (fixed), and once the `test/spikes/c1` width-change test (load, as in §10) |
+| `npm run budget -w client` | initial media manager 158.42 kB of 200; entry 69.69 of 74.10 |
+| `npm run build -w plugin` | 1.0.0-dev.7, API 1.2, 14 features |
+| `dev/run up test`, `dev/run seed small` | ok |
+| plugin-static | PHPStan: no errors |
+| plugin-contract | 16 files, 239 passed, 1 skipped, in each of the three installs |
+| server-live | 5 files, 54 passed |
+| e2e-mock | **222 passed** |
+| e2e-live | **81 passed, 2 skipped** |
+| version-bump | passes (default base; `--base 0b8f088`: dev.6 → dev.7) |
+| `dev/run seed large`, perf | pass. Budgeted p95 at most 170.7 ms (facets, four filters) against 300; search + filters 292.5 ms (unbudgeted); core media search 1356 ms (baseline) |
+| `dev/run down` | done, volumes kept |
+
+## 13. Feel-review fixes
+
+The owner's feel review of `mm/m4-int` (at `06dbc76`) gave two decisions (D93, D94, plan §0) and six fixes.
+Four helpers did the work in parallel on exclusive files; the orchestrator applied the cross-cutting
+changes (the `shared/` warning field, the tray line, the icon in `core/ui/icons.ts`), the docs and the gate.
+Commits: `git log --oneline 06dbc76..mm/m4-int`.
+
+### D93: consistent delete keys and a Trash confirm
+
+- `items.delete` takes `{ permanent?, ids? }` instead of `{ fromLibrary?, ids? }`. Plain `Delete`/`Backspace`
+  is Move to Trash after a small confirm ("Move “title” to Trash?" / "Move N items to Trash?", the restore
+  window from `site.trash.days`, D33's hidden and D9's skipped lines, no type-to-confirm). It is undoable,
+  so focus starts on Move to Trash and the button isn't red (`tone: 'danger'` would focus Cancel); the toast
+  keeps its Undo. `Shift+Delete`/`Shift+Backspace` delete permanently with the rich confirm, with the Trash
+  on or off; in the Trash view and on trashed targets with the "removed from the server" wording.
+  `deleteModeFor()` no longer looks at the folder.
+- **The bug:** `Shift+Delete` was `{ fromLibrary: true }`, which meant "to the Trash when it's on". Tested
+  now in grid, detail (stage item while something else is selected) and the Trash view, for both keys.
+- **Trash off, or targets already trashed:** the key deletes nothing and toasts "Trash is off — use
+  Shift+Delete to delete permanently" / "Already in the Trash — use Shift+Delete to delete permanently".
+  *Deviation:* the command stays *available* to the keymap, because `core/keymap/dispatch.ts` does nothing
+  at all for an unavailable command, so the key couldn't say why (the "a press always explains itself"
+  pattern of folders.md §9 and D88). It is available only when Shift+Delete is (`can('delete')`), so offline
+  or without the rights the key stays silent like Shift+Delete, and before bootstrap no refusal applies
+  ("Still loading"). The palette uses `offeredDeleteAvailability()`, which reports it unavailable with the
+  refusal, or with `can()`'s reason when that denies. The selection bar's Delete button and detail's More
+  menu pick Delete permanently in the Trash view even before the stage item has loaded. Making it truly
+  unavailable would need the dispatcher to toast an unavailable binding's reason (a core-wide change, not
+  done).
+- **Remove from folder** has no key. The Delete button's menu in a folder lists Move to Trash (⌫/Del), or
+  Delete permanently… (⇧⌫/Shift+Del) with the Trash off, then Remove from “Folder” without a hint. Detail's
+  More menu gains Remove from “Folder” inside a folder (stage item, D73; `folders.remove-from-folder` takes
+  `{ ids? }`). There is no item right-click menu in the app, so nothing else changed. The palette lists Move
+  to Trash and Delete permanently… with a target, and Remove from folder in a folder.
+- The `?` sheet's Files rows read "Move to Trash: Del or ⌫" and "Delete permanently…: Shift+Del or ⇧⌫" (the
+  `Backspace` aliases still mirror core's Delete rows). system.md §2, §4, §6, §7 and interaction-spec §8
+  are amended.
+- `e2e/support/folders.ts`: removing from a folder goes through the inspector's Delete menu now, and
+  `createFolder` waits for the new row to take focus. That fixed a live race the change exposed: the row
+  took focus after the next tile click, so `M` opened the folder's Move dialog.
+
+### D94: the plugin update icon
+
+- `features/system/update/UpdateButton.tsx`, in `shell/Toolbar.tsx` before the account menu at 600 px and
+  wider (`registerToolbarItem`'s slots all come before the panel toggles). Only `plugin.state ===
+  'update-available'` shows it. Tooltip and `aria-label` "Plugin update available"; Mantine's Popover gives
+  `aria-haspopup="dialog"`, `aria-expanded` and `aria-controls` (the Tooltip wraps `Popover.Target` from the
+  outside, or the button loses them).
+- The popover is a `role=dialog` named by its `h2`; only its header is `data-mm-no-select`, the body text
+  stays selectable and scrolls on its own. The dropdown is `data-mm-local-keys`, so app shortcuts
+  (Backspace, arrows, `?`, `U`, …) don't act on the grid underneath; it closes on Esc itself (Mantine's own
+  Esc would also refocus the icon after an outside click), and a key layer takes Esc while focus is on the
+  icon. Focus returns to the icon; the Close button takes focus on open, because the lazy content
+  suspends once and Mantine's focus trap would otherwise land on the empty dropdown.
+- The content reuses B4's pieces: the banner's sentence and the install note became `UpdateSummary` and
+  `UpdateSteps` (`shared/Update.tsx`), used by the banner, the outdated screen and the popover, plus
+  `Changelog` and `PluginDownload`. `UpdatePanel` and the phone's `UpdateDialog` live in B4's existing lazy
+  `ui` chunk (fetched at start for the hairline anyway), so no new chunk.
+- Phone: the More menu's first entry "Plugin update available…" opens a Mantine `Modal` with the same
+  content; Esc or Close returns focus to More.
+- **Bundle:** +0.96 kB on the initial media-manager chunk, about 0.43 kB of it the button; the rest is
+  Rolldown splitting Mantine's `Popover`, `Tooltip` and `FocusTrap` into their own small initial chunks. Left
+  as is (D89). The `ui` chunk grew 6.40 → 6.80 kB JS, 1.88 → 2.04 kB CSS.
+
+### Fixes
+
+| # | Fix | Cause and change |
+|---|---|---|
+| 1 | Image editor: Reset changes | It was `variant='subtle' color='gray'`, bare grey text with almost no hover. Now `variant='default'` like the panel's other buttons: a surface, border, hover and Mantine's focus ring; disabled uses the theme's disabled colours |
+| 2 | Regenerate many | `regenerateSummary()` (`features/editor/wording.ts`, unit-tested): "Thumbnails regenerated for 5 images (38 sizes)", "…for 4 of 5 images (38 sizes) · 1 failed (reason)", plus skipped, unknown and stopped tails, and "No thumbnails regenerated · …". The app's ` · ` separator, not `;`. Success when all worked, warning when partial or only skipped, error when none. One image keeps "(X sizes)" |
+| 3 | Mock: edits on uploaded images | The fake's edit, undo and restore jobs changed only `width`/`height`; seed images are drawn per size, but an uploaded item's `mock-media` route served its original blob. `mocks/fake/render.ts` now draws rotate, flips, crop and scale into the bytes (`createImageBitmap` + `OffscreenCanvas`; unchanged in Node or when undecodable), with `blobBeforeEdit` and `pristineBlob` for Undo and Restore original; `variant=original` serves the untouched upload (§7.16). A thumbnail-only edit keeps the file's bytes, so it doesn't show in the mock |
+| 4 | Mock: downloads | Chromium hands a click on `<a download>` to its download manager, which fetches past the service worker, so `plugin/download` reached the dev server (`mock_worker_bypassed`; `download.html` in the static mock build). Hidden-frame and plain-link navigations already went through the worker. `mocks/downloads.ts` answers plain left-clicks on same-origin backend links in the page: it fetches through MSW and saves a `blob:` link named from `Content-Disposition`, or navigates to the URL when the mock answers with an error. Covers the plugin zip everywhere (onboarding, plugin-state screen, banner, the D94 icon) and the detail bar's and stage's links. Mock build only |
+| 5 | Shortcut sheet | A hard `max-height: min(820px, 100dvh - 48px)`: at 1920×1200 the body was 697 px for 861 px of content. Now Mantine's own max-height with `yOffset={24}`, so it's as tall as its content up to the viewport less 48 px, and only the body scrolls. Phone full screen unchanged |
+| 6a | Upload: 4xx after the insert | `createAttachment` now looks for the item after any failed create except a cancel: the `X-WP-Upload-Attachment-ID` header, else the token lookup. Not found, or trashed: the create's own error, unchanged (401 stays `wp_auth_failed`; failures before the insert cost one 404 lookup). Found: finished (post-process, folder, read-back) whatever the status, because the lookup returns only this user's item with this exact token. A 4xx also adds a `warning` ("WordPress saved the file but then refused part of the upload (HTTP 400: …). Some of its details may be missing."), since whatever failed after the insert wasn't applied; a 5xx or no answer gets none (post-process repairs that). `UploadJobResult.warning?: string` (shared types and schema, optional), shown after the size in the tray's success line and in yellow on the old page. server-api.md §7.15 |
+| 6b | Upload: cancel during the create | The token is remembered with the file's name, size and SHA-256 when the create fails after an abort, so a re-upload looks it up first, as after an unanswered lookup |
+
+Not changed: a re-upload whose lookup runs before WordPress has inserted the cancelled item finds nothing
+and uploads afresh (unavoidable without waiting); a real 4xx after the insert can't be produced live
+without a dev hook, so the live test turns a completed create's answer into a 400 without the header.
+
+### Tests
+
+- D93: model mode table, refusals and key hints; the trash confirm (title, restore line, focus, Esc, Enter,
+  hidden line, no typing at 25); folder, detail and Trash-view keys in browser specs; the Delete menu with
+  the Trash on and off; detail's More menu; the palette; `keymap.spec` args. `delete.browser` was rewritten
+  (its Trash-view case moved into `trashView.browser`, the D81 alias test folded into the new ones);
+  e2e mock `b3.spec` checks the menus and runs axe on the menu and the trash confirm in both schemes, and
+  its old "Delete in a folder removes" test merged into the menu test; the shared `support/b3.ts` flows
+  (mock and live) go through the confirm and the refusal.
+- D94: `updateIcon.browser.spec.tsx` (4, including keys inside the popover) and
+  `e2e/mock/m4-feel-update-icon.spec.ts` (5: axe on the popover and the phone's More entry and dialog in
+  both schemes, the icon after a dismissed banner, the toolbar fits at 834 px; the behaviour stays in the
+  browser spec). The banner is lazy and the
+  icon isn't, so the browser spec waits for the banner (it failed once on that race here).
+- Fixes: `sheetLayout.browser.spec.tsx` (3; 1 px tolerances, and the viewport grows if the content ever
+  outgrows 1200 px); the Reset changes state and its focus in `editor.browser.spec`;
+  `wording.spec.ts`; `render.browser.spec.ts` (real pixels), fake `library.spec` (edits, undo, restore,
+  both download variants, Node keeps bytes); `downloads.spec.ts`; e2e `m4-feel-downloads` in Chromium and
+  WebKit (shared flows in `m4-feel-downloads-flows.ts`) and `m4-feel-edit-upload` (upload a red|blue PNG,
+  rotate, check tile pixels and peek, Undo, Restore original); server `uploadResume.spec` (4xx by token and
+  by header, 413/401 rethrown, cancel during the create both ways), `upload.spec` (a 400 after the insert
+  succeeds with `result.warning`; a re-upload after a cancel finishes without a second create),
+  `wpUpload.spec`, a live `upload.live.spec` case; the tray warning in `upload/states.browser.spec`; the old
+  page's `FileQueueItem.browser.spec.tsx`.
+
+### Gate (`mm/m4-int` at `56153a3`, run once)
+
+Wall times from one sequential run on the reference machine (second resolution), for the test-speed task.
+
+| Step | Result | Wall time |
+|---|---|---|
+| `npm ci` | lockfile unchanged; not run | |
+| `npm run check` | clean (756 files) | < 1 s |
+| `npm run typecheck -w client -w server -w e2e` | clean | 2 s |
+| `npm run build` | ok | 3 s |
+| `npm run test -w server` | 41 files, 884 passed | 2 s |
+| `npm run test -w client` | 152 files, 1817 passed | 56 s |
+| `npm run budget -w client` | initial media manager 160.55 kB of 200; entry 69.71 of 74.10 | 1 s |
+| `npm run build -w plugin` | 1.0.0-dev.7, API 1.2, 14 features | 1 s |
+| `dev/run up test` | ok | 33 s |
+| `dev/run seed small` | ok | 85 s |
+| plugin-static | PHPStan: no errors | 20 s |
+| plugin-contract | not run: `plugin/**` unchanged since `06dbc76` | |
+| server-live | 5 files, 55 passed | 82 s |
+| e2e-mock | **233 passed** | 193 s (tests 3.1 min) |
+| e2e-live | **81 passed, 2 skipped** | 376 s (tests 6.0 min) |
+| version-bump | passes (no plugin change) | 3 s |
+| `dev/run down` | done, volumes kept | 11 s |
+
+No test failed or was retried in the gate. During the pass, one browser test failed once on a real race
+(the D94 spec read the lazy banner synchronously) and was fixed; one live race in `support/folders.ts` was
+root-caused and fixed (above). Perf was skipped: no performance-relevant code changed.
+
+### For the owner
+
+- **D93**, iPad with the Magic Keyboard: in a folder, `Backspace` opens "Move … to Trash?" with focus on
+  Move to Trash (`Enter` trashes, Undo in the toast, `Esc` cancels); `Shift+Backspace` opens the
+  permanent-delete confirm with the Trash on; in the Trash view `Backspace` explains and `Shift+Backspace`
+  deletes; in detail with other items selected, both keys name the item on stage; the selection bar's and
+  detail's More menus in a folder (Move to Trash ⌫, Remove from “…”); the `?` sheet's Files rows; with the
+  Trash off (`?mock-scenario=normal`), `Backspace` explains and the palette offers only Delete permanently….
+  Is the not-red Move to Trash button right?
+- **D94:** `./?view=library&mock-scenario=plugin-update-available`: the icon next to the account menu, its
+  tooltip, the popover (selectable text, its own scroll, Esc), Download; dismiss the banner and the icon
+  stays; in portrait or a narrow Split View, the More menu's entry and dialog; `mock-scenario=author` and
+  `offline` show no icon.
+- **Editor:** Reset changes in both themes; Regenerate on several images (the sizes total); upload a photo,
+  rotate or crop it, save: tile, peek and detail show it; Undo and Restore original.
+- **Downloads in the mock:** Download plugin on `no-plugin`, `plugin-outdated` and the update banner/icon;
+  detail's Download and the inspector's Download, in Safari.
+- **Sheet:** `?` in landscape is as tall as its content.
+- **Reset changes** (owner's review) now puts focus on the crop box, by click and by keyboard, instead of
+  dropping it to the page.
+
+### Review fixes
+
+An independent review of `06dbc76..a09a433` found five things, all fixed (targeted tests only, as another
+agent was timing the suites):
+
+| # | Finding | Fix |
+|---|---|---|
+| 1 | App shortcuts acted under the open update popover (a `role=dialog` without `aria-modal` or local keys): Backspace opened the trash confirm, arrows moved the grid | `data-mm-local-keys` on the dropdown, which handles its own Esc; the key layer stays for Esc on the icon. Browser test: Backspace, Delete, Shift+Delete, arrows, `?`, `U` inside change nothing |
+| 2 | The plain-Delete refusal hid the real reason: offline it said "use Shift+Delete" though that couldn't run; before bootstrap it said "Trash is off" | The command is available only when `can('delete')` is; the refusal is skipped without `site`; `deleteTargets` checks `guard('delete')` first; `offeredDeleteAvailability()` gives `can()`'s reason when it denies. Browser test |
+| 3 | In detail in the Trash view, the More menu offered "Move to Trash" until the stage item loaded | DetailBar and DeleteButton treat the Trash view as trashed. Browser test with the item request held |
+| 4 | The D94 e2e duplicated the browser spec; the sheet test's `toBeCloseTo(x, 0)` fails at .5 px and its first test assumed the content fits 1200 − 48 px | The e2e keeps only axe, the dismissed banner and the 834 px fit; the sheet test uses a 1 px tolerance and grows the viewport from the content's size |
+| 5 | (Owner) Reset changes dropped focus to the page | Focus goes to the crop box. Browser test by click and by keyboard |

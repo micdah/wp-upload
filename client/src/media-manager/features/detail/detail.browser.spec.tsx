@@ -1,5 +1,6 @@
 import { act, screen, waitFor, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
+import { http } from 'msw'
 import {
   afterAll,
   afterEach,
@@ -12,6 +13,7 @@ import {
 import { userEvent as browserUserEvent } from 'vitest/browser'
 import { getCurrentCollection } from '../../core/collection/hooks'
 import { coreStore, isInspectorOpen } from '../../core/state'
+import { subscribeAnnouncements } from '../../core/ui/announce'
 import { urlStore } from '../../core/url/useUrlState'
 import { failOnReactWarnings } from '../../test/consoleErrors'
 import {
@@ -251,6 +253,40 @@ describe('detail mode', () => {
       await stage()
       expect(urlStore().get().item).toBe(idOf(first))
     })
+  })
+
+  it('says the edge after the item when the item loads after the key (D34)', async () => {
+    const user = userEvent.setup()
+    let release = () => {}
+    const held = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    // Holds every item request, then falls through to the mock library: the
+    // grid shows its tiles from the collection rows, without their items.
+    await renderLibrary({
+      handlers: [
+        http.get('*/api/library/items', async () => {
+          await held
+        }),
+      ],
+    })
+    const said: string[] = []
+    const unsubscribe = subscribeAnnouncements((text) => said.push(text))
+    try {
+      await user.dblClick(tiles()[0] as HTMLElement)
+      await stage()
+      await user.keyboard('{ArrowLeft}')
+      expect(said).not.toContain('First item in this view')
+      release()
+      await waitFor(() => expect(said.at(-1)).toBe('First item in this view'))
+    } finally {
+      unsubscribe()
+    }
+    expect(said).toEqual([
+      expect.stringMatching(/, 1 of \d+$/),
+      'First item in this view',
+    ])
+    await waitFor(() => expect(liveRegion()).toBe('First item in this view'))
   })
 
   it('stops at both ends with a nudge and an announcement (D34)', async () => {

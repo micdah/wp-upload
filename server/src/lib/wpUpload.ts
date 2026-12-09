@@ -2,7 +2,13 @@ import { randomBytes } from 'node:crypto'
 import fs from 'node:fs'
 import { Readable } from 'node:stream'
 import axios from 'axios'
+import { UPLOAD_TOKEN_FIELD } from '../../../shared/plugin-api.ts'
 import { invalidateConnection, wpAxios } from '../config/wpClient.ts'
+import {
+  createAttachment,
+  UnfinishedUploadError,
+  type WpAttachment,
+} from './uploadResume.ts'
 
 // Listeners told after every successful write through WordPress core REST.
 // The library cache registers one (lib/library/cache.ts) to expire its rev
@@ -27,6 +33,8 @@ export interface WpError {
   status: number
   code: string
   message: string
+  /** `wp_upload_unfinished`: the media item WordPress created (see uploadResume.ts) */
+  attachmentId?: number
 }
 
 export function isWpError(e: unknown): e is WpError {
@@ -44,6 +52,8 @@ export interface UploadResult {
   title: string
   sourceUrl: string
   mimeType: string
+  /** WordPress answered with a 4xx after saving the file (uploadResume.ts) */
+  warning?: string
 }
 
 export interface ExistingMedia {
@@ -130,9 +140,13 @@ interface MultipartEnvelope {
   tail: Buffer
 }
 
-// The bytes around the file in a single-part multipart/form-data body. The
-// field must be named "file": WordPress reads $_FILES['file'].
-function multipartEnvelope(file: Express.Multer.File): MultipartEnvelope {
+// The bytes around the file in a multipart/form-data body: the upload token
+// (uploadResume.ts), then the file. The file's field must be named "file":
+// WordPress reads $_FILES['file'].
+function multipartEnvelope(
+  file: Express.Multer.File,
+  token: string,
+): MultipartEnvelope {
   const boundary = `----wp-upload-${randomBytes(16).toString('hex')}`
   const partContentType = (file.mimetype || 'application/octet-stream').replace(
     /[\r\n]/g,
@@ -140,6 +154,10 @@ function multipartEnvelope(file: Express.Multer.File): MultipartEnvelope {
   )
   const head = Buffer.from(
     `--${boundary}\r\n` +
+      `Content-Disposition: form-data; name="${UPLOAD_TOKEN_FIELD}"\r\n` +
+      '\r\n' +
+      `${token}\r\n` +
+      `--${boundary}\r\n` +
       `Content-Disposition: form-data; name="file"; filename="${multipartFilename(file.originalname)}"\r\n` +
       `Content-Type: ${partContentType}\r\n` +
       '\r\n',
@@ -167,7 +185,9 @@ async function* multipartBody(
 
 // Streams a multer temp file to WordPress's media endpoint. Never buffers
 // the whole file in memory. Throws a normalised { status, code, message }
-// on any failure so the route handler can respond consistently.
+// on any failure so the route handler can respond consistently. When
+// WordPress dies after creating the attachment, its sub-sizes are finished
+// instead (uploadResume.ts).
 //
 // Sent as multipart/form-data rather than a raw body with a
 // Content-Disposition header, for two reasons:
@@ -188,9 +208,61 @@ export async function uploadToWordPress(
   file: Express.Multer.File,
   options: { signal?: AbortSignal } = {},
 ): Promise<UploadResult> {
-  const envelope = multipartEnvelope(file)
-  const body = Readable.from(multipartBody(envelope, file.path))
+  let createError: unknown = null
+  let warning: string | undefined
+  try {
+    const data = await createAttachment(
+      file,
+      (token) =>
+        postMultipart(file, token, options.signal).catch((err: unknown) => {
+          createError = err
+          throw err
+        }),
+      {
+        signal: options.signal,
+        onWarning: (message) => {
+          warning = message
+        },
+      },
+    )
+    // The library changed, but core's answer carries no library rev: make
+    // the media manager's next read ask the plugin for it.
+    notifyCoreWrite()
 
+    return {
+      id: data.id,
+      title: data.title?.rendered ?? file.originalname,
+      sourceUrl: data.source_url ?? '',
+      mimeType: data.mime_type ?? file.mimetype,
+      ...(warning === undefined ? {} : { warning }),
+    }
+  } catch (err) {
+    if (err instanceof UnfinishedUploadError) {
+      notifyCoreWrite()
+      throw {
+        status: err.status,
+        code: err.code,
+        message: err.message,
+        attachmentId: err.attachmentId,
+      } satisfies WpError
+    }
+    const wpError = normaliseWpError(err)
+    // A 403 on post-process is about that one item, not the credentials.
+    const refusedCreate = wpError.status === 403 && err === createError
+    if (wpError.status === 401 || refusedCreate) {
+      invalidateConnection('WordPress rejected the configured credentials.')
+    }
+    throw wpError
+  }
+}
+
+async function postMultipart(
+  file: Express.Multer.File,
+  token: string,
+  signal: AbortSignal | undefined,
+): Promise<WpAttachment> {
+  const envelope = multipartEnvelope(file, token)
+  const body = Readable.from(multipartBody(envelope, file.path))
   try {
     const { data } = await wpAxios.post('/wp-json/wp/v2/media', body, {
       headers: {
@@ -205,24 +277,9 @@ export async function uploadToWordPress(
       // replay it after a redirect - i.e. the entire file, in memory. A
       // redirect is reported as an unexpected response instead.
       maxRedirects: 0,
-      signal: options.signal,
+      signal,
     })
-    // The library changed, but core's answer carries no library rev: make
-    // the media manager's next read ask the plugin for it.
-    notifyCoreWrite()
-
-    return {
-      id: data.id,
-      title: data.title?.rendered ?? file.originalname,
-      sourceUrl: data.source_url,
-      mimeType: data.mime_type,
-    }
-  } catch (err) {
-    const wpError = normaliseWpError(err)
-    if (wpError.status === 401 || wpError.status === 403) {
-      invalidateConnection('WordPress rejected the configured credentials.')
-    }
-    throw wpError
+    return data
   } finally {
     // axios pipes the body into the request, which doesn't destroy the body
     // when the request fails or is aborted part-way. Destroying it closes the

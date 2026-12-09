@@ -1,12 +1,13 @@
 import { act, screen, waitFor, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
-import { http } from 'msw'
+import { getResponse, HttpResponse, http } from 'msw'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { coreStore } from '../../core/state'
 import { resetSession } from '../../core/state/sessionReset'
 import { setToastBackendForTesting } from '../../core/ui/toast'
 import { getPendingRows } from '../../core/uploads/pending'
 import { urlStore } from '../../core/url/useUrlState'
+import { handlers as fakeHandlers } from '../../mocks/handlers'
 import { failOnReactWarnings } from '../../test/consoleErrors'
 import { cleanupLibrary, renderLibrary } from '../../test/renderLibrary'
 import { queue, resetUploads } from './runtime'
@@ -133,6 +134,32 @@ describe('upload states', () => {
     dispatch('drop', [await png('per-user.png')])
     await waitForLanding()
     expect(tray().textContent).toContain('not filed in “Spring campaign”')
+  })
+
+  it('shows the warning of an upload WordPress partly refused after saving it', async () => {
+    const warning =
+      'WordPress saved the file but then refused part of the upload (HTTP 400)'
+    await renderLibrary({
+      settings: { jobSpeed: 0.2 },
+      handlers: [
+        // The fake's answer, with the server's §7.15 warning on success.
+        http.get('*/api/library/upload/jobs', async ({ request }) => {
+          const response = await getResponse(fakeHandlers, request)
+          const body = (await response?.json()) as {
+            jobs: { state: string; result?: object | null }[]
+          }
+          for (const job of body.jobs) {
+            if (job.state === 'succeeded' && job.result) {
+              job.result = { ...job.result, warning }
+            }
+          }
+          return HttpResponse.json(body)
+        }),
+      ],
+    })
+    dispatch('drop', [await png('partly-refused.png')])
+    await waitForLanding()
+    expect(tray().textContent).toContain(warning)
   })
 
   it('keeps an upload the filters hide in the tray only, with Clear filters to show', async () => {

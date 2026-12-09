@@ -6,6 +6,11 @@
 # The one CI-only difference: with CI=true, dev/run adds the buildx GitHub Actions cache to
 # image builds, which only affects speed.
 #
+# Jobs, in parallel (test-speed.md §6c, D95): `static` (no stack), `e2e-mock` (stack, no seed),
+# `live` (server-live and e2e-live on two stacks) and `contract` (plugin-contract), plus `perf`
+# (the perf tier) on pushes with [perf]. Seeds come from the seed snapshot cache when its key
+# (`dev/run seed-key <profile>`) matches.
+#
 # Suites whose files don't exist yet fail with "not available yet: ..." until their tracks land.
 
 name: Media manager
@@ -96,12 +101,19 @@ jobs:
           path: plugin/dist/*.zip
           if-no-files-found: warn
 
-  integration:
-    name: Integration (test mode)
+
+  # The stack jobs below run in parallel, each on its own runner and stack. `live` and
+  # `contract` seed `small` from the seed snapshot cache: actions/cache keyed on
+  # `dev/run seed-key small`, the same hash of the seed's inputs dev/run uses locally, so a hit
+  # turns the seed into a restore. The cache is saved right after seeding (not at the end of the
+  # job), so a test failure doesn't cost the next run its seed.
+
+  e2e-mock:
+    name: e2e-mock (test mode, no seed)
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
-      # seed, logs and the suites act on the test stack, even when `up` failed half-way.
+      # logs and the suite act on the test stack, even when `up` failed half-way.
       WPU_MODE: test
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -123,22 +135,82 @@ jobs:
         id: up
         run: dev/run up test
 
-      - name: Seed the small profile
+      # The mock project needs only the stack's proxy, never WordPress.
+      - name: e2e-mock
+        if: ${{ !cancelled() && steps.up.outcome == 'success' }}
+        run: dev/run test e2e-mock
+
+      - name: Collect logs
+        if: ${{ always() }}
+        run: dev/run logs
+
+      - name: Upload test results
+        if: ${{ always() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: test-results-e2e-mock
+          path: test-results/
+          if-no-files-found: ignore
+
+      - name: Stop the stack
+        if: ${{ always() }}
+        run: dev/run down --volumes
+
+  live:
+    name: Live (server-live, e2e-live)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      WPU_MODE: test
+      WPU_SEED_CACHE_DIR: ${{ github.workspace }}/dev/.cache/seed-snapshots
+      # e2e-live on two stacks (about 1.5 GB each): the hosted runner has 4 vCPUs.
+      WPU_LIVE_SHARDS: '2'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Restore the npm cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: dev/.cache/npm
+          key: npm-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+          restore-keys: npm-${{ runner.os }}-
+
+      - name: Compute the seed cache key
+        id: seed-key
+        run: echo "small=$(dev/run seed-key small)" >> "$GITHUB_OUTPUT"
+
+      - name: Restore the seed snapshot cache
+        id: seed-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: dev/.cache/seed-snapshots/small-${{ steps.seed-key.outputs.small }}.tar
+          key: seed-small-${{ steps.seed-key.outputs.small }}
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - uses: crazy-max/ghaction-github-runtime@04d248b84655b509d8c44dc1d6f990c879747487 # v4.0.0
+
+      - name: Start the test stack
+        id: up
+        run: dev/run up test
+
+      - name: Seed the small profile (a restore on a cache hit)
         id: seed
         if: ${{ !cancelled() && steps.up.outcome == 'success' }}
         run: dev/run seed small
 
-      - name: plugin-contract
-        if: ${{ !cancelled() && steps.seed.outcome == 'success' }}
-        run: dev/run test plugin-contract
+      - name: Save the seed snapshot cache
+        if: ${{ !cancelled() && steps.seed.outcome == 'success' && steps.seed-cache.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: dev/.cache/seed-snapshots/small-${{ steps.seed-key.outputs.small }}.tar
+          key: seed-small-${{ steps.seed-key.outputs.small }}
 
       - name: server-live
         if: ${{ !cancelled() && steps.seed.outcome == 'success' }}
         run: dev/run test server-live
-
-      - name: e2e-mock
-        if: ${{ !cancelled() && steps.seed.outcome == 'success' }}
-        run: dev/run test e2e-mock
 
       - name: e2e-live
         if: ${{ !cancelled() && steps.seed.outcome == 'success' }}
@@ -152,7 +224,80 @@ jobs:
         if: ${{ always() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: test-results-integration
+          name: test-results-live
+          path: test-results/
+          if-no-files-found: ignore
+
+      - name: Stop the stacks
+        if: ${{ always() }}
+        run: dev/run down --volumes
+
+  contract:
+    name: plugin-contract (plugin, oldest, mu-plugin)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      WPU_MODE: test
+      WPU_SEED_CACHE_DIR: ${{ github.workspace }}/dev/.cache/seed-snapshots
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The oldest supported plugin is built from its release tag.
+          fetch-depth: 0
+
+      - name: Restore the npm cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: dev/.cache/npm
+          key: npm-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+          restore-keys: npm-${{ runner.os }}-
+
+      - name: Compute the seed cache key
+        id: seed-key
+        run: echo "small=$(dev/run seed-key small)" >> "$GITHUB_OUTPUT"
+
+      - name: Restore the seed snapshot cache
+        id: seed-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: dev/.cache/seed-snapshots/small-${{ steps.seed-key.outputs.small }}.tar
+          key: seed-small-${{ steps.seed-key.outputs.small }}
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - uses: crazy-max/ghaction-github-runtime@04d248b84655b509d8c44dc1d6f990c879747487 # v4.0.0
+
+      - name: Start the test stack
+        id: up
+        run: dev/run up test
+
+      - name: Seed the small profile (a restore on a cache hit)
+        id: seed
+        if: ${{ !cancelled() && steps.up.outcome == 'success' }}
+        run: dev/run seed small
+
+      - name: Save the seed snapshot cache
+        if: ${{ !cancelled() && steps.seed.outcome == 'success' && steps.seed-cache.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: dev/.cache/seed-snapshots/small-${{ steps.seed-key.outputs.small }}.tar
+          key: seed-small-${{ steps.seed-key.outputs.small }}
+
+      # Every spec on the regular install; the install-sensitive subset on `oldest` and
+      # `mu-plugin` (plugin/tests/contract/install-sensitive.ts), at once on extra stacks.
+      - name: plugin-contract
+        if: ${{ !cancelled() && steps.seed.outcome == 'success' }}
+        run: dev/run test plugin-contract
+
+      - name: Collect logs
+        if: ${{ always() }}
+        run: dev/run logs
+
+      - name: Upload test results
+        if: ${{ always() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: test-results-contract
           path: test-results/
           if-no-files-found: ignore
 
@@ -161,13 +306,17 @@ jobs:
         run: dev/run down --volumes
 
   perf:
-    name: Performance (opt-in with [perf])
+    name: Perf tier (opt-in with [perf])
     # pull_request events have no head commit, so this only runs on push.
     if: ${{ github.event_name == 'push' && contains(github.event.head_commit.message, '[perf]') }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
       WPU_MODE: test
+      WPU_SEED_CACHE_DIR: ${{ github.workspace }}/dev/.cache/seed-snapshots
+      # D46: report-only. GitHub's runners are slower than the reference machine, so the job
+      # records and uploads the numbers and never fails on the budget; local runs enforce it.
+      WPU_PERF_REPORT_ONLY: 'true'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -180,6 +329,27 @@ jobs:
           key: npm-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
           restore-keys: npm-${{ runner.os }}-
 
+      - name: Compute the seed cache keys
+        id: seed-key
+        run: |
+          echo "small=$(dev/run seed-key small)" >> "$GITHUB_OUTPUT"
+          echo "large=$(dev/run seed-key large)" >> "$GITHUB_OUTPUT"
+
+      # Two entries: the heavy upload uses `small`, perf uses `large`.
+      - name: Restore the small seed
+        id: small-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: dev/.cache/seed-snapshots/small-${{ steps.seed-key.outputs.small }}.tar
+          key: seed-small-${{ steps.seed-key.outputs.small }}
+
+      - name: Restore the large seed
+        id: large-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: dev/.cache/seed-snapshots/large-${{ steps.seed-key.outputs.large }}.tar
+          key: seed-large-${{ steps.seed-key.outputs.large }}
+
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 
       - uses: crazy-max/ghaction-github-runtime@04d248b84655b509d8c44dc1d6f990c879747487 # v4.0.0
@@ -188,18 +358,32 @@ jobs:
         id: up
         run: dev/run up test
 
-      - name: Seed the large profile
+      - name: Seed the small and large profiles (restores on cache hits)
         id: seed
         if: ${{ !cancelled() && steps.up.outcome == 'success' }}
-        run: dev/run seed large
+        run: |
+          dev/run seed small
+          dev/run seed large
 
-      # D46: report-only. GitHub's runners are slower than the reference machine, so the job
-      # records and uploads the numbers and never fails on the budget; local runs enforce it.
-      - name: perf (report-only)
+      - name: Save the small seed
+        if: ${{ !cancelled() && steps.seed.outcome == 'success' && steps.small-cache.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: dev/.cache/seed-snapshots/small-${{ steps.seed-key.outputs.small }}.tar
+          key: seed-small-${{ steps.seed-key.outputs.small }}
+
+      - name: Save the large seed
+        if: ${{ !cancelled() && steps.seed.outcome == 'success' && steps.large-cache.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: dev/.cache/seed-snapshots/large-${{ steps.seed-key.outputs.large }}.tar
+          key: seed-large-${{ steps.seed-key.outputs.large }}
+
+      # D95's perf tier: the client timing specs alone, e2e a1-perf alone, one real 24 MP
+      # upload, then perf on the large seed.
+      - name: perf-tier (report-only)
         if: ${{ !cancelled() && steps.seed.outcome == 'success' }}
-        env:
-          WPU_PERF_REPORT_ONLY: 'true'
-        run: dev/run test perf
+        run: dev/run test perf-tier
 
       - name: Add the perf report to the job summary
         if: ${{ !cancelled() && hashFiles('test-results/perf/perf.md') != '' }}

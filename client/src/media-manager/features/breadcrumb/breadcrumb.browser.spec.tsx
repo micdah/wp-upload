@@ -291,6 +291,33 @@ describe('the folder breadcrumb', () => {
     await waitFor(() => expect(segments()).not.toContain('…'))
   })
 
+  it('expands again when another toolbar control gives room back', async () => {
+    const library = await renderLibrary({ search: SPRING })
+    await openDeepFolder(library.mock)
+    await page.viewport(1920, 1000)
+    await waitFor(() => expect(segments()).not.toContain('…'))
+    const whole = segments()
+
+    // Something in the centre takes most of the room (as the search field
+    // opening does below 900 px), then gives it back.
+    const slot = toolbar().querySelector('[data-slot="center"]') as HTMLElement
+    const centre = slot.parentElement as HTMLElement
+    const room =
+      nav().getBoundingClientRect().width +
+      centre.getBoundingClientRect().width -
+      slot.getBoundingClientRect().width
+    const spacer = document.createElement('div')
+    // Leaves the path 300 px.
+    spacer.style.cssText = `flex: none; width: ${room - 300}px; height: 1px`
+    slot.append(spacer)
+    await waitFor(() => expect(segments()).toContain('…'))
+    const list = nav().querySelector('ol') as HTMLElement
+    expect(list.scrollWidth).toBeLessThanOrEqual(list.clientWidth)
+
+    spacer.remove()
+    await waitFor(() => expect(segments()).toEqual(whole))
+  })
+
   it('leaves the phone its own breadcrumb', async () => {
     await page.viewport(390, 844)
     await renderLibrary({ search: SPRING })

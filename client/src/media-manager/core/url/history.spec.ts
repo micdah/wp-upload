@@ -266,7 +266,7 @@ describe('URL guards', () => {
     expect(guard).toHaveBeenCalledTimes(1)
   })
 
-  it('puts a held Forward back by replacing the entry it landed on', () => {
+  it('puts a held Forward back by going back, keeping Forward', () => {
     const { env, store } = setup()
     store.openItem(7)
     store.closeItem()
@@ -275,15 +275,55 @@ describe('URL guards', () => {
     store.guard(guard)
     env.go(1)
     env.flush()
+    // Back on the grid entry, the detail entry still ahead, no duplicate.
     expect(env.entries()).toEqual({
-      searches: ['?view=library', '?view=library'],
-      index: 1,
+      searches: ['?view=library', '?view=library&item=7'],
+      index: 0,
     })
     expect(store.get().item).toBeNull()
     expect(store.isPushedDetail()).toBe(false)
+    // The back() it took was not another user Back: asked once.
+    expect(guard).toHaveBeenCalledTimes(1)
     proceed()
     expect(store.get().item).toBe(7)
     expect(store.isPushedDetail()).toBe(true)
+    expect(env.entries()).toEqual({
+      searches: ['?view=library', '?view=library&item=7'],
+      index: 1,
+    })
+  })
+
+  it('runs onApplied when the change applies: at once, or once a held one proceeds', () => {
+    const { store } = setup()
+    const applied = vi.fn()
+    store.navigate({ folder: 3 }, { onApplied: applied })
+    expect(applied).toHaveBeenCalledTimes(1)
+
+    const { guard, proceed } = holdAll()
+    const remove = store.guard(guard)
+    const held = vi.fn()
+    store.navigate({ folder: 4 }, { onApplied: held })
+    expect(held).not.toHaveBeenCalled()
+    proceed()
+    expect(store.get().folder).toBe(4)
+    expect(held).toHaveBeenCalledTimes(1)
+
+    // A held change that is dropped never runs it; nor does a no-op.
+    const dropped = vi.fn()
+    store.navigate({ folder: 5 }, { onApplied: dropped })
+    remove()
+    store.navigate({ folder: 4 }, { onApplied: dropped })
+    expect(dropped).not.toHaveBeenCalled()
+  })
+
+  it('runs onApplied when leaving detail, before Back has landed', () => {
+    const { env, store } = setup()
+    store.openItem(7)
+    const applied = vi.fn()
+    store.navigate({ item: null, folder: 2 }, { onApplied: applied })
+    expect(applied).toHaveBeenCalledTimes(1)
+    env.flush()
+    expect(store.get()).toMatchObject({ item: null, folder: 2 })
   })
 
   it('lets Back and Forward through when the guard allows them', () => {

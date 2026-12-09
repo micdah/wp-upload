@@ -1,7 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { defineConfig } from 'vitest/config'
+import { configDefaults, defineConfig } from 'vitest/config'
 
 // Live server specs (`src/**/*.live.spec.ts`) against a real WordPress with
 // the companion plugin: `dev/run test server-live` runs them in the runner
@@ -14,6 +14,10 @@ import { defineConfig } from 'vitest/config'
 // The default config (vitest.config.ts) must not run these: they need
 // WordPress, and ci.yml runs `npm run test -w server` without one. Each live
 // spec also skips itself unless WPU_LIVE is set, which only this config does.
+//
+// `*.heavy.live.spec.ts` belong to the perf tier (D95): they run only with
+// WPU_PERF=1 (`dev/run test perf-tier`), never in the default server-live run.
+const perfTier = process.env.WPU_PERF === '1'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
 
@@ -56,6 +60,9 @@ function liveEnv(): Record<string, string> {
 export default defineConfig({
   test: {
     include: ['src/**/*.live.spec.ts'],
+    exclude: perfTier
+      ? configDefaults.exclude
+      : [...configDefaults.exclude, 'src/**/*.heavy.live.spec.ts'],
     environment: 'node',
     env: liveEnv(),
     setupFiles: ['./vitest.setup.ts'],

@@ -25,6 +25,41 @@
 
 defined( 'ABSPATH' ) || exit;
 
+/*
+ * `X-WPU-Dev-Die-In-Subsizes: 1` makes that request die the way big photos do under load: PHP hits
+ * max_execution_time while WordPress makes the sub-sizes, after the attachment is inserted. Small
+ * images then prove upload resume in seconds (server/src/routes/library/upload.live.spec.ts,
+ * plugin/tests/contract/upload-token.spec.ts).
+ */
+if ( 'local' === wp_get_environment_type() && ! empty( $_SERVER['HTTP_X_WPU_DEV_DIE_IN_SUBSIZES'] ) ) {
+	add_filter(
+		'wp_update_attachment_metadata',
+		function ( $data ) {
+			// The first save with a sub-size in it; the save without sizes before it is kept.
+			if ( ! empty( $data['sizes'] ) ) {
+				set_time_limit( 1 );
+				// phpcs:ignore Generic.CodeAnalysis.EmptyStatement -- spins until the time limit kills PHP.
+				for ( ;; ) {
+				}
+			}
+			return $data;
+		}
+	);
+}
+
+/*
+ * `X-WPU-Dev-Time-Limit: <1-29>` lowers max_execution_time (30 s) for that one request, so a real
+ * 24 MP photo outlasts it while WordPress makes the sub-sizes, as such photos do under parallel
+ * load (the perf tier's server/src/routes/library/upload.heavy.live.spec.ts).
+ */
+if ( 'local' === wp_get_environment_type() && isset( $_SERVER['HTTP_X_WPU_DEV_TIME_LIMIT'] ) ) {
+	$wpu_dev_time_limit = (int) $_SERVER['HTTP_X_WPU_DEV_TIME_LIMIT'];
+	if ( $wpu_dev_time_limit >= 1 && $wpu_dev_time_limit < 30 ) {
+		set_time_limit( $wpu_dev_time_limit );
+	}
+	unset( $wpu_dev_time_limit );
+}
+
 const WPU_DEV_VARIANT_OPTION  = 'wpu_dev_variant';
 const WPU_DEV_APP_USER_OPTION = 'wpu_dev_app_user';
 
@@ -217,6 +252,11 @@ function wpu_dev_apply_variant( array $requested ) {
 	}
 	if ( $requested ) {
 		update_option( WPU_DEV_VARIANT_OPTION, array_merge( wpu_dev_variant(), $requested ) );
+	}
+	// A new library rev makes the app's server re-read /info at once instead of after its 30 s
+	// cache, so tests that switch a variant don't wait for it.
+	if ( class_exists( '\WpUpload\Companion\Rev' ) ) {
+		\WpUpload\Companion\Rev::bump();
 	}
 	return true;
 }

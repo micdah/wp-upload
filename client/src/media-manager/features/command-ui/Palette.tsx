@@ -71,6 +71,7 @@ import {
 } from '../../core/ui/icons'
 import { noSelectProps } from '../../core/ui/noSelect'
 import { urlStore, useUrlState } from '../../core/url/useUrlState'
+import { offeredDeleteAvailability } from '../trash'
 import { focusedElement, isPaletteKey, returnFocusLater } from './dialog'
 import { Kbd, Keys } from './Kbd'
 import { chordParts } from './keys'
@@ -98,10 +99,16 @@ const ANNOUNCE_DELAY_MS = 500
 // The registry's typed functions, called with a name and arguments read at
 // run time (the bindings' `args`).
 const run = runCommand as (name: CommandName, args?: unknown) => boolean
-const availability = commandAvailability as (
+const anyAvailability = commandAvailability as (
   name: CommandName,
   args?: unknown,
 ) => Availability
+// D93: plain Delete stays available where it can only explain itself (for
+// its key); the palette doesn't offer it there.
+const availability = (name: CommandName, args?: unknown): Availability =>
+  name === 'items.delete'
+    ? offeredDeleteAvailability(args as { permanent?: boolean } | undefined)
+    : anyAvailability(name, args)
 
 function openFolder(folder: FolderRef, name: string): void {
   const url = urlStore()
@@ -109,9 +116,15 @@ function openFolder(folder: FolderRef, name: string): void {
   if (current.folder === folder && current.item === null) {
     return
   }
-  url.navigate({ folder, item: null })
-  announce(
-    `Showing ${typeof folder === 'number' && folder > 0 ? `“${name}”` : name}`,
+  // A guard (unsaved edits, D86) may hold it: this follows once it applies.
+  url.navigate(
+    { folder, item: null },
+    {
+      onApplied: () =>
+        announce(
+          `Showing ${typeof folder === 'number' && folder > 0 ? `“${name}”` : name}`,
+        ),
+    },
   )
 }
 

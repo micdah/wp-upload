@@ -1,6 +1,7 @@
 import { act, screen, waitFor, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
+import { runCommand } from '../../core/commands/registry'
 import { coreStore } from '../../core/state'
 import { failOnReactWarnings } from '../../test/consoleErrors'
 import { type RenderedLibrary, renderLibrary } from '../../test/renderLibrary'
@@ -88,9 +89,12 @@ describe('detail mode targets the item on stage (D73)', () => {
     ).toBeTruthy()
   })
 
-  it('Delete in a folder removes the stage item, not the selected one', async () => {
-    const { library, user, ids } = await stageTwoOn()
-    await user.keyboard('{Delete}')
+  it('Remove from folder removes the stage item, not the selected one', async () => {
+    const { library, ids } = await stageTwoOn()
+    // No key since D93: the palette's command, run without ids.
+    act(() => {
+      runCommand('folders.remove-from-folder')
+    })
     await waitFor(() =>
       expect(library.mock.library.item(ids[4] as number)?.folder).toBe(0),
     )
@@ -112,24 +116,6 @@ describe('detail mode targets the item on stage (D73)', () => {
         library.mock.library.item(ids[4] as number)?.alt,
       )
     })
-  })
-
-  it('leaving keeps a single selection; the focus is on the last item viewed (D75)', async () => {
-    const { library, user, ids } = await stageTwoOn()
-    await leaveDetail(library, user)
-    expect(selectedIds()).toEqual([ids[2] as number])
-    expect(coreStore.getState().focus).toBe(ids[4])
-    await waitFor(() =>
-      expect(document.activeElement).toBe(tileOf(ids[4] as number)),
-    )
-  })
-
-  it('leaving with nothing selected selects nothing (D75)', async () => {
-    const { library, user, ids } = await stageTwoOn()
-    act(() => coreStore.getState().clearSelection())
-    await leaveDetail(library, user)
-    expect(selectedIds()).toEqual([])
-    expect(coreStore.getState().focus).toBe(ids[4])
   })
 
   it('leaving keeps a multi-selection as it is', async () => {

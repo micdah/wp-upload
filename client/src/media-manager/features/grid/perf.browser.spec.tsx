@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { getCurrentCollection } from '../../core/collection/hooks'
 import { urlStore } from '../../core/url/useUrlState'
 import { cleanupLibrary, renderLibrary } from '../../test/renderLibrary'
+import { timingLimit } from '../../test/timingBudgets'
 import { computeJustifiedLayout, DENSITIES, GRID_GAP } from './justifiedLayout'
 
 // Plan §9 at 50k in mock mode (A1 brief §7): the real app over the
@@ -20,7 +21,9 @@ import { computeJustifiedLayout, DENSITIES, GRID_GAP } from './justifiedLayout'
 // pessimistic upper bound: they only have to stay clear of a frozen UI
 // here. The scrolling budget itself (no long task over 50 ms) is asserted
 // on the production mock build by e2e/mock/a1-perf.spec.ts. The `[A1 perf]`
-// lines are the numbers in the A1 handoff.
+// lines are the numbers in the A1 handoff. The bounds below hold when this
+// file runs alone (`--maxWorkers=1`); in the parallel suite only a hung UI
+// (HUNG_MS) fails (test/timingBudgets.ts).
 
 afterEach(cleanupLibrary)
 
@@ -32,6 +35,9 @@ vi.mock('../inspector', () => ({
 const LAYOUT_BUDGET_MS = 50
 /** Development React in an iframe: a frozen UI, not the 50 ms budget. */
 const FROZEN_MS = 400
+const SWITCH_MS = 1000
+/** The bound for every timing in the parallel suite. */
+const HUNG_MS = 2000
 
 function nextFrame(): Promise<number> {
   return new Promise((resolve) => requestAnimationFrame(resolve))
@@ -158,7 +164,9 @@ describe('the grid at 50k (plan §9)', () => {
     console.log(
       `[A1 perf] layout of 50k at ${width} px (median ms): ${layout.join(', ')}; worst run ${worstLayout.toFixed(1)} ms, worst median ${worstMedian.toFixed(1)} ms`,
     )
-    expect(worstMedian).toBeLessThanOrEqual(LAYOUT_BUDGET_MS)
+    expect(worstMedian).toBeLessThanOrEqual(
+      timingLimit(LAYOUT_BUDGET_MS, HUNG_MS),
+    )
 
     // Scrolling the real grid: 200 one-viewport steps, then 60 scrollbar
     // jumps across the whole height. Tiles hydrate as they come into view.
@@ -181,7 +189,8 @@ describe('the grid at 50k (plan §9)', () => {
     console.log(
       `[A1 perf] scroll 260 steps over ${Math.round(total)} px: frame p50 ${median(frameTimes).toFixed(1)} ms, p95 ${percentile(frameTimes, 0.95).toFixed(1)} ms, max ${Math.max(...frameTimes).toFixed(1)} ms; long tasks ${scrolling.length} (max ${Math.max(0, ...scrolling).toFixed(0)} ms)`,
     )
-    expect(scrolling.filter((ms) => ms > FROZEN_MS)).toEqual([])
+    const frozen = timingLimit(FROZEN_MS, HUNG_MS)
+    expect(scrolling.filter((ms) => ms > frozen)).toEqual([])
 
     // For the record: switches at 50k, from a focused tile mid-grid.
     await scrollTo(total / 2)
@@ -210,6 +219,6 @@ describe('the grid at 50k (plan §9)', () => {
     console.log(
       `[A1 perf] switches at 50k (ms, to the next frame): ${switches.join(', ')}; long tasks ${switchTasks.length} (max ${Math.max(0, ...switchTasks).toFixed(0)} ms); select all: long tasks ${selectAll.length} (max ${Math.max(0, ...selectAll).toFixed(0)} ms)`,
     )
-    expect(worstSwitch).toBeLessThan(1000)
+    expect(worstSwitch).toBeLessThan(timingLimit(SWITCH_MS, HUNG_MS))
   })
 })

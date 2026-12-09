@@ -15,15 +15,12 @@
 // moved items leave the folder being viewed: the M → Enter → M triage flow).
 
 import { Button, Kbd, Modal, TextInput } from '@mantine/core'
-import {
-  hashKey,
-  type QueryClient,
-  useQueryClient,
-} from '@tanstack/react-query'
+import { hashKey, useQueryClient } from '@tanstack/react-query'
 import {
   type CSSProperties,
   type KeyboardEvent,
   type ReactNode,
+  startTransition,
   useEffect,
   useId,
   useLayoutEffect,
@@ -33,7 +30,7 @@ import {
 import { useStore } from 'zustand'
 import type { FolderTree } from '../../../../../shared/library-api'
 import { useFolderTree } from '../../core/data/folderTree'
-import { cachedItem } from '../../core/data/items'
+import { cachedItem, cachedItemsById } from '../../core/data/items'
 import { libraryKeys } from '../../core/data/keys'
 import {
   FolderIcon,
@@ -56,6 +53,7 @@ import {
   ROOT_LABELS,
   stepActive,
 } from './moveOptions'
+import { readTargets, rereadTargets } from './moveTargets'
 import { folderUiStore, type MoveRequest, requestRowFocus } from './store'
 
 // ---- Focus return -----------------------------------------------------------------
@@ -157,79 +155,78 @@ export function MoveDialogHost() {
 
 const NO_IDS: readonly number[] = []
 
-function readItems(
-  queryClient: QueryClient,
-  ids: readonly number[],
-): (MoveItemInfo | null)[] {
-  return ids.map((id) => {
-    const item = cachedItem(queryClient, id)
-    return item
-      ? { title: item.title, filename: item.filename, folder: item.folder }
-      : null
-  })
-}
+/**
+ * Options rendered when the dialog opens (more than the list shows); the
+ * rest follow in a transition, so the opening task doesn't grow with the
+ * folder count (A1 perf: 300 folders were most of its script and style).
+ */
+const FIRST_OPTIONS = 40
 
-function sameItems(
-  a: readonly (MoveItemInfo | null)[],
-  b: readonly (MoveItemInfo | null)[],
-): boolean {
-  return (
-    a.length === b.length &&
-    a.every((item, i) => {
-      const other = b[i] ?? null
-      if (item === null || other === null) {
-        return item === other
-      }
-      return (
-        item.title === other.title &&
-        item.filename === other.filename &&
-        item.folder === other.folder
-      )
-    })
-  )
+function infoOf(
+  item:
+    | { title: string; filename: string; folder: number | null }
+    | null
+    | undefined,
+): MoveItemInfo | null {
+  return item
+    ? { title: item.title, filename: item.filename, folder: item.folder }
+    : null
 }
 
 /**
  * The targets' cached items, kept up to date: a tile that hadn't loaded when
- * M was pressed gets its Current and From once it does. Reads the cache only.
+ * M was pressed gets its Current and From once it does, and a target that
+ * changes meanwhile is read again. Follows the first FOLLOW_LIMIT targets
+ * (moveTargets.ts); reads the cache only.
  */
 function useTargetItems(
   ids: readonly number[],
 ): readonly (MoveItemInfo | null)[] {
   const queryClient = useQueryClient()
-  const [items, setItems] = useState(() => readItems(queryClient, ids))
+  const [initial] = useState(() => {
+    // One pass over the cache: cheaper than a lookup per target at 50k.
+    const cached = cachedItemsById(queryClient)
+    return readTargets(ids, (id) => infoOf(cached.get(id)))
+  })
+  const [items, setItems] = useState<readonly (MoveItemInfo | null)[]>(
+    initial.items,
+  )
   useEffect(() => {
-    const hashes = new Set(
-      ids.flatMap((id) => [
-        hashKey(libraryKeys.item('full', id)),
-        hashKey(libraryKeys.item('tile', id)),
-      ]),
-    )
-    let scheduled = false
+    if (initial.followed.length === 0) {
+      return
+    }
+    // Query hash → the position of a followed target.
+    const followed = new Map<string, number>()
+    for (const position of initial.followed) {
+      const id = ids[position] as number
+      followed.set(hashKey(libraryKeys.item('full', id)), position)
+      followed.set(hashKey(libraryKeys.item('tile', id)), position)
+    }
+    const read = (id: number) => infoOf(cachedItem(queryClient, id))
+    const changed = new Set<number>()
     let live = true
-    // One read for a burst of events (a chunk seeds its items one by one).
+    // One update for a burst of events (a chunk seeds its items one by one).
     const refresh = () => {
-      if (scheduled) return
-      scheduled = true
-      queueMicrotask(() => {
-        scheduled = false
-        if (!live) return
-        const next = readItems(queryClient, ids)
-        setItems((before) => (sameItems(before, next) ? before : next))
-      })
+      if (!live || changed.size === 0) return
+      const positions = [...changed]
+      changed.clear()
+      setItems((before) => rereadTargets(before, positions, ids, read))
     }
     const unsubscribe = queryClient.getQueryCache().subscribe((event) => {
-      if (event.type === 'updated' && hashes.has(event.query.queryHash)) {
-        refresh()
-      }
+      if (event.type !== 'updated') return
+      const position = followed.get(event.query.queryHash)
+      if (position === undefined) return
+      if (changed.size === 0) queueMicrotask(refresh)
+      changed.add(position)
     })
-    // What arrived between the first render and now.
-    refresh()
+    // The missing ones that arrived between the first render and now.
+    for (const position of initial.missing) changed.add(position)
+    queueMicrotask(refresh)
     return () => {
       live = false
       unsubscribe()
     }
-  }, [queryClient, ids])
+  }, [queryClient, ids, initial])
   return items
 }
 
@@ -277,7 +274,15 @@ function MoveDialog({
     [index, description.subject, recent, sort, pro, query],
   )
   const activeKey = keepActive(options, chosenKey)
-  const active = options.find((option) => option.key === activeKey)
+  const activeIndex = options.findIndex((option) => option.key === activeKey)
+  const active = options[activeIndex]
+  const [allShown, setAllShown] = useState(false)
+  useEffect(() => {
+    startTransition(() => setAllShown(true))
+  }, [])
+  const shown = allShown
+    ? options
+    : options.slice(0, Math.max(FIRST_OPTIONS, activeIndex + 1))
 
   const baseId = useId()
   const listId = `${baseId}-list`
@@ -328,7 +333,16 @@ function MoveDialog({
   const expanded = options.length > 0
 
   return (
-    <Modal.Root opened onClose={cancel} centered size={480} returnFocus={false}>
+    // No scroll lock: the document never scrolls (pageOverscroll.ts), and
+    // the lock's style sheet recalculated the whole page's style on open.
+    <Modal.Root
+      opened
+      onClose={cancel}
+      centered
+      size={480}
+      returnFocus={false}
+      lockScroll={false}
+    >
       <Modal.Overlay />
       <Modal.Content
         ref={(node: HTMLElement | null) => {
@@ -377,7 +391,7 @@ function MoveDialog({
               aria-label='Folders'
               className={classes.list}
             >
-              {groupOptions(options).map((segment) => {
+              {groupOptions(shown).map((segment) => {
                 const rendered = segment.options.map((option) => (
                   <OptionRow
                     key={option.key}

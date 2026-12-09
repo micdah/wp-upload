@@ -86,10 +86,10 @@ describe('plugin wording', () => {
   })
 
   it('describes the installed and required versions', () => {
-    expect(installedVersion(outdated)).toBe('1.0.3 (API 1.0)')
+    expect(installedVersion(outdated)).toBe('1.0.3 (API 1.1)')
     expect(installedVersion({ ...outdated, api: null })).toBe('1.0.3')
     expect(installedVersion({ ...outdated, version: null })).toBe('unknown')
-    expect(requiredApi(outdated)).toBe('API 1.1 or newer')
+    expect(requiredApi(outdated)).toBe('API 1.2 or newer')
   })
 
   it('knows whether the bundled zip is newer', () => {

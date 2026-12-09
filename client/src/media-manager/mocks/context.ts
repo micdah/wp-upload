@@ -23,6 +23,7 @@ import {
 import type { MediaUrls } from './fake/dto'
 import { generateDataset } from './fake/generate'
 import { FakeLibrary } from './fake/library'
+import type { RenderImage } from './fake/render'
 import { FAKE_USERS, prototypeDataset } from './fake/seed'
 import type { FakeDataset } from './fake/types'
 import { DEFAULT_SETTINGS, type MockSettings } from './scenarios'
@@ -34,6 +35,8 @@ export interface MockEnvironment {
   siteUrl?: string
   samples?: MediaUrls['samples']
   clock?: () => number
+  /** draws image edits into uploaded files (default: the browser's canvas) */
+  renderImage?: RenderImage
 }
 
 export interface MockContext {
@@ -120,6 +123,7 @@ export function createMockContext(
     },
     clock: now,
     jobSpeed: settings.jobSpeed,
+    renderImage: environment.renderImage,
   })
   return {
     settings,

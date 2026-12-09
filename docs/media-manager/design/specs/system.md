@@ -92,21 +92,38 @@ for screenshots.
 
 ## 2. Delete, trash and download (S13)
 
-`Delete` is context-sensitive (brief §7, D8). *Amended (D81, [implementation
+~~`Delete` is context-sensitive (brief §7, D8).~~ *Amended (D81, [implementation
 plan](../../implementation-plan.md) §0): `Backspace` aliases `Delete` (the Magic Keyboard has no forward Delete);
-the earlier Mac chords `⌘⌫` / `⇧⌘⌫` broke the layout rule.*
+the earlier Mac chords `⌘⌫` / `⇧⌘⌫` broke the layout rule.* *Amended (D93, [implementation plan](../../implementation-plan.md) §0): the
+keys are the same everywhere, inside a folder too: `Delete` moves to the Trash, `Shift+Delete` deletes
+permanently. Remove from folder has no key (see **Mouse**).*
 
 | Context | `Delete` or `Backspace` | `Shift+Delete` or `Shift+Backspace` |
 |---|---|---|
-| Inside a folder | **Remove from folder.** Items go to Uncategorized; the toast offers Undo; no confirm | Delete from library (below) |
-| All files or Uncategorized | Delete from library | Delete from library |
-| Trash view | Delete the selected trash items permanently (with confirm) | — |
+| Inside a folder | ~~**Remove from folder.** Items go to Uncategorized; the toast offers Undo; no confirm~~ **Move to Trash** (D93) | ~~Delete from library (below)~~ **Delete permanently** (D93) |
+| All files or Uncategorized | ~~Delete from library~~ **Move to Trash** (D93) | ~~Delete from library~~ **Delete permanently** (D93) |
+| Trash view | ~~Delete the selected trash items permanently (with confirm)~~ Says "Already in the Trash — use Shift+Delete to delete permanently" (D93) | ~~—~~ Delete the selected trash items permanently, with the confirm (D88) |
 
-**Delete from library:**
+*Amended (D93, [implementation plan](../../implementation-plan.md) §0):*
 
-- **`MEDIA_TRASH` on** (`scenario=trash`): items move to the Trash at once. The toast reads "Moved N
-  items to Trash" with **Undo** and stays 8 s.
-- **`MEDIA_TRASH` off:** a confirm dialog opens, with:
+- ***Move to Trash*** *(`Delete`), `MEDIA_TRASH` on: a small confirm, "Move “title” to Trash?" or "Move N
+  items to Trash?", with "You can restore it (them) from the Trash for N days", D33's hidden-by-filters
+  line and D9's skipped line where they apply, and Cancel and **Move to Trash**. It can be undone, so
+  focus starts on Move to Trash (`Delete`, `Enter` is quick); Esc cancels. Then the toast with Undo, as
+  below.*
+- *With `MEDIA_TRASH` off, `Delete` deletes nothing and says "Trash is off — use Shift+Delete to delete
+  permanently". On items already in the Trash (the Trash view, a deep-linked trashed item) it says
+  "Already in the Trash — use Shift+Delete to delete permanently". Menus and the palette don't offer
+  Move to Trash there; the key still runs, to explain.*
+- ***Delete permanently*** *(`Shift+Delete`): the confirm below, with the Trash on or off; on trashed
+  items with the "removed from the server" wording. The Trash bar's and a trashed item's inspector's
+  Delete permanently run it too.*
+
+**Delete from library:** *(D93: Move to Trash is `Delete`, the permanent delete `Shift+Delete`.)*
+
+- **`MEDIA_TRASH` on** (`scenario=trash`): items move to the Trash ~~at once~~ *after the small confirm
+  (D93)*. The toast reads "Moved N items to Trash" with **Undo** and stays 8 s.
+- **`MEDIA_TRASH` off** *(and `Shift+Delete` with it on, D93)*: a confirm dialog opens, with:
   - thumbnails of up to 5 items;
   - the title "Delete N items permanently?" or "Delete “title” permanently?";
   - why it can't be undone;
@@ -120,8 +137,12 @@ the earlier Mac chords `⌘⌫` / `⇧⌘⌫` broke the layout rule.*
   "Deleted N items permanently", with no Undo.
 
 **Mouse:** the Delete button in the selection bar or inspector, inside a folder, opens a small menu with
-both choices and their keys: "Remove from “Spring campaign”" (Del) and "Delete permanently…" or "Move to
-Trash" (Shift+Del). Outside a folder it goes straight to delete from library.
+both choices and their keys: ~~"Remove from “Spring campaign”" (Del) and "Delete permanently…" or "Move to
+Trash" (Shift+Del)~~ *amended (D93, [implementation plan](../../implementation-plan.md) §0): "Move to Trash" (⌫ / Del) or, with the Trash
+off, "Delete permanently…" (⇧⌫ / Shift+Del), then "Remove from “Spring campaign”" (no key)*. Outside a
+folder it goes straight to ~~delete from library~~ *Move to Trash (its confirm) or, with the Trash off,
+Delete permanently (its confirm) (D93)*. *Remove from folder is also in detail mode's More menu inside a
+folder (acting on the item on stage, D73) and in the palette.*
 
 **After any removal:**
 
@@ -197,6 +218,13 @@ Empty trash.
 
   The title receives focus on load.
 
+**Plugin update icon** *(added, D94, [implementation plan](../../implementation-plan.md) §0)*: while
+`plugin.state` is `update-available`, an icon button (an up arrow in a circle, in the accent colour) sits in
+the toolbar next to the account menu, with the tooltip and accessible name "Plugin update available". It
+can't be dismissed; the banner still can (D83). It opens a popover dialog with the banner's content: the
+versions (installed → available), the download, the install steps and "What's new". Esc closes it, and
+focus returns to the icon. Below 600 px it lives in the phone's More menu instead (§5).
+
 ## 4. Shortcut sheet and command palette (S16)
 
 ### Shortcut sheet (`?`)
@@ -207,6 +235,8 @@ Empty trash.
     other group after them;
   - each row lists one action with all its chords ("Move focus: ← or → or ↑ or ↓");
   - "(detail)" marks keys that only work in detail mode;
+  - *amended (D93, [implementation plan](../../implementation-plan.md) §0): the Files group's Delete rows read "Move to Trash: Del or ⌫" and
+    "Delete permanently…: Shift+Del or ⇧⌫"*;
   - a Mouse group lists click, Ctrl/⌘-click, Shift-click, double-click and drop.
 - **Key labels:**
   - the modifier shows as Ctrl on Windows and Linux, ⌘ on Mac;
@@ -215,6 +245,8 @@ Empty trash.
   none needs AltGr. Single keys pause while you type in a field; Esc leaves the field."
 - **Modal behaviour:** a modal dialog with a focus trap and Esc to close. Focus returns to where it was.
   Keys pressed inside never reach the global keymap.
+- **Size** *(M4 feel review)*: as tall as its content, up to the viewport less 24 px at the top and
+  bottom; only past that does its body scroll. Full screen on a phone.
 
 ### Command palette (`Ctrl/Cmd+K`)
 
@@ -222,7 +254,9 @@ Empty trash.
 - **Sources:**
   - **Actions:**
     - Upload and the shortcut sheet;
-    - Download and Delete, when something is selected;
+    - Download and ~~Delete~~ *"Move to Trash" and "Delete permanently…" (D93, [implementation plan](../../implementation-plan.md) §0;
+      Move to Trash only where it can act)*, when something is selected;
+    - *"Remove from folder" inside a folder (D93: no key)*;
     - Go to Trash;
     - every keymap binding that makes sense out of context (panels, layout, density, select all,
       other features' N/R/M/E/A…);
@@ -263,7 +297,8 @@ browser's own undo applies. `Ctrl/Cmd+Shift+Z` (redo) does nothing.
 
 - **Toolbar** (one row): brand mark, breadcrumb, then search, Upload (icon only, still the one primary),
   folders and a **More** menu. The menu holds sort (radio), layout, larger and smaller thumbnails,
-  Show/Hide info and theme.
+  Show/Hide info and theme. *Added (D94):* while a plugin update is available, the menu starts with
+  "Plugin update available…", which opens the update's content (§3) in a dialog.
 - **Selection bar:** actions become icon buttons, and their labels stay as accessible names.
 - **Filter chips** scroll sideways, and the summary is dropped.
 - **No inspector rail.** The inspector is a **bottom sheet** (72 dvh) with a grab handle and tabs
@@ -282,8 +317,8 @@ All keys are layout-safe (`assertKeymapIsLayoutSafe`) and match `event.key`.
 | Key | Action | Mode |
 |---|---|---|
 | `U` | Upload files | any |
-| `Delete` or `Backspace` (D81) | Remove from folder in a folder, otherwise delete | any |
-| `Shift+Delete` or `Shift+Backspace` (D81) | Delete from library (Trash or confirm) | any |
+| `Delete` or `Backspace` (D81) | ~~Remove from folder in a folder, otherwise delete~~ Move to Trash, after a small confirm (D93) | any |
+| `Shift+Delete` or `Shift+Backspace` (D81) | ~~Delete from library (Trash or confirm)~~ Delete permanently, after the confirm (D93) | any |
 | `?` | Shortcut sheet | any |
 | `Ctrl/Cmd+K` | Command palette | any |
 | `Ctrl/Cmd+Z` | Undo the newest undoable toast | any |
@@ -302,6 +337,11 @@ All keys are layout-safe (`assertKeymapIsLayoutSafe`) and match `event.key`.
   the tray is the stable place to watch them.
 - **Delete with nothing targeted:** pressing Delete with nothing selected or focused only announces
   "Select media to delete first".
+- *Amended (D93, [implementation plan](../../implementation-plan.md) §0):* ***Delete that can't move to the Trash:*** *with the Trash off,
+  `Delete` says "Trash is off — use Shift+Delete to delete permanently"; on items already in the Trash,
+  "Already in the Trash — use Shift+Delete to delete permanently". Nothing is deleted.*
+- *Amended (D93):* ***Detail mode:*** *`Delete` and `Shift+Delete` act on the item on stage (D73), never on
+  a selection you can't see.*
 - **Mixed Author selection:** see the `author` row in §3.
 - **Undo after navigating:** undoing a folder removal after switching folders still restores the
   items; they just aren't visible there.

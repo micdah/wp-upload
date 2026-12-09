@@ -295,7 +295,7 @@ export function registerCoreCommands(): void {
       }
       if ('edge' in step) {
         centerApi.nudgeStage(args.direction)
-        announce(edgeMessage(args.direction))
+        centerApi.announceAtStage(edgeMessage(args.direction))
         return
       }
       url().openItem(step.next)

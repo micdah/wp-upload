@@ -7,7 +7,7 @@ import type { PluginStatus } from '../../../../../../shared/library-api'
 import { Changelog } from '../shared/Changelog'
 import { NoBundledZip, PluginDownload } from '../shared/PluginDownload'
 import { installedVersion, requiredApi } from '../shared/plugin'
-import sharedClasses from '../shared/Shared.module.css'
+import { UpdateSteps } from '../shared/Update'
 import { CheckAgain } from './CheckAgain'
 import classes from './Screens.module.css'
 import { SystemScreen } from './SystemScreen'
@@ -59,13 +59,7 @@ function OutdatedScreen({ plugin, onCheck }: PluginScreenProps) {
         ) : (
           <NoBundledZip />
         )}
-        <p className={classes.body}>
-          In wp-admin, go to Plugins → Add New → Upload Plugin, choose the zip
-          and confirm <em>Replace current with uploaded</em>. This needs an
-          Administrator. If the plugin is in{' '}
-          <code className={sharedClasses.code}>mu-plugins</code>, replace its
-          file there instead.
-        </p>
+        <UpdateSteps className={classes.body} />
       </div>
       {changes.length > 0 && (
         <section className={classes.block} aria-labelledby={changesId}>

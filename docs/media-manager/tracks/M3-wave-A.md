@@ -55,8 +55,8 @@ run in parallel, each in its own worktree branched from `feature/media-manager`.
 ## Tests and gate
 
 - **Every behaviour gets a test:** unit tests for pure logic, browser-mode specs for components (use
-  `renderLibrary` and the fake library), and e2e flows in **mock and live** mode, in both colour schemes,
-  with axe.
+  `renderLibrary` and the fake library), and e2e flows in **mock and live** mode, one run per flow with
+  axe in both colour schemes at each checkpoint (D95).
 - **Before handing back:**
   - `npm run check` and `npm run typecheck -w client -w e2e`;
   - `npm run test -w client`;

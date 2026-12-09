@@ -1,5 +1,5 @@
-// The `trash` feature (track B3): Delete (remove from folder, move to the
-// Trash, delete permanently), the Trash view, and Download (system.md §2).
+// The `trash` feature (track B3): Delete (move to the Trash, delete
+// permanently; D93), the Trash view, and Download (system.md §2).
 //
 // This entry is in the initial chunk (D31), so it only holds the
 // commands' thin wrappers and two lazy components: the Trash view the shell
@@ -10,8 +10,10 @@ import { lazy, Suspense } from 'react'
 import { currentItemTargetsUnordered } from '../../core/collection/hooks'
 import {
   type Availability,
+  commandAvailability,
   implementCommand,
 } from '../../core/commands/registry'
+import { cachedItem } from '../../core/data/items'
 import { registerBindings } from '../../core/keymap/bindings'
 import { DEFAULT_BINDINGS } from '../../core/keymap/defaultBindings'
 import { can } from '../../core/perms'
@@ -19,6 +21,8 @@ import { coreStore } from '../../core/state'
 import { urlStore } from '../../core/url/useUrlState'
 import { registerToolbarItem } from '../../shell/slots'
 import { trashRowStore } from '../folders/trashRow'
+import { deleteModeFor, deleteRefusal } from './model'
+import { boundTrashQueryClient } from './runtime'
 
 declare module '../../core/commands/registry' {
   interface CommandMap {
@@ -59,22 +63,62 @@ const folder = () => urlStore().get().folder
 const trashOn = () =>
   Boolean(coreStore.getState().bootstrap?.site?.trash.enabled)
 
+/** Every target is a trashed item (a deep-linked one), as far as the cache knows. */
+function targetsTrashed(): boolean {
+  const client = boundTrashQueryClient()
+  const targets = currentItemTargetsUnordered()
+  if (client === null || targets.size === 0) return false
+  for (const id of targets) {
+    if (!cachedItem(client, id)?.trash) return false
+  }
+  return true
+}
+
+/**
+ * Why plain Delete can't act now (D93: Trash off, already trashed), or null;
+ * also null before bootstrap, when can() says "Still loading".
+ */
+function plainDeleteRefusal(): string | null {
+  if (!coreStore.getState().bootstrap?.site) return null
+  return deleteRefusal(
+    deleteModeFor({
+      folder: folder(),
+      permanent: false,
+      trashEnabled: trashOn(),
+      allTrashed: targetsTrashed(),
+    }),
+  )
+}
+
+/**
+ * `items.delete` as menus and the palette offer it: plain Delete is off
+ * where it can only explain itself, which its key still does.
+ */
+export function offeredDeleteAvailability(
+  args: { permanent?: boolean } | undefined,
+): Availability {
+  const refusal = args?.permanent ? null : plainDeleteRefusal()
+  if (refusal === null) return commandAvailability('items.delete', args)
+  // Offline or without the rights, that is the reason, not "use Shift+Delete".
+  const verdict = can('delete')
+  return verdict.ok ? no('refused', refusal) : verdict
+}
+
 let registered = false
 
 /** Wires the delete, download and Trash commands and keys. Idempotent. */
 export function register(): void {
   if (registered) return
   registered = true
-  // Inside a folder, plain Delete is A3's remove-from-folder, which explains
-  // its own refusals; everything else needs delete rights now. With nothing
-  // targeted it stays available, so the key can say so (system.md §7).
+  // D93: Delete moves to the Trash, Shift+Delete deletes permanently, in a
+  // folder too. Where plain Delete can't act (Trash off, already trashed) it
+  // stays available whenever Shift+Delete is, so the key says why; so does it
+  // with nothing targeted (system.md §7).
   implementCommand('items.delete', {
     available: (args) =>
-      folder() === 'trash'
+      args?.permanent || plainDeleteRefusal() !== null
         ? can('delete')
-        : !args?.fromLibrary && Number(folder()) > 0
-          ? OK
-          : can(trashOn() ? 'trash' : 'delete'),
+        : can('trash'),
     run: async (args) => (await loadActions()).deleteTargets(args),
   })
   implementCommand('items.download', {
@@ -120,7 +164,7 @@ export function register(): void {
     { label: 'Empty trash', group: 'Files' },
   )
   // D81: the Magic Keyboard has no forward Delete. The same commands, args,
-  // labels and group as core's Delete rows, so the sheet lists them there.
+  // labels and group as core's Delete rows (D93), so the sheet lists them there.
   registerBindings(
     'trash',
     DEFAULT_BINDINGS.filter((binding) => binding.key === 'Delete').map(

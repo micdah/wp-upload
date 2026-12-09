@@ -1,7 +1,7 @@
 import { QueryClient, QueryObserver } from '@tanstack/react-query'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { libraryKeys } from './keys'
-import { isFirstViewLoad } from './system'
+import { hasFirstViewLoad, isFirstViewLoad } from './system'
 
 const query = {
   folder: 'all',
@@ -39,7 +39,10 @@ function observe(queryKey: readonly unknown[]): {
 }
 
 function firstLoads(): number {
-  return client.isFetching({ predicate: isFirstViewLoad })
+  const count = client.isFetching({ predicate: isFirstViewLoad })
+  // The hairline's tracker, kept from cache events, agrees with the walk.
+  expect(hasFirstViewLoad(client.getQueryCache())).toBe(count > 0)
+  return count
 }
 
 describe('isFirstViewLoad', () => {
@@ -78,5 +81,26 @@ describe('isFirstViewLoad', () => {
     })
     expect(client.isFetching()).toBe(3)
     expect(firstLoads()).toBe(0)
+  })
+
+  it('tracks loads that start, end and go away after the tracker exists', async () => {
+    client = new QueryClient()
+    expect(firstLoads()).toBe(0)
+    const collection = observe(libraryKeys.collection(query))
+    expect(firstLoads()).toBe(1)
+    collection.release({ rows: [] })
+    await vi.waitFor(() => expect(firstLoads()).toBe(0))
+
+    // Unobserved mid-load: a view left before its list came.
+    const trash = observe(libraryKeys.trash())
+    expect(firstLoads()).toBe(1)
+    trash.unsubscribe()
+    expect(firstLoads()).toBe(0)
+
+    const facets = observe(libraryKeys.facets(query))
+    expect(firstLoads()).toBe(1)
+    client.removeQueries({ queryKey: libraryKeys.facets(query) })
+    expect(firstLoads()).toBe(0)
+    facets.unsubscribe()
   })
 })

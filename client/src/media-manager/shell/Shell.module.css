@@ -74,6 +74,11 @@
   display: none;
 }
 
+/* D94's plugin update icon: in the accent, so it reads as news. */
+.updateIcon {
+  color: var(--text-accent);
+}
+
 .toolbarCenter {
   display: flex;
   flex: 1;

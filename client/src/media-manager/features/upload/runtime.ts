@@ -20,6 +20,7 @@ import { createStore } from 'zustand/vanilla'
 import type { SiteUploadConfig } from '../../../../../shared/library-api'
 import { centerApi } from '../../core/collection/centerApi'
 import { notifyCommandsChanged } from '../../core/commands/registry'
+import { jobPollMsOf } from '../../core/data/client'
 import { cachedFolderTree } from '../../core/data/folders'
 import { invalidateFor } from '../../core/data/invalidate'
 import { seedItems } from '../../core/data/items'
@@ -54,7 +55,7 @@ import {
   rejectionOf,
 } from './files'
 import { type Box, PROBE_WAIT_MS, probeImage, within } from './probe'
-import { hasTile, type UploadEntry } from './queue/model'
+import { hasTile, JOB_POLL_INTERVAL_MS, type UploadEntry } from './queue/model'
 import { type DuplicateDecision, UploadQueue } from './queue/queue'
 
 /** The app's QueryClient, while UploadLayer is mounted (bindQueryClient). */
@@ -82,6 +83,7 @@ export const queue = new UploadQueue({
     check: (name, signal) => checkDuplicate(name, signal),
   },
   storage: localStorageOrNull(),
+  pollMs: () => jobPollMsOf(queryClient) ?? JOB_POLL_INTERVAL_MS,
   rejectionFor: (error, entry) =>
     rejectionForResponse(error, entry.file, siteUpload()),
 })

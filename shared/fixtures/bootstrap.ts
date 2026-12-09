@@ -27,8 +27,9 @@ const features = [
   'maintenance',
   'usage-visual-portfolio',
   'facets-controls',
+  'upload-token',
 ]
-const required = { major: 1, minMinor: 0 }
+const required = { major: 1, minMinor: 2 }
 
 export const editorUser = {
   id: 2,
@@ -102,7 +103,7 @@ export const siteInfo = {
 
 const bundled = {
   version: '1.0.0',
-  api: '1.0',
+  api: '1.2',
   features,
   changelog: [],
 } satisfies BundledPlugin
@@ -110,7 +111,7 @@ const bundled = {
 const pluginOk = {
   state: 'ok',
   version: '1.0.0',
-  api: '1.0',
+  api: '1.2',
   features,
   missingFeatures: [],
   required,
@@ -197,7 +198,7 @@ export const bootstrapPluginForbidden = {
   plugin: {
     state: 'forbidden',
     version: '1.0.0',
-    api: '1.0',
+    api: '1.2',
     features: [],
     missingFeatures: [],
     required,
@@ -215,13 +216,14 @@ export const bootstrapPluginOutdated = {
   plugin: {
     state: 'outdated',
     version: '1.0.3',
-    api: '1.0',
-    features,
+    // API 1.1: everything but upload tokens, which API 1.2 added.
+    api: '1.1',
+    features: features.filter((feature) => feature !== 'upload-token'),
     missingFeatures: [],
-    required: { major: 1, minMinor: 1 },
+    required,
     bundled: {
       version: '1.1.0',
-      api: '1.1',
+      api: '1.2',
       features,
       changelog: [
         {
@@ -235,7 +237,7 @@ export const bootstrapPluginOutdated = {
       ],
     },
     message:
-      'The companion plugin is version 1.0.3; this app needs API 1.1 or newer.',
+      'The companion plugin is version 1.0.3; this app needs API 1.2 or newer.',
   },
   site: null,
   rev: null,
@@ -265,13 +267,13 @@ export const bootstrapPluginUpdateAvailable = {
   plugin: {
     state: 'update-available',
     version: '1.0.0',
-    api: '1.0',
+    api: '1.2',
     features,
     missingFeatures: [],
     required,
     bundled: {
       version: '1.0.1',
-      api: '1.0',
+      api: '1.2',
       features,
       changelog: [
         {

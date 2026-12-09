@@ -117,13 +117,19 @@ export type FakeHandler = (call: RecordedCall) => unknown
 
 /**
  * Routes `wpAxios.request` to handlers keyed `METHOD /path` (e.g.
- * `GET /wp-json/wp-upload/v1/rev`). Unknown routes answer core's 404
- * `rest_no_route`. Returns the spy, so specs can count calls.
+ * `GET /wp-json/wp-upload/v1/rev`); a key ending in `*` matches every path
+ * it starts. Unknown routes answer core's 404 `rest_no_route`. Returns the
+ * spy, so specs can count calls.
  */
 export function fakeWordPress(routes: Record<string, FakeHandler>) {
   return vi.spyOn(wpAxios, 'request').mockImplementation(async (config) => {
     const call = recordedCall(config)
-    const handler = routes[`${call.method} ${call.url}`]
+    const key = `${call.method} ${call.url}`
+    const handler =
+      routes[key] ??
+      Object.entries(routes).find(
+        ([route]) => route.endsWith('*') && key.startsWith(route.slice(0, -1)),
+      )?.[1]
     if (!handler) {
       throw wpErrorResponse(404, 'rest_no_route', 'No route was found.')
     }

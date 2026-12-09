@@ -274,8 +274,11 @@ app works under any sub-path:
   - Tiles appear at once, with the progress ring, then "Processing", then done.
   - A collapsible tray with per-file status, Retry, and type and size rejection.
 - **Delete:**
-  - **In a folder:** `Delete` removes items from the folder (Undo, no confirm); `Shift+Delete` deletes
-    from the library.
+  - ~~**In a folder:** `Delete` removes items from the folder (Undo, no confirm); `Shift+Delete` deletes
+    from the library.~~ *Amended (D93, [implementation plan](../implementation-plan.md) §0): everywhere, inside a folder too, `Delete`
+    moves to the Trash after a small confirm (with the Trash off it says to use `Shift+Delete`), and
+    `Shift+Delete` deletes permanently after the rich confirm. Remove from folder has no key: it is in the
+    Delete button's menu inside a folder, detail's More menu and the palette.*
   - **With `MEDIA_TRASH`:** Trash plus Undo, and a Trash view (Restore, Delete permanently, Empty trash).
   - **Otherwise:** a permanent-delete confirm showing thumbnails and where items are used, typing the
     count for 25 or more items.
@@ -303,7 +306,8 @@ app works under any sub-path:
   handles its own keys.
 
 The complete map (42 bindings: the prototype's 39, plus `Space` in detail mode added in wave A and
-`PageUp`/`PageDown` added with D68):
+`PageUp`/`PageDown` added with D68). *Amended (D93, [implementation plan](../implementation-plan.md) §0): the two Delete rows no
+longer depend on the folder; Remove from folder has no key.*
 
 | Group | Key | Mode | Action |
 |---|---|---|---|
@@ -332,8 +336,8 @@ The complete map (42 bindings: the prototype's 39, plus `Space` in detail mode a
 | Folders | `M` | any | Move selection to folder… |
 | Folders | `ContextMenu` | grid | Folder menu |
 | Files | `U` | any | Upload files |
-| Files | `Delete` / `Backspace` | any | Remove from folder (in a folder), otherwise delete (`Backspace` from wave B, D81) |
-| Files | `Shift+Delete` / `Shift+Backspace` | any | Delete from library (`Shift+Backspace` from wave B, D81) |
+| Files | `Delete` / `Backspace` | any | ~~Remove from folder (in a folder), otherwise delete~~ Move to Trash, after a small confirm; with the Trash off, or on trashed items, it only says to use `Shift+Delete` (D93) (`Backspace` from wave B, D81) |
+| Files | `Shift+Delete` / `Shift+Backspace` | any | ~~Delete from library~~ Delete permanently, after the confirm, Trash on or off (D93) (`Shift+Backspace` from wave B, D81) |
 | General | `?` | any | Keyboard shortcuts |
 | General | `Ctrl/Cmd+K` | any | Command palette |
 | General | `Ctrl/Cmd+Z` | any | Undo the last change |

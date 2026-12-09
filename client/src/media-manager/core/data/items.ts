@@ -358,6 +358,28 @@ export function cachedItem(
 type AnyItem = LibraryItemTile | LibraryItemFull
 
 /**
+ * Every item the cache holds, by id (the full view over the tile), as
+ * cachedItem() reads them. One pass over the cache: for thousands of ids
+ * much cheaper than a cachedItem() each, which hashes two keys.
+ */
+export function cachedItemsById(
+  queryClient: QueryClient,
+): Map<number, AnyItem> {
+  const byId = new Map<number, AnyItem>()
+  const queries = queryClient
+    .getQueryCache()
+    .findAll({ queryKey: libraryKeys.items() })
+  for (const query of queries) {
+    const [, , view, id] = query.queryKey
+    const item = query.state.data as AnyItem | null | undefined
+    if (typeof id === 'number' && item && (view === 'full' || !byId.has(id))) {
+      byId.set(id, item)
+    }
+  }
+  return byId
+}
+
+/**
  * Applies `update` to every cached copy of these items: per-id entries of
  * both views and every chunk that holds them. Returns nothing; for rollback
  * use optimistic.ts, which snapshots first.

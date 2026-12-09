@@ -41,6 +41,10 @@ services:
       WPU_ADMIN_APP_PASSWORD: ${WPU_ADMIN_APP_PASSWORD:-}
       WPU_LOGIN_USER: ${WPU_LOGIN_USER:-}
       WPU_LOGIN_PASSWORD: ${WPU_LOGIN_PASSWORD:-}
+      # The perf tier (D95): WPU_PERF=1 lets the @perf e2e specs and the heavy live specs run;
+      # WPU_PERF_REPORT_ONLY=true (the `[perf]` CI job) asks timing checks to report only.
+      WPU_PERF: ${WPU_PERF:-}
+      WPU_PERF_REPORT_ONLY: ${WPU_PERF_REPORT_ONLY:-}
     volumes:
       - ${WPU_STATE_DIR}/ca/public:/run/wpu-ca:ro
 
@@ -72,7 +76,7 @@ services:
   # CA arrives through NODE_EXTRA_CA_CERTS only.
   app:
     profiles: [app]
-    image: wpu-app:${COMPOSE_PROJECT_NAME}
+    image: ${WPU_APP_IMAGE:?run this stack through dev/run}
     build:
       context: ..
       dockerfile: Dockerfile

@@ -130,6 +130,11 @@ function restoreFocus(opener: Focusable | null): void {
   })
 }
 
+/** Whether a request made with these options is still unanswered. */
+export function isConfirmPending(options: ConfirmOptions): boolean {
+  return queue.some((entry) => entry.options === options)
+}
+
 /** Tests: answers the open request as if the user clicked a button. */
 export function answerPendingConfirm(confirmed: boolean): void {
   const current = queue[0]

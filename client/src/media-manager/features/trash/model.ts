@@ -1,5 +1,5 @@
 // The Delete, Trash and download rules as pure functions (system.md §2),
-// tested in Node: which removal a Delete means, where focus goes after one,
+// tested in Node: what a Delete means, where focus goes after one,
 // the Trash grid's geometry, the where-used summary and the wording.
 
 import type { UsageContext, UsageRef } from '../../../../../shared/library-api'
@@ -9,38 +9,59 @@ import { plural } from '../../core/ui/announce'
 export const TYPE_TO_CONFIRM_FROM = 25
 
 export type DeleteMode =
-  /** Inside a folder: the items go to Uncategorized (A3's command). */
-  | 'remove-from-folder'
-  /** MEDIA_TRASH on: to the Trash at once, with Undo. */
+  /** `Delete`, Trash on: the small confirm, then to the Trash with Undo. */
   | 'trash'
-  /** MEDIA_TRASH off: the confirm, then gone. */
+  /** `Shift+Delete`: the rich confirm, then gone. */
   | 'delete'
-  /** The Trash view (or items already trashed): the confirm, then gone. */
+  /** `Shift+Delete` in the Trash view (or on trashed items): the same, from the Trash. */
   | 'delete-trashed'
+  /** `Delete` on items already in the Trash: says so, deletes nothing. */
+  | 'already-trashed'
+  /** `Delete` with the Trash off: says so, deletes nothing. */
+  | 'trash-off'
 
 export interface DeleteContext {
   /** `?folder=` */
   folder: 'all' | 'trash' | number
-  /** Shift+Delete, the More menu, the menu's library choice */
-  fromLibrary: boolean
+  /** `Shift+Delete`, the Trash bar's and the inspector's Delete permanently */
+  permanent: boolean
   trashEnabled: boolean
   /** Every target is a trashed item (the inspector of a deep-linked one). */
   allTrashed: boolean
 }
 
-/** What `items.delete` does (system.md §2's table). */
+/** What `items.delete` does (system.md §2's table, D93). Folders don't matter. */
 export function deleteModeFor(context: DeleteContext): DeleteMode {
-  if (context.folder === 'trash' || context.allTrashed) {
-    return 'delete-trashed'
+  const trashed = context.folder === 'trash' || context.allTrashed
+  if (context.permanent) {
+    return trashed ? 'delete-trashed' : 'delete'
   }
-  if (
-    !context.fromLibrary &&
-    typeof context.folder === 'number' &&
-    context.folder > 0
-  ) {
-    return 'remove-from-folder'
-  }
-  return context.trashEnabled ? 'trash' : 'delete'
+  if (trashed) return 'already-trashed'
+  return context.trashEnabled ? 'trash' : 'trash-off'
+}
+
+/** Why plain `Delete` does nothing here (D93). */
+export const DELETE_REFUSALS = {
+  'already-trashed':
+    'Already in the Trash — use Shift+Delete to delete permanently',
+  'trash-off': 'Trash is off — use Shift+Delete to delete permanently',
+} as const satisfies Partial<Record<DeleteMode, string>>
+
+/** The refusal for a mode, or null when it acts. */
+export function deleteRefusal(mode: DeleteMode): string | null {
+  return mode === 'already-trashed' || mode === 'trash-off'
+    ? DELETE_REFUSALS[mode]
+    : null
+}
+
+/** The keys menus name for Delete: the Mac keyboard's ⌫ (D81), else Del. */
+export function deleteKeyHints(mac: boolean): {
+  trash: string
+  permanent: string
+} {
+  return mac
+    ? { trash: '⌫', permanent: '⇧⌫' }
+    : { trash: 'Del', permanent: 'Shift+Del' }
 }
 
 /**

@@ -6,6 +6,7 @@
 //   __wpuMock.expireSession()              // next library call answers 401
 //   __wpuMock.externalEdit(1000, { title: 'Changed elsewhere' })  // new rev
 //   __wpuMock.library                       // the fake itself
+//   __wpuMock.uploads()                     // multipart requests read (uploadLog.ts)
 //
 // Plain DOM, no React, so it never depends on the app's providers.
 
@@ -13,6 +14,7 @@ import type { SetupWorker } from 'msw/browser'
 import type { MockContext } from './context'
 import type { FakeLibrary } from './fake/library'
 import { type MockSettings, SCENARIO_IDS } from './scenarios'
+import { type UploadRecord, uploadRecords } from './uploadLog'
 
 export interface MockDevtools {
   settings: MockSettings
@@ -24,6 +26,7 @@ export interface MockDevtools {
   expireSession(): void
   externalEdit(id: number, patch: { title?: string; alt?: string }): boolean
   worker: SetupWorker
+  uploads(): UploadRecord[]
 }
 
 declare global {
@@ -101,6 +104,7 @@ export function installDevtools(
       return context.library.externalEdit(id, patch)
     },
     worker,
+    uploads: uploadRecords,
   }
   const mount = () => document.body.append(switcher(context))
   if (document.body) {

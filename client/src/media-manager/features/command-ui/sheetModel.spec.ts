@@ -96,14 +96,14 @@ describe('buildSheet', () => {
         shift: true,
         mode: 'any',
         command: 'items.delete',
-        args: { fromLibrary: true },
+        args: { permanent: true },
         hidden: true,
       },
     ])
     expect(rows(sheet(), 'Files')).toEqual([
       'Upload files: u',
-      'Remove from folder (in a folder), otherwise delete: Delete or Backspace',
-      'Delete from library: Shift+Delete or Shift+Backspace',
+      'Move to Trash: Delete or Backspace',
+      'Delete permanently…: Shift+Delete or Shift+Backspace',
     ])
   })
 
@@ -113,12 +113,10 @@ describe('buildSheet', () => {
         key: 'Backspace',
         mode: 'any',
         command: 'items.delete',
-        label: 'Remove from folder (in a folder), otherwise delete',
+        label: 'Move to Trash',
       },
     ])
-    expect(rows(sheet(), 'Files')[1]).toBe(
-      'Remove from folder (in a folder), otherwise delete: Delete or Backspace',
-    )
+    expect(rows(sheet(), 'Files')[1]).toBe('Move to Trash: Delete or Backspace')
   })
 
   it('leaves a hidden binding without a row of its own out', () => {

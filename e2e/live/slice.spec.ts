@@ -7,4 +7,5 @@ defineSliceTests({
   prepare: logIn,
   persists: true,
   slowWrites: { route: true },
+  lastItemStop: true,
 })

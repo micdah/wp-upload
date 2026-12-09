@@ -115,8 +115,8 @@ function Icon({ of: Of }: { of: typeof CropIcon }) {
 }
 
 /**
- * Delete through B3's DeleteButton: a menu inside a folder (Remove from
- * folder, or delete from the library), straight to delete elsewhere.
+ * Delete through B3's DeleteButton: a menu inside a folder (Move to Trash or
+ * Delete permanently…, and Remove from folder), straight to the first elsewhere.
  */
 function DeleteAction() {
   const reasonId = useId()
@@ -174,7 +174,7 @@ function TrashActions({ ids, testId }: { ids?: number[]; testId: string }) {
       />
       <ActionButton
         command='items.delete'
-        args={ids ? { ids } : undefined}
+        args={ids ? { permanent: true, ids } : { permanent: true }}
         icon={<Icon of={DeleteIcon} />}
         label='Delete permanently'
         danger

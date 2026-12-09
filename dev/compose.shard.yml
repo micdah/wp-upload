@@ -1,0 +1,7 @@
+# Added by dev/run for a worktree's extra test stacks (WPU_STACK_INDEX > 1, dev/lib/shards.sh).
+# Their runner uses the main test stack's node_modules volume, so one `npm ci` serves every
+# stack. External: `dev/run down --volumes` on an extra stack never deletes it.
+volumes:
+  runner_node_modules:
+    external: true
+    name: ${WPU_RUNNER_NODE_MODULES_VOLUME:?run this stack through dev/run}

@@ -60,7 +60,7 @@ and `dev/` in parallel.
 4. **Tests:**
    - unit and browser-mode specs for the slice;
    - e2e slice flows in **mock and live** mode (live means the production image under `/wp-upload/`,
-     against the compose WordPress), in both colour schemes, with axe clean on each screen;
+     against the compose WordPress), with axe clean on each screen in both colour schemes;
    - `dev/run test all` passes.
 5. **For the owner's feel review** (D47), document in your handoff:
    - how to open the mock at 50k items with real photos (`?mock-scenario=large&mock-images=picsum`);

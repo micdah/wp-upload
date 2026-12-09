@@ -80,7 +80,7 @@ D19–D30 were recorded at Checkpoint 4 (M0). These add to D1–D11 in the [synt
 | D78 | **GIF edits warn first:** before the first edit of any GIF, "Editing a GIF keeps only its first frame if it's animated." No contract change (the client can't tell whether a GIF is animated). Implements D37 (wave B planning) |
 | D79 | **The inspector for a trashed item:** Info is read-only, Usage shows as usual, Edit image is unavailable, and the actions are Restore and Delete permanently (wave B planning) |
 | D80 | **The Trash view uses D75's click model:** a click focuses; `X`, Cmd/Ctrl-click and Shift-click select. Amends system.md §2's "click, Space or Enter toggles a tile" (wave B planning) |
-| D81 | **`Backspace` and `Shift+Backspace` alias `Delete` and `Shift+Delete`,** because the Magic Keyboard has no forward Delete and `⌘⌫` breaks the layout rule (Mod only with a letter or Enter). Amends system.md §2 and §6 (wave B planning) |
+| D81 | **`Backspace` and `Shift+Backspace` alias `Delete` and `Shift+Delete`,** because the Magic Keyboard has no forward Delete and `⌘⌫` breaks the layout rule (Mod only with a letter or Enter). Amends system.md §2 and §6 (wave B planning). *The aliases stay; what the keys do is superseded by D93.* |
 | D82 | **The bundle budget stays at 150 kB gzip** for the initial media-manager chunk (D31). Wave B's 1.28 kB of headroom is shared per track: B1 0.15, B2 0.30, B3 0.20, B4 0.20, B5 0.10, B6 0.30 kB. The orchestrator reclaims room at integration before any raise is considered (wave B planning). *Superseded by D89.* |
 | D83 | **Dismissing the "update available" notice is remembered until the bundled plugin version changes;** the Author banner stays dismissed per session, as specified (wave B planning) |
 | D84 | **The media manager's upload builds on the old upload page's pipeline:** server-side upload jobs (file to the server's disk, then streamed to WordPress as multipart), the shared `UPLOAD_CONCURRENCY` budget, a user-configurable parallel-uploads setting, the browser transfer cap that keeps a connection free (#37), job polling, the lost-job and session-expired handling, and the duplicate check. B2 ports the old queue's logic with its tests instead of re-deriving it (wave B planning) |
@@ -91,6 +91,10 @@ D19–D30 were recorded at Checkpoint 4 (M0). These add to D1–D11 in the [synt
 | D89 | **The initial media-manager chunk's hard budget is 200 kB gzip** (all initial media-manager files together). Rarely used UI (editor, Trash, onboarding, palette and sheet, upload tray, phone chrome) stays lazy, and the entry and the old page load no media-manager code. Simple, maintainable code beats sub-kB savings: no workarounds to save under about 1 kB. Supersedes D31's number and D82's per-track shares (M4 integration) |
 | D90 | **No palette button on touch;** the command palette is for keyboard users (M4 integration) |
 | D91 | **A desktop breadcrumb shows where you are, always:** the toolbar shows the current folder's path ("All files › Blog › 2026") at 600 px and wider, also while the folder column is open; ancestors are buttons that open them (URL replace, D16, through D86's guard), the current folder is `aria-current`; long paths collapse their middle behind a "…" menu; the phone keeps its compact breadcrumb (M4 integration) |
+| D92 | **Uploads carry an exact recovery token:** when PHP dies making an upload's sub-sizes (often its 30 s `max_execution_time`), the server finishes that item with core's `post-process` instead of failing (so a retry no longer uploads a duplicate). It finds the item from the `X-WP-Upload-Attachment-ID` header, else by the token every create stores as `_wpu_upload_token` meta, which the plugin looks up among the user's own items (`GET /media/by-upload-token/{token}`, feature `upload-token`, API 1.2, `WPU_VERSION` 1.0.0-dev.7; the meta shows only in the `edit` context; several matches answer 409), else fails as before; never by name or date. A lookup that can't answer (5xx, no answer, cancelled) keeps the token, so a retry asks again before uploading. The server requires API 1.2 (`minMinor` 2, a data-correctness fix, §2.6); the old upload page sends the token too and uses it when the plugin is there. Post-process runs within a 10-minute budget, a failed item is resumed by a retry of the same file, and a trashed or deleted one is uploaded afresh, without post-processing it (M4 integration). *M4 feel review: every failed create without the header looks the token up, 4xx included; an item found after a 4xx is finished and its job result carries a `warning` naming WordPress's error; a cancel during the create keeps the token too (server-api.md §7.15).* |
+| D93 | **Consistent delete keys and a Trash confirm.** `Delete`/`Backspace` move the targets to the Trash after a small confirm (no type-to-confirm), everywhere, inside a folder too; with the Trash off, or on items already in the Trash, the key deletes nothing and says why ("Trash is off — use Shift+Delete to delete permanently"), and menus and the palette don't offer it. `Shift+Delete`/`Shift+Backspace` delete permanently with the rich confirm (where-used, type-to-confirm at 25+), with the Trash on or off, and in the Trash view delete the selected trashed items. Remove from folder has no key: it stays in the Delete button's menu inside a folder (Move to Trash, or Delete permanently when the Trash is off, then Remove from “Folder”), in detail's More menu inside a folder, and in the palette. Fixes `Shift+Backspace` moving to the Trash when the Trash is on. Supersedes D81's key meanings and A3's "Delete in a folder removes from the folder" (system.md §2, §4, §6, interaction-spec §8 amended) (M4 feel review) |
+| D94 | **A plugin update shows a toolbar icon that can't be dismissed:** while `plugin.state` is `update-available`, an icon button (up arrow in a circle) next to the account menu, named and tooltipped "Plugin update available", opens a popover with the banner's content (versions, What's new, the download, the install steps); Esc closes it and focus returns to the icon. Below 600 px it is the phone More menu's "Plugin update available…", which opens the same content in a dialog. The dismissable banner stays (D83); the content is lazy (system.md §3, §5 amended) (M4 feel review) |
+| D95 | **Test-suite health is part of the work.** Zero flaky tests: every flake is a bug whose root cause is found and fixed, and a suite is never rerun to prove stability. Three tiers: targeted runs of the affected suites and specs while a track works (`dev/run test changed`), the full gate once at the end of a track, in its parallel form (`dev/run test all`), and CI split into parallel jobs. The **perf tier** is opt-in: it runs when performance-relevant code changes and in the final run before a milestone is approved, and holds the 50k seed with `perf`, a1-perf alone, the client timing specs alone (`--maxWorkers=1`) and one real 24 MP upload that genuinely outlasts PHP's time limit; outside it, timing checks fail only on a hung UI (extends D46). Slow or failing conditions are simulated (dev hooks, injectable intervals) rather than waited for. e2e runs each flow once and checks axe in both colour schemes at each checkpoint. Tests are pruned and refactored as part of normal work, and test-suite health is a review point (test strategy) |
 
 The plan ends with a `final-reviewer` step that addresses the findings worth acting on (M5).
 
@@ -124,7 +128,7 @@ documents:
 - the prototype as the behavioural reference. It is **not** code to port, except a few pure algorithms
   listed below.
 
-The binding decisions are D1–D11 plus D1c and D12–D91 (§0). The app becomes **one UI**: the
+The binding decisions are D1–D11 plus D1c and D12–D94 (§0). The app becomes **one UI**: the
 media manager. It needs the companion plugin, and without it the user sees the onboarding screen.
 
 **Architecture in one paragraph:**
@@ -568,14 +572,22 @@ and never publishes. **Every job is "checkout (`fetch-depth: 0`) → restore cac
 | Job | Mode and suites |
 |---|---|
 | `static` | No stack: `dev/run test lint`, `typecheck`, `unit` (in `runner`), `plugin-static` (`php -l` on PHP 8.1 and 8.4, PHPStan with WordPress stubs, and the single-file plugin and zip build) and `version-bump` (against `github.event.before`). Uploads the plugin zip as an artifact |
-| `integration` | `test` mode: `plugin-contract` (also against the oldest supported plugin build and in `mu-plugins`), `server-live` (including the live-verification checks), `e2e-mock`, `e2e-live` (the production image under `/wp-upload/`, axe in both themes) |
-| `perf` | Opt-in, on `push` only, with `[perf]` in the head commit message (`pull_request` events have no head commit): `seed large`, then `perf` |
+| `e2e-mock` | `test` mode, no seed: `e2e-mock` (the mock build behind the stack's proxy; never WordPress) |
+| `live` | `test` mode, `seed small` from the snapshot cache: `server-live` (including the live-verification checks), then `e2e-live` (the production image under `/wp-upload/`, axe in both themes) on two test stacks |
+| `contract` | `test` mode, `seed small` from the snapshot cache: `plugin-contract`, the full contract on the current build as a regular plugin and on the oldest supported build, and the install-sensitive subset (`plugin/tests/contract/install-sensitive.ts`) in `mu-plugins`, all three at once on separate test stacks |
+| `perf` | Opt-in, on `push` only, with `[perf]` in the head commit message (`pull_request` events have no head commit): `dev/run test perf-tier` (D95: the client timing specs alone, e2e a1-perf alone, one real 24 MP upload, `seed large` from the cache and `perf`), report-only (D46) |
 
 - **Caches:** they only affect speed, never behaviour.
   - The `runner` and `app` images use the buildx GitHub Actions cache, set up with `setup-buildx-action`
     and enabled by `dev/run` when `CI=true` (§5.3).
   - The npm cache is a bind-mounted host directory (`.cache/npm`), restored with `actions/cache`. Named
     volumes don't survive between GitHub-hosted jobs.
+  - The seed snapshots (`small`, `large`) are cached by a key that hashes every seed input
+    (`dev/run seed-key <profile>`), restored with `actions/cache` and saved right after seeding, so a
+    job restores in seconds instead of seeding. Locally the same cache is shared by every worktree
+    (`dev/run seed-cache`).
+- **Jobs run in parallel;** the stack steps a developer runs with `dev/run test all` are the same suites,
+  split across jobs.
 - **Target:** 15 minutes or less.
 - **`ci.yml` must stay green:** keep `/healthz`, the `/api/status` 401 contract and the login flow
   intact.
@@ -740,6 +752,22 @@ mode only (D15).
 | Client, component | Vitest browser mode (Chromium) + MSW | Each track tests its own directory |
 | E2E | Playwright, in `runner` | `e2e-mock` (fake library) and `e2e-live` (the production image behind the `/wp-upload/` prefix-stripping proxy, against the compose WordPress). Axe on every screen in both themes. The same commands locally and in CI (§5) |
 | Bundle and URL guards | `app.spec.ts` extensions | Also flag `/wp-json`, `"/assets/` and CSS `url(/`. Assert no MSW in dist. The media-manager code must not be in the entry chunk |
+| Perf tier (D95) | `dev/run test perf-tier` | Opt-in: when performance-relevant code changes, in the final run before a milestone's approval, and in CI with `[perf]`. The `large` seed and `perf` (§9), e2e `a1-perf` alone (`@perf`, `WPU_PERF=1`, one worker), the client timing specs alone (`--maxWorkers=1`), and one real 24 MP upload that outlasts PHP's limit |
+
+**How the suites run (D95):**
+
+- **Zero flaky tests.** A test that fails once is a bug: its root cause is found and fixed. A suite is never
+  rerun to prove stability.
+- **Tiers.** While a track works, only the affected suites and specs (`dev/run test changed`); at the end of
+  a track, the full gate once (`dev/run test all`, in parallel); in CI, parallel jobs (§6).
+- **Timing budgets** are enforced only when a check runs alone (the perf tier). In parallel runs a timing
+  check fails only on a hung or frozen UI (`test/timingBudgets.ts`, a1-perf; extends D46).
+- **Simulate** slow or failing conditions (dev hooks such as `X-WPU-Dev-Die-In-Subsizes`, injected poll
+  intervals) instead of waiting for them or doing real heavy work; one real heavy case lives in the perf tier.
+- **e2e** runs each flow once, with axe in both colour schemes at each checkpoint, and doesn't repeat a
+  browser spec; `e2e/mock/axe-sweep.spec.ts` holds axe passes for screens no flow reaches.
+- **Maintenance.** Redundant tests are pruned and slow ones refactored as part of the work; test-suite health
+  is a review point.
 
 ## 9. Performance budget (verified in M3 and M5)
 

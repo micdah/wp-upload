@@ -87,6 +87,7 @@ const KEYWORDS: Partial<Record<string, string>> = {
   'selection.select-all': 'everything',
   'grid.layout-toggle': 'square justified',
   'session.logout': 'sign out',
+  'items.delete': 'delete remove bin',
 }
 
 /** Suggested with an empty query, in this order (system.md §4: "common actions"). */
@@ -172,7 +173,7 @@ export function commandActions(env: ActionEnv): PaletteEntry[] {
         run: () => env.run(name),
       })
     }
-    // Arguments bindings pass: "Larger thumbnails", "Delete from library".
+    // Arguments bindings pass: "Larger thumbnails", "Delete permanently…".
     const seen = new Set<string>()
     for (const binding of own) {
       const key = argsKey(binding.args)

@@ -121,6 +121,41 @@ function overflowing(element: HTMLElement): boolean {
   return element.scrollWidth > element.clientWidth
 }
 
+function width(element: Element): number {
+  return element.getBoundingClientRect().width
+}
+
+function grows(element: Element): boolean {
+  return Number.parseFloat(getComputedStyle(element).flexGrow) > 0
+}
+
+/**
+ * The width the path could take: its own, plus the slack of the toolbar's
+ * growing parts (the centre takes whatever the path leaves). The same
+ * however many segments are collapsed, so collapsing never feeds back.
+ */
+function roomFor(nav: HTMLElement, toolbar: HTMLElement): number {
+  let room = width(nav)
+  for (const child of toolbar.children) {
+    if (child === nav || !grows(child)) {
+      continue
+    }
+    const used = [...child.children].reduce((sum, part) => sum + width(part), 0)
+    room += Math.max(0, width(child) - used)
+  }
+  return room
+}
+
+/** The toolbar, its parts and what sits in its growing parts. */
+function observedFor(toolbar: HTMLElement): Element[] {
+  const parts = [...toolbar.children]
+  return [
+    toolbar,
+    ...parts,
+    ...parts.filter(grows).flatMap((part) => [...part.children]),
+  ]
+}
+
 function Trail({ trail }: { trail: Crumb[] }) {
   const list = useRef<HTMLOListElement>(null)
   const current = useRef<HTMLSpanElement>(null)
@@ -143,22 +178,29 @@ function Trail({ trail }: { trail: Crumb[] }) {
     }
   })
 
-  // A wider or narrower toolbar starts over; anything else that changes the
-  // list's room (another toolbar control) measures again.
+  // The room the path may take changes with the toolbar's width and with
+  // its other controls (the search field opening or closing below 900 px).
+  // More room starts over from the whole path; less collapses further.
   useEffect(() => {
     const element = list.current
+    const nav = element?.parentElement
     const toolbar = element?.closest('header')
-    if (!element || !toolbar) {
+    if (!element || !nav || !toolbar) {
       return
     }
-    let width = toolbar.clientWidth
+    let room = roomFor(nav, toolbar)
     const observer = new ResizeObserver(() => {
-      const resized = toolbar.clientWidth !== width
-      width = toolbar.clientWidth
-      setFit((state) => ({ ...state, hidden: resized ? 0 : state.hidden }))
+      const next = roomFor(nav, toolbar)
+      const grew = next > room + 1
+      if (Math.abs(next - room) <= 1) {
+        return
+      }
+      room = next
+      setFit((state) => ({ ...state, hidden: grew ? 0 : state.hidden }))
     })
-    observer.observe(toolbar)
-    observer.observe(element)
+    for (const target of observedFor(toolbar)) {
+      observer.observe(target)
+    }
     return () => observer.disconnect()
   }, [])
 
@@ -171,13 +213,16 @@ function Trail({ trail }: { trail: Crumb[] }) {
   })
 
   const open = (crumb: Crumb) => {
-    const url = urlStore()
-    url.navigate({ folder: crumb.ref, item: null })
-    // A guard (unsaved edits, D86) may hold it.
-    if (url.get().folder === crumb.ref) {
-      focusCurrent.current = true
-      announce(showingMessage(crumb))
-    }
+    // A guard (unsaved edits, D86) may hold it: this follows once it applies.
+    urlStore().navigate(
+      { folder: crumb.ref, item: null },
+      {
+        onApplied: () => {
+          focusCurrent.current = true
+          announce(showingMessage(crumb))
+        },
+      },
+    )
   }
 
   const collapsed = collapseTrail(trail, hidden)

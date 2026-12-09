@@ -27,13 +27,29 @@ npm run typecheck -w server
 npm run test -w server         # Vitest; reads client/dist, so build first
 ```
 
+The media manager adds client tests and a Docker test stack (`dev/run --help`). Its gate
+(`docs/media-manager/test-speed.md` §0, decision D95):
+
+```sh
+dev/run test changed           # while working: only the suites and specs the change can affect
+npm ci                         # then, once at the end:
+dev/run test all               # the full gate in parallel, client unit + browser specs and the
+                               # bundle budget included (seeds from a shared cache)
+npm run budget -w client       # report the initial-chunk number
+dev/run test perf-tier         # only when performance-relevant code changed
+```
+
+A flaky test is a bug: root-cause and fix it, never rerun a suite to prove stability.
+
 `npm run dev` runs both dev servers; Vite proxies `/api` and `/session` to the server on port 3001.
 
 ## Conventions
 
 - Biome formatting: single quotes, no semicolons, 2-space indent. The husky pre-commit hook runs
   `biome check --write --staged`.
-- Tests are colocated `*.spec.ts` files under `server/src` (Vitest + supertest). The client has no tests.
+- Tests are colocated: `*.spec.ts` under `server/src` (Vitest + supertest), and under `client/src` (Vitest:
+  `*.spec.ts` in Node, `*.browser.spec.tsx` in Chromium). End-to-end specs are in `e2e/` (Playwright),
+  plugin contract tests in `plugin/tests/contract/`.
 - Conventional-commit prefixes (`feat:`, `fix:`, `docs:`, `chore:`, …) for commit subjects and PR titles.
 
 ## The app must be deployable under any path

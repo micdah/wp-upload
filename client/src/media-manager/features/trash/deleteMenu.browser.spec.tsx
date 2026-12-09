@@ -12,9 +12,10 @@ import {
   renderLibrary,
 } from '../../test/renderLibrary'
 
-// The mouse's Delete (system.md §2 "Mouse"): inside a folder, the selection
-// bar's and the inspector's Delete open a menu with both choices and their
-// keys; outside a folder they delete from the library at once.
+// The mouse's Delete (system.md §2 "Mouse", D93): inside a folder, the
+// selection bar's and the inspector's Delete open a menu, Move to Trash (Del)
+// or Delete permanently… (Shift+Del) and Remove from the folder (no key);
+// outside a folder they do the first at once, after its confirm.
 
 failOnReactWarnings()
 afterEach(() => {
@@ -90,30 +91,38 @@ async function focusFirst(library: RenderedLibrary): Promise<number> {
   return id
 }
 
+/** Confirms Move to Trash. */
+async function confirmTrash(name: string | RegExp): Promise<void> {
+  const dialog = await screen.findByRole('dialog', { name })
+  await userEvent
+    .setup()
+    .click(within(dialog).getByRole('button', { name: 'Move to Trash' }))
+}
+
 describe('the Delete menu inside a folder', () => {
-  it('Trash off: Remove from “Press kit” (Del) and Delete permanently… (Shift+Del)', async () => {
+  it('Trash off: Delete permanently… (Shift+Del) and Remove from “Press kit” (no key)', async () => {
     await renderLibrary({ search: PRESS_KIT })
     await selectTwo()
     const menu = await openMenu(await barDelete())
-    const [remove, library] = menuItems(menu)
-    expect(remove?.textContent).toBe('Remove from “Press kit”Del')
+    const [library, remove] = menuItems(menu)
     expect(library?.textContent).toBe('Delete permanently…Shift+Del')
+    expect(remove?.textContent).toBe('Remove from “Press kit”')
     // The keys are hints, not part of the names.
-    expect(
-      within(menu).getByRole('menuitem', { name: 'Remove from “Press kit”' }),
-    ).toBe(remove)
     expect(
       within(menu).getByRole('menuitem', { name: 'Delete permanently…' }),
     ).toBe(library)
+    expect(
+      within(menu).getByRole('menuitem', { name: 'Remove from “Press kit”' }),
+    ).toBe(remove)
   })
 
-  it('Trash on: the library choice is Move to Trash', async () => {
+  it('Trash on: Move to Trash (Del) first', async () => {
     await renderLibrary({ scenario: 'trash', search: PRESS_KIT })
     await selectTwo()
     const menu = await openMenu(await barDelete())
     expect(menuItems(menu).map((item) => item.textContent)).toEqual([
-      'Remove from “Press kit”Del',
-      'Move to TrashShift+Del',
+      'Move to TrashDel',
+      'Remove from “Press kit”',
     ])
   })
 
@@ -155,7 +164,7 @@ describe('the Delete menu inside a folder', () => {
     })
   })
 
-  it('Move to Trash trashes the selection at once', async () => {
+  it('Move to Trash trashes the selection after its confirm', async () => {
     const library = await renderLibrary({
       scenario: 'trash',
       search: PRESS_KIT,
@@ -165,6 +174,7 @@ describe('the Delete menu inside a folder', () => {
     await userEvent
       .setup()
       .click(within(menu).getByRole('menuitem', { name: 'Move to Trash' }))
+    await confirmTrash('Move 2 items to Trash?')
     await expectToast('Moved 2 items to Trash')
     await waitFor(() => {
       for (const id of ids) {
@@ -204,8 +214,8 @@ describe('the Delete menu inside a folder', () => {
     const id = await focusFirst(library)
     const menu = await openMenu(await inspectorDelete())
     expect(menuItems(menu).map((item) => item.textContent)).toEqual([
-      'Remove from “Press kit”Del',
       'Delete permanently…Shift+Del',
+      'Remove from “Press kit”',
     ])
     await userEvent
       .setup()
@@ -234,7 +244,7 @@ describe('the Delete menu inside a folder', () => {
 })
 
 describe('Delete outside a folder', () => {
-  it('the selection bar’s Delete asks at once with the Trash off (no menu)', async () => {
+  it('the selection bar’s Delete asks to delete permanently with the Trash off (no menu)', async () => {
     await renderLibrary()
     await selectTwo()
     await userEvent.setup().click(await barDelete())
@@ -246,12 +256,13 @@ describe('Delete outside a folder', () => {
     expect(screen.queryByRole('menu')).toBeNull()
   })
 
-  it('the selection bar’s Delete moves to the Trash at once with the Trash on', async () => {
+  it('the selection bar’s Delete moves to the Trash after its confirm with the Trash on', async () => {
     const library = await renderLibrary({ scenario: 'trash' })
     const ids = await selectTwo()
     await userEvent.setup().click(await barDelete())
-    await expectToast('Moved 2 items to Trash')
     expect(screen.queryByRole('menu')).toBeNull()
+    await confirmTrash('Move 2 items to Trash?')
+    await expectToast('Moved 2 items to Trash')
     await waitFor(() => {
       for (const id of ids) {
         expect(library.mock.library.item(id)?.status).toBe('trash')
@@ -263,8 +274,9 @@ describe('Delete outside a folder', () => {
     const library = await renderLibrary({ scenario: 'trash' })
     const id = await focusFirst(library)
     await userEvent.setup().click(await inspectorDelete())
-    await expectToast(/^Moved “.+” to Trash$/)
     expect(screen.queryByRole('menu')).toBeNull()
+    await confirmTrash(/^Move “.+” to Trash\?$/)
+    await expectToast(/^Moved “.+” to Trash$/)
     await waitFor(() =>
       expect(library.mock.library.item(id)?.status).toBe('trash'),
     )

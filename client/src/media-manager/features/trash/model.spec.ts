@@ -3,7 +3,9 @@ import type { UsageContext, UsageRef } from '../../../../../shared/library-api'
 import {
   type DeleteContext,
   daysLeftLabel,
+  deleteKeyHints,
   deleteModeFor,
+  deleteRefusal,
   formatBytes,
   hiddenText,
   isUrgent,
@@ -27,46 +29,76 @@ import {
 function context(overrides: Partial<DeleteContext>): DeleteContext {
   return {
     folder: 'all',
-    fromLibrary: false,
+    permanent: false,
     trashEnabled: false,
     allTrashed: false,
     ...overrides,
   }
 }
 
-describe('deleteModeFor (system.md §2’s table)', () => {
+describe('deleteModeFor (system.md §2’s table, D93)', () => {
   it.each([
-    // Inside a folder: Delete removes from the folder, Trash on or off.
-    [{ folder: 15 }, 'remove-from-folder'],
-    [{ folder: 15, trashEnabled: true }, 'remove-from-folder'],
-    // Inside a folder: Shift+Delete deletes from the library.
-    [{ folder: 15, fromLibrary: true }, 'delete'],
-    [{ folder: 15, fromLibrary: true, trashEnabled: true }, 'trash'],
-    // All files: both keys delete from the library.
-    [{ folder: 'all' }, 'delete'],
-    [{ folder: 'all', fromLibrary: true }, 'delete'],
+    // Delete: to the Trash when it's on, in a folder or not.
     [{ folder: 'all', trashEnabled: true }, 'trash'],
-    [{ folder: 'all', fromLibrary: true, trashEnabled: true }, 'trash'],
-    // Uncategorized (0) isn't a folder you remove from.
-    [{ folder: 0 }, 'delete'],
     [{ folder: 0, trashEnabled: true }, 'trash'],
-    [{ folder: 0, fromLibrary: true, trashEnabled: true }, 'trash'],
-    // The Trash view: permanently, whatever else holds.
-    [{ folder: 'trash' }, 'delete-trashed'],
-    [{ folder: 'trash', trashEnabled: true }, 'delete-trashed'],
+    [{ folder: 15, trashEnabled: true }, 'trash'],
+    // Delete with the Trash off: refused, in a folder or not.
+    [{ folder: 'all' }, 'trash-off'],
+    [{ folder: 0 }, 'trash-off'],
+    [{ folder: 15 }, 'trash-off'],
+    // Shift+Delete: permanently, Trash on or off, in a folder or not.
+    [{ folder: 'all', permanent: true }, 'delete'],
+    [{ folder: 'all', permanent: true, trashEnabled: true }, 'delete'],
+    [{ folder: 0, permanent: true, trashEnabled: true }, 'delete'],
+    [{ folder: 15, permanent: true }, 'delete'],
+    [{ folder: 15, permanent: true, trashEnabled: true }, 'delete'],
+    // The Trash view: Shift+Delete deletes from the Trash, Delete explains.
+    [{ folder: 'trash', permanent: true }, 'delete-trashed'],
     [
-      { folder: 'trash', fromLibrary: true, trashEnabled: true },
+      { folder: 'trash', permanent: true, trashEnabled: true },
       'delete-trashed',
     ],
+    [{ folder: 'trash', trashEnabled: true }, 'already-trashed'],
+    [{ folder: 'trash' }, 'already-trashed'],
     // Targets that are all trashed (a deep-linked trashed item's inspector).
-    [{ folder: 'all', allTrashed: true, trashEnabled: true }, 'delete-trashed'],
-    [{ folder: 15, allTrashed: true }, 'delete-trashed'],
     [
-      { folder: 15, allTrashed: true, fromLibrary: true, trashEnabled: true },
+      { folder: 'all', allTrashed: true, trashEnabled: true },
+      'already-trashed',
+    ],
+    [{ folder: 15, allTrashed: true }, 'already-trashed'],
+    [
+      { folder: 15, allTrashed: true, permanent: true, trashEnabled: true },
       'delete-trashed',
     ],
   ] as const)('%o → %s', (overrides, expected) => {
     expect(deleteModeFor(context(overrides))).toBe(expected)
+  })
+})
+
+describe('deleteRefusal (D93)', () => {
+  it('explains the two modes that delete nothing, pointing at Shift+Delete', () => {
+    expect(deleteRefusal('trash-off')).toBe(
+      'Trash is off — use Shift+Delete to delete permanently',
+    )
+    expect(deleteRefusal('already-trashed')).toBe(
+      'Already in the Trash — use Shift+Delete to delete permanently',
+    )
+  })
+
+  it('is null for the modes that act', () => {
+    for (const mode of ['trash', 'delete', 'delete-trashed'] as const) {
+      expect(deleteRefusal(mode)).toBeNull()
+    }
+  })
+})
+
+describe('deleteKeyHints', () => {
+  it('names ⌫ on a Mac (D81), Del elsewhere', () => {
+    expect(deleteKeyHints(true)).toEqual({ trash: '⌫', permanent: '⇧⌫' })
+    expect(deleteKeyHints(false)).toEqual({
+      trash: 'Del',
+      permanent: 'Shift+Del',
+    })
   })
 })
 

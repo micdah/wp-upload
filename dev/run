@@ -3,21 +3,43 @@
 # §5.2). People, track agents and CI all use it, so local runs and CI are interchangeable.
 #
 #   dev/run up [dev|test]          start the stack, install WordPress, FileBird, Visual Portfolio
-#                                  and the Editor + Author app users, write dev/.env.wp
-#   dev/run seed small|large       seed deterministically, then snapshot DB + uploads
+#                                  and the Editor + Author app users, write dev/.env.wp; build
+#                                  the companion plugin when plugin/dist is missing or stale
+#   dev/run seed small|large       seed deterministically, then snapshot DB + uploads; restores
+#                                  from the shared seed cache instead when its key matches
+#   dev/run seed-key small|large   print the seed cache key (CI keys actions/cache on it)
+#   dev/run seed-cache [path|list|clear]  where the seed cache is, its entries, delete it all
 #   dev/run reset [small|large]    restore DB + uploads from that snapshot (default: small)
 #   dev/run variant k=v ...        trash=on|off filebird=on|off peruser=on|off vp=on|off
 #                                  role=editor|author (the app user's role)
 #   dev/run test <suite> [-- args] run a suite in the runner (see `dev/run help`); args after
-#                                  `--` go to its test runner (Playwright or Vitest).
-#                                  WPU_PERF_REPORT_ONLY=true makes `perf` report an
-#                                  over-budget run without failing (the CI job, D46)
+#                                  `--` go to its test runner (Playwright or Vitest)
+#   dev/run test changed [--base <ref>] [--dry-run]
+#                                  only what the change since the merge base with <ref>
+#                                  (default feature/media-manager) can affect; prints the plan
 #   dev/run logs [compose args]    show logs; without arguments, save them to test-results/logs/
-#   dev/run down [--volumes]       stop both modes' stacks (and delete their data)
+#   dev/run down [--volumes]       stop every stack of this worktree (and delete their data)
 #   dev/run info                   print this worktree's project names, ports and URLs
 #   dev/run wp <args>              run any wp-cli command against the stack
 #
 # seed, reset, variant and logs act on the mode of the last `up` (override with WPU_MODE=...).
+#
+# Settings (environment):
+#   WPU_SEED_CACHE=off             seed from scratch; never read or write the seed cache
+#   WPU_SEED_CACHE_DIR=<dir>       the seed cache (default: <git common dir>/wpu-cache/
+#                                  seed-snapshots, shared by every worktree of the clone)
+#   WPU_LIVE_SHARDS=<n>            e2e-live runs on n test stacks at once (default 3; 1 = one
+#                                  stack; a targeted run `-- <files>` always uses one). In
+#                                  `test all` they are extra stacks 2..n+1 (about 1.5 GB each)
+#   WPU_CONTRACT_INSTALLS="..."    plugin-contract's installs (default "plugin oldest mu-plugin";
+#                                  `plugin` and `oldest` run every spec, `mu-plugin` the
+#                                  install-sensitive subset)
+#   WPU_CONTRACT_PARALLEL=false    run those installs one after another on the main stack, not at
+#                                  once on extra stacks (in `test all`: stacks n+2 and n+3)
+#   WPU_KEEP_EXTRA_STACKS=true     leave the extra test stacks running after a run (by default
+#                                  they are stopped: about 1.5 GB of memory each)
+#   WPU_PERF=1                     reaches the runner: e2e a1-perf and the heavy upload spec run
+#   WPU_PERF_REPORT_ONLY=true      `perf` reports an over-budget run without failing (CI, D46)
 set -euo pipefail
 
 DEV_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
@@ -31,18 +53,34 @@ source "$DEV_DIR/lib/identity.sh"
 source "$DEV_DIR/lib/stack.sh"
 # shellcheck source=dev/lib/wordpress.sh
 source "$DEV_DIR/lib/wordpress.sh"
+# shellcheck source=dev/lib/seed-cache.sh
+source "$DEV_DIR/lib/seed-cache.sh"
+# shellcheck source=dev/lib/shards.sh
+source "$DEV_DIR/lib/shards.sh"
+# shellcheck source=dev/lib/parallel.sh
+source "$DEV_DIR/lib/parallel.sh"
 # shellcheck source=dev/lib/suites.sh
 source "$DEV_DIR/lib/suites.sh"
+# shellcheck source=dev/lib/changed.sh
+source "$DEV_DIR/lib/changed.sh"
 
 # ---- up ------------------------------------------------------------------------------------
 # Idempotent: safe to run again on a running stack. It keeps the ports, the install and a
-# still-valid app password, so dev/.env.wp and snapshots stay valid.
+# still-valid app password, so dev/.env.wp and snapshots stay valid. Parallel lanes may ask for
+# the same stack at once, so it runs under the stack's lock.
 cmd_up() {
   local mode="${1:-dev}"
+  validate_mode "$mode"
+  with_stack_lock "$mode" bring_up_stack "$mode"
+}
+
+bring_up_stack() {
+  local mode="$1"
   prepare_stack "$mode" true
   # Record the port block at once, so a failed `up` doesn't make the next one see its own
   # containers as "port taken" and move to another block.
   save_mode_state "$mode"
+  mark_up_started
 
   log_step "Starting the $mode stack ($COMPOSE_PROJECT_NAME)"
   if [ "$mode" = "test" ]; then
@@ -68,25 +106,41 @@ cmd_up() {
     write_env_wp_file
   fi
 
+  ensure_plugin_build_current up
   activate_companion_plugin_if_present
 
   if ! snapshot_exists base; then
     log_step "Taking the 'base' snapshot (the starting point of every seed)"
     take_snapshot base
+    # What it was made from: the seed cache only stores seeds that start from a matching base.
+    stamp_snapshot base "$(base_snapshot_key)"
   fi
 
   if [ "$mode" = "test" ]; then
     start_test_app
   fi
   remember_active_mode "$mode"
+  mark_up_complete
   print_stack_summary "$mode"
 }
 
 # The production image from the repo's Dockerfile, rebuilt on every `up test` (layers are
-# cached), so it always runs this worktree's code.
+# cached), so it always runs this worktree's code. Extra test stacks (dev/lib/shards.sh) run
+# the image the main stack built, so they never build it themselves.
 start_test_app() {
+  if [ "$WPU_STACK_INDEX" -gt 1 ]; then
+    log_step "Starting the production image (app) under /wp-upload/ (test stack $WPU_STACK_INDEX)"
+    compose --profile app up --detach --wait --no-build app
+    return 0
+  fi
   log_step "Building and starting the production image (app) under /wp-upload/"
   compose --profile app up --detach --wait --build app
+}
+
+# Only rebuilds the image, for extra stacks, without touching the main stack's running app.
+build_test_app_image() {
+  log_step "Building the production image (app)"
+  compose --profile app build app
 }
 
 print_stack_summary() {
@@ -109,6 +163,11 @@ print_stack_summary() {
   if ! snapshot_exists small; then
     log_info "Next:             dev/run seed small"
   fi
+  if [ "$(snapshot_stamp base)" != "$(base_snapshot_key)" ]; then
+    log_warn "The 'base' snapshot predates the current setup inputs (or their record), so seeds"
+    log_warn "from this stack won't be stored in the shared seed cache. To rebuild it:"
+    log_warn "dev/run down --volumes, then dev/run up $mode."
+  fi
 }
 
 # ---- seed / reset / variant ----------------------------------------------------------------
@@ -126,6 +185,40 @@ cmd_seed() {
       ;;
     *)
       die "Usage: dev/run seed small|large"
+      ;;
+  esac
+}
+
+# The seed cache key of a profile for the active mode. Needs no Docker: CI computes it before
+# the stack starts, to restore the matching actions/cache entry.
+cmd_seed_key() {
+  local profile="${1:-}"
+  case "$profile" in
+    small | large)
+      ;;
+    *)
+      die "Usage: dev/run seed-key small|large"
+      ;;
+  esac
+  prepare_stack "$(active_mode)"
+  seed_cache_key "$profile"
+}
+
+cmd_seed_cache() {
+  local action="${1:-list}"
+  case "$action" in
+    path)
+      seed_cache_dir
+      echo
+      ;;
+    list)
+      list_seed_cache
+      ;;
+    clear)
+      clear_seed_cache
+      ;;
+    *)
+      die "Usage: dev/run seed-cache [path|list|clear]"
       ;;
   esac
 }
@@ -175,8 +268,14 @@ cmd_test() {
   while [ "$#" -gt 0 ]; do
     case "$1" in
       --base)
+        # version-bump: the commit to compare with; changed: the ref to take the merge base with.
         version_bump_base="${2:-}"
         shift 2
+        ;;
+      --dry-run)
+        # `changed` only: print the plan without running it.
+        CHANGED_DRY_RUN=true
+        shift
         ;;
       --)
         # Everything after `--` goes to the suite's test runner (Playwright, Vitest), e.g.
@@ -190,6 +289,15 @@ cmd_test() {
         ;;
     esac
   done
+
+  if [ "$suite" = "changed" ]; then
+    CHANGED_BASE_REF="$version_bump_base"
+  fi
+  if [ "$suite" = "changed" ] && [ "${CHANGED_DRY_RUN:-false}" = "true" ]; then
+    # The plan needs no stack.
+    run_suite changed
+    return 0
+  fi
 
   prepare_stack test
   ensure_dev_ca
@@ -227,20 +335,30 @@ cmd_down() {
       ;;
   esac
 
+  # The extra test stacks first: they use the main test stack's node_modules volume.
+  down_extra_test_stacks "$delete_volumes"
   local mode
   for mode in $KNOWN_MODES; do
     prepare_stack "$mode"
-    log_step "Stopping the $mode stack ($COMPOSE_PROJECT_NAME)"
-    if [ "$delete_volumes" = "true" ]; then
-      compose --profile '*' down --volumes --remove-orphans
-      rm -rf "$(mode_state_dir "$mode")"
-      if [ "$mode" = "dev" ]; then
-        rm -f "$ENV_WP_FILE"
-      fi
-    else
-      compose --profile '*' down --remove-orphans
-    fi
+    down_current_stack "$delete_volumes"
   done
+}
+
+# Stops the stack prepare_stack selected (and with delete_volumes=true deletes its volumes,
+# state and, for dev, dev/.env.wp).
+down_current_stack() {
+  local delete_volumes="$1"
+  log_step "Stopping the $(stack_label "$WPU_MODE") stack ($COMPOSE_PROJECT_NAME)"
+  rm -f "$(up_complete_marker)"
+  if [ "$delete_volumes" = "true" ]; then
+    compose --profile '*' down --volumes --remove-orphans
+    rm -rf "$(mode_state_dir "$WPU_MODE")"
+    if [ "$WPU_MODE" = "dev" ]; then
+      rm -f "$ENV_WP_FILE"
+    fi
+  else
+    compose --profile '*' down --remove-orphans
+  fi
 }
 
 cmd_info() {
@@ -259,6 +377,19 @@ cmd_info() {
       log_info "     proxy https://127.0.0.1:$WPU_PORT_PROXY (wpu.test, wp.wpu.test)"
     fi
   done
+  local stack_index
+  for stack_index in $(recorded_extra_test_stack_indexes); do
+    in_test_stack "$stack_index" print_extra_stack_info
+  done
+  log_info "seed cache: $(seed_cache_dir)"
+}
+
+print_extra_stack_info() {
+  local running="stopped"
+  if stack_is_running; then
+    running="running"
+  fi
+  log_info "test stack $WPU_STACK_INDEX: project $COMPOSE_PROJECT_NAME ($running), proxy https://127.0.0.1:$WPU_PORT_PROXY"
 }
 
 cmd_help() {
@@ -266,8 +397,28 @@ cmd_help() {
   awk 'NR == 1 { next } /^#/ { sub(/^# ?/, ""); print; next } { exit }' "${BASH_SOURCE[0]}"
   echo
   echo "Suites: $ALL_SUITE_NAMES"
-  echo "  all = $GATE_SUITES"
+  echo "  all        = $GATE_SUITES"
+  echo "               in parallel: the static suites while the stack starts and seeds, then"
+  echo "               plugin-contract + server-live (main stack), e2e-live (extra stacks) and"
+  echo "               e2e-mock at once. Logs: test-results/all/<suite>.log; the summary lists"
+  echo "               each suite's wall time."
+  echo "  perf-tier  = the client timing specs alone, e2e a1-perf alone, one real 24 MP upload,"
+  echo "               then seed large + perf (D95; opt-in, for performance-relevant changes)."
+  echo "  changed    = lint and typecheck, then only the unit, contract, live and e2e specs the"
+  echo "               change maps to (the table in dev/lib/changed.sh); --dry-run prints the plan."
   echo "  version-bump takes --base <commit> (CI passes the push's 'before' commit)."
+}
+
+arguments_include() {
+  local wanted_argument="$1"
+  shift
+  local argument
+  for argument in "$@"; do
+    if [ "$argument" = "$wanted_argument" ]; then
+      return 0
+    fi
+  done
+  return 1
 }
 
 main() {
@@ -279,6 +430,21 @@ main() {
     help | -h | --help)
       cmd_help
       return 0
+      ;;
+    seed-key)
+      cmd_seed_key "$@"
+      return 0
+      ;;
+    seed-cache)
+      cmd_seed_cache "$@"
+      return 0
+      ;;
+    test)
+      # The plan of `test changed --dry-run` needs no Docker either.
+      if [ "${1:-}" = "changed" ] && arguments_include --dry-run "$@"; then
+        cmd_test "$@"
+        return 0
+      fi
       ;;
   esac
 

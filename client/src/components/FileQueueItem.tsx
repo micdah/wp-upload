@@ -161,6 +161,11 @@ export function FileQueueItem({
               View uploaded file
             </Anchor>
           )}
+          {item.status === 'success' && item.result?.warning && (
+            <Text c='yellow' size='sm'>
+              {item.result.warning}
+            </Text>
+          )}
           {item.status === 'success' &&
             folderAssignment &&
             !folderAssignment.assigned && (

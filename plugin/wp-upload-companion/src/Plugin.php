@@ -37,6 +37,7 @@ final class Plugin {
 		'maintenance',
 		'usage-visual-portfolio',
 		'facets-controls',
+		'upload-token',
 	);
 
 	public const OPTION_INSTALLED_VERSION = 'wpu_installed_version';
@@ -58,6 +59,8 @@ final class Plugin {
 		Rest\TrashController::class,
 		Rest\UsageController::class,
 		Rest\ImagesController::class,
+		// M4 integration (D92).
+		Rest\UploadTokenController::class,
 	);
 
 	/** Tables dropped on uninstall (§9.4). */

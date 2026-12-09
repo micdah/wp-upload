@@ -70,10 +70,11 @@ function recordDeletes(): number[][] {
   return requests
 }
 
-function deleteSelection(ids: readonly number[]): void {
+/** Delete (`permanent`: Shift+Delete) on these items. */
+function deleteSelection(ids: readonly number[], permanent = false): void {
   act(() => coreStore.getState().setSelection(ids))
   act(() => {
-    runCommand('items.delete')
+    runCommand('items.delete', permanent ? { permanent } : undefined)
   })
 }
 
@@ -86,12 +87,25 @@ async function expectToast(text: string | RegExp): Promise<void> {
 describe('an Author’s mixed selection, Trash on (author,trash)', () => {
   it('moves only their own items, and says how many were skipped', async () => {
     const library = await renderLibrary({ scenario: 'author,trash' })
+    const user = userEvent.setup()
     const { own, foreign } = await ownAndForeign(library)
     const mine = own.slice(0, 2)
     const theirs = foreign.slice(0, 1)
     const requests = recordDeletes()
     deleteSelection([...mine, ...theirs])
 
+    // The confirm counts only their own, and says how many stay (D93).
+    const dialog = await screen.findByRole('dialog', {
+      name: 'Move 2 items to Trash?',
+    })
+    expect(
+      within(dialog).getByText(
+        '1 item uploaded by others stays: you can only delete your own media.',
+      ),
+    ).toBeTruthy()
+    await user.click(
+      within(dialog).getByRole('button', { name: 'Move to Trash' }),
+    )
     await expectToast(
       'Moved 2 items to Trash · 1 item skipped: you can only delete your own media',
     )
@@ -105,16 +119,16 @@ describe('an Author’s mixed selection, Trash on (author,trash)', () => {
     )
     // Others' items aren't even sent.
     expect(requests).toEqual([mine])
-    expect(screen.queryByRole('dialog')).toBeNull()
   })
 
-  it('all foreign: nothing changes, and the toast says why', async () => {
+  it('all foreign: no confirm, nothing changes, and the toast says why', async () => {
     const library = await renderLibrary({ scenario: 'author,trash' })
     const { foreign } = await ownAndForeign(library)
     const theirs = foreign.slice(0, 2)
     const requests = recordDeletes()
     deleteSelection(theirs)
     await expectToast('You can only delete your own media')
+    expect(screen.queryByRole('dialog')).toBeNull()
     for (const id of theirs) {
       expect(library.mock.library.item(id)?.status).not.toBe('trash')
     }
@@ -133,7 +147,7 @@ describe('an Author’s mixed selection, Trash off (author)', () => {
     const { own, foreign } = await ownAndForeign(library)
     const mine = own.slice(0, 2)
     const theirs = foreign.slice(0, 2)
-    deleteSelection([...mine, ...theirs])
+    deleteSelection([...mine, ...theirs], true)
 
     const dialog = await screen.findByRole('dialog', {
       name: 'Delete 2 items permanently?',
@@ -162,7 +176,7 @@ describe('an Author’s mixed selection, Trash off (author)', () => {
   it('one foreign item: the confirm’s line is singular', async () => {
     const library = await renderLibrary({ scenario: 'author' })
     const { own, foreign } = await ownAndForeign(library)
-    deleteSelection([own[0] as number, foreign[0] as number])
+    deleteSelection([own[0] as number, foreign[0] as number], true)
     // One item goes: the title names it.
     const dialog = await screen.findByRole('dialog', {
       name: /^Delete “.+” permanently\?$/,
@@ -179,7 +193,7 @@ describe('an Author’s mixed selection, Trash off (author)', () => {
     const { foreign } = await ownAndForeign(library)
     const theirs = foreign.slice(0, 2)
     const requests = recordDeletes()
-    deleteSelection(theirs)
+    deleteSelection(theirs, true)
     await expectToast('You can only delete your own media')
     expect(screen.queryByRole('dialog')).toBeNull()
     for (const id of theirs) {

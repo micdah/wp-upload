@@ -1,14 +1,11 @@
 /* The `?` sheet (system.md §4), after the prototype's `.mm-sheet*` rules.
    Tokens only. Lazy chunk. Nothing here is `user-select: none`. */
 
+/* As tall as its content, up to Mantine's max-height (the viewport less
+   yOffset twice); then the body scrolls. */
 .content {
   display: flex;
   flex-direction: column;
-  max-height: min(820px, calc(100dvh - 48px));
-}
-
-.content[data-full-screen] {
-  max-height: none;
 }
 
 .header {

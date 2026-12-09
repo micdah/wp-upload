@@ -12,7 +12,6 @@ import {
   currentItemTargets,
   getCurrentCollection,
 } from '../../core/collection/hooks'
-import { runCommand } from '../../core/commands/registry'
 import { libraryApi } from '../../core/data/api'
 import type { BulkProgress } from '../../core/data/bulk'
 import { emptyTrash } from '../../core/data/bulk'
@@ -29,10 +28,11 @@ import { coreStore } from '../../core/state'
 import { announce, plural } from '../../core/ui/announce'
 import { toast } from '../../core/ui/toast'
 import { urlStore } from '../../core/url/useUrlState'
-import { confirmPermanentDelete } from './confirm'
+import { confirmMoveToTrash, confirmPermanentDelete } from './confirm'
 import { startDownload } from './download'
 import {
   deleteModeFor,
+  deleteRefusal,
   formatBytes,
   hiddenText,
   itemsLabel,
@@ -205,11 +205,15 @@ function progressToast(verb: string, shown: boolean) {
 // ---- Delete --------------------------------------------------------------------------
 
 export interface DeleteArgs {
-  fromLibrary?: boolean
+  permanent?: boolean
   ids?: number[]
 }
 
-/** `items.delete` (`Delete`, `Shift+Delete`, the buttons, the More menu). */
+/**
+ * `items.delete` (D93): `Delete` moves to the Trash after a small confirm,
+ * `Shift+Delete` (`permanent`) deletes after the rich one; also the buttons
+ * and the More menu.
+ */
 export async function deleteTargets(args: DeleteArgs = {}): Promise<void> {
   const ids = args.ids ? [...args.ids] : currentItemTargets()
   if (ids.length === 0) {
@@ -220,18 +224,15 @@ export async function deleteTargets(args: DeleteArgs = {}): Promise<void> {
   const items = ids.map((id) => cachedItem(queryClient, id))
   const mode = deleteModeFor({
     folder: urlStore().get().folder,
-    fromLibrary: args.fromLibrary ?? false,
+    permanent: args.permanent ?? false,
     trashEnabled: Boolean(site()?.trash.enabled),
     allTrashed: items.every((item) => Boolean(item?.trash)),
   })
-  if (mode === 'remove-from-folder') {
-    if (args.ids) {
-      // A3's command acts on the targets; exact ids go through its action.
-      const folders = await import('../folders/actions')
-      await folders.removeTargetsFromFolder(ids)
-    } else {
-      runCommand('folders.remove-from-folder')
-    }
+  // Before bootstrap there is no Trash setting yet: guard() says so.
+  const refusal = site() === null ? null : deleteRefusal(mode)
+  if (refusal !== null) {
+    // Offline or without the rights, Shift+Delete can't run either.
+    if (guard('delete')) toast({ message: refusal, tone: 'warning' })
     return
   }
   const action = mode === 'trash' ? 'trash' : 'delete'
@@ -262,12 +263,21 @@ async function moveToTrash(
   hidden: number,
 ): Promise<void> {
   const title = titleOf(queryClient, ids)
+  const days = site()?.trash.days ?? 0
+  const confirmed = await confirmMoveToTrash({
+    count: ids.length,
+    title,
+    days,
+    hidden,
+    skipped,
+  })
+  if (!confirmed) return
   const restoreView = settleAfterRemoval(ids)
   const progress = progressToast(
     'Moving to Trash',
     ids.length > LIMITS.deleteIds,
   )
-  const outcome = await trashItems(queryClient, ids, site()?.trash.days ?? 0, {
+  const outcome = await trashItems(queryClient, ids, days, {
     onProgress: progress.update,
   })
   const done = outcome.done

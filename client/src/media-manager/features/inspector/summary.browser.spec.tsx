@@ -12,10 +12,7 @@ import {
 } from 'vitest'
 import type { CollectionQuery } from '../../../../../shared/library-api'
 import { registerCoreCommands } from '../../app/runtime'
-import {
-  getCurrentCollection,
-  useTrackCurrentCollection,
-} from '../../core/collection/hooks'
+import { useTrackCurrentCollection } from '../../core/collection/hooks'
 import { runCommand } from '../../core/commands/registry'
 import { coreStore } from '../../core/state'
 import { createUrlStore } from '../../core/url/history'
@@ -29,19 +26,13 @@ import { renderWithProviders } from '../../test/renderWithProviders'
 import { completionMessage } from './altPass'
 import { bridgeStore } from './bridge'
 import { formatBytes } from './format'
-import {
-  InspectorPanel,
-  register,
-  registerEditPanel,
-  setEditUnsaved,
-} from './index'
+import { InspectorPanel, register, setEditUnsaved } from './index'
 import { inspectorStore } from './store'
 
 // Wave A of the inspector in Chromium, over the fake library (93 items):
-// the summary with nothing selected, the rail's badges and `E`, the Edit
-// tab's stub, and one item's Caption and Description. 1001 is an image
-// without alt text, caption or description; 1084 is used in posts; 1086 is
-// a video.
+// the summary with nothing selected, the rail's badges and `E`, and one
+// item's Caption and Description. 1001 is an image without alt text, caption
+// or description; 1084 is used in posts.
 
 failOnReactWarnings()
 registerCoreCommands()
@@ -338,76 +329,6 @@ describe('the rail', () => {
   })
 })
 
-describe('the Edit tab’s stub', () => {
-  function showEditTab(): void {
-    act(() => {
-      coreStore
-        .getState()
-        .setPanels({ inspectorOpen: true, inspectorTab: 'edit' })
-    })
-  }
-
-  it('edits one image at a time, and offers the first of several', async () => {
-    const user = userEvent.setup()
-    start()
-    showEditTab()
-    select(1000, 1001)
-    renderInspector()
-    expect(
-      await screen.findByText(
-        'Crop, rotate and flip work on one image at a time.',
-      ),
-    ).toBeTruthy()
-    // Collection order (newest first): 1001 before 1000.
-    await user.click(
-      await screen.findByRole('button', {
-        name: 'Edit “detail-oisin-conolly-330”',
-      }),
-    )
-    expect([...coreStore.getState().selection]).toEqual([1001])
-    expect(
-      await screen.findByText(
-        'Cropping, rotating, flipping and scaling arrive with the image editor.',
-      ),
-    ).toBeTruthy()
-  })
-
-  it('explains that a video has nothing to crop', async () => {
-    start()
-    showEditTab()
-    select(1086)
-    renderInspector()
-    expect(
-      await screen.findByText(
-        'Crop, rotate and flip are for images (JPEG, PNG, WebP, AVIF).',
-      ),
-    ).toBeTruthy()
-  })
-
-  it('gives way to the panel the editor registers', async () => {
-    start()
-    showEditTab()
-    select(1001)
-    renderInspector()
-    await screen.findByText(
-      'Cropping, rotating, flipping and scaling arrive with the image editor.',
-    )
-    let unregister = () => {}
-    act(() => {
-      unregister = registerEditPanel(({ ids }) => (
-        <p>Editor for {ids.join(', ')}</p>
-      ))
-    })
-    expect(await screen.findByText('Editor for 1001')).toBeTruthy()
-    act(() => unregister())
-    expect(
-      await screen.findByText(
-        'Cropping, rotating, flipping and scaling arrive with the image editor.',
-      ),
-    ).toBeTruthy()
-  })
-})
-
 describe('one item’s Caption and Description', () => {
   it('autosave on blur', async () => {
     const user = userEvent.setup()
@@ -541,30 +462,6 @@ describe('one item’s preview and alt-text strip', () => {
 })
 
 describe('review fixes', () => {
-  it('offers the first image of several, not the first item (11)', async () => {
-    const user = userEvent.setup()
-    start()
-    act(() => {
-      coreStore
-        .getState()
-        .setPanels({ inspectorOpen: true, inspectorTab: 'edit' })
-    })
-    renderInspector()
-    await waitFor(() => expect(getCurrentCollection()?.total).toBe(93))
-    const order = getCurrentCollection()?.ids ?? []
-    const kinds = (id: number) => mock.library.item(id)?.kind
-    const video = order.find((id) => kinds(id) === 'video') as number
-    const image = order
-      .slice(order.indexOf(video))
-      .find((id) => kinds(id) === 'image') as number
-    select(video, image)
-    const title = mock.library.item(image)?.title
-    await user.click(
-      await screen.findByRole('button', { name: `Edit “${title}”` }),
-    )
-    expect([...coreStore.getState().selection]).toEqual([image])
-  })
-
   it('opens Attach… from the File section, unclipped, with one label (2, 4)', async () => {
     const user = userEvent.setup()
     start()

@@ -183,6 +183,7 @@ describe('US and DK event matrix', () => {
       null,
     ],
     ['Ctrl+F is not F', key({ key: 'f', ctrlKey: true }), null],
+    ['Delete', key({ key: 'Delete' }), 'items.delete'],
     ['Shift+Delete', key({ key: 'Delete', shiftKey: true }), 'items.delete'],
     [
       'Shift+ArrowRight extends',
@@ -196,10 +197,12 @@ describe('US and DK event matrix', () => {
     expect(ranCommand(decide(event))).toBe(command)
   })
 
-  it('passes the binding’s arguments', () => {
-    const decision = decide(key({ key: 'Delete', shiftKey: true }))
-    expect(decision.kind === 'run' && decision.binding.args).toEqual({
-      fromLibrary: true,
+  it('passes the binding’s arguments (D93: only Shift+Delete is permanent)', () => {
+    const plain = decide(key({ key: 'Delete' }))
+    expect(plain.kind === 'run' && plain.binding.args).toBeUndefined()
+    const shifted = decide(key({ key: 'Delete', shiftKey: true }))
+    expect(shifted.kind === 'run' && shifted.binding.args).toEqual({
+      permanent: true,
     })
   })
 

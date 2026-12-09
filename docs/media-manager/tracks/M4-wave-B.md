@@ -144,25 +144,36 @@ after `1882a91` (M3 landed there) and the commit that adds these briefs.
 ## Tests and gate
 
 - **Every behaviour gets a test:** unit tests for pure logic, browser specs for components (`renderLibrary`,
-  the fake library, `failOnReactWarnings()`), and e2e flows in **mock and live** mode, both schemes, with axe.
+  the fake library, `failOnReactWarnings()`), and e2e flows in **mock and live** mode: one run per flow, with
+  axe in both colour schemes at each checkpoint (`expectNoAxeViolationsInBothSchemes`, D95). Don't repeat a
+  browser spec in e2e: e2e adds what only a real browser and the production build can show (real input
+  events, downloads, file pickers, reloads, WebKit touch), plus axe; `e2e/mock/axe-sweep.spec.ts` holds
+  axe passes for screens no flow reaches.
   Touch behaviour also gets a WebKit spec on the iPad profile (`e2e/mock/b<n>-*.webkit.spec.ts`, as
   `a1-touch.webkit.spec.ts` does). Live specs clean up after themselves (restore what they edit, delete what
   they upload), because other suites share the seed.
-- **Gate before handing back** (CI's steps from the repo `CLAUDE.md`, then the stack):
+- **Zero flaky tests (D95):** a test that fails once is a bug: find the root cause and fix it. Never rerun a
+  suite to prove stability. Simulate slow or failing conditions (dev hooks, injected intervals) instead of
+  waiting for them.
+- **While working (tier a):** run only what your change can affect:
+
+  ```sh
+  dev/run test changed --dry-run  # the plan: suites and spec files mapped from your diff
+  dev/run test changed            # run it
+  ```
+
+  Or by hand: `npm run test -w client -- --changed feature/media-manager`, `dev/run test e2e-mock --
+  mock/b<n>*.spec.ts`, `dev/run test e2e-live -- live/b<n>.spec.ts`, `WPU_CONTRACT_INSTALLS=plugin dev/run
+  test plugin-contract -- tests/contract/<area>.spec.ts`, `dev/run test server-live -- <files>`.
+- **Gate before handing back (tier b), once:**
 
   ```sh
   npm ci
-  npm run check
-  npm run typecheck -w client -w server -w e2e
-  npm run build
-  npm run test -w server
-  npm run test -w client          # twice in a row; includes the bundle budget
+  dev/run test all                # lint, typecheck, unit (builds, server, client with the bundle budget),
+                                  # plugin-static, plugin-contract, server-live, e2e-mock, e2e-live; in
+                                  # parallel, seeding from the shared seed cache
   npm run budget -w client        # report the initial-chunk number
-  npm run build -w plugin         # a fresh worktree has no plugin build
-  dev/run up test
-  dev/run seed small
-  dev/run test plugin-static
-  dev/run test e2e-mock e2e-live
+  dev/run test perf-tier          # only when performance-relevant code changed (D95)
   dev/run down                    # keep the volumes
   ```
 

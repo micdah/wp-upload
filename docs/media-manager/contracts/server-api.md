@@ -108,6 +108,7 @@ Per-item failures inside batch results use `ItemError` (`{code, message}`) in
 | 502 | `wp_redirect` | WordPress answered 3xx: `WP_URL` is wrong |
 | 502 | `wp_unexpected_response` | A non-JSON error body (WAF, maintenance page, PHP fatal) |
 | 502 | `wp_error` | WordPress answered 5xx with a core (non-`wpu_*`) code |
+| 502 | `wp_upload_unfinished` | Upload jobs only: WordPress created the item but kept failing to make its sub-sizes (§7.15). `details.itemId` names it |
 | 504 | `wp_timeout` | No answer within the call's timeout (§4.2) |
 
 The client treats `wp_unreachable` and `wp_timeout` as **connectivity** problems (offline banner, back-off),
@@ -236,7 +237,7 @@ with progress). The server does not split them.
 | `bootstrap`'s `/info` call | 10 s (so `bootstrap` answers quickly when WordPress hangs) |
 | `/rev` behind `GET rev` | 10 s |
 | Mutations (`/media/batch`, `/media/trash`, `/media/delete`, `/trash/*`, folder routes) | 60 s each; the plugin keeps each call within a 20 s budget (plugin-api.md §1.6) |
-| Image operations, uploads, replace | `WP_REQUEST_TIMEOUT_MS` (default 5 min, idle timeout) — never shorter: WordPress may need minutes for sub-sizes |
+| Image operations, uploads, replace, an upload's `post-process` calls (§7.15) | `WP_REQUEST_TIMEOUT_MS` (default 5 min, idle timeout) — never shorter: WordPress may need minutes for sub-sizes |
 | `/maintenance/step` | 30 s |
 
 ## 5. Media kinds
@@ -375,7 +376,8 @@ interface SiteInfo {
 The 200 case parses `/info` leniently: it reads `plugin`, `version`, `api` and `features` first (the
 frozen identity, plugin-api.md §3.1) and validates the rest only when the plugin is compatible.
 
-- `PLUGIN_API_REQUIRED = {major: 1, minMinor: 0}` lives in the server (in S1's library code).
+- `PLUGIN_API_REQUIRED = {major: 1, minMinor: 2}` lives in the server (in S1's library code). It was
+  raised from 0 for D92: uploads need the plugin's `upload-token` (API 1.2) to recover exactly.
   `PLUGIN_FEATURES_OPTIONAL` (`['facets-controls']`) and the message for missing ones live in
   `shared/plugin-api.ts`, so the mock reports them as the server does. The bundled plugin's
   `plugin.json` and `changelog.json` are read once at startup (implementation plan §2.6).
@@ -391,10 +393,10 @@ frozen identity, plugin-api.md §3.1) and validates the rest only when the plugi
 {
   "wp": { "state": "ok", "message": null },
   "plugin": {
-    "state": "ok", "version": "1.0.0", "api": "1.0",
-    "features": ["collection", "facets", "media-batch", "trash", "usage", "image-edit", "image-regenerate", "image-replace", "folders", "folder-colors", "maintenance", "usage-visual-portfolio"],
-    "missingFeatures": [], "required": { "major": 1, "minMinor": 0 },
-    "bundled": { "version": "1.0.0", "api": "1.0", "features": ["…"], "changelog": [] },
+    "state": "ok", "version": "1.0.0", "api": "1.2",
+    "features": ["collection", "facets", "media-batch", "trash", "usage", "image-edit", "image-regenerate", "image-replace", "folders", "folder-colors", "maintenance", "usage-visual-portfolio", "facets-controls", "upload-token"],
+    "missingFeatures": [], "required": { "major": 1, "minMinor": 2 },
+    "bundled": { "version": "1.0.0", "api": "1.2", "features": ["…"], "changelog": [] },
     "message": null
   },
   "site": {
@@ -1097,6 +1099,48 @@ concurrency gate, background jobs). The client's transport is `core/uploads`.
 - If the upload succeeded in WordPress but reading the new item back failed, the job fails with that
   error and `details: {applied: true, itemId}`; the client refetches the item rather than retrying (a
   retried upload would create a duplicate).
+- **Sub-sizes WordPress didn't finish** (`server/src/lib/uploadResume.ts`, shared with the legacy upload
+  page; D92). WordPress creates the item before it makes the sub-sizes, which can outlast PHP's
+  `max_execution_time` (often 30 s) for big photos under load. Every create carries a fresh upload token
+  (`meta[_wpu_upload_token]`, plugin-api.md §5.22). When `POST /wp/v2/media` fails in any way (a 5xx, a
+  reset, a timeout, or a 4xx), the job finds exactly the item it created:
+  1. from WordPress's `X-WP-Upload-Attachment-ID` header (sent before the sub-sizes, so a PHP fatal
+     keeps it);
+  2. else through the plugin's `GET /media/by-upload-token/{token}` (this user's items only): the path
+     when PHP was killed outright and the proxy answered 502, or the connection reset or timed out, and
+     also after an error WordPress gave on purpose, as several steps between the insert and the header
+     can fail that way (meta, REST fields, terms, a `wp_die()` in a hook). Up to 3 lookups while WordPress
+     answers 5xx or not at all. After a failure before the insert (e.g. a 401, 403 or 413) the lookup
+     simply finds nothing;
+  3. else the job fails with the create's own error, unchanged (a 401 stays `wp_auth_failed`, §2.3): the
+     lookup found nothing (any 4xx, e.g. 404, 409 for several items, 403, 401), or the item is in the
+     Trash (it isn't post-processed). Nothing is ever matched by name or date. When the lookups ended
+     without an answer (5xx, no answer), or the job was cancelled during the create or the lookups, the
+     token is kept for a retry (below).
+
+  It then calls `POST /wp/v2/media/<id>/post-process` `{action: "create-image-subsizes"}` until that
+  answers 200 (8 calls at most, backing off 2–30 s, within 10 minutes; each call continues where the
+  last died), still holding its concurrency slot and staying `processing`, and goes on to filing and
+  reading back. A post-process 4xx other than 404/410 (e.g. a 401) fails the job as that answer maps
+  (§2.3).
+- **A 4xx after the insert:** when the item of a create WordPress answered with a 4xx is found (header
+  or token), it exists, so the job finishes it as above and succeeds (failing would invite a retry, and a
+  second item). What failed (terms, meta, REST fields, a hook) wasn't applied, so `result.warning` says
+  so, e.g. `"WordPress saved the file but then refused part of the upload (HTTP 400: Invalid
+  parameter(s): terms). Some of its details may be missing."` (WordPress's status and JSON message, or
+  the status alone). After a 5xx or no answer there is no warning: post-process repairs what died.
+  `warning` is absent otherwise. The legacy upload page's result carries the same `warning`.
+- If post-process keeps failing, the job fails with 502 `wp_upload_unfinished` and
+  `details: {itemId}`. The item exists (without every sub-size) and the client keeps its Retry. A
+  retry is a new `POST upload` of the same file: when the server has an unfinished item on record for a
+  file of the same name, size and SHA-256 (in memory for 24 hours, forgotten on restart; also recorded
+  when the job is cancelled once the create has started), it resumes that item instead of uploading again,
+  with the same job states and result. It first reads the item's status
+  (`GET /wp/v2/media/<id>?context=edit&_fields=id,status`): an item deleted (404, 410) or trashed since is
+  forgotten without post-processing (core would redo the sub-sizes of a trashed item), and the file is
+  uploaded afresh. A kept token is looked up first: its item is resumed the same way; none, or one in the
+  Trash, means a fresh upload; while WordPress still can't answer, the retry fails with that answer and
+  uploads nothing.
 
 **Errors:** 400 `upload_error` (no `file`); 413 `file_too_large`; 400 `invalid_request` (`folder` not a
 non-negative integer); 409 `plugin_incompatible`; 401 session.
@@ -1114,13 +1158,14 @@ non-negative integer); 409 `plugin_incompatible`; 401 session.
 ] }
 ```
 
-A succeeded upload's `result` is `{ item: LibraryItemTile, folder: FolderAssignment | null }`
-(`jobUploadSucceeded`).
+A succeeded upload's `result` is `{ item: LibraryItemTile, folder: FolderAssignment | null, warning?:
+string }` (`jobUploadSucceeded`; `warning` above).
 
 #### DELETE `upload/jobs/:id`
 
 Cancels an upload: a queued job never starts; a running one is aborted (WordPress may already have
-created the item). **204**, or **404 `job_not_found`**. A cancelled job is forgotten at once: later polls
+created the item: its token or item is kept, so a re-upload of the same file finishes that item instead of
+uploading it again, as a retry above). **204**, or **404 `job_not_found`**. A cancelled job is forgotten at once: later polls
 read it as `not_found`.
 
 #### GET `upload/check`

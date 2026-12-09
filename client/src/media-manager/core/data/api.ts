@@ -228,27 +228,6 @@ export const libraryApi = {
     )
   },
 
-  replaceImage(
-    id: number,
-    file: Blob,
-    expectedModified: string,
-    options: CallOptions & { filename?: string } = {},
-  ) {
-    const form = new FormData()
-    if (options.filename === undefined) {
-      form.append('file', file)
-    } else {
-      form.append('file', file, options.filename)
-    }
-    form.append('expectedModified', expectedModified)
-    return body(
-      http.post<JobAccepted>(`items/${id}/replace`, {
-        signal: options.signal,
-        body: form,
-      }),
-    )
-  },
-
   /** ≤ 1000 ids; bulk.ts chunks larger selections. */
   regenerate(request: RegenerateRequest, options: CallOptions = {}) {
     return body(

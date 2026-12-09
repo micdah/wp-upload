@@ -7,6 +7,11 @@
 #
 # WPU_WORKTREE_PATH overrides the path that is hashed (for tests of the derivation, or to give
 # a checkout a stable identity after moving it).
+#
+# A worktree can run more than one `test` stack (shards: `WPU_LIVE_SHARDS`, dev/lib/shards.sh).
+# WPU_STACK_INDEX selects one: 1 is the normal test stack, 2..MAX_TEST_STACKS are extra stacks
+# named `<project>-<index>` that publish the next proxy ports of the same block, so all of a
+# worktree's stacks stay inside its own block.
 
 PORT_RANGE_START=20000
 PORT_BLOCK_SIZE=20
@@ -18,6 +23,8 @@ PORT_OFFSET_DEV_WORDPRESS=0
 PORT_OFFSET_DEV_SERVER=1
 PORT_OFFSET_DEV_VITE=2
 PORT_OFFSET_TEST_PROXY=10
+# Test stacks 1..10 use offsets 10..19.
+MAX_TEST_STACKS=$(( PORT_BLOCK_SIZE - PORT_OFFSET_TEST_PROXY ))
 
 identity_path() {
   printf '%s' "${WPU_WORKTREE_PATH:-$REPO_ROOT}"
@@ -50,6 +57,37 @@ worktree_slug() {
     | sed -e 's/-$//'
 }
 
+# The stack index of WPU_STACK_INDEX (default 1), checked: only `test` has extra stacks.
+stack_index_for_mode() {
+  local mode="$1"
+  local stack_index="${WPU_STACK_INDEX:-1}"
+  case "$stack_index" in
+    "" | *[!0-9]*)
+      die "WPU_STACK_INDEX must be a number from 1 to $MAX_TEST_STACKS, not '$stack_index'."
+      ;;
+  esac
+  if [ "$stack_index" -lt 1 ] || [ "$stack_index" -gt "$MAX_TEST_STACKS" ]; then
+    die "WPU_STACK_INDEX must be a number from 1 to $MAX_TEST_STACKS, not '$stack_index'."
+  fi
+  if [ "$mode" != "test" ] && [ "$stack_index" -ne 1 ]; then
+    die "Only the test mode has extra stacks (WPU_STACK_INDEX=$stack_index, mode $mode)."
+  fi
+  echo "$stack_index"
+}
+
+# The name a stack goes by in project names, state directories and log files: the mode for
+# stack 1 (unchanged from before shards existed), `test-<index>` for the extra stacks.
+stack_label() {
+  local mode="$1"
+  local stack_index
+  stack_index="$(stack_index_for_mode "$mode")"
+  if [ "$stack_index" -eq 1 ]; then
+    printf '%s' "$mode"
+  else
+    printf '%s-%s' "$mode" "$stack_index"
+  fi
+}
+
 project_name_for_mode() {
   local mode="$1"
   local slug
@@ -57,7 +95,13 @@ project_name_for_mode() {
   if [ -z "$slug" ]; then
     slug="worktree"
   fi
-  printf 'wpu-%s-%s-%s' "$slug" "$(worktree_hash)" "$mode"
+  printf 'wpu-%s-%s-%s' "$slug" "$(worktree_hash)" "$(stack_label "$mode")"
+}
+
+# The proxy port offset of test stack <index> inside the worktree's block.
+test_stack_proxy_offset() {
+  local stack_index="$1"
+  echo $(( PORT_OFFSET_TEST_PROXY + stack_index - 1 ))
 }
 
 # The block the hash points at; the start of the search for a free block.

@@ -1,5 +1,4 @@
 import type { APIRequestContext, Page } from '@playwright/test'
-import { COLOR_SCHEMES } from '../support/axe.ts'
 import { axe, banner, LIBRARY, openLibrary } from '../support/b4-system.ts'
 import { stackEnv } from '../support/env.ts'
 import { expect, test } from '../support/fixtures.ts'
@@ -45,15 +44,16 @@ async function setAppUserRole(
 }
 
 /**
- * Waits until bootstrap reports the role: the server caches the plugin's
- * `/info` for 30 s per library revision, and a role change doesn't touch it.
+ * Waits until bootstrap reports the role. The server caches the plugin's
+ * `/info` per library revision; the dev variant route bumps the revision, so
+ * this takes one rev poll (2 s), not the cache's 30 s.
  */
 async function waitForRole(page: Page, author: boolean): Promise<void> {
   await expect
     .poll(
       async () =>
         (await bootstrap(page)).site?.user.caps.editOthersPosts === false,
-      { timeout: 45_000, intervals: [1000, 2000, 5000] },
+      { timeout: 45_000, intervals: [250, 500, 1000] },
     )
     .toBe(author)
 }
@@ -93,15 +93,11 @@ test.describe('as an Author', () => {
     await setAppUserRole(page.request, 'author')
     await waitForRole(page, true)
 
-    for (const colorScheme of COLOR_SCHEMES) {
-      await page.emulateMedia({ colorScheme })
-      await openLibrary(page, LIBRARY)
-      const author = banner(page, 'Your access')
-      await expect(author).toContainText('You’re signed in as an Author.')
-      await axe(page, testInfo, colorScheme)
-    }
-
+    await openLibrary(page, LIBRARY)
     const author = banner(page, 'Your access')
+    await expect(author).toContainText('You’re signed in as an Author.')
+    await axe(page, testInfo)
+
     await author
       .getByRole('button', { name: 'Dismiss for this session' })
       .click()

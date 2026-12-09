@@ -12,10 +12,11 @@ import {
 } from '@mantine/core'
 import { useState } from 'react'
 import type { LibraryItemFull } from '../../../../../shared/library-api'
-import { type CommandName, runCommand } from '../../core/commands/registry'
+import { runCommand } from '../../core/commands/registry'
 import { type CommandState, useCommand } from '../../core/commands/useCommand'
 import { libraryApi } from '../../core/data/api'
-import { bindingsFor, formatShortcut } from '../../core/keymap/bindings'
+import { useFolderTree } from '../../core/data/folderTree'
+import { isMacPlatform } from '../../core/keymap/bindings'
 import { useKeyLayer } from '../../core/keymap/layers'
 import { isCompactViewport, useCore } from '../../core/state'
 import {
@@ -25,6 +26,7 @@ import {
   DeleteIcon,
   DownloadIcon,
   ExternalLinkIcon,
+  FolderIcon,
   InfoIcon,
   MoreIcon,
   MoveIcon,
@@ -32,6 +34,8 @@ import {
 } from '../../core/ui/icons'
 import { noSelectProps } from '../../core/ui/noSelect'
 import { toast } from '../../core/ui/toast'
+import { useUrlState } from '../../core/url/useUrlState'
+import { deleteKeyHints, quoted } from '../trash/model'
 import classes from './Detail.module.css'
 import { type AnyItem, canZoom } from './StageMedia'
 
@@ -190,12 +194,6 @@ async function copyUrl(url: string): Promise<void> {
   }
 }
 
-/** The shortcut of a command's binding with Shift (Delete from library). */
-function shiftShortcutFor(name: CommandName): string | null {
-  const binding = bindingsFor(name).find((candidate) => candidate.shift)
-  return binding ? formatShortcut(binding) : null
-}
-
 function CommandItem({
   command,
   label,
@@ -238,7 +236,11 @@ function CommandItem({
   )
 }
 
-/** Move, Edit image and Delete act on the item on stage only (D54). */
+/**
+ * Move, Remove from folder, Edit image and Delete act on the item on stage
+ * only (D54). Delete is Move to Trash, or Delete permanently… with the Trash
+ * off or on a trashed item (D93).
+ */
 function MoreMenu({
   id,
   item,
@@ -251,9 +253,29 @@ function MoreMenu({
   const hasFolders = useCore(
     (state) => state.bootstrap?.site?.filebird?.active === true,
   )
+  const folder = useUrlState((state) =>
+    typeof state.folder === 'number' && state.folder > 0 ? state.folder : null,
+  )
+  const { data: tree } = useFolderTree({
+    enabled: hasFolders && folder !== null,
+  })
+  const folderName = tree?.folders.find((entry) => entry.id === folder)?.name
+  const trashOn = useCore((state) =>
+    Boolean(state.bootstrap?.site?.trash.enabled),
+  )
+  const inTrashView = useUrlState((state) => state.folder === 'trash')
+  // In the Trash view the stage item is trashed even before it has loaded.
+  const toTrash = trashOn && !inTrashView && !item?.trash
   const move = useCommand('folders.move-to', { ids: [id] })
+  const removeFromFolder = useCommand('folders.remove-from-folder', {
+    ids: [id],
+  })
   const edit = useCommand('inspector.edit-image', { ids: [id] })
-  const remove = useCommand('items.delete', { fromLibrary: true, ids: [id] })
+  const remove = useCommand(
+    'items.delete',
+    toTrash ? { ids: [id] } : { permanent: true, ids: [id] },
+  )
+  const keys = deleteKeyHints(isMacPlatform())
   const editUrl = full?.links.edit ?? null
   // Esc while focus is still on the trigger (before Mantine moves it into
   // the menu) closes the menu, not detail (spike C4: a layer while open).
@@ -320,6 +342,13 @@ function MoreMenu({
             icon={<MoveIcon size={16} aria-hidden />}
           />
         )}
+        {hasFolders && folder !== null && (
+          <CommandItem
+            command={removeFromFolder}
+            label={`Remove from ${folderName ? quoted(folderName) : 'this folder'}`}
+            icon={<FolderIcon size={16} aria-hidden />}
+          />
+        )}
         <CommandItem
           command={edit}
           label='Edit image'
@@ -328,8 +357,8 @@ function MoreMenu({
         <Menu.Divider />
         <CommandItem
           command={remove}
-          shortcut={shiftShortcutFor('items.delete')}
-          label='Delete'
+          shortcut={toTrash ? keys.trash : keys.permanent}
+          label={toTrash ? 'Move to Trash' : 'Delete permanently…'}
           icon={<DeleteIcon size={16} aria-hidden />}
           danger
         />

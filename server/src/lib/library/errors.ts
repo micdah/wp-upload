@@ -303,6 +303,7 @@ const PLUGIN_ERROR_STATUS: Record<string, number> = {
   wpu_invalid_edit: 400,
   wpu_nothing_to_undo: 409,
   wpu_not_edited: 409,
+  wpu_upload_token_conflict: 409,
   wpu_image_error: 500,
   wpu_io_error: 500,
   wpu_time_budget: 503,

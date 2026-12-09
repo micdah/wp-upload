@@ -779,6 +779,7 @@ export const FolderAssignmentSchema = z.object({
 export const UploadJobResultSchema = z.object({
   item: LibraryItemTileSchema,
   folder: FolderAssignmentSchema.nullable(),
+  warning: z.string().optional(),
 })
 
 export const ImageJobResultSchema = z.object({
@@ -949,6 +950,10 @@ export const PluginImageOpResponseSchema = z.object({
   restorable: z.boolean(),
 })
 
+export const PluginUploadTokenMatchSchema = z
+  .object({ id, status: z.string() })
+  .strict()
+
 export const PluginMaintenanceRequestSchema = z
   .object({
     budgetMs: z.number().int().min(100).max(20_000).optional(),
@@ -1118,6 +1123,9 @@ export type SchemaDriftChecks = [
     Same<typeof PluginEmptyTrashRequestSchema, Plugin.PluginEmptyTrashRequest>
   >,
   Check<Same<typeof PluginImageOpResponseSchema, Plugin.PluginImageOpResponse>>,
+  Check<
+    Same<typeof PluginUploadTokenMatchSchema, Plugin.PluginUploadTokenMatch>
+  >,
   Check<
     Same<typeof PluginMaintenanceRequestSchema, Plugin.PluginMaintenanceRequest>
   >,

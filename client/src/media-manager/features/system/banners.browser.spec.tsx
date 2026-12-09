@@ -1,5 +1,6 @@
 import { act, screen, waitFor, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
+import { http } from 'msw'
 import { afterEach, describe, expect, it } from 'vitest'
 import { page } from 'vitest/browser'
 import { connectivityStore } from '../../core/data/connectivity'
@@ -54,6 +55,26 @@ function retryLabel(): string {
   return document.querySelector('[data-mm-retry-label]')?.textContent ?? ''
 }
 
+/**
+ * The seconds in "<prefix> N s", or null. The countdown ticks every second
+ * whatever the test does, so a busy machine can be a few ticks on: tests
+ * check the back-off step and that it counts down, and system.spec.ts the
+ * label's arithmetic.
+ */
+function retrySeconds(prefix: string): number | null {
+  const match = /^(.*) (\d+) s$/.exec(retryLabel())
+  return match?.[1] === prefix ? Number(match[2]) : null
+}
+
+/** Asserts "<prefix> N s" with N in the back-off step that ends at `max`. */
+function expectRetryIn(prefix: string, max: number): number {
+  const seconds = retrySeconds(prefix)
+  expect(seconds, retryLabel()).not.toBeNull()
+  expect(seconds).toBeGreaterThan(max / 2)
+  expect(seconds).toBeLessThanOrEqual(max)
+  return seconds as number
+}
+
 function hairline(): HTMLElement | null {
   return screen.queryByRole('progressbar', { name: 'Loading this view' })
 }
@@ -73,29 +94,24 @@ describe('offline banner', () => {
     )
     await expectAnnounced(OFFLINE_ANNOUNCEMENT)
     // The focus refetch can count as one or two failed probes.
-    // Under load its 1 s tick may already have run once.
     const first = connectivityStore.getSnapshot().failures
     const [label, delay] =
       first === 1 ? ['Retrying in', 15] : ['Still offline · retrying in', 30]
-    expect([`${label} ${delay} s`, `${label} ${delay - 1} s`]).toContain(
-      retryLabel(),
-    )
+    expectRetryIn(label, delay)
 
     // Retry now probes once more and fails: the back-off steps up.
     const user = userEvent.setup()
     await user.click(within(banner).getByRole('button', { name: 'Retry now' }))
     await expectAnnounced('Still offline')
     expect(connectivityStore.getSnapshot().failures).toBe(first + 1)
-    await waitFor(() =>
-      expect(retryLabel()).toBe(
-        `Still offline · retrying in ${first === 1 ? 30 : 60} s`,
-      ),
+    const stepped = await waitFor(() =>
+      expectRetryIn('Still offline · retrying in', first === 1 ? 30 : 60),
     )
     // It counts down.
     await waitFor(
       () =>
-        expect(retryLabel()).toBe(
-          `Still offline · retrying in ${first === 1 ? 29 : 59} s`,
+        expect(retrySeconds('Still offline · retrying in')).toBeLessThan(
+          stepped,
         ),
       { timeout: 2500 },
     )
@@ -296,8 +312,16 @@ describe('on a phone', () => {
 
   it('shows the first banner and the rest on request', async () => {
     await page.viewport(390, 844)
+    let fullItemRequests = 0
     const { mock } = await renderLibrary({
       scenario: 'author,plugin-update-available',
+      handlers: [
+        http.get('*/api/library/items', ({ request }) => {
+          if (new URL(request.url).searchParams.get('view') === 'full') {
+            fullItemRequests++
+          }
+        }),
+      ],
     })
     const visible = () =>
       [...document.querySelectorAll<HTMLElement>('[data-mm-banner]')]
@@ -337,6 +361,7 @@ describe('on a phone', () => {
 
     // Back to one banner: the toggle goes, and the next one that comes
     // starts collapsed.
+    const fullItemsBefore = fullItemRequests
     await userEvent.click(
       screen.getByRole('button', { name: 'Dismiss for this session' }),
     )
@@ -346,6 +371,11 @@ describe('on a phone', () => {
         .querySelector('[data-mm-banners]')
         ?.hasAttribute('data-expanded'),
     ).toBe(false)
+    // Focus went back to the first tile, whose full item the inspector then
+    // loads: unawaited, that request reached MSW after the handlers reset.
+    await waitFor(() =>
+      expect(fullItemRequests).toBeGreaterThan(fullItemsBefore),
+    )
   })
 
   it('names every collapsed banner in aria-controls', async () => {

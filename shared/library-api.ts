@@ -147,8 +147,8 @@ export const PLUGIN_USABLE_STATES = ['ok', 'update-available'] as const
 /**
  * Optional capabilities a plugin build can advertise in `features[]`.
  * API level 1.0 implies all of these up to `usage-visual-portfolio`, 1.1 adds
- * `facets-controls`; later additions are appended here and may be absent from
- * older builds.
+ * `facets-controls`, 1.2 `upload-token`; later additions are appended here and
+ * may be absent from older builds.
  */
 export const PLUGIN_FEATURES = [
   'collection',
@@ -165,6 +165,8 @@ export const PLUGIN_FEATURES = [
   'usage-visual-portfolio',
   /** `facets` returns `controls` (D67) */
   'facets-controls',
+  /** uploads carry a token the plugin finds the item by (D92) */
+  'upload-token',
 ] as const
 export type PluginFeature = (typeof PLUGIN_FEATURES)[number]
 
@@ -243,6 +245,7 @@ export const SERVER_ERROR_CODES = [
   'wp_redirect',
   'wp_unexpected_response',
   'wp_error',
+  'wp_upload_unfinished',
   'internal_error',
 ] as const
 
@@ -272,6 +275,7 @@ export const PLUGIN_ERROR_CODES = [
   'wpu_invalid_edit',
   'wpu_nothing_to_undo',
   'wpu_not_edited',
+  'wpu_upload_token_conflict',
   'wpu_image_error',
   'wpu_io_error',
   'wpu_time_budget',
@@ -1099,6 +1103,8 @@ export interface UploadJobResult {
   item: LibraryItemTile
   /** null when no folder was requested */
   folder: FolderAssignment | null
+  /** WordPress refused part of the upload (a 4xx) after saving the file (§7.15) */
+  warning?: string
 }
 
 export interface ImageJobResult {
