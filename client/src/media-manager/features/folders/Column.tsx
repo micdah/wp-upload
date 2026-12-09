@@ -319,6 +319,7 @@ export function Column() {
             index={index}
             pro={pro}
             colorsWritable={Boolean(tree.mode.colorsWritable)}
+            manualOrder={sort === 'manual'}
           />
           {pro && <ColorPicker index={index} />}
         </>

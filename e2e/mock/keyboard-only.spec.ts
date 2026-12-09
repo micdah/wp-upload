@@ -297,6 +297,20 @@ test('folders: open, create, rename, move, delete, and the context menu', async 
   await expect(menu).toBeHidden()
   await expectFocusOn(page, /^treeitem "Keys/)
 
+  // Move up from the menu: the drag-free way to reorder (Keys is Brand's
+  // last child, so Move down is off).
+  await expect(folderRow(page, 'Keys')).toHaveAttribute('aria-posinset', '3')
+  await page.keyboard.press('ContextMenu')
+  await expectFocusWithin(menu)
+  await page.keyboard.press('ArrowDown')
+  await page.keyboard.press('ArrowDown')
+  await page.keyboard.press('ArrowDown')
+  await expectFocusOn(page, 'menuitem "Move up"')
+  await page.keyboard.press('Enter')
+  await expect(toastWith(page, 'Moved “Keys” up')).toBeVisible()
+  await expectFocusOn(page, /^treeitem "Keys/)
+  await expect(folderRow(page, 'Keys')).toHaveAttribute('aria-posinset', '2')
+
   // Move to… from the menu: the drag-free way to nest a folder.
   await page.keyboard.press('ContextMenu')
   await expectFocusWithin(menu)
@@ -332,6 +346,27 @@ test('folders: open, create, rename, move, delete, and the context menu', async 
   await expectFocusOn(page, 'grid "Media"')
   await page.keyboard.press('ArrowRight')
   await expectFocusOn(page, /^gridcell /)
+})
+
+test('the folder column’s width from Folder options', async ({ page }) => {
+  await openLibrary(page)
+  const column = page.getByRole('complementary', { name: 'Folders' })
+  await focusPageStart(page)
+  await tabUntil(page, 'button "Folder options"')
+  await page.keyboard.press('Enter')
+  const options = page.getByRole('menu', { name: 'Folder options' })
+  await expectFocusWithin(options)
+  for (let step = 0; step < 8; step += 1) {
+    const stop = await focusedStop(page)
+    if (stop.startsWith('menuitemradio "Column width: wide')) {
+      break
+    }
+    await page.keyboard.press('ArrowDown')
+  }
+  await expectFocusOn(page, /^menuitemradio "Column width: wide/)
+  await page.keyboard.press('Enter')
+  await expect.poll(async () => (await column.boundingBox())?.width).toBe(400)
+  await expectFocusOn(page, 'button "Folder options"')
 })
 
 test('moves media to a folder with M, and undoes it with Ctrl+Z', async ({
@@ -491,6 +526,18 @@ test('image editor: crop and scale by keys, save, Undo, and Restore original', a
   await expect(crop).toBeFocused({ timeout: 20_000 })
   await page.keyboard.press('ControlOrMeta+Shift+ArrowLeft')
   await page.keyboard.press('Shift+ArrowRight')
+  // The crop box placed by numbers, the drag-free way to move it; Esc
+  // leaves a field for the crop box.
+  await tabUntil(page, 'textbox "Crop left edge in pixels"')
+  await page.keyboard.press('Control+a')
+  await page.keyboard.type('10')
+  await page.keyboard.press('Tab')
+  await expectFocusOn(page, 'textbox "Crop top edge in pixels"')
+  await expect(
+    page.getByRole('textbox', { name: 'Crop left edge in pixels' }),
+  ).toHaveValue('10')
+  await page.keyboard.press('Escape')
+  await expect(crop).toBeFocused()
   await tabUntil(page, 'textbox "Output width in pixels"')
   await page.keyboard.press('Control+a')
   await page.keyboard.type('600')

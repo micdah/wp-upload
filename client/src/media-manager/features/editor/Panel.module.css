@@ -125,6 +125,10 @@
   color: var(--text-3);
 }
 
+.spacer {
+  visibility: hidden;
+}
+
 .number {
   flex: 1;
   min-width: 0;

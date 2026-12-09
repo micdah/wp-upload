@@ -251,6 +251,8 @@ describe('the context menu', () => {
       'New subfolder',
       'Rename',
       'Move to…',
+      'Move upAlready at the top',
+      'Move down',
       'Delete folder',
     ])
     await user.click(within(menu).getByRole('menuitem', { name: /Rename/ }))
@@ -263,6 +265,113 @@ describe('the context menu', () => {
     await user.pointer({ keys: '[MouseRight]', target: row(/^All files/) })
     const menu = await screen.findByRole('menu', { name: 'Folders' })
     expect(within(menu).getAllByRole('menuitem')).toHaveLength(1)
+  })
+})
+
+describe('Move up and Move down (reordering without a drag)', () => {
+  type Library = Awaited<ReturnType<typeof renderColumn>>
+
+  function topLevel(library: Library): string[] {
+    return library.mock.library
+      .folderTree()
+      .folders.filter((folder) => folder.parent === 0)
+      .sort((a, b) => a.ord - b.ord)
+      .map((folder) => folder.name)
+  }
+
+  function menuItem(menu: HTMLElement, name: RegExp): HTMLElement {
+    return within(menu).getByRole('menuitem', { name })
+  }
+
+  it('moves a folder one place among its siblings, with Undo, keeping focus on it', async () => {
+    const library = await renderColumn()
+    const before = topLevel(library)
+    expect(before.slice(0, 2)).toEqual(['Brand', 'Blog'])
+    const user = userEvent.setup()
+    await user.pointer({ keys: '[MouseRight]', target: row(/^Blog/) })
+    const menu = await screen.findByRole('menu', { name: 'Folder Blog' })
+    await user.click(menuItem(menu, /^Move up/))
+    await expectToast('Moved “Blog” up')
+    await waitFor(() =>
+      expect(topLevel(library).slice(0, 2)).toEqual(['Blog', 'Brand']),
+    )
+    await waitFor(() => expect(document.activeElement).toBe(row(/^Blog/)))
+    expect(
+      row(/^Blog/).compareDocumentPosition(row(/^Brand/)) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
+    await user.click(await screen.findByRole('button', { name: 'Undo' }))
+    await waitFor(() => expect(topLevel(library)).toEqual(before))
+  })
+
+  it('is off at either end, saying why, and while folders are sorted by name', async () => {
+    const library = await renderColumn('', 'pro')
+    const user = userEvent.setup()
+    const last = topLevel(library).at(-1) as string
+    await user.pointer({ keys: '[MouseRight]', target: row(/^Brand/) })
+    let menu = await screen.findByRole('menu', { name: 'Folder Brand' })
+    expect(menuItem(menu, /^Move up/).textContent).toContain(
+      'Already at the top',
+    )
+    expect(menuItem(menu, /^Move up/).hasAttribute('data-disabled')).toBe(true)
+    expect(menuItem(menu, /^Move down/).hasAttribute('data-disabled')).toBe(
+      false,
+    )
+    await user.keyboard('{Escape}')
+    await user.pointer({
+      keys: '[MouseRight]',
+      target: row(new RegExp(`^${last}`)),
+    })
+    menu = await screen.findByRole('menu', { name: `Folder ${last}` })
+    expect(menuItem(menu, /^Move down/).textContent).toContain(
+      'Already at the bottom',
+    )
+    expect(menuItem(menu, /^Move down/).hasAttribute('data-disabled')).toBe(
+      true,
+    )
+    await user.keyboard('{Escape}')
+
+    await user.click(screen.getByRole('button', { name: 'Folder options' }))
+    await user.click(
+      await screen.findByRole('menuitemradio', {
+        name: 'Sort folders: name A–Z',
+      }),
+    )
+    await user.pointer({ keys: '[MouseRight]', target: row(/^Blog/) })
+    menu = await screen.findByRole('menu', { name: 'Folder Blog' })
+    for (const name of [/^Move up/, /^Move down/]) {
+      expect(menuItem(menu, name).textContent).toContain(
+        'Folders are sorted by name',
+      )
+      expect(menuItem(menu, name).hasAttribute('data-disabled')).toBe(true)
+    }
+  })
+
+  it('works from the keyboard: the ContextMenu key, arrows and Enter', async () => {
+    const library = await renderColumn()
+    const user = userEvent.setup()
+    focusRow(/^Brand/)
+    await user.keyboard('{ContextMenu}')
+    const menu = await screen.findByRole('menu', { name: 'Folder Brand' })
+    await waitFor(() =>
+      expect(menu.contains(document.activeElement)).toBe(true),
+    )
+    while (
+      !document.activeElement?.textContent?.startsWith('Move down') &&
+      menu.contains(document.activeElement)
+    ) {
+      await user.keyboard('{ArrowDown}')
+    }
+    await user.keyboard('{Enter}')
+    await expectToast('Moved “Brand” down')
+    await waitFor(() =>
+      expect(topLevel(library).slice(0, 2)).toEqual(['Blog', 'Brand']),
+    )
+    await waitFor(() => expect(document.activeElement).toBe(row(/^Brand/)))
+    await user.keyboard('{Control>}z{/Control}')
+    await waitFor(() =>
+      expect(topLevel(library).slice(0, 2)).toEqual(['Brand', 'Blog']),
+    )
   })
 })
 

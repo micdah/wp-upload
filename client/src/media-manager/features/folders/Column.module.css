@@ -394,6 +394,13 @@
   color: var(--danger);
 }
 
+/* Why a menu item is off, under its label. */
+.reason {
+  display: block;
+  color: var(--text-2);
+  font-size: var(--fs-11);
+}
+
 .radioSpacer {
   display: inline-block;
   width: 16px;

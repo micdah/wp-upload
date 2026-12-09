@@ -203,7 +203,9 @@ describe('the folder context menu', () => {
     await renderColumn()
     await rightClick(row(/^Press kit/))
     const menu = await findMenu('Folder Press kit')
-    await userEvent.click(within(menu).getByRole('menuitem', { name: /Move/ }))
+    await userEvent.click(
+      within(menu).getByRole('menuitem', { name: /^Move to/ }),
+    )
     const dialog = await screen.findByRole('dialog', {
       name: 'Move “Press kit”',
     })
