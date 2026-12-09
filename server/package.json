@@ -19,8 +19,7 @@
     "compression": "^1.8.2",
     "dotenv": "^16.4.7",
     "express": "^4.21.2",
-    "multer": "^2.0.0",
-    "systeminformation": "^5.33.10"
+    "multer": "^2.0.0"
   },
   "devDependencies": {
     "@types/compression": "^1.8.1",
