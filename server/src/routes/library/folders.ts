@@ -1,3 +1,4 @@
+import axios from 'axios'
 import { type ErrorRequestHandler, type Response, Router } from 'express'
 import {
   type FolderAssignRequest,
@@ -19,7 +20,6 @@ import {
   pathId,
   queryParams,
   rejectUnknownFields,
-  toLibraryError,
 } from '../../lib/library/errors.ts'
 import {
   normaliseFolderDelete,
@@ -172,8 +172,16 @@ const FILEBIRD_SETUP_REFUSALS = new Set([
   'wpu_filebird_per_user',
 ])
 
+/** The plugin's error code, read without toLibraryError's side effects. */
+function pluginErrorCode(err: unknown): unknown {
+  if (!axios.isAxiosError(err)) return undefined
+  const data = err.response?.data as { code?: unknown } | undefined
+  return data?.code
+}
+
 foldersRouter.use(((err, _req, _res, next) => {
-  if (FILEBIRD_SETUP_REFUSALS.has(toLibraryError(err).body.code)) {
+  const code = pluginErrorCode(err)
+  if (typeof code === 'string' && FILEBIRD_SETUP_REFUSALS.has(code)) {
     expireRevPoll()
   }
   next(err)
