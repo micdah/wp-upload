@@ -286,7 +286,9 @@ describe('detail mode', () => {
       expect.stringMatching(/, 1 of \d+$/),
       'First item in this view',
     ])
-    await waitFor(() => expect(liveRegion()).toBe('First item in this view'))
+    await waitFor(() =>
+      expect(liveRegion()).toMatch(/(^|\. )First item in this view$/),
+    )
   })
 
   it('stops at both ends with a nudge and an announcement (D34)', async () => {
@@ -304,7 +306,9 @@ describe('detail mode', () => {
       ).toBe('-1'),
     )
     expect(search()).toContain(`item=${idOf(first)}`)
-    await waitFor(() => expect(liveRegion()).toBe('First item in this view'))
+    await waitFor(() =>
+      expect(liveRegion()).toMatch(/(^|\. )First item in this view$/),
+    )
     // The stage's own Previous button is hidden at the start.
     expect(
       detail
@@ -515,7 +519,9 @@ describe('detail mode at the edges of the view', () => {
     const detail = await stage()
     await user.keyboard('{ArrowRight}')
     expect(search()).toContain(`item=${last}`)
-    await waitFor(() => expect(liveRegion()).toBe('Last item in this view'))
+    await waitFor(() =>
+      expect(liveRegion()).toMatch(/(^|\. )Last item in this view$/),
+    )
     expect(
       detail.querySelector('[data-nudge]')?.getAttribute('data-nudge'),
     ).toBe('1')

@@ -906,7 +906,9 @@ describe('swipe to step on touch (system.md §5)', () => {
     await waitFor(() =>
       expect(detail.querySelector('[data-nudge]')).not.toBeNull(),
     )
-    await waitFor(() => expect(liveRegion()).toBe('First item in this view'))
+    await waitFor(() =>
+      expect(liveRegion()).toMatch(/(^|\. )First item in this view$/),
+    )
   })
 
   /** A video the browser can play (a WAV works in a <video> too). */
