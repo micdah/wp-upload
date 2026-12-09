@@ -99,6 +99,8 @@ D19–D30 were recorded at Checkpoint 4 (M0). These add to D1–D11 in the [synt
 | D97 | **The media manager ships as app v2.0.0** with a GitHub release and upgrade notes: the merge to `master` forces a major version bump (`#major`; H6 verifies the tag action supports it) instead of the next patch tag. The plugin zip stays bundled in the image (M5 planning) |
 | D98 | **`feature/media-manager` reaches `master` through a draft PR assigned to the owner, merged with a merge commit** (keeping the milestone commits), opened only after M5 is approved. `media-manager.yml` starts running on `master` only when the owner decides (M5 planning) |
 | D99 | **The root URL becomes the library; an old `?view=library` bookmark keeps working and the parameter is dropped.** No data migration. The upgrade notes lead with: the plugin is now required; WordPress < 7.0 or PHP < 8.1 stay on the last v1 image; a leftover `FILEBIRD_API_KEY` only logs a warning; reload open old-page tabs (M5 planning) |
+| D100 | **The release carries no process artifacts.** Code, comments, test titles, file and directory names, config, scripts, log and error messages and durable docs describe behaviour and state reasons; they never cite decision ids, plan or contract paragraphs, tracks, waves, milestones, spikes, change requests or handoffs (for example `e2e/mock/a1.spec.ts` becomes a spec named after what it tests, and a comment citing a decision states its reason instead). Names are consistent across layers. A cheap automated guard in `npm run check` (so local runs, the feature CI and `ci.yml`) fails on such references, with a small explicit allowlist. Effective at once for new work in every M5 track; the existing references are cleaned up in track H7, with behaviour unchanged (M5 planning) |
+| D101 | **The temporary process documentation is deleted before the release,** after its lasting content is distilled into a small durable doc set: the README, `docs/architecture.md`, `docs/behaviour.md`, `docs/development.md`, the server and plugin API references (moved to `docs/`), `plugin/CHANGELOG.md` and the repo `CLAUDE.md`. Deleted: this plan, HANDOFF, `tracks/**`, `research/**`, the design prototype, specs and screenshots, and the process-only test and CI notes; they stay in git history. Rationale that matters keeps its reasoning in the durable docs, without decision ids (track H6, after H7) (M5 planning) |
 
 The plan ends with a `final-reviewer` step that addresses the findings worth acting on (M5).
 
@@ -132,7 +134,7 @@ documents:
 - the prototype as the behavioural reference. It is **not** code to port, except a few pure algorithms
   listed below.
 
-The binding decisions are D1–D11 plus D1c and D12–D99 (§0). The app becomes **one UI**: the
+The binding decisions are D1–D11 plus D1c and D12–D101 (§0). The app becomes **one UI**: the
 media manager. It needs the companion plugin, and without it the user sees the onboarding screen.
 
 **Architecture in one paragraph:**
