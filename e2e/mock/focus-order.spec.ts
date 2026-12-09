@@ -2,16 +2,9 @@ import type { Page } from '@playwright/test'
 import { pickFiles, png } from '../support/b2-upload.ts'
 import { expect, test } from '../support/fixtures.ts'
 import {
-  expectFocusNotObscured,
-  expectLookChanged,
-  type FocusLook,
-  type FocusStop,
   firstStopsByLandmark,
-  focusedLandmark,
-  focusedStop,
-  focusLook,
-  focusPageStart,
   landmarkOrder,
+  walkTabOrder,
 } from '../support/focus.ts'
 
 // Tab order on each main screen: Tab walks the page once round, in the
@@ -29,47 +22,6 @@ async function waitForGrid(page: Page): Promise<void> {
   const tile = page.getByRole('grid', { name: 'Media' }).getByRole('gridcell')
   await expect(tile.first()).toBeVisible({ timeout: 20_000 })
   await expect(tile.first()).not.toHaveAttribute('aria-label', 'Loading')
-}
-
-/**
- * Tabs from the top of the page until focus has gone once round (back to
- * the browser's own UI, which Playwright reports as the body), or until
- * `until` matches a stop, checking the indicator and visibility of every
- * stop on the way. `fromHere` carries on from the focused element. The
- * mock's own scenario switcher isn't part of the app and is left out.
- */
-async function walkTabOrder(
-  page: Page,
-  options: { fromHere?: boolean; until?: RegExp } = {},
-): Promise<FocusStop[]> {
-  if (!options.fromHere) {
-    await focusPageStart(page)
-  }
-  const stops: FocusStop[] = []
-  let previous: FocusLook | null = null
-  for (let index = 0; index < 120; index += 1) {
-    await page.keyboard.press('Tab')
-    if (previous) {
-      await expectLookChanged(page, previous)
-      previous = null
-    }
-    const stop = await focusedStop(page)
-    if (stop === 'body') {
-      return stops
-    }
-    if (stop === 'combobox "Mock scenario"') {
-      continue
-    }
-    await expectFocusNotObscured(page)
-    previous = await focusLook(page)
-    stops.push({ stop, landmark: await focusedLandmark(page) })
-    if (options.until?.test(stop)) {
-      return stops
-    }
-  }
-  throw new Error(
-    `Tab never left the page:\n${stops.map((s) => s.stop).join('\n')}`,
-  )
 }
 
 test.describe('desktop', () => {
