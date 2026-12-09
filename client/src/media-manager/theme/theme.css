@@ -40,11 +40,12 @@
 }
 
 /* Forced colours drop box-shadows, which draw the rings of tiles, tree rows
-   and the tray: every keyboard focus gets a system-coloured outline. */
+   and the tray: every keyboard focus gets a system-coloured outline (the
+   doubled :root outranks the components' `outline: none`). */
 @media (forced-colors: active) {
-  :focus-visible {
-    outline: 2px solid Highlight !important;
-    outline-offset: -2px !important;
+  :root:root :focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
   }
 }
 
