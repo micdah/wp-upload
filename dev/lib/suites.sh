@@ -1043,14 +1043,17 @@ suite_all() {
 # ---- perf-tier (D95: opt-in) -----------------------------------------------------------------
 #
 # Run when performance-relevant code changed, and in the final run before a milestone is
-# approved. Its steps run one after another on a quiet machine, because timing budgets are only
-# enforced when a check runs alone (D46):
+# approved. Its steps run one after another on a quiet machine, because timing budgets only hold
+# when a check runs alone. The tier sets WPU_TIMING_BUDGETS=enforce for them, the only place that
+# does (D46, D95):
 #   client-timing  the client's timing specs alone (--maxWorkers=1)
 #   a1-perf        e2e-mock's 50k flow alone (WPU_PERF=1 lets the @perf-tagged spec run)
 #   heavy-upload   one real 24 MP upload that outlasts PHP's time limit (server-live, WPU_PERF=1)
 #   perf           seed large (from the seed cache when it matches), then the `perf` suite
-# Every step runs even after a failure. WPU_PERF_REPORT_ONLY=true (the `[perf]` CI job) reaches
-# `perf` and the runner's environment.
+# Every step runs even after a failure. With WPU_PERF_REPORT_ONLY=true (the `[perf]` CI job,
+# D46) the whole tier is report-only: `perf` records its budget, and client-timing and a1-perf
+# run with WPU_TIMING_BUDGETS=report, where only a frozen UI fails. Either way their timing
+# lines are collected in test-results/perf-tier/timings.md.
 
 PERF_TIER_CLIENT_TIMING_SPECS="src/media-manager/features/grid/perf.browser.spec.tsx"
 PERF_TIER_A1_PERF_SPEC="mock/a1-perf.spec.ts"
@@ -1082,10 +1085,39 @@ perf_tier_perf() {
   suite_perf
 }
 
+# `enforce` locally; `report` in the report-only `[perf]` CI job (D46).
+perf_tier_timing_budgets() {
+  if [ "${WPU_PERF_REPORT_ONLY:-false}" = "true" ]; then
+    printf 'report'
+  else
+    printf 'enforce'
+  fi
+}
+
+# The timing lines of client-timing and a1-perf in one file, also printed, so a report-only run
+# shows its numbers (and any overrun) in the job log and in the uploaded test-results/.
+# shellcheck disable=SC2016
+report_perf_tier_timings() {
+  local timings_file
+  timings_file="$(suite_results_dir perf-tier)/timings.md"
+  {
+    printf '# perf-tier timings (budgets: %s)\n\n```text\n' "$WPU_TIMING_BUDGETS"
+    cat "$(parallel_log_file client-timing)" "$(parallel_log_file a1-perf)" 2>/dev/null \
+      | sed 's/\x1b\[[0-9;]*m//g' \
+      | grep -E '\[(A1 perf|timing budgets)\]' \
+      || true
+    printf '```\n'
+  } > "$timings_file"
+  log_step "perf-tier timings (${timings_file#"$REPO_ROOT"/})"
+  cat "$timings_file" >&2
+}
+
 suite_perf_tier() {
   local tier_steps="client-timing a1-perf heavy-upload perf"
+  export WPU_TIMING_BUDGETS
+  WPU_TIMING_BUDGETS="$(perf_tier_timing_budgets)"
   parallel_begin "$(suite_results_dir perf-tier)/steps"
-  log_step "dev/run test perf-tier: $tier_steps, one at a time (logs in ${PARALLEL_DIR#"$REPO_ROOT"/}/)"
+  log_step "dev/run test perf-tier: $tier_steps, one at a time, timing budgets: $WPU_TIMING_BUDGETS (logs in ${PARALLEL_DIR#"$REPO_ROOT"/}/)"
   ensure_runner_dependencies
   ensure_plugin_built perf-tier build
 
@@ -1093,6 +1125,7 @@ suite_perf_tier() {
   run_timed_step a1-perf perf_tier_a1_perf
   run_timed_step heavy-upload perf_tier_heavy_upload
   run_timed_step perf perf_tier_perf
+  report_perf_tier_timings
 
   # shellcheck disable=SC2086
   print_failed_step_tails $tier_steps

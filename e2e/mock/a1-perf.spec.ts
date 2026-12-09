@@ -21,21 +21,22 @@ import { expect, test } from '../support/fixtures.ts'
 // Both tests are tagged @perf: the default e2e-mock run leaves them out, and
 // the perf tier runs them with WPU_PERF=1 (playwright.config.ts).
 //
-// Enforcing: other tests running in parallel workers take CPU that shows up
-// here as long tasks. So the budget is enforced when this file runs alone
-// with one worker (as the A1 handoff's numbers were taken), as the perf
-// tier runs it:
+// Enforcing: only with WPU_TIMING_BUDGETS=enforce, which the local perf tier
+// sets when it runs this file alone with one worker (as the A1 handoff's
+// numbers were taken):
 //
-//   WPU_PERF=1 npx playwright test --config e2e/playwright.config.ts \
-//     --project=mock --workers=1 mock/a1-perf.spec.ts
+//   WPU_PERF=1 WPU_TIMING_BUDGETS=enforce npx playwright test \
+//     --config e2e/playwright.config.ts --project=mock --workers=1 \
+//     mock/a1-perf.spec.ts
 //
-// With more workers it fails only on a frozen UI (a long task over
-// FROZEN_MS while scrolling, over PARALLEL_SWITCH_MS in the median select
-// all) and reports the rest, like the report-only perf job (D46).
+// Otherwise (parallel workers, whose CPU shows up here as long tasks, or the
+// report-only `[perf]` CI job, D46) it fails only on a frozen UI (a long task
+// over FROZEN_MS while scrolling, over PARALLEL_SWITCH_MS in the median
+// select all) and reports the rest.
 
 const LONG_TASK_MS = 50
 const FROZEN_MS = 250
-/** Select all and Move to… in a parallel run (D46): a frozen-UI bound. */
+/** Select all and Move to… when budgets aren't enforced (D46): a frozen-UI bound. */
 const PARALLEL_SWITCH_MS = 1000
 const SELECT_ALL_RUNS = 5
 
@@ -244,15 +245,21 @@ test.describe('the grid at 50k (plan §9)', { tag: '@perf' }, () => {
       `app, select all then M: ${moveRuns.map(summary).join(' / ')}`,
     )
 
-    const alone = testInfo.config.workers === 1
-    const limit = alone ? LONG_TASK_MS : FROZEN_MS
+    const enforced = process.env.WPU_TIMING_BUDGETS === 'enforce'
+    await report(
+      testInfo,
+      enforced
+        ? 'budgets enforced'
+        : 'budgets reported only (the "over 50 ms" counts); a frozen UI fails',
+    )
+    const limit = enforced ? LONG_TASK_MS : FROZEN_MS
     expect(
       scrolling.filter((ms) => ms > limit),
       `long tasks over ${limit} ms while scrolling`,
     ).toEqual([])
-    // In a parallel run a mount competes with every other worker for the
-    // CPU (D46): the median run is held to a frozen-UI bound only.
-    const switchLimit = alone ? LONG_TASK_MS : PARALLEL_SWITCH_MS
+    // Unenforced (a parallel run, where a mount competes with every other
+    // worker for the CPU, or CI, D46): the median run gets a frozen-UI bound.
+    const switchLimit = enforced ? LONG_TASK_MS : PARALLEL_SWITCH_MS
     for (const [name, runs] of [
       ...Object.entries(selectAll).map(
         ([inspector, runs]) =>
