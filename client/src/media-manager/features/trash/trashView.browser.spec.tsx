@@ -1,10 +1,12 @@
 import { notifications } from '@mantine/notifications'
 import { act, screen, waitFor, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
+import { http } from 'msw'
 import { afterEach, describe, expect, it } from 'vitest'
 import { coreStore } from '../../core/state'
 import { urlStore } from '../../core/url/useUrlState'
 import { failOnReactWarnings } from '../../test/consoleErrors'
+import { mockNetwork } from '../../test/msw'
 import { cleanupLibrary, renderLibrary } from '../../test/renderLibrary'
 
 // The Trash view (system.md §2 "Trash view") through the real app and the
@@ -257,6 +259,43 @@ describe('the Trash view', () => {
       within(dialog).getByRole('button', { name: 'Delete permanently' }),
     )
     await expectToast('Deleted 2 items permanently')
+    await screen.findByText('Trash is empty')
+    for (const id of TRASHED) {
+      expect(library.mock.library.item(id)).toBeUndefined()
+    }
+  })
+
+  it('Empty trash right after a permanent delete counts only what is left', async () => {
+    const library = await openTrash()
+    // The Trash's count is refetched after the delete; hold that answer, so
+    // Empty trash runs while the cached count is still the old one.
+    let release = () => {}
+    const held = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    mockNetwork.use(
+      http.get('*/api/library/trash', async () => {
+        await held
+      }),
+    )
+    const user = userEvent.setup()
+    await user.click(trashTiles()[1] as HTMLElement)
+    await user.keyboard('{Shift>}{Delete}{/Shift}')
+    const first = await screen.findByRole('dialog')
+    await user.click(
+      within(first).getByRole('button', { name: 'Delete permanently' }),
+    )
+    await waitFor(() => expect(trashTiles()).toHaveLength(1))
+    await user.click(
+      within(view()).getByRole('button', { name: 'Empty trash' }),
+    )
+    release()
+    const dialog = await screen.findByRole('dialog', {
+      name: 'Delete the 1 item in the Trash permanently?',
+    })
+    await user.click(
+      within(dialog).getByRole('button', { name: 'Delete permanently' }),
+    )
     await screen.findByText('Trash is empty')
     for (const id of TRASHED) {
       expect(library.mock.library.item(id)).toBeUndefined()
