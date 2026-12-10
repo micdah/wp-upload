@@ -166,11 +166,82 @@ three installs); confirm `#major` with the pinned tag action and write the v2.0.
 `docs/media-manager/`, the guard's skip line and the Biome exclusion; then the full gate, the link check, the
 host grep and `final-reviewer`.
 
-## 10. Commits on `mm/h6`
+## 10. ADRs (D111)
+
+Added after the first hand-back, at the owner's request: `docs/adr/` with a README (the docs say what and
+link to ADRs for why; the coherence rule; numbering; an index) and 22 ADRs in yt-dl's format with an explicit
+`## Alternatives considered`, each with `Status: Accepted`, as a snapshot at 1.0. D111 is recorded in plan §0
+and HANDOFF §4.
+
+| # | Title |
+|---|---|
+| 0001 | A required companion plugin does all SQL |
+| 0002 | A thin, stateless server without a database |
+| 0003 | One library revision for caching and change detection |
+| 0004 | The client holds the whole ordered collection and hydrates what's visible |
+| 0005 | Long operations are server jobs; bulk operations are chunked by the client |
+| 0006 | Uploads go through the server and are recovered exactly, never guessed |
+| 0007 | Image edits happen in place and keep the id and URL |
+| 0008 | FileBird is optional and never modified |
+| 0009 | Where-used index scope and conservative counting |
+| 0010 | Plugin packaging, versioning and compatibility |
+| 0011 | WordPress decides permissions; unreadable posts are only counted |
+| 0012 | Server security posture |
+| 0013 | Client architecture and state ownership |
+| 0014 | Initial bundle budget and lazy loading |
+| 0015 | Focus and selection are separate; clicks focus, modifiers select |
+| 0016 | Delete means Trash; permanent delete is explicit |
+| 0017 | Undo outlives its toast and never overwrites later changes |
+| 0018 | Keyboard shortcuts work on US and Danish layouts |
+| 0019 | Accessibility target: WCAG 2.2 AA |
+| 0020 | Testing strategy; local Docker equals CI |
+| 0021 | CI and releases |
+| 0022 | Target devices |
+
+**Where an ADR differs from the brief's list:**
+
+- **0006:** "guessing by name and date" is a *rejected* alternative, not "tried and replaced": nothing in the
+  history or the notes shows the app ever guessed. What was tried and replaced is failing the upload (the
+  retry then uploaded a duplicate). Also rejected: direct browser → WordPress uploads, WordPress's newer
+  client-side processing routes, deleting the token after the upload.
+- **0007:** Replace keeps the URL for `-scaled` images too (the code, section 4); `urlChanged` is described
+  as reported only when an operation can't keep it (restoring a wp-admin-edited image).
+- **0011** includes "listing unreadable posts as 'Private post'" as tried and replaced; **0012** includes
+  HTTP Basic Auth and "trusting whatever host the item's URL names" as tried and replaced; **0017** blind
+  write-back; **0019** the widened 24 px resizer; **0020** timing budgets enforced everywhere and the
+  per-scheme e2e copies; **0022** `user-select: none` and the `File` re-wrapping for the iPad. All from the
+  integration notes and handoffs.
+- **0018** carries the `Backspace` alias; **0016** refers to it.
+- **0021** names `#minor` as well as `#major` (the tag action's convention); phase 2 confirms both.
+
+**Doc edits:** `CLAUDE.md` has a "Decisions" section (read the ADR first, follow the coherence rule, don't
+work around one, reversing or narrowing needs the owner and an amended or new ADR in the same change; the
+guides say what and link to ADRs) and its rule allows ADR numbers as the only decision reference;
+`development.md`'s guard paragraph says the same and links ADR 0010, 0020 and 0021; `architecture.md` lost its
+"why" paragraphs and the trade-offs table in favour of "(ADR 00NN)" links and a pointer to the index;
+`behaviour.md` likewise (selection, layout rule, single-key exception, Undo, Delete, uploads, FileBird,
+permissions, accessibility, iPad); the README links the ADRs.
+
+**For phase 2:**
+
+- update any file names the ADRs mention after H7's renames (they name few: `dev/run`, `plugin/CHANGELOG.md`,
+  `ci.yml`, `core/`);
+- run the coherence pass over all 22 ADRs against the docs, README, `shared/` and the code, after H5 and H7
+  (ADR 0014 if H5 changes the budget definition; ADR 0021 after the `#major` check);
+- include `docs/adr/` in the link check (done here: 234 links over the doc set, 0 broken);
+- make sure the guard checks `docs/adr/` strictly (no allowlist entries there); the orchestrator asks H7 for
+  guard cases where `ADR 0007` and `docs/adr/0001-….md` pass and `D12` fails.
+
+## 11. Commits on `mm/h6`
 
 - `177fd31` docs: durable server and plugin API references, cleaned of process references
 - `be17986` docs: architecture, behaviour and development guides
 - `3f6d24e` docs: rewrite the README for the media manager, with upgrade notes from v1 and a current screenshot
 - `45bdc7c` docs: draft the companion plugin's 1.0.0 notes
 - `afacdc8` docs: update CLAUDE.md for the media manager's layout, commands and the no-process-references rule
-- (the marker relabel and this handoff, committed last)
+- `e6ee32d` docs: H6 phase 1 handoff; mark the bundle-budget note for the performance work
+- `d5d3ca4` docs: record D111 (ADRs in docs/adr/) in the plan and HANDOFF
+- `18ffa2c` docs: add architecture decision records for the decisions accepted at 1.0
+- `5dddbf3` docs: CLAUDE.md points to the ADRs and allows ADR numbers as the only decision reference
+- `6e36cd7` docs: link the guides to the ADRs for reasons instead of repeating them
+- (this handoff update)
