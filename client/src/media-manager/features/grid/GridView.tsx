@@ -382,12 +382,12 @@ function JustifiedGrid({
   const focusIndexRef = useRef(focusIndex)
   focusIndexRef.current = focusIndex
 
-  const updateAnchor = useCallback(() => {
+  const updateAnchor = useCallback((scrollTop?: number) => {
     const element = scrollRef.current
     if (!element) return
     anchorRef.current = captureScrollAnchor(
       shownLayoutRef.current,
-      element.scrollTop - startRef.current,
+      (scrollTop ?? element.scrollTop) - startRef.current,
       viewportHeightRef.current,
       focusIndexRef.current < 0 ? null : focusIndexRef.current,
     )
@@ -397,7 +397,10 @@ function JustifiedGrid({
     const element = scrollRef.current
     if (!element) return
     const onScroll = () => {
-      updateAnchor()
+      // The virtualizer's own scroll handler ran first and has already put
+      // the new rows in the DOM; reading scrollTop now would recalculate
+      // their style inside this event (30-40 ms on a long jump at 50k).
+      updateAnchor(virtualizer.scrollOffset ?? undefined)
       const extra = extraRowRef.current
       const range = virtualizer.range
       if (
