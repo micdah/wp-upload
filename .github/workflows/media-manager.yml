@@ -1,17 +1,15 @@
-# Feature-branch CI for the media manager (implementation plan §6, D13).
+# Feature-branch CI for the media manager.
 #
-# Every job only calls dev/run, exactly as a developer would locally (D18): checkout -> restore
-# caches -> `dev/run up <mode>` (not for `static`) -> `dev/run test <suite>` -> upload
+# Every job only calls dev/run, exactly as a developer would locally: checkout -> restore
+# caches -> `dev/run up <mode>` (not for `static` and `unit`) -> `dev/run test <suite>` -> upload
 # test-results/. If CI ever needs a step that local runs don't have, it goes into dev/run.
 # The one CI-only difference: with CI=true, dev/run adds the buildx GitHub Actions cache to
 # image builds, which only affects speed.
 #
-# Jobs, in parallel (test-speed.md §6c, D95): `static` (no stack), `e2e-mock` (stack, no seed),
-# `live` (server-live and e2e-live on two stacks) and `contract` (plugin-contract), plus `perf`
-# (the perf tier) on pushes with [perf]. Seeds come from the seed snapshot cache when its key
-# (`dev/run seed-key <profile>`) matches.
-#
-# Suites whose files don't exist yet fail with "not available yet: ..." until their tracks land.
+# Jobs, in parallel, none much over 7 minutes: `static` and `unit` (no stack), `e2e-mock` (stack,
+# no seed, three shards), `live` (server-live and e2e-live on two stacks) and `contract`
+# (plugin-contract), plus `perf` (the perf tier) on pushes with [perf]. Seeds come from the seed
+# snapshot cache when its key (`dev/run seed-key <profile>`) matches.
 
 name: Media manager
 
@@ -33,7 +31,7 @@ env:
 
 jobs:
   static:
-    name: Static (lint, typecheck, unit, plugin-static, version-bump)
+    name: Static (lint, typecheck, plugin-static, version-bump, audit)
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -69,10 +67,6 @@ jobs:
         if: ${{ !cancelled() }}
         run: dev/run test typecheck
 
-      - name: unit
-        if: ${{ !cancelled() }}
-        run: dev/run test unit
-
       - name: plugin-static
         if: ${{ !cancelled() }}
         run: dev/run test plugin-static
@@ -106,6 +100,36 @@ jobs:
           path: plugin/dist/*.zip
           if-no-files-found: warn
 
+  # The client's browser specs are most of this job; on their own runner they don't add to
+  # `static`'s time.
+  unit:
+    name: Unit (dev/run's own tests, builds, server, client)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Restore the npm cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: dev/.cache/npm
+          key: npm-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+          restore-keys: npm-${{ runner.os }}-
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - uses: crazy-max/ghaction-github-runtime@04d248b84655b509d8c44dc1d6f990c879747487 # v4.0.0
+
+      - name: unit
+        run: dev/run test unit
+
+      - name: Upload test results
+        if: ${{ always() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: test-results-unit
+          path: test-results/
+          if-no-files-found: ignore
 
   # The stack jobs below run in parallel, each on its own runner and stack. `live` and
   # `contract` seed `small` from the seed snapshot cache: actions/cache keyed on
@@ -113,13 +137,21 @@ jobs:
   # turns the seed into a restore. The cache is saved right after seeding (not at the end of the
   # job), so a test failure doesn't cost the next run its seed.
 
+  # Three runners, each with its third of the spec files: dev/run spreads them by the durations
+  # in dev/lib/spec-durations/e2e-mock.txt (refresh it from a run's junit.xml with
+  # `dev/run spec-durations e2e-mock`).
   e2e-mock:
-    name: e2e-mock (test mode, no seed)
+    name: e2e-mock ${{ matrix.shard }}/3 (test mode, no seed)
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
     env:
       # logs and the suite act on the test stack, even when `up` failed half-way.
       WPU_MODE: test
+      WPU_E2E_MOCK_SHARD: ${{ matrix.shard }}/3
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -153,7 +185,7 @@ jobs:
         if: ${{ always() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: test-results-e2e-mock
+          name: test-results-e2e-mock-${{ matrix.shard }}
           path: test-results/
           if-no-files-found: ignore
 
