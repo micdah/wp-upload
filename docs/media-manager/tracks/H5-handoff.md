@@ -233,7 +233,7 @@ requests, which §7's IPv6 fix also removes.
 | Candidate | Decision | What covers it |
 | --- | --- | --- |
 | `grid.browser.spec.tsx` click model vs `ctrlclick.browser.spec.tsx` "a click focuses without selecting; Shift+click ranges…" | keep both | They differ: grid's uses synthetic events; ctrlclick's real pointer focuses the tile on press, before the Shift+click handler runs |
-| `summary.browser.spec.tsx` "`E` opens the Edit tab, and again collapses the inspector" vs `saveNext.browser.spec.tsx`'s keymap test | removed from summary | saveNext's "opens the Edit tab, again collapses the inspector, and a third time opens it" now also checks `aria-pressed` and the reopen |
+| `summary.browser.spec.tsx` "`E` opens the Edit tab, and again collapses the inspector" vs `saveNext.browser.spec.tsx`'s keymap test | removed from summary | saveNext's "opens the Edit tab, again collapses the inspector, and a third time opens it" now also checks `aria-pressed` and the reopen; it runs with one item selected, the removed test with none (the same command path) |
 | `Shell.browser.spec.tsx` scheme storage vs `harness.browser.spec.tsx` "stores the scheme under its own key, not the old page's" | removed from harness | The old page is gone; Shell's spec checks the app's toggle stores `wpu-mm-color-scheme` |
 | "not built yet" names in `toolbar`, `info`, `edges` | renamed | "… an action whose command isn't registered is disabled" |
 
@@ -312,9 +312,38 @@ start-up failures were assigned to H5).
 - `e2e/support/axe.ts` waits 400 ms per scheme at every checkpoint (§10 #11).
 
 **Deviations:** the static import of brief item 2 wasn't needed (above); the chunking stays (§4); the scroll
-budget's remaining 50–54 ms tasks are reported with their cause, not fixed (§5).
+budget's remaining 50–54 ms tasks are reported with their cause, not fixed (§5); the grid's scroll change has
+no test that fails without it (§14, finding 5).
 
-{{REVIEW}}
+## 14. Final review
+
+`final-reviewer` (high effort) over `git diff 16d1c90...HEAD`, the brief, M5.md and this handoff: no high or
+medium findings; the product changes, the workflow, the shard balance and the no-process-references rule
+checked out. Fixed (`16a49b3`):
+
+| # | Finding | Fix |
+| --- | --- | --- |
+| 1 | `WPU_E2E_MOCK_SHARD` with no files ran the whole project; with `-- <files>` (or the perf tier's a1-perf) it added the shard's files | An empty shard stops with a message; arguments after `--` win and the shard is ignored, as for e2e-live |
+| 2 | `mock_spec_files` dropped any file containing `tag: '@perf'` | Excluded by name (`a1-perf`, `*.perf.spec.ts`) like the live list and `changed.sh`; the tag stays Playwright's |
+| 3 | `dev/run spec-durations` emptied the committed file before parsing | Writes aside; a run with no durations stops and keeps the committed file |
+| 6 | first-tiles closed its contexts only on success, and the console guard didn't watch its pages | Each context closes in `finally`; console and page errors of the measured pages fail the test |
+| 7 | `addrgenmode` fails on a kernel without IPv6, silently dropping the isolation | Only set where `/proc/sys/net/ipv6` exists |
+| 8 | `dev/run test first-tiles` alone enforced nothing and didn't build the plugin | Enforces like the tier (report-only with `WPU_PERF_REPORT_ONLY=true`) and builds the plugin first |
+| 9 | `client/src/main.tsx` didn't map to the perf tier in `test changed` | Mapped |
+| 11, 12, 13, 14 | An empty memory line; helpers without a why-comment and a redundant `if`; three stale comments (shards' "without any record", the workflow's perf-tier comment); MemAvailable read before the main stack starts | Fixed; the last one is a comment (the 3 GB headroom covers it) |
+
+Not acted on, with reasons:
+
+- **4** (Move dialog: Enter during the frame before a large selection's targets are read can choose the
+  items' current folder, a no-op move with an Undo): needs a key within about one frame of the dialog
+  opening; harmless if it happens. Left as a known trade-off.
+- **5** (no test fails if the grid's scroll change is reverted): a1-perf, the trace and the ×10 stress are
+  the evidence; a test counting `scrollTop` reads would pin an implementation detail of the virtualizer.
+  Recorded as a deviation from "each with a test".
+- **10** (the default sort's payload is checked twice; `COLLECTION_SORTS` repeats `shared/library-api.ts`'s
+  sort keys): harmless; importing TypeScript from `shared/` into `dev/perf` would be a new pattern there.
+- **15** (the removed summary `E` test ran with nothing selected): the keymap test covers the command with
+  an item selected; the empty-selection case of `E` is the same command path. Noted in §10.
 
 ## 15. What to check on the iPad
 
@@ -345,4 +374,23 @@ they gain `master` once the owner decides on the merge (M5 Q3).
 **Open questions:** whether to trade a blank frame on fast scrolls for the last scroll overruns (§5); HTTP/2
 or fewer chunks for HTTP/1.1 deployments (§4).
 
-{{COMMITS}}
+## 17. Branch and commits
+
+`mm/h5`, from `16d1c90`:
+
+- 667f7ee test: let the unfiltered view load before the keyboard-only spec selects in the grid (H5 grant)
+- f042888 feat(dev): cap extra test stacks by free memory
+- 97ee9c9 feat(dev): e2e-mock shards spread by committed spec durations, and WPU_CPUSET=github
+- 3108239 ci: e2e-mock on three runners, and unit on its own runner
+- a582172 fix(test): give the browser specs' network namespace a fixed address, not a late IPv6 one
+- 9b50743 perf: render the media manager once its chunk has loaded, not through a lazy root (H5 grant)
+- 1d44c82 test: first tiles at 50k in the perf tier, cold and warm
+- 2add4e1 perf(folders): read a large selection's targets after the Move dialog opens (H5 grant)
+- de6f34d perf(grid): take the scroll anchor's offset from the virtualizer, not scrollTop (H5 grant)
+- aadf1b0 test(perf): measure the collection payload in every sort
+- 9e27dc3 test: undo only once the app offers it, not once the fake has the change (H5 grant)
+- 5169136 test: settle the last prune candidates and the "not built yet" test names (H5 grant)
+- 6e7d6e8 test(dev): fake CPU groups as an array
+- 335274e docs: perf budgets at 50k, suite health, CI split and runner emulation (H5)
+- 16a49b3 fix: final review of the perf and test-health work
+- (this handoff)
