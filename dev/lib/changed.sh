@@ -62,7 +62,6 @@ CHANGED_PATH_MAP=(
   "client/src/media-manager/mocks/browser.ts                client mock:all webkit"
   "client/src/media-manager/*                               client mock:all"
   "client/src/main.tsx                                      client mock:all live:all"
-  "client/src/App.tsx                                       client mock:all live:all"
   "client/src/*                                             client"
   "client/*                                                 client mock:all"
   # Server: changed live specs run themselves (plan_changed_paths); the heavy one is the perf
@@ -125,6 +124,7 @@ CHANGED_PATH_MAP=(
   "shared/*                                                 client server plugin contract:all mock:all live:all"
   # e2e: config and shared helpers; changed spec files and imported helpers are added below.
   "e2e/mock/a1-perf.spec.ts                                 perf"
+  "e2e/live/*.perf.spec.ts                                  perf"
   "e2e/playwright.config.ts                                 mock:all live:all"
   "e2e/package.json                                         mock:all live:all"
   "e2e/*                                                    "
@@ -202,7 +202,7 @@ CHANGED_E2E_DIR="${CHANGED_E2E_DIR:-$REPO_ROOT/e2e}"
 
 # The spec files of the given prefixes in e2e/<project>/, relative to e2e/ (`all` for every
 # spec). A named prefix includes its WebKit specs (the feature's touch code); `all` only with
-# include_webkit=true. a1-perf never (it belongs to the perf tier).
+# include_webkit=true. Never a1-perf or a live *.perf.spec.ts (they belong to the perf tier).
 e2e_spec_files_for_prefixes() {
   local project="$1"
   local include_webkit="$2"
@@ -224,7 +224,7 @@ e2e_spec_files_for_prefixes() {
         esac
       fi
       case "$spec_name" in
-        a1-perf.spec.ts)
+        a1-perf.spec.ts | *.perf.spec.ts)
           continue
           ;;
         *.webkit.spec.ts)
@@ -383,7 +383,8 @@ $(changed_e2e_spec_files "$changed_path")"
     CHANGED_LIVE_SPECS="$(
       {
         e2e_spec_files_for_prefixes live true $live_prefixes
-        printf '%s\n' "$e2e_files" | grep '^live/' || true
+        # Live specs named *.perf.spec.ts belong to the perf tier (their row above).
+        printf '%s\n' "$e2e_files" | grep '^live/' | grep -v '\.perf\.spec\.ts$' || true
       } | sed '/^$/d' | LC_ALL=C sort -u
     )"
   fi
