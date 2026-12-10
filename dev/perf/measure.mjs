@@ -24,7 +24,10 @@ import { gzipSync } from 'node:zlib'
 import {
   BUDGET_P95_MS,
   budgetFailures,
+  COLLECTION_SORTS,
   exitCodeFor,
+  payloadBudgetFor,
+  payloadFailures,
   reportOnlyFrom,
 } from './budget.mjs'
 
@@ -123,6 +126,32 @@ async function measure(name, route, budgeted) {
   return result
 }
 
+/** The gzip size of the whole collection in each sort: one request each, after a warm-up. */
+async function measurePayloads() {
+  const payloads = []
+  for (const sort of COLLECTION_SORTS) {
+    const route = `/wp-upload/v1/collection?sort=${sort}`
+    await request(route)
+    const response = await request(route)
+    if (response.status !== 200) {
+      throw new Error(`${route} answered ${response.status}`)
+    }
+    const payload = {
+      sort,
+      route,
+      ms: Math.round(response.ms * 10) / 10,
+      bytes: Buffer.byteLength(response.body),
+      gzipBytes: gzipSync(response.body).length,
+      budgetBytes: payloadBudgetFor(sort),
+    }
+    console.log(
+      `collection payload, ${sort.padEnd(16)} ${payload.gzipBytes} B gzip (budget ${payload.budgetBytes} B), ${payload.ms} ms`,
+    )
+    payloads.push(payload)
+  }
+  return payloads
+}
+
 // The plugin's index must be complete, or /collection measures a backfill (contract §5.21).
 async function finishCompanionMaintenance() {
   const deadline = Date.now() + MAINTENANCE_TIMEOUT_MS
@@ -174,7 +203,14 @@ function readInProcessResults() {
   return existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : null
 }
 
-function markdownReport(results, inProcess, plugin, folderId, failures) {
+function markdownReport(
+  results,
+  payloads,
+  inProcess,
+  plugin,
+  folderId,
+  failures,
+) {
   const lines = [
     '# perf (large seed)',
     '',
@@ -198,6 +234,22 @@ function markdownReport(results, inProcess, plugin, folderId, failures) {
     lines.push(
       `| ${result.name} | \`${result.route}\` | ${result.p50} | ${result.p95} | ${result.max} | ${result.gzipBytes} | ${result.total ?? ''} | ${budget} |`,
     )
+  }
+  if (payloads.length) {
+    lines.push(
+      '',
+      'The whole collection in each sort (one request after a warm-up):',
+      '',
+      '| Sort | gzip bytes | bytes | ms | Budget |',
+      '|---|---|---|---|---|',
+    )
+    for (const payload of payloads) {
+      const verdict =
+        payload.gzipBytes <= payload.budgetBytes ? 'ok' : '**over**'
+      lines.push(
+        `| ${payload.sort} | ${payload.gzipBytes} | ${payload.bytes} | ${payload.ms} | ${verdict} (<= ${payload.budgetBytes}) |`,
+      )
+    }
   }
   if (inProcess) {
     lines.push(
@@ -227,6 +279,7 @@ async function main() {
   mkdirSync(resultsDir, { recursive: true })
   const results = []
   const failures = []
+  let payloads = []
 
   const info = await getJson('/wp-upload/v1/info')
   const plugin =
@@ -257,6 +310,7 @@ async function main() {
         true,
       ),
     )
+    payloads = await measurePayloads()
     if (plugin.features.includes('facets')) {
       results.push(
         await measure('plugin facets (all)', '/wp-upload/v1/facets', true),
@@ -339,15 +393,15 @@ async function main() {
     )
   }
 
-  failures.push(...budgetFailures(results))
+  failures.push(...budgetFailures(results), ...payloadFailures(payloads))
 
   writeFileSync(
     path.join(resultsDir, 'perf.json'),
-    `${JSON.stringify({ runs: RUNS, reportOnly: REPORT_ONLY, plugin, folderId, results, inProcess, failures }, null, 2)}\n`,
+    `${JSON.stringify({ runs: RUNS, reportOnly: REPORT_ONLY, plugin, folderId, results, payloads, inProcess, failures }, null, 2)}\n`,
   )
   writeFileSync(
     path.join(resultsDir, 'perf.md'),
-    markdownReport(results, inProcess, plugin, folderId, failures),
+    markdownReport(results, payloads, inProcess, plugin, folderId, failures),
   )
   console.log(`\nReport: ${path.join(resultsDir, 'perf.md')}`)
   if (failures.length) {
