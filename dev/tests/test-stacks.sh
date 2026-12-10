@@ -144,9 +144,54 @@ test_extra_stacks_are_capped_by_memory() {
     "1 true" "$(extra_stack_plan 1000 3 false 2 false true)"
 }
 
+test_known_durations_prefer_the_worktree_record() {
+  local local_record="$SCRATCH_STATE/local-durations.txt"
+  local committed_dir="$SCRATCH_STATE/committed"
+  mkdir -p "$committed_dir"
+  printf '%s\n' 'live/a.spec.ts 5' > "$local_record"
+  printf '%s\n' 'live/a.spec.ts 80' 'live/b.spec.ts 50' > "$committed_dir/e2e-live.txt"
+  expect_equal "the worktree's record wins, the committed file fills in" \
+    "live/a.spec.ts 5|live/b.spec.ts 50" \
+    "$(COMMITTED_DURATIONS_DIR="$committed_dir" known_spec_durations e2e-live "$local_record" | tr '\n' '|' | sed 's/|$//')"
+  expect_equal "without a record, the committed file alone" \
+    "live/a.spec.ts 80|live/b.spec.ts 50" \
+    "$(COMMITTED_DURATIONS_DIR="$committed_dir" known_spec_durations e2e-live "$SCRATCH_STATE/none.txt" | tr '\n' '|' | sed 's/|$//')"
+}
+
+test_mock_shard_setting() {
+  expect_equal "no shard by default" "" "$(refused_or_value e2e_mock_shard)"
+  expect_equal "2/3 is shard 2 of 3" "2 3" "$(WPU_E2E_MOCK_SHARD=2/3 refused_or_value e2e_mock_shard)"
+  expect_equal "a shard past the count is refused" "refused" "$(WPU_E2E_MOCK_SHARD=4/3 refused_or_value e2e_mock_shard)"
+  expect_equal "shard 0 is refused" "refused" "$(WPU_E2E_MOCK_SHARD=0/3 refused_or_value e2e_mock_shard)"
+  expect_equal "a plain number is refused" "refused" "$(WPU_E2E_MOCK_SHARD=3 refused_or_value e2e_mock_shard)"
+  expect_equal "a third part is refused" "refused" "$(WPU_E2E_MOCK_SHARD=1/2/3 refused_or_value e2e_mock_shard)"
+}
+
+# A machine's CPU groups (a core and its hyperthreads), for github_runner_cpuset.
+FAKE_CPU_GROUPS=""
+cpu_core_groups() {
+  printf '%s\n' $FAKE_CPU_GROUPS
+}
+
+test_github_runner_cpus() {
+  FAKE_CPU_GROUPS="0,8 1,9 2,10 3,11 4,12 5,13 6,14 7,15"
+  expect_equal "with hyperthreads: the last two cores and their siblings" "6,14,7,15" "$(refused_or_value github_runner_cpuset)"
+  FAKE_CPU_GROUPS="0-1 2-3 4-5"
+  expect_equal "sibling ranges count as two CPUs each" "2-3,4-5" "$(refused_or_value github_runner_cpuset)"
+  FAKE_CPU_GROUPS="0 1 2 3 4 5"
+  expect_equal "without hyperthreads: the last four cores" "2,3,4,5" "$(refused_or_value github_runner_cpuset)"
+  FAKE_CPU_GROUPS="0,2 1,3"
+  expect_equal "four CPUs in all: every one of them" "0,2,1,3" "$(refused_or_value github_runner_cpuset)"
+  FAKE_CPU_GROUPS="0 1"
+  expect_equal "fewer than four CPUs is refused" "refused" "$(refused_or_value github_runner_cpuset)"
+}
+
 main() {
   test_names_and_state_dirs
   test_extra_stacks_are_capped_by_memory
+  test_known_durations_prefer_the_worktree_record
+  test_mock_shard_setting
+  test_github_runner_cpus
   test_spec_durations_are_recorded
   test_specs_are_balanced_by_duration
   test_index_checks

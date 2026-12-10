@@ -734,13 +734,31 @@ mock_build_script() {
 # of the test stack, so the stack must be up. No WordPress data is involved, so `test all`
 # runs it beside the WordPress suites. WPU_PERF=1 (the perf tier) reaches the runner through
 # compose.test.yml.
+#
+# WPU_E2E_MOCK_SHARD=<i>/<n> runs only shard i of n: the spec files spread by their known
+# durations (dev/lib/shards.sh), so CI can split the suite over runners. A full run records the
+# files' durations for that.
 suite_e2e_mock() {
+  local shard selection status
   require_e2e_workspace e2e-mock
   ensure_test_stack_running
+  shard="$(e2e_mock_shard)"
+  selection="$(quoted_extra_args)"
+  if [ -n "$shard" ]; then
+    selection="$(mock_shard_spec_files "${shard% *}" "${shard#* }" | tr '\n' ' ') $selection"
+    log_info "e2e-mock shard ${shard% *} of ${shard#* }: $selection"
+  fi
+  set +e
   run_in_runner e2e-mock "
     ( $(mock_build_script) )
-    npx playwright test --config e2e/playwright.config.ts --project=mock $(quoted_extra_args)
+    npx playwright test --config e2e/playwright.config.ts --project=mock $selection
   "
+  status=$?
+  set -e
+  if [ -z "$shard" ] && [ "${#SUITE_EXTRA_ARGS[@]}" -eq 0 ]; then
+    record_spec_durations "$E2E_MOCK_DURATIONS_FILE" "$(suite_results_dir e2e-mock)/junit.xml"
+  fi
+  return "$status"
 }
 
 # The live project drives the production image under /wp-upload/ against the restored

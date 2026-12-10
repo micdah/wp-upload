@@ -24,6 +24,11 @@ SHARD_SNAPSHOT_FILE="$CACHE_DIR/stacks/small.tar"
 
 # "<spec> <seconds>" per live spec file, from the last runs' junit reports (per worktree).
 E2E_LIVE_DURATIONS_FILE="$CACHE_DIR/stacks/e2e-live-durations.txt"
+# The same for e2e-mock, from its last full run (per worktree).
+E2E_MOCK_DURATIONS_FILE="$CACHE_DIR/stacks/e2e-mock-durations.txt"
+# Committed durations per suite (dev/lib/spec-durations/<suite>.txt), for a fresh worktree and
+# CI, where nothing is recorded yet; a worktree's own record wins file by file.
+COMMITTED_DURATIONS_DIR="$DEV_DIR/lib/spec-durations"
 
 # "<stack> <spec>" lines from plan_live_shards; empty means Playwright's --shard splits.
 SHARD_SPEC_ASSIGNMENT=""
@@ -186,7 +191,8 @@ describe_extra_stack_plan() {
   local chosen_live="$4"
   local contract_extras="$5"
   local chosen_parallel="$6"
-  local summary="Memory: $(gigabytes "$available_mb") GB available, about $(gigabytes "$EXTRA_STACK_MEMORY_MB") GB per extra test stack, $(gigabytes "$MEMORY_HEADROOM_MB") GB kept free:"
+  local summary
+  summary="Memory: $(gigabytes "$available_mb") GB available, about $(gigabytes "$EXTRA_STACK_MEMORY_MB") GB per extra test stack, $(gigabytes "$MEMORY_HEADROOM_MB") GB kept free:"
   local parts=()
   if [ "$suite" != "plugin-contract" ]; then
     if [ "$chosen_live" -lt "$wanted_live" ]; then
@@ -345,32 +351,111 @@ balance_spec_files() {
         }'
 }
 
-# The live spec files, relative to e2e/ (as Playwright's junit report names them).
+# The live spec files, relative to e2e/ (as Playwright's junit report names them). Files
+# named *.perf.spec.ts belong to the perf tier.
 live_spec_files() {
   local spec_path
   for spec_path in "$REPO_ROOT"/e2e/live/*.spec.ts; do
-    if [ -f "$spec_path" ]; then
-      echo "live/$(basename "$spec_path")"
+    if [ ! -f "$spec_path" ]; then
+      continue
     fi
+    case "$spec_path" in
+      *.perf.spec.ts)
+        continue
+        ;;
+    esac
+    echo "live/$(basename "$spec_path")"
   done
 }
 
-# Sets SHARD_SPEC_ASSIGNMENT ("<stack> <spec>" lines) when durations are recorded, else
-# leaves it empty (Playwright's --shard then splits).
+# The mock project's spec files that the default run has tests in: not the ones tagged @perf,
+# which only the perf tier runs.
+mock_spec_files() {
+  local spec_path
+  for spec_path in "$REPO_ROOT"/e2e/mock/*.spec.ts; do
+    if [ ! -f "$spec_path" ]; then
+      continue
+    fi
+    if grep -q "tag: '@perf'" "$spec_path"; then
+      continue
+    fi
+    echo "mock/$(basename "$spec_path")"
+  done
+}
+
+# Prints the durations to spread <suite>'s files by: the worktree's own record (<local record>),
+# then the committed file for the files it lacks.
+known_spec_durations() {
+  local suite="$1"
+  local local_record="$2"
+  {
+    if [ -f "$local_record" ]; then
+      cat "$local_record"
+    fi
+    if [ -f "$COMMITTED_DURATIONS_DIR/$suite.txt" ]; then
+      cat "$COMMITTED_DURATIONS_DIR/$suite.txt"
+    fi
+  } | awk 'NF == 2 && !seen[$1]++'
+}
+
+# Sets SHARD_SPEC_ASSIGNMENT ("<stack> <spec>" lines) from the known durations, or leaves it
+# empty when none are known (Playwright's --shard then splits by test count).
 plan_live_shards() {
   local shard_count="$1"
+  local durations_file="$CACHE_DIR/stacks/e2e-live-durations.known.txt"
   SHARD_SPEC_ASSIGNMENT=""
-  if [ ! -s "$E2E_LIVE_DURATIONS_FILE" ]; then
-    log_info "No recorded spec durations yet: Playwright's --shard splits the files by test count."
+  mkdir -p "$(dirname "$durations_file")"
+  known_spec_durations e2e-live "$E2E_LIVE_DURATIONS_FILE" > "$durations_file"
+  if [ ! -s "$durations_file" ]; then
+    log_info "No spec durations known: Playwright's --shard splits the files by test count."
     return 0
   fi
   # shellcheck disable=SC2046
-  SHARD_SPEC_ASSIGNMENT="$(balance_spec_files "$shard_count" "$E2E_LIVE_DURATIONS_FILE" $(live_spec_files))"
-  log_info "Spec files spread by their recorded durations (${E2E_LIVE_DURATIONS_FILE#"$REPO_ROOT"/}):"
+  SHARD_SPEC_ASSIGNMENT="$(balance_spec_files "$shard_count" "$durations_file" $(live_spec_files))"
+  log_info "Spec files spread by their durations (this worktree's record, then dev/lib/spec-durations/e2e-live.txt):"
   local stack_index
   for (( stack_index = 1; stack_index <= shard_count; stack_index++ )); do
     log_info "  stack $stack_index: $(shard_spec_files "$stack_index" | tr '\n' ' ')"
   done
+}
+
+# WPU_E2E_MOCK_SHARD ("<i>/<n>"), checked; prints "<i> <n>", or nothing when it isn't set.
+e2e_mock_shard() {
+  local shard="${WPU_E2E_MOCK_SHARD:-}"
+  local shard_number shard_count
+  if [ -z "$shard" ]; then
+    return 0
+  fi
+  shard_number="${shard%%/*}"
+  shard_count="${shard#*/}"
+  case "$shard_number/$shard_count" in
+    "$shard" )
+      ;;
+    *)
+      die "WPU_E2E_MOCK_SHARD must be <i>/<n>, like 2/3, not '$shard'."
+      ;;
+  esac
+  case "$shard_number$shard_count" in
+    "" | *[!0-9]*)
+      die "WPU_E2E_MOCK_SHARD must be <i>/<n>, like 2/3, not '$shard'."
+      ;;
+  esac
+  if [ "$shard_number" -lt 1 ] || [ "$shard_number" -gt "$shard_count" ]; then
+    die "WPU_E2E_MOCK_SHARD: there is no shard $shard_number of $shard_count."
+  fi
+  echo "$shard_number $shard_count"
+}
+
+# The mock spec files of shard <i> of <n>, spread by their known durations like e2e-live's.
+mock_shard_spec_files() {
+  local shard_number="$1"
+  local shard_count="$2"
+  local durations_file="$CACHE_DIR/stacks/e2e-mock-durations.known.txt"
+  mkdir -p "$(dirname "$durations_file")"
+  known_spec_durations e2e-mock "$E2E_MOCK_DURATIONS_FILE" > "$durations_file"
+  # shellcheck disable=SC2046
+  balance_spec_files "$shard_count" "$durations_file" $(mock_spec_files) \
+    | awk -v stack="$shard_number" '$1 == stack { print $2 }'
 }
 
 shard_spec_files() {
