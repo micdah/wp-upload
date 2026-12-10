@@ -1,7 +1,8 @@
 # Development
 
 How to run the app locally, test it, and release it. How the app is built is in
-[architecture.md](architecture.md), what the UI does in [behaviour.md](behaviour.md).
+[architecture.md](architecture.md), what the UI does in [behaviour.md](behaviour.md), and why in the
+[decision records](adr/README.md); the testing strategy is ADR 0020, CI and releases ADR 0021.
 
 ## Prerequisites
 
@@ -177,6 +178,8 @@ machine, not the code. The reference for the budgets is a 16-core developer mach
 
 ### Principles
 
+The reasons are in ADR 0020.
+
 - **Zero flaky tests.** A test that fails once is a bug: find the root cause and fix it. Never rerun a suite
   to prove stability. Prove a fix by stressing the test (`--repeat-each`, CPU load, a held request) and
   showing it failed before.
@@ -247,9 +250,10 @@ the job's steps from the table and finish with `dev/run down --volumes`.
 - **Biome** formats and lints (single quotes, no semicolons, 2-space indent). The husky pre-commit hook runs
   `biome check --write --staged`.
 - **No process references.** Names, comments, test titles, messages and docs describe behaviour and state
-  reasons. They never cite decision records, paragraph numbers, or the names of the planning process (its
-  phases, work streams, experiments, reviews and change requests). A reference to an API document names it by path
-  and heading (`docs/plugin-api.md`, "Uploads into a folder"). The guard fails `npm run check` on such
+  reasons. They contain no paragraph numbers and no references to the planning process (its phases, work
+  streams, experiments, reviews and change requests). The only decision reference allowed is an ADR number
+  ("ADR 0007"), because ADRs are part of the repository ([docs/adr/](adr/README.md)). A reference to an API
+  document names it by path and heading (`docs/plugin-api.md`, "Uploads into a folder"). The guard fails `npm run check` on such
   references in tracked files, with a small allowlist whose entries each say why.
 
 <!-- TODO(H7): the guard's script path and how to run it alone. -->
@@ -267,7 +271,8 @@ merge commit message containing `#minor` or `#major` bumps that part instead.
 
 <!-- TODO(release): confirm the #major behaviour against the pinned tag action version. -->
 
-**The plugin.** The app's image bundles the plugin build of the same commit. To release a plugin version:
+**The plugin.** The app's image bundles the plugin build of the same commit, and plugin updates follow the
+policy in ADR 0010. To release a plugin version:
 
 1. Raise `Version:` and `WPU_VERSION` in `plugin/wp-upload-companion/wp-upload-companion.php` (semver), and
    `WPU_API` when the API gained something (minor) or broke (major; avoid).
