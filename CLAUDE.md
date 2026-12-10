@@ -3,7 +3,15 @@
 A self-hosted media manager for a WordPress site: a React client, an Express server that proxies to the
 WordPress REST API, and a companion WordPress plugin that the app requires. Docs:
 [architecture](docs/architecture.md), [behaviour](docs/behaviour.md), [development](docs/development.md),
-[server API](docs/server-api.md), [plugin API](docs/plugin-api.md).
+[server API](docs/server-api.md), [plugin API](docs/plugin-api.md), [decisions](docs/adr/README.md).
+
+## Decisions
+
+- `docs/adr/` records *why* the app works as it does. Read the relevant ADR before changing behaviour it
+  covers, and follow the coherence rule in `docs/adr/README.md`.
+- Don't work around an ADR. Reversing or narrowing one needs the owner's agreement and an amended or new ADR
+  in the same change.
+- `docs/architecture.md` and `docs/behaviour.md` say *what*, and link to ADRs for *why*.
 
 ## Layout
 
@@ -76,10 +84,11 @@ server on port 3001. `npm run dev:mock -w client` runs the UI against the fake l
 ## No process references
 
 Names describe behaviour, and comments state reasons. Code, comments, test titles, file names, messages and
-docs never cite decision records, paragraph numbers, or the names of the planning process (its phases, work
-streams, experiments, reviews and change requests): someone who never saw that process must understand the
-repository from itself. Refer to an API document by path and heading (`docs/server-api.md`, "Upload").
-`npm run check` runs the guard that enforces this; its patterns and allowlist are in the script.
+docs contain no paragraph numbers and no references to the planning process (its phases, work streams,
+experiments, reviews and change requests): someone who never saw that process must understand the repository
+from itself. The only decision reference allowed is an ADR number ("ADR 0007"), because ADRs are part of the
+repository. Refer to an API document by path and heading (`docs/server-api.md`, "Upload"). `npm run check`
+runs the guard that enforces this; its patterns and allowlist are in the script.
 
 <!-- TODO(H7): the guard's script name and its allowlist file. -->
 
