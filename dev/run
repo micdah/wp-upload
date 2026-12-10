@@ -349,8 +349,15 @@ cmd_spec_durations() {
     die "Usage: dev/run spec-durations $suite <junit.xml>..."
   fi
   local durations_file="$COMMITTED_DURATIONS_DIR/$suite.txt"
-  : > "$durations_file"
-  record_spec_durations "$durations_file" "$@"
+  local new_durations_file="$durations_file.new-run"
+  # Written aside first: reports that hold no durations (a wrong path) keep the committed file.
+  rm -f "$new_durations_file"
+  record_spec_durations "$new_durations_file" "$@"
+  if [ ! -s "$new_durations_file" ]; then
+    rm -f "$new_durations_file"
+    die "No <testsuite> durations in: $*"
+  fi
+  mv "$new_durations_file" "$durations_file"
   log_info "${durations_file#"$REPO_ROOT"/}: $(wc -l < "$durations_file") spec files"
 }
 
