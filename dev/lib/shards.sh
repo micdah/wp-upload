@@ -28,9 +28,10 @@ E2E_LIVE_DURATIONS_FILE="$CACHE_DIR/stacks/e2e-live-durations.txt"
 # "<stack> <spec>" lines from plan_live_shards; empty means Playwright's --shard splits.
 SHARD_SPEC_ASSIGNMENT=""
 
-# WPU_LIVE_SHARDS, checked: 1 (one stack, as before) up to MAX_TEST_STACKS.
+# WPU_LIVE_SHARDS, checked: 1 (one stack, as before) up to MAX_TEST_STACKS. Without it, the
+# default, lowered when free memory is short (plan_extra_stacks_by_memory).
 live_shard_count() {
-  local shard_count="${WPU_LIVE_SHARDS:-$DEFAULT_LIVE_SHARDS}"
+  local shard_count="${WPU_LIVE_SHARDS:-${MEMORY_LIVE_SHARDS:-$DEFAULT_LIVE_SHARDS}}"
   case "$shard_count" in
     "" | *[!0-9]*)
       die "WPU_LIVE_SHARDS must be a number from 1 to $MAX_TEST_STACKS, not '$shard_count'."
@@ -40,6 +41,170 @@ live_shard_count() {
     die "WPU_LIVE_SHARDS must be a number from 1 to $MAX_TEST_STACKS, not '$shard_count'."
   fi
   echo "$shard_count"
+}
+
+# ---- Extra stacks by free memory -------------------------------------------------------------
+#
+# Why: every extra test stack holds about 1.5 GB, and a machine that runs out of memory swaps or
+# kills containers mid-run, which fails tests for no reason in the code. On Linux, a run caps the
+# extra stacks it starts by MemAvailable (keeping room for the browsers and the main stack's
+# suites) and says in one line what it chose. WPU_LIVE_SHARDS and WPU_CONTRACT_PARALLEL, when
+# set, always win; elsewhere (no /proc/meminfo) nothing changes.
+
+EXTRA_STACK_MEMORY_MB=1536
+MEMORY_HEADROOM_MB=3072
+
+# Set by plan_extra_stacks_by_memory; empty: no cap.
+MEMORY_LIVE_SHARDS=""
+MEMORY_CONTRACT_PARALLEL=""
+EXTRA_STACKS_PLANNED=false
+
+# MemAvailable in MB, or nothing where the kernel doesn't report it.
+available_memory_mb() {
+  if [ ! -r /proc/meminfo ]; then
+    return 0
+  fi
+  awk '/^MemAvailable:/ { print int($2 / 1024) }' /proc/meminfo
+}
+
+# Prints "<live shards> <contract parallel: true|false>" for a run with <available MB> free that
+# wants <live shards> e2e-live stacks and <contract extras> extra stacks for plugin-contract's
+# other installs at once. <live on main> is true when e2e-live's first stack is the main one (it
+# then needs one extra stack fewer). Live shards are lowered first, then the contract installs
+# run one after another; a value set explicitly (<live explicit>, <contract explicit>) is kept.
+extra_stack_plan() {
+  local available_mb="$1"
+  local live_shards="$2"
+  local live_on_main="$3"
+  local contract_extras="$4"
+  local live_explicit="$5"
+  local contract_explicit="$6"
+  local affordable=$(( (available_mb - MEMORY_HEADROOM_MB) / EXTRA_STACK_MEMORY_MB ))
+  if [ "$affordable" -lt 0 ]; then
+    affordable=0
+  fi
+  if [ "$live_explicit" != "true" ]; then
+    while [ "$live_shards" -gt 1 ] && [ $(( $(live_extra_stacks "$live_shards" "$live_on_main") + contract_extras )) -gt "$affordable" ]; do
+      live_shards=$(( live_shards - 1 ))
+    done
+  fi
+  if [ "$contract_explicit" != "true" ] && [ $(( $(live_extra_stacks "$live_shards" "$live_on_main") + contract_extras )) -gt "$affordable" ]; then
+    contract_extras=0
+  fi
+  if [ "$contract_extras" -gt 0 ]; then
+    echo "$live_shards true"
+  else
+    echo "$live_shards false"
+  fi
+}
+
+live_extra_stacks() {
+  local live_shards="$1"
+  local live_on_main="$2"
+  if [ "$live_on_main" = "true" ]; then
+    echo $(( live_shards - 1 ))
+  else
+    echo "$live_shards"
+  fi
+}
+
+# The extra stacks plugin-contract's parallel run wants: one per install besides `plugin`.
+wanted_contract_extra_stacks() {
+  local install_name count=0
+  if [ "${WPU_CONTRACT_PARALLEL:-true}" = "false" ]; then
+    echo 0
+    return 0
+  fi
+  for install_name in $(contract_installs); do
+    if [ "$install_name" != "plugin" ]; then
+      count=$(( count + 1 ))
+    fi
+  done
+  if [ "$count" -lt 1 ]; then
+    echo 0
+  else
+    echo "$count"
+  fi
+}
+
+# Sets MEMORY_LIVE_SHARDS and MEMORY_CONTRACT_PARALLEL for a run of <suite> (all, e2e-live or
+# plugin-contract), once per dev/run invocation, and logs the choice.
+plan_extra_stacks_by_memory() {
+  local suite="$1"
+  local available_mb wanted_live live_on_main contract_extras plan chosen_live chosen_parallel
+  if [ "$EXTRA_STACKS_PLANNED" = "true" ]; then
+    return 0
+  fi
+  EXTRA_STACKS_PLANNED=true
+  available_mb="$(available_memory_mb)"
+  if [ -z "$available_mb" ]; then
+    return 0
+  fi
+  wanted_live="$(live_shard_count)"
+  live_on_main=true
+  contract_extras="$(wanted_contract_extra_stacks)"
+  case "$suite" in
+    all)
+      live_on_main=false
+      ;;
+    e2e-live)
+      contract_extras=0
+      ;;
+    plugin-contract)
+      wanted_live=1
+      ;;
+  esac
+  plan="$(extra_stack_plan "$available_mb" "$wanted_live" "$live_on_main" "$contract_extras" \
+    "$(is_set WPU_LIVE_SHARDS)" "$(is_set WPU_CONTRACT_PARALLEL)")"
+  chosen_live="${plan% *}"
+  chosen_parallel="${plan#* }"
+  if [ "$suite" != "plugin-contract" ]; then
+    MEMORY_LIVE_SHARDS="$chosen_live"
+  fi
+  MEMORY_CONTRACT_PARALLEL="$chosen_parallel"
+  log_info "$(describe_extra_stack_plan "$suite" "$available_mb" "$wanted_live" "$chosen_live" "$contract_extras" "$chosen_parallel")"
+}
+
+gigabytes() {
+  local megabytes="$1"
+  awk -v megabytes="$megabytes" 'BEGIN { printf "%.1f", megabytes / 1024 }'
+}
+
+is_set() {
+  local variable_name="$1"
+  if [ -n "${!variable_name:-}" ]; then
+    echo true
+  else
+    echo false
+  fi
+}
+
+describe_extra_stack_plan() {
+  local suite="$1"
+  local available_mb="$2"
+  local wanted_live="$3"
+  local chosen_live="$4"
+  local contract_extras="$5"
+  local chosen_parallel="$6"
+  local summary="Memory: $(gigabytes "$available_mb") GB available, about $(gigabytes "$EXTRA_STACK_MEMORY_MB") GB per extra test stack, $(gigabytes "$MEMORY_HEADROOM_MB") GB kept free:"
+  local parts=()
+  if [ "$suite" != "plugin-contract" ]; then
+    if [ "$chosen_live" -lt "$wanted_live" ]; then
+      parts+=("e2e-live on $chosen_live stack(s) instead of $wanted_live")
+    else
+      parts+=("e2e-live on $chosen_live stack(s)")
+    fi
+  fi
+  if [ "$suite" != "e2e-live" ] && [ "$contract_extras" -gt 0 ]; then
+    if [ "$chosen_parallel" = "true" ]; then
+      parts+=("plugin-contract's installs at once")
+    else
+      parts+=("plugin-contract's installs one after another")
+    fi
+  fi
+  local joined
+  joined="$(printf '%s, ' "${parts[@]}")"
+  printf '%s %s' "$summary" "${joined%, }"
 }
 
 # Runs a command in the context of test stack <index>, in a subshell, so the caller's stack

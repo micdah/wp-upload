@@ -126,8 +126,27 @@ test_specs_are_balanced_by_duration() {
     "$(balance_spec_files 3 "$durations_file" live/a.spec.ts live/b.spec.ts live/c.spec.ts live/d.spec.ts | cut -d' ' -f1 | sort -u | tr '\n' ' ' | sed 's/ $//')"
 }
 
+test_extra_stacks_are_capped_by_memory() {
+  # 3 GB kept free, 1.5 GB per extra stack.
+  expect_equal "plenty of memory: e2e-live's 3 extra stacks and the contract's 2 at once" \
+    "3 true" "$(extra_stack_plan 20000 3 false 2 false false)"
+  expect_equal "room for 3 extra stacks: e2e-live drops to one, and the contract installs still run at once" \
+    "1 true" "$(extra_stack_plan 7700 3 false 2 false false)"
+  expect_equal "room for 2: one e2e-live stack, the contract installs one after another" \
+    "1 false" "$(extra_stack_plan 6200 3 false 2 false false)"
+  expect_equal "e2e-live on its own uses the main stack too: room for 1 extra stack is 2 shards" \
+    "2 false" "$(extra_stack_plan 4700 3 true 0 false false)"
+  expect_equal "no room at all: one stack, nothing at once" \
+    "1 false" "$(extra_stack_plan 1000 3 true 0 false false)"
+  expect_equal "an explicit WPU_LIVE_SHARDS wins" \
+    "3 false" "$(extra_stack_plan 6200 3 false 2 true false)"
+  expect_equal "an explicit WPU_CONTRACT_PARALLEL wins" \
+    "1 true" "$(extra_stack_plan 1000 3 false 2 false true)"
+}
+
 main() {
   test_names_and_state_dirs
+  test_extra_stacks_are_capped_by_memory
   test_spec_durations_are_recorded
   test_specs_are_balanced_by_duration
   test_index_checks
