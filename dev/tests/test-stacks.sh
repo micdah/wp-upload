@@ -168,21 +168,21 @@ test_mock_shard_setting() {
 }
 
 # A machine's CPU groups (a core and its hyperthreads), for github_runner_cpuset.
-FAKE_CPU_GROUPS=""
+FAKE_CPU_GROUPS=()
 cpu_core_groups() {
-  printf '%s\n' $FAKE_CPU_GROUPS
+  printf '%s\n' "${FAKE_CPU_GROUPS[@]}"
 }
 
 test_github_runner_cpus() {
-  FAKE_CPU_GROUPS="0,8 1,9 2,10 3,11 4,12 5,13 6,14 7,15"
+  FAKE_CPU_GROUPS=('0,8' '1,9' '2,10' '3,11' '4,12' '5,13' '6,14' '7,15')
   expect_equal "with hyperthreads: the last two cores and their siblings" "6,14,7,15" "$(refused_or_value github_runner_cpuset)"
-  FAKE_CPU_GROUPS="0-1 2-3 4-5"
+  FAKE_CPU_GROUPS=(0-1 2-3 4-5)
   expect_equal "sibling ranges count as two CPUs each" "2-3,4-5" "$(refused_or_value github_runner_cpuset)"
-  FAKE_CPU_GROUPS="0 1 2 3 4 5"
+  FAKE_CPU_GROUPS=(0 1 2 3 4 5)
   expect_equal "without hyperthreads: the last four cores" "2,3,4,5" "$(refused_or_value github_runner_cpuset)"
-  FAKE_CPU_GROUPS="0,2 1,3"
+  FAKE_CPU_GROUPS=('0,2' '1,3')
   expect_equal "four CPUs in all: every one of them" "0,2,1,3" "$(refused_or_value github_runner_cpuset)"
-  FAKE_CPU_GROUPS="0 1"
+  FAKE_CPU_GROUPS=(0 1)
   expect_equal "fewer than four CPUs is refused" "refused" "$(refused_or_value github_runner_cpuset)"
 }
 
