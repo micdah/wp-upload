@@ -17,6 +17,8 @@ export type StackEnv = {
   authorPassword: string
   adminUser: string
   adminPassword: string
+  // The administrator's app password, for the dev stack's eval route.
+  adminAppPassword: string
 }
 
 function required(name: string): string {
@@ -42,5 +44,6 @@ export function stackEnv(): StackEnv {
     authorPassword: required('WPU_AUTHOR_APP_PASSWORD'),
     adminUser: required('WPU_ADMIN_USER'),
     adminPassword: required('WPU_ADMIN_PASSWORD'),
+    adminAppPassword: required('WPU_ADMIN_APP_PASSWORD'),
   }
 }

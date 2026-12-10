@@ -187,7 +187,7 @@ test.describe('image editor', () => {
     await expect(dims(page)).toHaveText(`${width} × ${height}`)
     const half = Math.round(width / 2)
     const cropWidth = panel(page).getByRole('textbox', {
-      name: 'Crop width in pixels',
+      name: 'W, crop width in pixels',
     })
     await cropWidth.fill(String(half))
     await cropWidth.press('Enter')

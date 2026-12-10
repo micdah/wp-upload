@@ -304,6 +304,7 @@ async function moveToTrash(
     undo: {
       run: () => undoTrash(queryClient, done),
       done: `Restored ${what}`,
+      targets: { items: done },
     },
   })
   if (outcome.error !== null) {
@@ -451,9 +452,8 @@ export async function emptyTrashNow(): Promise<void> {
   let count: number
   try {
     const options = trashSummaryQueryOptions()
-    const summary =
-      queryClient.getQueryData(options.queryKey) ??
-      (await queryClient.fetchQuery(options))
+    // Refetches once a delete or restore has invalidated it.
+    const summary = await queryClient.fetchQuery(options)
     count = summary.count
   } catch (error) {
     toast({

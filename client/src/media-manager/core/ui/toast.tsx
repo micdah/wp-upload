@@ -4,23 +4,44 @@
 // - Every toast is also announced through the one polite live region (the
 //   notification itself gets no live role, so it isn't read twice).
 // - A toast with `undo` registers in the undo registry: its Undo button and
-//   Ctrl/Cmd+Z (undoLast) both run it, once.
+//   Ctrl/Cmd+Z (undoLast) both run it, once. The newest stays undoable with
+//   Ctrl/Cmd+Z and the palette after its toast closes, until the next one,
+//   or until a later write, ours or someone else's, reaches its targets.
+// - A toast's timer pauses while it is hovered or has focus.
 
 import { Button, Group, Text } from '@mantine/core'
 import { notifications } from '@mantine/notifications'
-import type { ReactNode } from 'react'
+import type { FocusEvent, ReactNode } from 'react'
 import { notifyCommandsChanged } from '../commands/registry'
+import { subscribeLibraryChanges } from '../data/invalidate'
+import {
+  changeTouches,
+  targetsFingerprint,
+  type UndoTargets,
+} from '../data/undoTargets'
+import { onSessionReset } from '../state/sessionReset'
 import { announce } from './announce'
 import { noSelectProps } from './noSelect'
 import { createUndoRegistry } from './undoRegistry'
 
 export type ToastTone = 'info' | 'success' | 'warning' | 'error'
 
+/** What an undo that did only part of its work says instead of `done`. */
+export interface UndoReport {
+  message: string
+  tone?: ToastTone
+}
+
 export interface ToastUndo {
-  /** Reverts the change. A rejected promise shows "Couldn't undo". */
+  /**
+   * Reverts the change. A rejected promise shows "Couldn't undo"; one that
+   * resolves with an UndoReport shows that instead of `done`.
+   */
   run: () => unknown
   /** Shown and announced after a successful undo. Default: "Undone". */
   done?: string
+  /** The items and folders it writes to. */
+  targets?: UndoTargets
 }
 
 export interface ToastAction {
@@ -65,10 +86,20 @@ export interface ToastBackend {
 const mantineBackend: ToastBackend = {
   show(base) {
     // Mantine's close button has no accessible name of its own (axe
-    // `button-name` whenever a toast is open).
+    // `button-name` whenever a toast is open). Mantine pauses the timer on
+    // hover only; focus inside pauses it too, and leaving starts it again.
     const notification = {
       ...base,
       closeButtonProps: { 'aria-label': 'Dismiss' },
+      onFocusCapture: () => {
+        notifications.update({ ...notification, autoClose: false })
+      },
+      onBlurCapture: (event: FocusEvent<HTMLElement>) => {
+        if (event.currentTarget.contains(event.relatedTarget as Node | null)) {
+          return
+        }
+        notifications.update(notification)
+      },
     }
     // Mantine's show() ignores an id that is already there, so replacing a
     // toast (progress, a new Undo) goes through update(), which in turn
@@ -85,14 +116,11 @@ let backend = mantineBackend
 // `undo.last` is available while the registry has an entry (canUndo), so
 // every change of it calls notifyCommandsChanged() for useCommand().
 const registry = createUndoRegistry()
-/** What each undoable toast says after a successful undo, by toast id. */
-const undoDone = new Map<string, string>()
 let sequence = 0
 
-/** Drops a toast's Undo (closed, or replaced by a toast without one). */
+/** Drops a toast's Undo (replaced by a toast without one). */
 function forget(id: string): void {
   registry.remove(id)
-  undoDone.delete(id)
   notifyCommandsChanged()
 }
 
@@ -165,9 +193,16 @@ export function toast(options: ToastOptions): ToastHandle {
   const id = options.id ?? `mm-toast-${sequence}`
   if (options.undo) {
     const label =
-      typeof options.message === 'string' ? options.message : 'Last change'
-    registry.push({ key: id, label, run: options.undo.run })
-    undoDone.set(id, options.undo.done ?? 'Undone')
+      typeof options.message === 'string'
+        ? options.message
+        : (options.announcement ?? '')
+    registry.push({
+      key: id,
+      label,
+      run: options.undo.run,
+      done: options.undo.done ?? 'Undone',
+      targets: options.undo.targets,
+    })
     notifyCommandsChanged()
   } else {
     // Replacing an undoable toast with one that isn't: its Undo goes too.
@@ -181,7 +216,10 @@ export function toast(options: ToastOptions): ToastHandle {
     autoClose: defaultAutoClose(options),
     // No live role: announce() below is the one place it is spoken.
     role: 'group',
-    onClose: () => forget(id),
+    onClose: () => {
+      registry.close(id)
+      notifyCommandsChanged()
+    },
   })
   const spoken =
     options.announcement ??
@@ -200,26 +238,86 @@ async function runUndo(
     return false
   }
   notifyCommandsChanged()
-  const done = undoDone.get(entry.key) ?? 'Undone'
-  undoDone.delete(entry.key)
   backend.hide(entry.key)
+  let result: unknown
   try {
-    await entry.run()
+    result = await entry.run()
   } catch (error) {
     const reason = error instanceof Error ? error.message : String(error)
     toast({ message: `Couldn't undo: ${reason}`, tone: 'error' })
     return false
   }
-  toast({ message: done, tone: 'success' })
+  const report = isUndoReport(result) ? result : null
+  toast({
+    message: report?.message ?? entry.done,
+    tone: report?.tone ?? 'success',
+  })
   return true
 }
 
-/** Undoes the newest undoable toast still on screen (Ctrl/Cmd+Z). */
+function isUndoReport(value: unknown): value is UndoReport {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    typeof (value as UndoReport).message === 'string'
+  )
+}
+
+/** Drops the Undo kept after its toast closed, if `entry` is still it. */
+function retire(key: string): void {
+  if (registry.kept()?.key === key) {
+    registry.remove(key)
+    notifyCommandsChanged()
+  }
+}
+
+// A kept Undo would write back over whatever changed its targets since: our
+// own later writes retire it at once, someone else's once the refetch shows
+// different values.
+subscribeLibraryChanges((queryClient, change, settled) => {
+  const kept = registry.kept()
+  if (!kept) {
+    return
+  }
+  if (change.kind !== 'external') {
+    if (!kept.targets || changeTouches(change, kept.targets)) {
+      retire(kept.key)
+    }
+    return
+  }
+  const targets = kept.targets
+  if (!targets) {
+    retire(kept.key)
+    return
+  }
+  const before = targetsFingerprint(queryClient, targets)
+  void settled.then(() => {
+    if (targetsFingerprint(queryClient, targets) !== before) {
+      retire(kept.key)
+    }
+  })
+})
+
+/** Undoes the newest undoable change (Ctrl/Cmd+Z), its toast shown or not. */
 export function undoLast(): Promise<boolean> {
   return runUndo(registry.takeLast())
 }
 
-/** Whether any undoable toast is on screen (for the command's availability). */
+/** Whether there is a change to undo (for the command's availability). */
 export function canUndo(): boolean {
   return registry.size() > 0
+}
+
+/** Forgets every change Undo could revert. */
+export function clearUndoHistory(): void {
+  registry.clear()
+  notifyCommandsChanged()
+}
+
+// A change made in a session that ended can't be undone in the next one.
+onSessionReset(clearUndoHistory)
+
+/** What Ctrl/Cmd+Z would undo, as its toast said it; null if unknown. */
+export function lastUndoLabel(): string | null {
+  return registry.last()?.label || null
 }

@@ -6,6 +6,7 @@ import { logIn } from '../support/session.ts'
 // its "Annual report" PDF). Only the URL changes.
 defineB5Tests({
   prepare: logIn,
+  live: true,
   nestedFolder: { name: 'Belts', path: 'Products / Accessories' },
   hiddenPdf: { query: 'annual report', name: /^annual.report/i },
 })

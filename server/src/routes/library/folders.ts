@@ -1,11 +1,16 @@
-import { type Response, Router } from 'express'
+import axios from 'axios'
+import { type ErrorRequestHandler, type Response, Router } from 'express'
 import {
   type FolderAssignRequest,
   type FolderCreateRequest,
   type FolderUpdateRequest,
   LIMITS,
 } from '../../../../shared/library-api.ts'
-import { sendNoStore, serveCachedRead } from '../../lib/library/cache.ts'
+import {
+  expireRevPoll,
+  sendNoStore,
+  serveCachedRead,
+} from '../../lib/library/cache.ts'
 import {
   asyncRoute,
   characters,
@@ -158,3 +163,26 @@ foldersRouter.delete(
     sendMutation(res, 200, normaliseFolderDelete(answer))
   }),
 )
+
+// FileBird turned off or switched to per-user mode since the client last
+// looked: the switch moved the rev on, so the next rev read asks the plugin
+// instead of the shared 2 s poll, and the client's next poll sees the change.
+const FILEBIRD_SETUP_REFUSALS = new Set([
+  'wpu_filebird_inactive',
+  'wpu_filebird_per_user',
+])
+
+/** The plugin's error code, read without toLibraryError's side effects. */
+function pluginErrorCode(err: unknown): unknown {
+  if (!axios.isAxiosError(err)) return undefined
+  const data = err.response?.data as { code?: unknown } | undefined
+  return data?.code
+}
+
+foldersRouter.use(((err, _req, _res, next) => {
+  const code = pluginErrorCode(err)
+  if (typeof code === 'string' && FILEBIRD_SETUP_REFUSALS.has(code)) {
+    expireRevPoll()
+  }
+  next(err)
+}) satisfies ErrorRequestHandler)

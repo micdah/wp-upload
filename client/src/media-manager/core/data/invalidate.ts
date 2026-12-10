@@ -54,7 +54,7 @@ export type LibraryChange =
   /** items moved to a folder (0 = Uncategorized) */
   | { kind: 'folder-assign'; ids: readonly number[]; folder: number }
   /** a folder was created, renamed, moved or recoloured (the response holds the tree) */
-  | { kind: 'folder-tree' }
+  | { kind: 'folder-tree'; folderIds?: readonly number[] }
   /** folders were deleted; their files moved to Uncategorized */
   | { kind: 'folder-delete'; folderIds: readonly number[] }
   /** items trashed or deleted for good */
@@ -315,6 +315,25 @@ export function subscribeRev(
   }
 }
 
+type ChangeListener = (
+  queryClient: QueryClient,
+  change: LibraryChange,
+  settled: Promise<void>,
+) => void
+
+const changeListeners = new Set<ChangeListener>()
+
+/**
+ * Hears every change `applyRev` acts on: our own (with what they touched)
+ * and someone else's (`external`, once its refetches have `settled`).
+ */
+export function subscribeLibraryChanges(listener: ChangeListener): () => void {
+  changeListeners.add(listener)
+  return () => {
+    changeListeners.delete(listener)
+  }
+}
+
 /**
  * Records a revision the client just learned and invalidates what changed.
  * Returns true when the rev was new (and something was invalidated).
@@ -351,7 +370,11 @@ export function applyRev(
       refetchType: 'none',
     })
   }
-  return { changed: true, settled: invalidateFor(queryClient, change) }
+  const settled = invalidateFor(queryClient, change)
+  for (const listener of changeListeners) {
+    listener(queryClient, change, settled)
+  }
+  return { changed: true, settled }
 }
 
 /**

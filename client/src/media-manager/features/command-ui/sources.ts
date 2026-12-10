@@ -68,6 +68,8 @@ export interface ActionEnv {
   url: UrlState
   run(name: CommandName, args?: unknown): void
   navigate(patch: UrlPatch): void
+  /** What Undo would revert, as its toast said it (lastUndoLabel). */
+  undoLabel?: string | null
 }
 
 /** Download and Delete only show with a target (system.md §4). */
@@ -168,7 +170,10 @@ export function commandActions(env: ActionEnv): PaletteEntry[] {
       entries.push({
         ...base,
         key: `command:${name}`,
-        label: info.label,
+        label:
+          name === 'undo.last' && env.undoLabel
+            ? `Undo: ${env.undoLabel}`
+            : info.label,
         chord: chordFor(own, undefined, env.detail),
         run: () => env.run(name),
       })

@@ -175,9 +175,9 @@ export function Column() {
   return (
     <div className={classes.column} {...noSelectProps}>
       <div className={classes.header}>
-        <span className={classes.title} id='mm-folders-title'>
+        <h2 className={classes.title} id='mm-folders-title'>
           Folders
-        </span>
+        </h2>
         <Tooltip label='New folder (N)' openDelay={400} withinPortal>
           <ActionIcon
             type='button'
@@ -319,6 +319,7 @@ export function Column() {
             index={index}
             pro={pro}
             colorsWritable={Boolean(tree.mode.colorsWritable)}
+            manualOrder={sort === 'manual'}
           />
           {pro && <ColorPicker index={index} />}
         </>

@@ -26,11 +26,17 @@ import {
   withFolderFields,
 } from '../../core/data/folders'
 import { cachedItem } from '../../core/data/items'
+import { libraryKeys } from '../../core/data/keys'
+import {
+  allChangedSince,
+  changedSince,
+  readCurrentFolderTree,
+} from '../../core/data/undoTargets'
 import { can, type PermAction } from '../../core/perms'
 import { coreStore, isCompactViewport } from '../../core/state'
 import { announce, plural } from '../../core/ui/announce'
 import { confirm } from '../../core/ui/confirm'
-import { toast } from '../../core/ui/toast'
+import { toast, type UndoReport } from '../../core/ui/toast'
 import { urlStore } from '../../core/url/useUrlState'
 import {
   ancestorsOf,
@@ -43,6 +49,7 @@ import {
   indexFolders,
   ROOT_ID,
   resolveFolderMove,
+  siblingStep,
   subtreeFileCount,
 } from './model'
 import { folderQueryClient } from './runtime'
@@ -228,6 +235,18 @@ export function folderErrorMessage(
 /** Toasts a failed request in the folder feature's words. */
 export function toastFolderError(error: unknown, what: string): void {
   toast(folderErrorMessage(error, what))
+  // FileBird was turned off or switched to per-user mode since the tree was
+  // read: poll the rev now, so the column shows the change at once.
+  const setupChanged =
+    isLibraryError(error) &&
+    (error.code === 'wpu_filebird_per_user' ||
+      error.code === 'wpu_filebird_inactive')
+  if (setupChanged) {
+    void folderQueryClient()?.refetchQueries(
+      { queryKey: libraryKeys.rev(), type: 'active' },
+      { cancelRefetch: false },
+    )
+  }
 }
 
 // ---- Column -------------------------------------------------------------------------
@@ -500,8 +519,9 @@ async function commitRename(
         ? `${quoted(name)} is taken here, so it’s now ${quoted(final)}`
         : `Renamed to ${quoted(final)}`,
       undo: {
-        run: () => undoRename(id, previous),
+        run: () => undoRename(id, previous, final),
         done: `Renamed back to ${quoted(previous)}`,
+        targets: { folders: [id] },
       },
     })
   } catch (error) {
@@ -512,11 +532,25 @@ async function commitRename(
   }
 }
 
-async function undoRename(id: number, previous: string): Promise<void> {
+/** A folder as FileBird has it now; undefined once it is gone. */
+async function readCurrentFolder(queryClient: QueryClient, id: number) {
+  const tree = await readCurrentFolderTree(queryClient)
+  return tree.folders.find((folder) => folder.id === id)
+}
+
+async function undoRename(
+  id: number,
+  previous: string,
+  renamed: string,
+): Promise<void> {
   assertFolderChange('folder-rename')
   const queryClient = client()
   if (!queryClient) {
     return
+  }
+  const now = await readCurrentFolder(queryClient, id)
+  if (now?.name !== renamed) {
+    throw new FolderActionError(`${quoted(renamed)} was changed since`)
   }
   await undoRequest(() =>
     updateFolder(
@@ -778,13 +812,29 @@ export async function moveItemsTo(
     message: `${message}${skipped}`,
     tone: outcome.error === null ? 'info' : 'warning',
     undo: {
-      run: async () => {
+      run: async (): Promise<UndoReport | undefined> => {
         assertFolderChange('move-to-folder')
-        await undoRequest(() =>
-          restoreItemFolders(queryClient, outcome.previous, folder),
-        )
+        let result = { restored: 0, skipped: 0 }
+        await undoRequest(async () => {
+          result = await restoreItemFolders(
+            queryClient,
+            outcome.previous,
+            folder,
+          )
+        })
+        if (result.skipped === 0) {
+          return undefined
+        }
+        if (result.restored === 0) {
+          throw new FolderActionError(allChangedSince(result.skipped))
+        }
+        return {
+          message: `Moved ${result.restored} of ${what} back; ${changedSince(result.skipped)}`,
+          tone: 'warning',
+        }
       },
       done: `Moved ${what} back`,
+      targets: { items: outcome.movedIds },
     },
   })
   if (outcome.error !== null) {
@@ -841,6 +891,8 @@ export async function removeTargetsFromFolder(
 export async function moveFolderTo(
   id: number,
   move: FolderMove,
+  /** The toast's message instead of the one the move implies. */
+  done?: string,
 ): Promise<void> {
   if (!guardFolderChange('folder-move')) {
     return
@@ -863,11 +915,12 @@ export async function moveFolderTo(
   }
   flashRow(id)
   const message =
-    move.parent === before.parent
+    done ??
+    (move.parent === before.parent
       ? `Moved ${quoted(folder.name)}`
       : move.parent === ROOT_ID
         ? `Moved ${quoted(folder.name)} to the top level`
-        : `Moved ${quoted(folder.name)} into ${targetLabel(index, move.parent)}`
+        : `Moved ${quoted(folder.name)} into ${targetLabel(index, move.parent)}`)
   if (move.parent !== ROOT_ID) {
     rememberRecent(move.parent)
   }
@@ -876,14 +929,54 @@ export async function moveFolderTo(
     undo: {
       run: async () => {
         assertFolderChange('folder-move')
+        // Its place among siblings shifts with theirs; its parent doesn't.
+        const tree = await readCurrentFolderTree(queryClient)
+        const now = currentPlacement(indexFolders(tree.folders), id)
+        if (now?.parent !== move.parent) {
+          throw new FolderActionError(`${quoted(folder.name)} was moved since`)
+        }
         await undoRequest(() =>
           updateFolder(queryClient, id, before, movedFolders(id, before)),
         )
         flashRow(id)
       },
       done: `Moved ${quoted(folder.name)} back`,
+      targets: { folders: [id] },
     },
   })
+}
+
+/** Why Move up (-1) or Move down (1) can't run on a folder now; null if it can. */
+export function folderStepRefusal(
+  index: FolderIndex,
+  id: number,
+  step: -1 | 1,
+  manualOrder: boolean,
+): string | null {
+  // Opening the menu clears the folder search (openContextMenu), so every
+  // sibling a step passes is in view.
+  if (!manualOrder) {
+    return 'Folders are sorted by name'
+  }
+  if (siblingStep(index, id, step) === null) {
+    return step < 0 ? 'Already at the top' : 'Already at the bottom'
+  }
+  return null
+}
+
+/**
+ * Move up / Move down (the folder menu): one place among its siblings, the
+ * same move and Undo as reordering by drag, without the drag.
+ */
+export async function moveFolderStep(id: number, step: -1 | 1): Promise<void> {
+  const index = currentIndex()
+  const folder = index?.byId.get(id)
+  const move = index ? siblingStep(index, id, step) : null
+  if (!folder || !move) {
+    return
+  }
+  const direction = step < 0 ? 'up' : 'down'
+  await moveFolderTo(id, move, `Moved ${quoted(folder.name)} ${direction}`)
 }
 
 /** Move to… in folder mode: into `parent` (0 = the top level), as its last child. */
@@ -913,6 +1006,12 @@ export async function moveFolderInto(
     return
   }
   await moveFolderTo(id, resolution.move)
+  // The dialog closed before the row could take focus (it was under a
+  // closed parent): the keyboard goes to the moved row.
+  const active = document.activeElement
+  if (active === null || active === document.body || !active.isConnected) {
+    requestRowFocus(id)
+  }
 }
 
 /**
@@ -969,28 +1068,6 @@ export async function setFolderColor(
   } catch (error) {
     toastFolderError(error, 'change the colour')
   }
-}
-
-/**
- * Esc in the tree (D62): keyboard focus goes back to the centre and nothing
- * else changes, so the next Esc reaches the grid (D68's order) or detail.
- * With no focused item, the grid scroller takes focus, so no tile does.
- */
-export function returnFocusToCenter(): void {
-  if (urlStore().get().item !== null) {
-    document
-      .querySelector<HTMLElement>('[data-mm-detail]')
-      ?.focus({ preventScroll: true })
-    return
-  }
-  const focus = coreStore.getState().focus
-  if (focus !== null) {
-    centerApi.focusTile(focus)
-    return
-  }
-  document
-    .querySelector<HTMLElement>('[data-mm-grid-scroll]')
-    ?.focus({ preventScroll: true })
 }
 
 // ---- Menus and the Move dialog ------------------------------------------------------------------

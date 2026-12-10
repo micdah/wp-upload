@@ -150,6 +150,27 @@ describe('optimistic changes roll back when the server refuses', () => {
   })
 })
 
+describe('FileBird changed since the tree was read', () => {
+  it('a create refused for per-user mode turns the column read-only at once, without waiting for the next poll', async () => {
+    const library = await renderColumn()
+    const filebird = library.mock.library.config.filebird
+    if (filebird === null) {
+      throw new Error('the normal scenario has FileBird')
+    }
+    // FileBird's own settings change moves the rev on, as the plugin's hook does.
+    filebird.perUser = true
+    library.mock.library.bumpRev()
+    const user = userEvent.setup()
+    await user.click(screen.getByRole('button', { name: 'New folder' }))
+    await screen.findByRole('textbox', { name: 'New folder name' })
+    await user.keyboard('Drafts{Enter}')
+    await expectOneToast(MESSAGES.perUser)
+    expect(
+      await screen.findByText('Per-user folders aren’t supported'),
+    ).toBeTruthy()
+  })
+})
+
 describe('assigning items', () => {
   it('nothing reached the server: items, counts, selection and focus come back', async () => {
     const library = await renderColumn('?folder=15')
@@ -246,7 +267,7 @@ describe('offline', () => {
 })
 
 describe('Undo after later changes', () => {
-  it('puts items back in the folder they had before that move', async () => {
+  it('leaves an item moved again since where it is, and says so', async () => {
     const library = await renderColumn()
     const [first] = screen.getAllByRole('gridcell')
     const id = Number(first?.dataset.mmTile)
@@ -264,9 +285,24 @@ describe('Undo after later changes', () => {
     expect(library.mock.library.item(id)?.folder).toBe(14)
     const user = userEvent.setup()
     await user.click(within(toArchive).getByRole('button', { name: 'Undo' }))
-    await waitFor(() =>
-      expect(library.mock.library.item(id)?.folder).toBe(original),
-    )
+    await expectOneToast("Couldn't undo: it was changed since")
+    expect(library.mock.library.item(id)?.folder).toBe(14)
+    expect(original).not.toBe(14)
+  })
+
+  it('leaves a folder renamed since as it is, and says so', async () => {
+    const library = await renderColumn()
+    const user = userEvent.setup()
+    act(() => row(/^Team/).focus())
+    await user.keyboard('r')
+    await screen.findByRole('textbox', { name: 'Rename folder Team' })
+    await user.keyboard('{Control>}a{/Control}People{Enter}')
+    const renamed = await expectOneToast('Renamed to “People”')
+    // Someone else renames it meanwhile.
+    library.mock.library.updateFolder(14, { name: 'Crew' })
+    await user.click(within(renamed).getByRole('button', { name: 'Undo' }))
+    await expectOneToast("Couldn't undo: “People” was changed since")
+    expect(folderOf(library, 14)?.name).toBe('Crew')
   })
 
   it('moves a folder back to its old parent and position (one PATCH)', async () => {

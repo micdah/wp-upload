@@ -1,0 +1,11 @@
+/* As Mantine draws a disabled item, but still reachable by the arrow keys. */
+.off {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.reason {
+  display: block;
+  color: var(--text-2);
+  font-size: var(--fs-11);
+}

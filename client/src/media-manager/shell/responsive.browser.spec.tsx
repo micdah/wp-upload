@@ -88,6 +88,18 @@ function visible(element: Element | null): boolean {
   return element instanceof HTMLElement && element.checkVisibility()
 }
 
+/**
+ * The wordmark shows as text, or is the page's screen-reader-only heading
+ * (1 px, clipped).
+ */
+function wordmarkShown(): boolean {
+  const heading = within(toolbar()).getByRole('heading', {
+    level: 1,
+    name: 'Media',
+  })
+  return visible(heading) && heading.getBoundingClientRect().width > 1
+}
+
 function tiles(): HTMLElement[] {
   return screen.getAllByRole('gridcell')
 }
@@ -101,7 +113,7 @@ function expectNoPageOverflow(): void {
 describe('at 1200 px and wider', () => {
   it('keeps the full toolbar', async () => {
     await renderAt([1280, 800])
-    expect(visible(within(toolbar()).getByText('Media'))).toBe(true)
+    expect(wordmarkShown()).toBe(true)
     expect(visible(byLabel('Thumbnail size'))).toBe(true)
     expect(visible(byLabel('Search media'))).toBe(true)
     expect(visible(byLabel('Search'))).toBe(false)
@@ -114,7 +126,7 @@ describe('at 1200 px and wider', () => {
 describe('a tablet (600–899 px)', () => {
   it('drops the wordmark and the density slider', async () => {
     await renderAt(TABLET)
-    expect(visible(within(toolbar()).getByText('Media'))).toBe(false)
+    expect(wordmarkShown()).toBe(false)
     expect(visible(byLabel('Thumbnail size'))).toBe(false)
     expect(visible(byLabel('Layout'))).toBe(true)
     expect(screen.queryByRole('button', { name: 'More' })).toBeNull()
@@ -246,7 +258,7 @@ describe('the tablet sheet from the grid', () => {
 describe('a phone (< 600 px)', () => {
   it('has a one-row toolbar: mark and breadcrumb, search, folders and More', async () => {
     await renderAt(PHONE, '?folder=2')
-    expect(visible(within(toolbar()).getByText('Media'))).toBe(false)
+    expect(wordmarkShown()).toBe(false)
     expect(screen.queryByRole('button', { name: 'Inspector' })).toBeNull()
     expect(screen.queryByRole('button', { name: /theme/ })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Account' })).toBeNull()

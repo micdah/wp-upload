@@ -25,6 +25,7 @@ import { chunkIds, useItemChunks } from '../../core/data/items'
 import { useCan } from '../../core/perms'
 import { coreStore } from '../../core/state'
 import { plural } from '../../core/ui/announce'
+import { returnFocusToCenter } from '../../core/ui/focusCenter'
 import { FileIcon, LockIcon, NoticeIcon } from '../../core/ui/icons'
 import { useUrlState } from '../../core/url/useUrlState'
 import { displayValue, edit, revert, statusOf } from './autosave'
@@ -395,6 +396,7 @@ function BatchField({
       return
     }
     event.currentTarget.blur()
+    returnFocusToCenter()
   }
   const chooseMode = (next: DescriptionMode) => {
     setDescriptionMode(next)

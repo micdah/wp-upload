@@ -123,7 +123,9 @@ export function defineResponsiveTests(options: ResponsiveOptions): void {
       test('the full toolbar and both panels', async ({ page }, testInfo) => {
         await openLibrary(page)
         await expect(app(page)).toHaveAttribute('data-viewport', 'wide')
-        await expect(toolbar(page).getByText('Media')).toBeVisible()
+        await expect(
+          toolbar(page).getByRole('heading', { name: 'Media', level: 1 }),
+        ).toBeVisible()
         await expect(
           page.getByRole('searchbox', { name: 'Search media' }),
         ).toBeVisible()
@@ -187,7 +189,11 @@ export function defineResponsiveTests(options: ResponsiveOptions): void {
       }, testInfo) => {
         await openLibrary(page)
         await expect(app(page)).toHaveAttribute('data-viewport', 'narrow')
-        await expect(toolbar(page).getByText('Media')).toBeHidden()
+        // The wordmark stays only as the page's screen-reader-only heading.
+        const wordmark = await toolbar(page)
+          .getByRole('heading', { name: 'Media', level: 1 })
+          .boundingBox()
+        expect(wordmark?.width ?? 0).toBeLessThanOrEqual(1)
         await expect(
           page.getByRole('slider', { name: 'Thumbnail size' }),
         ).toBeHidden()

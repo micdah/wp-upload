@@ -6,6 +6,7 @@ import { logIn } from '../support/session.ts'
 // dev fixtures' mp4, mp3, pdf and svg).
 defineDetailTests({
   prepare: logIn,
+  live: true,
   archiveId: null,
   videoPosters: false,
 })

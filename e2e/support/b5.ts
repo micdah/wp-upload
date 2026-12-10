@@ -1,6 +1,6 @@
 import type { Locator, Page, TestInfo } from '@playwright/test'
 import { expectNoAxeViolationsInBothSchemes } from './axe.ts'
-import { expect, test } from './fixtures.ts'
+import { clientFlow, expect, test } from './fixtures.ts'
 
 // Track B5's shortcut sheet (`?`) and command palette (Mod+K) end to end
 // (system.md §4), shared by the mock and live projects, with axe in both
@@ -23,6 +23,8 @@ export type B5Options = {
   nestedFolder: { name: string; path: string }
   // A PDF to search for while `?type=video` hides it.
   hiddenPdf: { query: string; name: RegExp }
+  // The live project: leaves out the flows that exercise only the client.
+  live?: boolean
 }
 
 const LIBRARY = './'
@@ -78,51 +80,56 @@ async function expectActive(page: Page, option: Locator): Promise<void> {
 }
 
 export function defineB5Tests(options: B5Options): void {
+  const clientTest = clientFlow(options.live)
   test.describe('shortcut sheet and palette', () => {
     test.beforeEach(async ({ page }) => {
       await options.prepare?.(page)
     })
 
-    test('the ? sheet lists the keymap, closes with Esc and returns focus', async ({
-      page,
-    }, testInfo) => {
-      const tile = await openLibrary(page)
-      await page.keyboard.press('?')
-      const sheet = page.getByRole('dialog', { name: 'Keyboard shortcuts' })
-      await expect(sheet).toBeVisible()
-      const move = sheet
-        .locator('div', {
-          has: page.getByText('Move focus', { exact: true }),
+    clientTest(
+      'the ? sheet lists the keymap, closes with Esc and returns focus',
+      async ({ page }, testInfo) => {
+        const tile = await openLibrary(page)
+        await page.keyboard.press('?')
+        const sheet = page.getByRole('dialog', { name: 'Keyboard shortcuts' })
+        await expect(sheet).toBeVisible()
+        const move = sheet
+          .locator('div', {
+            has: page.getByText('Move focus', { exact: true }),
+          })
+          .last()
+        await expect(move.locator('kbd')).toHaveText(['←', '→', '↑', '↓'])
+        await expect(sheet.getByText('(detail)').first()).toBeVisible()
+        await expect(
+          sheet.getByRole('heading', { name: 'Mouse' }),
+        ).toBeVisible()
+        await axe(page, testInfo, options)
+
+        await page.keyboard.press('Escape')
+        await expect(sheet).toBeHidden()
+        await expect(tile).toBeFocused()
+      },
+    )
+
+    clientTest(
+      'the palette runs an action after closing',
+      async ({ page }, testInfo) => {
+        await openLibrary(page)
+        const input = await openPalette(page)
+        const dialog = page.getByRole('dialog', { name: 'Command palette' })
+        await expect(dialog.getByRole('option').first()).toBeVisible()
+        await axe(page, testInfo, options)
+
+        await input.fill('larg')
+        const larger = dialog.getByRole('option', {
+          name: /^Larger thumbnails/,
         })
-        .last()
-      await expect(move.locator('kbd')).toHaveText(['←', '→', '↑', '↓'])
-      await expect(sheet.getByText('(detail)').first()).toBeVisible()
-      await expect(sheet.getByRole('heading', { name: 'Mouse' })).toBeVisible()
-      await axe(page, testInfo, options)
-
-      await page.keyboard.press('Escape')
-      await expect(sheet).toBeHidden()
-      await expect(tile).toBeFocused()
-    })
-
-    test('the palette runs an action after closing', async ({
-      page,
-    }, testInfo) => {
-      await openLibrary(page)
-      const input = await openPalette(page)
-      const dialog = page.getByRole('dialog', { name: 'Command palette' })
-      await expect(dialog.getByRole('option').first()).toBeVisible()
-      await axe(page, testInfo, options)
-
-      await input.fill('larg')
-      const larger = dialog.getByRole('option', {
-        name: /^Larger thumbnails/,
-      })
-      await expectActive(page, larger)
-      await page.keyboard.press('Enter')
-      await expect(dialog).toBeHidden()
-      await expect.poll(() => param(page, 'density')).toBe('3')
-    })
+        await expectActive(page, larger)
+        await page.keyboard.press('Enter')
+        await expect(dialog).toBeHidden()
+        await expect.poll(() => param(page, 'density')).toBe('3')
+      },
+    )
 
     test('the palette goes to a folder by its name', async ({ page }) => {
       await openLibrary(page)

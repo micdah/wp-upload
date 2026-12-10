@@ -246,9 +246,3 @@
   font-family: var(--font-mono);
   font-size: var(--fs-11);
 }
-
-.reason {
-  display: block;
-  color: var(--text-2);
-  font-size: var(--fs-11);
-}
