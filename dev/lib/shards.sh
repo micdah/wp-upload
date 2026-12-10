@@ -103,6 +103,7 @@ extra_stack_plan() {
   fi
 }
 
+# The extra stacks <live shards> need: one fewer when the main stack is one of them.
 live_extra_stacks() {
   local live_shards="$1"
   local live_on_main="$2"
@@ -125,15 +126,13 @@ wanted_contract_extra_stacks() {
       count=$(( count + 1 ))
     fi
   done
-  if [ "$count" -lt 1 ]; then
-    echo 0
-  else
-    echo "$count"
-  fi
+  echo "$count"
 }
 
 # Sets MEMORY_LIVE_SHARDS and MEMORY_CONTRACT_PARALLEL for a run of <suite> (all, e2e-live or
-# plugin-contract), once per dev/run invocation, and logs the choice.
+# plugin-contract), once per dev/run invocation, and logs the choice. It reads MemAvailable when
+# the run starts: a main stack that `test all` has yet to bring up still counts as free then,
+# which the headroom covers.
 plan_extra_stacks_by_memory() {
   local suite="$1"
   local available_mb wanted_live live_on_main contract_extras plan chosen_live chosen_parallel
@@ -167,14 +166,20 @@ plan_extra_stacks_by_memory() {
     MEMORY_LIVE_SHARDS="$chosen_live"
   fi
   MEMORY_CONTRACT_PARALLEL="$chosen_parallel"
-  log_info "$(describe_extra_stack_plan "$suite" "$available_mb" "$wanted_live" "$chosen_live" "$contract_extras" "$chosen_parallel")"
+  local description
+  description="$(describe_extra_stack_plan "$suite" "$available_mb" "$wanted_live" "$chosen_live" "$contract_extras" "$chosen_parallel")"
+  if [ -n "$description" ]; then
+    log_info "$description"
+  fi
 }
 
+# Megabytes as gigabytes with one decimal, for the log line.
 gigabytes() {
   local megabytes="$1"
   awk -v megabytes="$megabytes" 'BEGIN { printf "%.1f", megabytes / 1024 }'
 }
 
+# "true" when the named variable is set and not empty: an explicit setting the plan keeps.
 is_set() {
   local variable_name="$1"
   if [ -n "${!variable_name:-}" ]; then
@@ -184,6 +189,7 @@ is_set() {
   fi
 }
 
+# The one log line saying what the plan chose and why (or nothing when there was no choice).
 describe_extra_stack_plan() {
   local suite="$1"
   local available_mb="$2"
@@ -207,6 +213,9 @@ describe_extra_stack_plan() {
     else
       parts+=("plugin-contract's installs one after another")
     fi
+  fi
+  if [ "${#parts[@]}" -eq 0 ]; then
+    return 0
   fi
   local joined
   joined="$(printf '%s, ' "${parts[@]}")"
@@ -288,7 +297,8 @@ export_main_snapshot_for_extra_stacks() {
 # lot in length (5 s to 80 s), so one stack would finish minutes after the others. When the
 # file durations of an earlier run are known, the files are spread by duration instead
 # (longest first, each to the stack with the least work so far); a file without a recorded
-# duration counts as the average. Without any record (a fresh worktree, CI), --shard=i/N.
+# duration counts as the average. A fresh worktree and CI use the committed durations in
+# dev/lib/spec-durations/; only without those does Playwright's --shard=i/N split.
 
 # Merges "<spec> <seconds>" from the given junit reports into the durations file; a spec's
 # newest duration wins.
@@ -368,17 +378,19 @@ live_spec_files() {
   done
 }
 
-# The mock project's spec files that the default run has tests in: not the ones tagged @perf,
-# which only the perf tier runs.
+# The mock project's spec files, without the perf tier's (a1-perf and *.perf.spec.ts, named as
+# the live ones and dev/lib/changed.sh name them; the tag itself is left to Playwright's grep).
 mock_spec_files() {
   local spec_path
   for spec_path in "$REPO_ROOT"/e2e/mock/*.spec.ts; do
     if [ ! -f "$spec_path" ]; then
       continue
     fi
-    if grep -q "tag: '@perf'" "$spec_path"; then
-      continue
-    fi
+    case "$spec_path" in
+      */a1-perf.spec.ts | *.perf.spec.ts)
+        continue
+        ;;
+    esac
     echo "mock/$(basename "$spec_path")"
   done
 }

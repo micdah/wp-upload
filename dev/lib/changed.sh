@@ -61,7 +61,7 @@ CHANGED_PATH_MAP=(
   "client/src/media-manager/mocks/*multipart*               client mock:b2,mock-worker"
   "client/src/media-manager/mocks/browser.ts                client mock:all webkit"
   "client/src/media-manager/*                               client mock:all"
-  "client/src/main.tsx                                      client mock:all live:all"
+  "client/src/main.tsx                                      client mock:all live:all perf"
   "client/src/*                                             client"
   "client/*                                                 client mock:all"
   # Server: changed live specs run themselves (plan_changed_paths); the heavy one is the perf

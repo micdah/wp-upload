@@ -26,11 +26,14 @@ const UNSHARE = ['--user', '--map-current-user', '--net', '--keep-caps']
 // the same way (a tester that never started: "did not become ready within
 // 60000ms"). A fixed IPv4 address from the documentation range is there
 // before the browser starts.
+// (A kernel booted without IPv6 has no addrgenmode to set.)
+const IPV6 = existsSync('/proc/sys/net/ipv6')
 const NETWORK_UP = [
   'ip link set lo up',
   'ip link add wpu0 type veth peer name wpu1',
-  'ip link set wpu0 addrgenmode none',
-  'ip link set wpu1 addrgenmode none',
+  ...(IPV6
+    ? ['ip link set wpu0 addrgenmode none', 'ip link set wpu1 addrgenmode none']
+    : []),
   'ip addr add 192.0.2.1/24 dev wpu0',
   'ip link set wpu0 up',
   'ip link set wpu1 up',

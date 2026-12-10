@@ -197,18 +197,35 @@ async function emulateLatency(page: Page, latency: number): Promise<void> {
   })
 }
 
-async function newLoggedInContext(
+/**
+ * Runs `measure` in a new logged-in context, closed afterwards whatever
+ * happens. Console errors and page errors of its pages go to `errors` (the
+ * shared guard only watches the test's own page).
+ */
+async function inLoggedInContext<T>(
   browser: import('@playwright/test').Browser,
   baseURL: string,
-): Promise<BrowserContext> {
+  errors: string[],
+  measure: (context: BrowserContext) => Promise<T>,
+): Promise<T> {
   const context = await browser.newContext({ baseURL, viewport: VIEWPORT })
-  await watchFirstTile(context)
-  const { loginUser, loginPassword } = stackEnv()
-  const response = await context.request.post('session', {
-    data: { username: loginUser, password: loginPassword },
-  })
-  expect(response.status(), 'log in through POST session').toBe(200)
-  return context
+  try {
+    context.on('page', (page) => {
+      page.on('pageerror', (error) => errors.push(String(error)))
+      page.on('console', (message) => {
+        if (message.type() === 'error') errors.push(message.text())
+      })
+    })
+    await watchFirstTile(context)
+    const { loginUser, loginPassword } = stackEnv()
+    const response = await context.request.post('session', {
+      data: { username: loginUser, password: loginPassword },
+    })
+    expect(response.status(), 'log in through POST session').toBe(200)
+    return await measure(context)
+  } finally {
+    await context.close()
+  }
 }
 
 test.describe('first tiles at 50k', { tag: '@perf' }, () => {
@@ -219,30 +236,42 @@ test.describe('first tiles at 50k', { tag: '@perf' }, () => {
   }, testInfo) => {
     const baseURL = testInfo.project.use.baseURL as string
 
+    const errors: string[] = []
     const cold: Sample[] = []
     for (let run = 0; run < RUNS; run++) {
-      const context = await newLoggedInContext(browser, baseURL)
-      cold.push(await loadOnce(await context.newPage()))
-      await context.close()
+      cold.push(
+        await inLoggedInContext(browser, baseURL, errors, async (context) =>
+          loadOnce(await context.newPage()),
+        ),
+      )
     }
 
-    const context = await newLoggedInContext(browser, baseURL)
-    const page = await context.newPage()
-    await loadOnce(page)
-    const warm: Sample[] = []
-    for (let run = 0; run < RUNS; run++) {
-      warm.push(await loadOnce(page))
-    }
-    await context.close()
+    const warm = await inLoggedInContext(
+      browser,
+      baseURL,
+      errors,
+      async (context) => {
+        const page = await context.newPage()
+        await loadOnce(page)
+        const samples: Sample[] = []
+        for (let run = 0; run < RUNS; run++) {
+          samples.push(await loadOnce(page))
+        }
+        return samples
+      },
+    )
 
     const remote: Sample[] = []
     for (let run = 0; run < RUNS; run++) {
-      const context = await newLoggedInContext(browser, baseURL)
-      const remotePage = await context.newPage()
-      await emulateLatency(remotePage, REMOTE_LATENCY_MS)
-      remote.push(await loadOnce(remotePage))
-      await context.close()
+      remote.push(
+        await inLoggedInContext(browser, baseURL, errors, async (context) => {
+          const page = await context.newPage()
+          await emulateLatency(page, REMOTE_LATENCY_MS)
+          return loadOnce(page)
+        }),
+      )
     }
+    expect(errors, 'console or page errors during the loads').toEqual([])
 
     const coldResult = await report(testInfo, 'cold cache', cold)
     const warmResult = await report(testInfo, 'warm cache', warm)

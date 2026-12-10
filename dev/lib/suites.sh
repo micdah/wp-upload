@@ -736,16 +736,24 @@ mock_build_script() {
 # compose.test.yml.
 #
 # WPU_E2E_MOCK_SHARD=<i>/<n> runs only shard i of n: the spec files spread by their known
-# durations (dev/lib/shards.sh), so CI can split the suite over runners. A full run records the
-# files' durations for that.
+# durations (dev/lib/shards.sh), so CI can split the suite over runners. Arguments after `--`
+# (a targeted run, the perf tier's a1-perf) win over it. A full run records the files'
+# durations for that.
 suite_e2e_mock() {
   local shard selection status
   require_e2e_workspace e2e-mock
   ensure_test_stack_running
   shard="$(e2e_mock_shard)"
   selection="$(quoted_extra_args)"
+  if [ -n "$shard" ] && [ "${#SUITE_EXTRA_ARGS[@]}" -gt 0 ]; then
+    log_info "WPU_E2E_MOCK_SHARD is ignored: the run names its own specs."
+    shard=""
+  fi
   if [ -n "$shard" ]; then
-    selection="$(mock_shard_spec_files "${shard% *}" "${shard#* }" | tr '\n' ' ') $selection"
+    selection="$(mock_shard_spec_files "${shard% *}" "${shard#* }" | tr '\n' ' ')"
+    if [ -z "${selection// /}" ]; then
+      die "e2e-mock shard ${shard% *} of ${shard#* } has no spec files; use fewer shards."
+    fi
     log_info "e2e-mock shard ${shard% *} of ${shard#* }: $selection"
   fi
   set +e
@@ -1118,9 +1126,12 @@ perf_tier_perf() {
 }
 
 # The large seed restored and the production image rebuilt, so it measures this worktree's
-# code on 50k items; one browser at a time.
+# code on 50k items; one browser at a time. On its own (`dev/run test first-tiles`) it enforces
+# the budget like the tier does, unless WPU_PERF_REPORT_ONLY=true.
 perf_tier_first_tiles() {
   export WPU_PERF=1
+  export WPU_TIMING_BUDGETS="${WPU_TIMING_BUDGETS:-$(perf_tier_timing_budgets)}"
+  ensure_plugin_built first-tiles build
   ensure_test_stack_running
   if ! seeded_snapshot_is_current large; then
     seed_large_profile
