@@ -99,6 +99,7 @@ From [`research/00-synthesis.md`](research/00-synthesis.md) ("Decisions" and "De
 | D102 | M5 planning: before the `master` PR, the branch history is filtered with `git filter-repo` (no `docs/media-manager/` in any commit) and commit messages are reworded without process references; the original history is kept as a bundle. See plan §0 |
 | D103–D104 | M5 integration: the Usage panel only counts places in posts the user can't read (`/usage`'s new `unreadable` field, API stays 1.2, plugin 1.0.0-dev.8); the `[gallery]` rescan on attach stays for 1.0. See plan §0 |
 | D105–D106 | M5 integration: "Attached to" says only "a post you can't view" for an unreadable parent (`attachedToUnreadable`, server and client); vulnerable dependencies updated and a dependency audit (high and critical) in the Media manager workflow's static job, with reviewed 90-day exceptions. See plan §0 |
+| D107–D110 | M5 accessibility: single-key shortcuts stay for 1.0 (WCAG 2.1.4 an accepted exception); drag-free ways to reorder folders (Move up / Move down), set the column width (presets) and place the crop (X and Y); Undo stays available after its toast closes until the next undoable change, and a hovered or focused toast waits; Esc in an inspector field returns focus to the grid's tile, the stage or the crop box. See plan §0 |
 
 **v1 scope:**
 

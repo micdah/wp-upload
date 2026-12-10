@@ -58,13 +58,16 @@ import {
   cropSize,
   flip,
   isDirty,
+  oriented,
   output,
   RATIOS,
   type RatioKey,
   resetAll,
   rotate,
+  roundedCrop,
   type Session,
   setApplyTo,
+  setCropPosition,
   setCropSize,
   setRatio,
   setScale,
@@ -441,6 +444,11 @@ function SessionTools({
 }) {
   const ids = useId()
   const crop = cropSize(session)
+  const at = roundedCrop(session)
+  const picture = oriented(session)
+  // A crop as wide (or tall) as the picture has nowhere to move that way.
+  const fullWidth = at.w >= picture.w
+  const fullHeight = at.h >= picture.h
   const out = output(session)
   const dirty = isDirty(session)
   const swappable = !['free', '1:1', 'original'].includes(session.ratio)
@@ -482,7 +490,7 @@ function SessionTools({
         <div className={classes.row}>
           <NumberField
             label='W'
-            name='Crop width in pixels'
+            name='W, crop width in pixels'
             value={crop.w}
             disabled={saving}
             onCommit={(value) =>
@@ -494,7 +502,7 @@ function SessionTools({
           </span>
           <NumberField
             label='H'
-            name='Crop height in pixels'
+            name='H, crop height in pixels'
             value={crop.h}
             disabled={saving}
             onCommit={(value) =>
@@ -512,6 +520,38 @@ function SessionTools({
           >
             <DimensionsIcon size={18} aria-hidden />
           </button>
+        </div>
+        <div className={classes.row}>
+          <NumberField
+            label='X'
+            name='X, crop left edge in pixels'
+            value={at.x}
+            min={0}
+            disabled={saving || fullWidth}
+            reason={fullWidth ? 'Full width' : null}
+            onCommit={(value) =>
+              change((current) => setCropPosition(current, 'x', value))
+            }
+          />
+          {/* Keeps X and Y under W and H. */}
+          <span className={`${classes.times} ${classes.spacer}`} aria-hidden>
+            ×
+          </span>
+          <NumberField
+            label='Y'
+            name='Y, crop top edge in pixels'
+            value={at.y}
+            min={0}
+            disabled={saving || fullHeight}
+            reason={fullHeight ? 'Full height' : null}
+            onCommit={(value) =>
+              change((current) => setCropPosition(current, 'y', value))
+            }
+          />
+          <span
+            className={`${classes.iconButton} ${classes.spacer}`}
+            aria-hidden
+          />
         </div>
       </section>
       <section className={classes.section} aria-labelledby={`${ids}-rotate`}>
@@ -562,7 +602,7 @@ function SessionTools({
         <div className={classes.row}>
           <NumberField
             label='W'
-            name='Output width in pixels'
+            name='W, output width in pixels'
             value={out.w}
             disabled={saving}
             onCommit={(value) =>
@@ -574,7 +614,7 @@ function SessionTools({
           </span>
           <NumberField
             label='H'
-            name='Output height in pixels'
+            name='H, output height in pixels'
             value={out.h}
             disabled={saving}
             onCommit={(value) =>
@@ -687,13 +727,19 @@ function NumberField({
   label,
   name,
   value,
+  min = 1,
   disabled,
+  reason = null,
   onCommit,
 }: {
   label: string
   name: string
   value: number
+  /** The smallest value applied; anything below is ignored. */
+  min?: number
   disabled: boolean
+  /** Why it is off, under the field (its description). */
+  reason?: string | null
   onCommit: (value: number) => void
 }) {
   const [draft, setDraft] = useState<string | null>(null)
@@ -705,14 +751,15 @@ function NumberField({
       setDraft(null)
       return
     }
-    if (draft === null) {
+    if (draft === null || draft === '') {
+      setDraft(null)
       return
     }
     const parsed = Number(draft)
     setDraft(null)
     if (
       Number.isFinite(parsed) &&
-      parsed >= 1 &&
+      parsed >= min &&
       Math.round(parsed) !== value
     ) {
       onCommit(Math.round(parsed))
@@ -724,6 +771,7 @@ function NumberField({
       size='xs'
       inputMode='numeric'
       aria-label={name}
+      description={reason}
       leftSection={<span className={classes.numberLabel}>{label}</span>}
       value={draft ?? String(value)}
       disabled={disabled}

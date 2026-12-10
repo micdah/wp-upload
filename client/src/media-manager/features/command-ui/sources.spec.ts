@@ -154,6 +154,16 @@ describe('commandActions', () => {
     expect(names).not.toContain('command:folders.context-menu')
   })
 
+  it('names the change Undo would revert, its toast long gone or not', () => {
+    const undo = (undoLabel: string | null) =>
+      commandActions(env({ commands: ['undo.last'], undoLabel }))[0]
+    expect(undo('Moved 2 items to “Press kit”')?.label).toBe(
+      'Undo: Moved 2 items to “Press kit”',
+    )
+    expect(undo(null)?.label).toBe('Undo the last change')
+    expect(undo(null)?.chord).toMatchObject({ key: 'z', mod: true })
+  })
+
   it('skips commands nobody implements', () => {
     expect(labels(commandActions(env()))).not.toContain('Upload files')
     expect(NOT_IMPLEMENTED.ok).toBe(false)

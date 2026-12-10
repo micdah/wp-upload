@@ -177,6 +177,7 @@ describe('US and DK event matrix', () => {
     ['Ctrl+K', key({ key: 'k', ctrlKey: true }), 'palette.open'],
     ['Cmd+K', key({ key: 'k', metaKey: true }), 'palette.open'],
     ['Ctrl+Z', key({ key: 'z', ctrlKey: true }), 'undo.last'],
+    ['Cmd+Z', key({ key: 'z', metaKey: true }), 'undo.last'],
     [
       'Ctrl+Shift+Z is not undo',
       key({ key: 'Z', ctrlKey: true, shiftKey: true }),
@@ -265,6 +266,10 @@ describe('modes, suspension and layering', () => {
       why: 'text-field',
     })
     expect(decide(key({ key: 'k', ctrlKey: true }), { context })).toMatchObject(
+      { why: 'text-field' },
+    )
+    // The field's own undo, not the app's.
+    expect(decide(key({ key: 'z', ctrlKey: true }), { context })).toMatchObject(
       { why: 'text-field' },
     )
     expect(decide(key({ key: 'Escape' }), { context, mode: 'detail' })).toEqual(

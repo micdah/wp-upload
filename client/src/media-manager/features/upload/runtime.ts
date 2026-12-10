@@ -55,7 +55,12 @@ import {
   rejectionOf,
 } from './files'
 import { type Box, PROBE_WAIT_MS, probeImage, within } from './probe'
-import { hasTile, JOB_POLL_INTERVAL_MS, type UploadEntry } from './queue/model'
+import {
+  computeUploadStats,
+  hasTile,
+  JOB_POLL_INTERVAL_MS,
+  type UploadEntry,
+} from './queue/model'
 import { type DuplicateDecision, UploadQueue } from './queue/queue'
 
 /** The app's QueryClient, while UploadLayer is mounted (bindQueryClient). */
@@ -249,6 +254,8 @@ let previous = new Map<string, UploadEntry>()
 const counted = new Map<string, number>()
 /** Batches whose duplicate prompt was announced. */
 const announcedPrompts = new Set<number>()
+/** Something was still being sent, processed or asked at the last sync. */
+let unsettled = false
 /** Successes still landing (their preview is in use until then). */
 const landing = new Set<string>()
 const revokeAfterLanding = new Map<string, string>()
@@ -442,6 +449,33 @@ function changed(before: UploadEntry, after: UploadEntry): void {
   }
 }
 
+/**
+ * Speaks the outcome once nothing is left to send, process or answer: the
+ * tray's "Done" isn't a live region. Failures were spoken one by one.
+ */
+function announceSettled(entries: readonly UploadEntry[]): void {
+  const stats = computeUploadStats(entries)
+  const wasUnsettled = unsettled
+  // A likely duplicate waiting for its answer isn't settled either.
+  unsettled =
+    stats.checking +
+      stats.queued +
+      stats.uploading +
+      stats.waiting +
+      stats.processing +
+      stats.duplicate >
+    0
+  if (!wasUnsettled || unsettled || stats.uploaded === 0) return
+  const failed = stats.failed + stats.rejected
+  // After a failure spoken in the same moment, not instead of it.
+  announce(
+    failed > 0
+      ? `${fileCount(stats.uploaded)} uploaded, ${failed} failed`
+      : `Upload done: ${fileCount(stats.uploaded)} uploaded`,
+    { append: true },
+  )
+}
+
 function sync(): void {
   const { entries } = queue.getSnapshot()
   const current = new Map<string, UploadEntry>()
@@ -470,6 +504,7 @@ function sync(): void {
     addPendingRows(tiles.map(rowOf))
   }
   if (added.length > 0) openTray()
+  announceSettled(entries)
   if (entries.length !== trayRows) {
     trayRows = entries.length
     notifyCommandsChanged()
@@ -529,6 +564,7 @@ export function resetUploads(): void {
   queue.reset()
   removePendingRows(keys)
   announcedPrompts.clear()
+  unsettled = false
   trayStore.setState({ open: false, collapsed: false })
 }
 

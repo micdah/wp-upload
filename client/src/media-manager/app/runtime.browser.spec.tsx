@@ -7,7 +7,7 @@ import { runCommand } from '../core/commands/registry'
 import { useCommand } from '../core/commands/useCommand'
 import { DEFAULT_COLLECTION_QUERY } from '../core/data/params'
 import { coreStore } from '../core/state'
-import { setToastBackendForTesting, toast } from '../core/ui/toast'
+import { setToastBackendForTesting, toast, undoLast } from '../core/ui/toast'
 import { createUrlStore } from '../core/url/history'
 import { createMemoryHistory } from '../core/url/memoryHistory'
 import { setUrlStoreForTesting, urlStore } from '../core/url/useUrlState'
@@ -151,7 +151,7 @@ describe('core commands and the collection on screen', () => {
 })
 
 describe('undo.last (C-17)', () => {
-  it('is available only while an undoable toast is on screen', async () => {
+  it('is available while there is a change to undo, its toast shown or closed', async () => {
     serveFolders({ all: [] })
     useUrl('')
     renderApp()
@@ -162,6 +162,10 @@ describe('undo.last (C-17)', () => {
     })
     expect(screen.getByTestId('undo').textContent).toBe('on')
     act(() => close())
+    expect(screen.getByTestId('undo').textContent).toBe('on')
+    await act(async () => {
+      await undoLast()
+    })
     expect(screen.getByTestId('undo').textContent).toBe('nothing-to-undo')
   })
 })

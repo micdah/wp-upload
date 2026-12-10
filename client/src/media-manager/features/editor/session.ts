@@ -399,6 +399,23 @@ export function setCropSize(
   })
 }
 
+/** A typed crop position (the left or top edge): keeps the size, inside the picture. */
+export function setCropPosition(
+  session: Session,
+  axis: 'x' | 'y',
+  value: number,
+): Session {
+  const { w: width, h: height } = oriented(session)
+  const crop = session.crop
+  return commit({
+    ...session,
+    crop:
+      axis === 'x'
+        ? { ...crop, x: clamp(value, 0, width - crop.w) }
+        : { ...crop, y: clamp(value, 0, height - crop.h) },
+  })
+}
+
 /** A live crop while dragging or nudging; commit() records it. */
 export function setCrop(session: Session, rect: Rect): Session {
   return { ...session, crop: rect }

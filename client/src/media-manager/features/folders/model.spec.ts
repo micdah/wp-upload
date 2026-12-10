@@ -15,6 +15,7 @@ import {
   nestedCounts,
   resolveFolderMove,
   searchFolders,
+  siblingStep,
   sortSiblings,
   subtreeFileCount,
 } from './model'
@@ -499,5 +500,27 @@ describe('currentPlacement (the Undo of a move)', () => {
         .map((folder) => folder.id)
     expect(order(back, 1)).toEqual([4, 5])
     expect(order(back, 0)).toEqual([1, 2, 3])
+  })
+})
+
+describe('siblingStep (Move up and Move down)', () => {
+  it('moves one place among its siblings, and not past either end', () => {
+    const folders = sampleFolders()
+    const index = indexFolders(folders)
+    expect(siblingStep(index, 2, -1)).toEqual({ parent: 0, position: 0 })
+    expect(siblingStep(index, 2, 1)).toEqual({ parent: 0, position: 2 })
+    expect(siblingStep(index, 1, -1)).toBeNull()
+    expect(siblingStep(index, 3, 1)).toBeNull()
+    expect(siblingStep(index, 5, 1)).toBeNull()
+    expect(siblingStep(index, 99, 1)).toBeNull()
+    const order = (list: typeof folders) =>
+      list
+        .filter((folder) => folder.parent === 0)
+        .sort((a, b) => a.ord - b.ord)
+        .map((folder) => folder.id)
+    const down = siblingStep(index, 2, 1)
+    expect(down && order(applyFolderMove(folders, 2, down))).toEqual([1, 3, 2])
+    const up = siblingStep(index, 2, -1)
+    expect(up && order(applyFolderMove(folders, 2, up))).toEqual([2, 1, 3])
   })
 })

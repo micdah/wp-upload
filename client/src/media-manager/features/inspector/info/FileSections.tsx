@@ -8,7 +8,7 @@ import type { LibraryItemFull } from '../../../../../../shared/library-api'
 import { useFolderTree } from '../../../core/data/folderTree'
 import { ChevronDownIcon } from '../../../core/ui/icons'
 import { formatBytes, splitFileName } from '../format'
-import { CopyButton } from './CopyButton'
+import { CopyButton, selectOnFocus } from './CopyButton'
 import {
   dimensions,
   exposureLine,
@@ -241,7 +241,7 @@ function FileSection({
           aria-label='File URL'
           className={classes.copyFieldRoot}
           classNames={{ input: classes.copyInput }}
-          onFocus={(event) => event.currentTarget.select()}
+          onFocus={selectOnFocus}
         />
         <CopyButton
           url={item.url}

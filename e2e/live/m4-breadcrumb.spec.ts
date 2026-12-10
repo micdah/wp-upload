@@ -6,5 +6,6 @@ import { logIn } from '../support/session.ts'
 // Only the URL changes.
 defineBreadcrumbTests({
   prepare: logIn,
+  live: true,
   nested: ['Products', 'Accessories', 'Belts'],
 })

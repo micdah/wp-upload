@@ -34,6 +34,7 @@ import {
   type Rollback,
   snapshotQueries,
 } from './optimistic'
+import { readCurrentItems } from './undoTargets'
 
 /** The cached tree, if it has loaded. */
 export function cachedFolderTree(
@@ -57,9 +58,10 @@ function patchCachedFolders(
 function applyTreeResponse(
   queryClient: QueryClient,
   response: { rev: string; tree: FolderTree },
+  folderIds?: readonly number[],
 ): void {
   setFolderTree(queryClient, response.tree)
-  applyRev(queryClient, response.rev, { kind: 'folder-tree' })
+  applyRev(queryClient, response.rev, { kind: 'folder-tree', folderIds })
 }
 
 /** Creates a folder; the response's `folder.name` is the final name. */
@@ -69,7 +71,7 @@ export async function createFolder(
   parent: number,
 ): Promise<FolderMutationResponse> {
   const response = await libraryApi.createFolder({ name, parent })
-  applyTreeResponse(queryClient, response)
+  applyTreeResponse(queryClient, response, [response.folder.id])
   return response
 }
 
@@ -90,7 +92,7 @@ export async function updateFolder(
     : null
   try {
     const response = await libraryApi.updateFolder(id, patch)
-    applyTreeResponse(queryClient, response)
+    applyTreeResponse(queryClient, response, [id])
     return response
   } catch (error) {
     rollback?.()
@@ -171,17 +173,24 @@ export async function assignItemsToFolder(
 
 /**
  * Undo of an assign: each item back to the folder it had (one request per
- * previous folder, server-api.md §7.11). Items that were already in the
- * target are left alone. Throws the first failure.
+ * previous folder). Items that were already in the target are left alone,
+ * and so are items no longer in it (moved since): those are `skipped`.
+ * Throws the first failure.
  */
 export async function restoreItemFolders(
   queryClient: QueryClient,
   previous: FolderAssignResponse['previous'],
   target: number,
-): Promise<number> {
-  const groups = groupByPreviousFolder(
-    previous.filter((entry) => entry.folder !== target),
+): Promise<{ restored: number; skipped: number }> {
+  const moved = previous.filter((entry) => entry.folder !== target)
+  const { items } = await readCurrentItems(
+    queryClient,
+    moved.map((entry) => entry.id),
   )
+  const stillThere = moved.filter(
+    (entry) => items.get(entry.id)?.folder === target,
+  )
+  const groups = groupByPreviousFolder(stillThere)
   let restored = 0
   for (const [folder, ids] of groups) {
     const outcome = await assignItemsToFolder(queryClient, folder, ids)
@@ -190,5 +199,5 @@ export async function restoreItemFolders(
     }
     restored += ids.length
   }
-  return restored
+  return { restored, skipped: moved.length - stillThere.length }
 }

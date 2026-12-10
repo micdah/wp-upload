@@ -25,6 +25,7 @@
 // (tracks/spikes/C4.md).
 
 import { commandAvailability, runCommand } from '../commands/registry'
+import { returnFocusToCenter } from '../ui/focusCenter'
 import { type KeyMode, listBindings, type RegisteredBinding } from './bindings'
 import { type KeyLayer, topKeyLayer } from './layers'
 
@@ -420,8 +421,14 @@ export function installKeymap(options: InstallOptions): () => void {
     getLayer: topKeyLayer,
     blur: () => {
       const active = doc.activeElement
-      if (active instanceof HTMLElement) {
-        active.blur()
+      if (!(active instanceof HTMLElement)) {
+        return
+      }
+      // Out of an inspector field, the keyboard goes back to the centre.
+      const fromInspector = active.closest('[data-mm-inspector]') !== null
+      active.blur()
+      if (fromInspector) {
+        returnFocusToCenter()
       }
     },
     onDecision: options.onDecision,

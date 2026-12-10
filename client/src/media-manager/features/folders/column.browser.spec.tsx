@@ -2,7 +2,7 @@ import { act, screen, waitFor, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 import { http } from 'msw'
 import { afterEach, describe, expect, it } from 'vitest'
-import { coreStore } from '../../core/state'
+import { coreStore, FOLDER_WIDTH, PANELS_STORAGE_KEY } from '../../core/state'
 import { failOnReactWarnings } from '../../test/consoleErrors'
 import { renderLibrary } from '../../test/renderLibrary'
 import { folderUiStore } from './store'
@@ -248,6 +248,42 @@ describe('the folder column', () => {
       expect(row(/^Spring campaign/).getAttribute('aria-current')).toBe('true'),
     )
     expect(row(/^Spring campaign/).tabIndex).toBe(0)
+  })
+
+  it('sets its width from Folder options, remembered like a dragged width', async () => {
+    await renderColumn()
+    const user = userEvent.setup()
+    const column = screen.getByRole('complementary', { name: 'Folders' })
+    const options = () =>
+      user.click(screen.getByRole('button', { name: 'Folder options' }))
+    const preset = (name: string) =>
+      screen.findByRole('menuitemradio', { name: `Column width: ${name}` })
+    try {
+      await options()
+      expect((await preset('default')).getAttribute('aria-checked')).toBe(
+        'true',
+      )
+      await user.click(await preset('wide'))
+      await waitFor(() =>
+        expect(column.getBoundingClientRect().width).toBe(400),
+      )
+      const saved = JSON.parse(localStorage.getItem(PANELS_STORAGE_KEY) ?? '{}')
+      expect(saved.state.panels.folderWidth).toBe(400)
+      await options()
+      expect((await preset('wide')).getAttribute('aria-checked')).toBe('true')
+      await user.click(await preset('narrow'))
+      await waitFor(() =>
+        expect(column.getBoundingClientRect().width).toBe(FOLDER_WIDTH.min),
+      )
+      // A width set by the resizer matches no preset.
+      act(() => coreStore.getState().setFolderWidth(300))
+      await options()
+      for (const name of ['narrow', 'default', 'wide']) {
+        expect((await preset(name)).getAttribute('aria-checked')).toBe('false')
+      }
+    } finally {
+      act(() => coreStore.getState().setFolderWidth(FOLDER_WIDTH.default))
+    }
   })
 
   it('hides with its header button', async () => {

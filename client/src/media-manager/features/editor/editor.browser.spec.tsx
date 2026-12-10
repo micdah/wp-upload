@@ -225,7 +225,7 @@ describe('the canvas', () => {
     const user = userEvent.setup()
     await openEditor()
     const width = within(panel()).getByRole('textbox', {
-      name: 'Crop width in pixels',
+      name: 'W, crop width in pixels',
     })
     await user.clear(width)
     await user.type(width, '500{Escape}')
@@ -234,6 +234,52 @@ describe('the canvas', () => {
     await user.clear(width)
     await user.type(width, '800{Enter}')
     expect(editorStore.getState().session?.crop.w).toBe(800)
+  })
+
+  it('moves the crop to a typed X and Y, inside the picture, off while it spans that way, and Esc drops the draft', async () => {
+    const user = userEvent.setup()
+    await openEditor()
+    const field = (name: string) =>
+      within(panel()).getByRole('textbox', { name }) as HTMLInputElement
+    const x = field('X, crop left edge in pixels')
+    const y = field('Y, crop top edge in pixels')
+    expect([x.value, y.value]).toEqual(['0', '0'])
+    // A crop as big as the picture can't move: both are off, and say why.
+    const reason = (input: HTMLInputElement) =>
+      document.getElementById(input.getAttribute('aria-describedby') ?? '')
+        ?.textContent ?? null
+    expect([x.disabled, y.disabled]).toEqual([true, true])
+    expect([reason(x), reason(y)]).toEqual(['Full width', 'Full height'])
+    await user.clear(field('W, crop width in pixels'))
+    await user.type(field('W, crop width in pixels'), '800{Enter}')
+    expect([x.disabled, y.disabled]).toEqual([false, true])
+    expect([reason(x), reason(y)]).toEqual([null, 'Full height'])
+    await user.clear(field('H, crop height in pixels'))
+    await user.type(field('H, crop height in pixels'), '600{Enter}')
+    expect([x.disabled, y.disabled]).toEqual([false, false])
+    await user.clear(x)
+    await user.type(x, '100{Enter}')
+    await user.clear(y)
+    await user.type(y, '5000{Enter}')
+    // Clamped so the box stays inside the 1572 × 1179 picture.
+    expect(editorStore.getState().session?.crop).toMatchObject({
+      x: 100,
+      y: 579,
+      w: 800,
+      h: 600,
+    })
+    expect([x.value, y.value]).toEqual(['100', '579'])
+    await user.clear(x)
+    await user.type(x, '0')
+    await user.keyboard('{Escape}')
+    expect(editorStore.getState().session?.crop.x).toBe(100)
+    expect(x.value).toBe('100')
+    // Esc leaves the field for the crop box, as from the size fields.
+    expect(document.activeElement?.hasAttribute('data-mm-crop')).toBe(true)
+    await user.click(x)
+    await user.clear(x)
+    await user.tab()
+    expect(editorStore.getState().session?.crop.x).toBe(100)
   })
 
   it('asks before another rail tab takes over', async () => {

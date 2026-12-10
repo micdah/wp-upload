@@ -33,6 +33,7 @@ import {
   ZoomInIcon,
 } from '../../core/ui/icons'
 import { noSelectProps } from '../../core/ui/noSelect'
+import { ReasonMenuItem } from '../../core/ui/ReasonMenuItem'
 import { toast } from '../../core/ui/toast'
 import { useUrlState } from '../../core/url/useUrlState'
 import { deleteKeyHints, quoted } from '../trash/model'
@@ -208,31 +209,36 @@ function CommandItem({
   shortcut?: string | null
   danger?: boolean
 }) {
-  // Why it's off, unless that is only "not built yet" (a later track's).
-  const reason =
-    !command.enabled && command.code !== 'not-implemented'
-      ? command.reason
-      : null
+  const rightSection = shortcut ? (
+    <span className={classes.shortcut}>{shortcut}</span>
+  ) : undefined
+  // The theme's danger colour: Mantine's red fails AA on light menus.
+  const style = danger
+    ? ({ '--menu-item-color': 'var(--danger)' } as React.CSSProperties)
+    : undefined
+  // Nothing to say when it isn't built: off and skipped.
+  if (!command.enabled && command.code === 'not-implemented') {
+    return (
+      <Menu.Item
+        leftSection={icon}
+        rightSection={rightSection}
+        style={style}
+        disabled
+      >
+        {label}
+      </Menu.Item>
+    )
+  }
   return (
-    <Menu.Item
+    <ReasonMenuItem
+      reason={command.enabled ? null : command.reason}
       leftSection={icon}
-      rightSection={
-        shortcut ? (
-          <span className={classes.shortcut}>{shortcut}</span>
-        ) : undefined
-      }
-      // The theme's danger colour: Mantine's red fails AA on light menus.
-      style={
-        danger
-          ? ({ '--menu-item-color': 'var(--danger)' } as React.CSSProperties)
-          : undefined
-      }
-      disabled={!command.enabled}
+      rightSection={rightSection}
+      style={style}
       onClick={() => command.run()}
     >
       {label}
-      {reason && <span className={classes.reason}>{reason}</span>}
-    </Menu.Item>
+    </ReasonMenuItem>
   )
 }
 

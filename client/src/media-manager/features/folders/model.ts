@@ -517,6 +517,27 @@ export function currentPlacement(
 }
 
 /**
+ * One place up (-1) or down (1) among the folder's siblings in manual order,
+ * as the API's move; null when it is already at that end.
+ */
+export function siblingStep(
+  index: FolderIndex,
+  id: number,
+  step: -1 | 1,
+): FolderMove | null {
+  const placement = currentPlacement(index, id)
+  if (!placement) {
+    return null
+  }
+  const siblings = index.children.get(placement.parent)?.length ?? 0
+  const position = placement.position + step
+  if (position < 0 || position >= siblings) {
+    return null
+  }
+  return { parent: placement.parent, position }
+}
+
+/**
  * A drop as the API's `{ parent, position }`. `position` is the 0-based index
  * among the new parent's children counted without the moved folder (the
  * contract of `FolderUpdateRequest`). "Inside" appends as the last child.

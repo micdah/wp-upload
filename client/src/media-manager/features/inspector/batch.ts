@@ -35,9 +35,10 @@ import {
   chunkIds,
   itemChunkQueryOptions,
 } from '../../core/data/items'
+import { allChangedSince, changedSince } from '../../core/data/undoTargets'
 import { can } from '../../core/perms'
 import { announce, plural } from '../../core/ui/announce'
-import { toast } from '../../core/ui/toast'
+import { toast, type UndoReport } from '../../core/ui/toast'
 import {
   beginSave,
   type Entry,
@@ -402,6 +403,7 @@ export async function commitBatchField(
     undo: {
       run: () => runBatchUndo(queryClient, undo),
       done: `Restored ${FIELD_LABELS[field].toLowerCase()} on ${plural(changed, 'item')}`,
+      targets: { items: outcome.changed },
     },
   })
   // A commit made while this one ran (typing on, then Enter or blur).
@@ -412,17 +414,28 @@ export async function commitBatchField(
 }
 
 /**
- * The batch toast's Undo. A partial restore rejects with the real count,
- * so the toast says "Couldn't undo: …" instead of claiming every item.
+ * The batch toast's Undo. Items changed since are left alone and counted;
+ * a restore that fails part-way rejects with the real count, so the toast
+ * says "Couldn't undo: …" instead of claiming every item.
  */
 export async function runBatchUndo(
   queryClient: QueryClient,
   undo: BatchUndo,
-): Promise<void> {
+): Promise<UndoReport | undefined> {
   const reverted = await undoBatchMeta(queryClient, undo)
   const restored = reverted.changed.length
-  if (restored === undo.length) {
-    return
+  const skipped = reverted.skipped.length
+  if (restored + skipped === undo.length) {
+    if (skipped === 0) {
+      return undefined
+    }
+    if (restored === 0) {
+      throw new Error(allChangedSince(skipped))
+    }
+    return {
+      message: `Undid ${restored} of ${plural(undo.length, 'item')}; ${changedSince(skipped)}`,
+      tone: 'warning',
+    }
   }
   const why = reverted.error
     ? reasonOf(reverted.error)
