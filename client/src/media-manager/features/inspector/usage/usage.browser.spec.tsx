@@ -9,7 +9,11 @@ import type {
 import { registerCoreCommands } from '../../../app/runtime'
 import { coreStore } from '../../../core/state'
 import { subscribeAnnouncements } from '../../../core/ui/announce'
-import { setToastBackendForTesting, undoLast } from '../../../core/ui/toast'
+import {
+  canUndo,
+  setToastBackendForTesting,
+  undoLast,
+} from '../../../core/ui/toast'
 import { createUrlStore } from '../../../core/url/history'
 import { createMemoryHistory } from '../../../core/url/memoryHistory'
 import { setUrlStoreForTesting } from '../../../core/url/useUrlState'
@@ -330,6 +334,9 @@ describe('one item', () => {
     renderPanel([1003])
     await user.click(await screen.findByRole('button', { name: 'Detach' }))
     await waitFor(() => expect(attachedPost(1003)).toBeNull())
+    // The fake has detached it once it handled the request; the app offers
+    // Undo only once the answer has arrived.
+    await waitFor(() => expect(canUndo()).toBe(true))
     // Someone else attaches it to another post meanwhile.
     mock.library.patchItem(1003, { post: 206 })
     await act(async () => {
@@ -557,6 +564,7 @@ describe('permissions and states', () => {
     expect((await screen.findByTestId('attached-to')).textContent).toBe(
       'Not attached',
     )
+    await waitFor(() => expect(canUndo()).toBe(true))
     await act(async () => {
       await undoLast()
     })
