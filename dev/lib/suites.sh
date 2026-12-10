@@ -582,7 +582,7 @@ CONTRACT_FIRST_EXTRA_STACK=2
 
 contract_runs_in_parallel() {
   local installs="$1"
-  if [ "${WPU_CONTRACT_PARALLEL:-true}" = "false" ]; then
+  if [ "${WPU_CONTRACT_PARALLEL:-${MEMORY_CONTRACT_PARALLEL:-true}}" = "false" ]; then
     return 1
   fi
   # shellcheck disable=SC2086
@@ -662,6 +662,7 @@ suite_plugin_contract() {
   fi
   local installs
   installs="$(contract_installs)"
+  plan_extra_stacks_by_memory plugin-contract
   ensure_plugin_built plugin-contract build
   prepare_live_stack
 
@@ -755,9 +756,11 @@ E2E_LIVE_FIRST_STACK=1
 suite_e2e_live() {
   require_e2e_workspace e2e-live
   local shard_count
-  shard_count="$(live_shard_count)"
   if [ "${#SUITE_EXTRA_ARGS[@]}" -gt 0 ]; then
     shard_count=1
+  else
+    plan_extra_stacks_by_memory e2e-live
+    shard_count="$(live_shard_count)"
   fi
   if [ $(( E2E_LIVE_FIRST_STACK + shard_count - 1 )) -gt "$MAX_TEST_STACKS" ]; then
     die "e2e-live can't use stacks $E2E_LIVE_FIRST_STACK to $(( E2E_LIVE_FIRST_STACK + shard_count - 1 )): a worktree has $MAX_TEST_STACKS. Lower WPU_LIVE_SHARDS."
@@ -1025,6 +1028,7 @@ suite_all() {
 
   ensure_runner_dependencies
   ensure_plugin_built all build
+  plan_extra_stacks_by_memory all
 
   start_background_job run_static_lane
   start_timed_job plugin-static run_suite plugin-static
