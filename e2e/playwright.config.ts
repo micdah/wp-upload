@@ -25,8 +25,9 @@ import { defineConfig, devices } from '@playwright/test'
 // run in order, one file at a time (`dev/run test e2e-live` passes
 // --workers=1).
 //
-// Tests tagged @perf (the 50k flow, mock/a1-perf.spec.ts) belong to the perf
-// tier and are left out unless WPU_PERF=1. The tier runs them alone, where
+// Tests tagged @perf belong to the perf tier and are left out unless
+// WPU_PERF=1: the 50k flow (mock/a1-perf.spec.ts) and the first tiles on the
+// large seed (live/first-tiles.perf.spec.ts). The tier runs them alone, where
 // their budgets are enforced:
 //
 //   WPU_PERF=1 npx playwright test --config e2e/playwright.config.ts \
@@ -81,6 +82,7 @@ export default defineConfig({
     {
       name: 'live',
       testDir: './live',
+      grepInvert: perfTier ? undefined : /@perf/,
       use: { ...devices['Desktop Chrome'], baseURL: liveUrl },
     },
   ],
