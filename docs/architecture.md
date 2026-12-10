@@ -149,7 +149,7 @@ tests:
 The rule behind the number: simple, maintainable code beats sub-kilobyte savings, so nothing is made
 clever to save less than about 1 kB, and a feature that most sessions never open is lazy.
 
-<!-- TODO(H7): update if the perf work changes the budget's definition (for example a static import of the
+<!-- TODO(H5): update if the perf work changes the budget's definition (for example a static import of the
 media manager with one combined budget for the initial load). -->
 
 ## Client structure
