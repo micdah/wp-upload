@@ -1,8 +1,9 @@
 # Behaviour
 
-What the media manager's UI does, and why, for someone about to change it. The code and its tests are the
-detailed reference; this document records the rules that hold the UI together and the reasons that aren't
-obvious from the code. How the parts are built is in [architecture.md](architecture.md).
+What the media manager's UI does, for someone about to change it. The code and its tests are the detailed
+reference; this document records the rules that hold the UI together. The reasons behind them, and the
+alternatives that were tried, are in the [decision records](adr/README.md), linked as "ADR 0015". How the
+parts are built is in [architecture.md](architecture.md).
 
 ## The model: one collection, many views
 
@@ -10,7 +11,7 @@ obvious from the code. How the parts are built is in [architecture.md](architect
   its search, filters and sort, in the order the plugin returns. The grid, the filmstrip, stepping in detail
   mode, quick peek and Save & next all walk this same list. Detail mode never walks only the selection.
 - **Focus** is one item, the keyboard position. **Selection** is a set of items plus an anchor for ranges.
-  They are separate on purpose: you can look at items one by one without losing a selection.
+  They are separate (ADR 0015).
 - **Targets.** An action applies to the selection, or to the focused item when nothing is selected. The
   inspector shows the same targets, so with nothing selected it follows the focus. In detail mode the
   inspector and every "current item" command (`M`, `Delete`, `A`, `E`, the More menu) act on the item on
@@ -22,7 +23,7 @@ obvious from the code. How the parts are built is in [architecture.md](architect
   `alt`, `size`, `orient`, `month`, `sort`, `layout`, `density` and `item` (detail mode). Only entering
   detail pushes a history entry; stepping, filtering and changing folder replace it, so Back always returns
   to the grid you came from. `?item=` is a deep link. An item the current view doesn't contain opens with
-  "Not in this view" and no stepping, because the filters are never changed behind your back.
+  "Not in this view" and no stepping; the filters are never changed behind your back (ADR 0013).
 
 ## Selection and focus
 
@@ -36,9 +37,9 @@ obvious from the code. How the parts are built is in [architecture.md](architect
 | First `Esc` | Clear the selection |
 | Second `Esc`, or a click on empty grid space | Clear the focus too; the inspector shows the folder summary, and the next arrow resumes from the item that was focused |
 
-Why clicks don't select: pointer and keyboard work alike, so looking at an item never changes the
-selection, and on an iPad, where a tap is the only pointer input, the check circle is how you select. The circle shows on the focused tile, on every tile while anything is selected, and on hover with a
-mouse. The filmstrip follows the same rules, relative to the item on stage.
+Clicks and taps focus, and modifiers or the check circle select (ADR 0015). The circle shows on the focused
+tile, on every tile while anything is selected, and on hover with a mouse. The filmstrip follows the same
+rules, relative to the item on stage.
 
 Entering, stepping and leaving detail move the focus, never the selection; after leaving, the focused tile
 is the last item viewed. While the keyboard is in another region (inspector, folder tree), the focused tile
@@ -70,21 +71,19 @@ Components keep their own keys: the folder tree (arrows, `Home`/`End`, `Enter`/`
 (`Enter` and `Shift+Enter` for Save & next), the image editor (`Enter`, `Esc`, undo and redo, arrows on the
 crop box), menus and the palette.
 
-**The layout rule.** Shortcuts match `event.key` and use only keys that are typed without modifiers on both
-US and Danish keyboards: letters, digits, `, . - + ?`, named keys, and `Ctrl/Cmd` with a letter or `Enter`.
-Never `[ ] { } \ | @ $ ~` (they need AltGr on a Danish keyboard), F-keys, or Alt/AltGr combinations. The
-key map asserts this when bindings are registered, and tests check every binding against a US and a Danish
-event matrix. `Backspace` aliases `Delete` because the iPad's Magic Keyboard has no forward Delete, and
-`Cmd+Backspace` would break the rule (a modifier only with a letter or `Enter`).
+**The layout rule** (ADR 0018). Shortcuts match `event.key` and use only keys that are typed without
+modifiers on both US and Danish keyboards: letters, digits, `, . - + ?`, named keys, and `Ctrl/Cmd` with a
+letter or `Enter`. Never `[ ] { } \ | @ $ ~`, F-keys, or Alt/AltGr combinations. The key map asserts this when
+bindings are registered, and tests check every binding against a US and a Danish event matrix. `Backspace`
+aliases `Delete`.
 
 **Where keys go.** One dispatcher handles global keys, registered with `registerBindings`. It ignores IME
 composition, AltGr and Alt, text fields (except `Esc` and `Ctrl/Cmd+Enter`), open modals, menus and
 listboxes, and anything under `[data-mm-local-keys]`. A component that owns a key either sits under that
 attribute or claims the key with `preventDefault()`.
 
-**Single-key shortcuts** work page-wide and can't be turned off or remapped. That is a known gap against
-WCAG 2.1.4 (speech input can trigger them by accident), accepted for now; a switch to turn them off is the
-intended fix.
+**Single-key shortcuts** work page-wide and can't be turned off or remapped, an accepted exception to WCAG
+2.1.4 (ADR 0018, ADR 0019).
 
 ## Esc and layers
 
@@ -101,6 +100,8 @@ mode, then the selection, then the focus. Layers register through `useKeyLayer`.
 
 ## Undo
 
+See ADR 0017.
+
 - Every undoable change shows a toast with Undo. The toast's timer pauses while it is hovered or has focus.
 - After the toast closes, the newest undoable change stays undoable with `Ctrl/Cmd+Z` and from the palette
   ("Undo: <the toast's message>") until the next undoable change replaces it. Older toasts' Undo goes with
@@ -112,12 +113,15 @@ mode, then the selection, then the focus. Layers register through `useKeyLayer`.
 
 ## Delete, Trash and download
 
+See ADR 0016.
+
 - **`Delete`** moves the targets to the Trash after a small confirm, everywhere, inside a folder too. With the
   Trash off (`MEDIA_TRASH` not set in WordPress), or on items already in the Trash, it deletes nothing and
   says why ("Trash is off — use Shift+Delete to delete permanently"); menus and the palette don't offer it.
 - **`Shift+Delete`** deletes permanently, with the Trash on or off, after a confirm that shows thumbnails
   and where the items are used, and asks you to type the count for 25 items or more.
-- **Remove from folder** has no key, so `Delete` means the same everywhere. It is in the Delete button's menu inside a folder, in detail's More menu and in the palette.
+- **Remove from folder** has no key. It is in the Delete button's menu inside a folder, in detail's More
+  menu and in the palette.
 - **The Trash view** is `folder=trash`. A click focuses and the usual keys select. A trashed item's
   inspector is read-only (Info, Usage), and its actions are Restore and Delete permanently; `Space` peeks at
   it. Empty trash counts what is actually left when you confirm.
@@ -139,7 +143,8 @@ mode, then the selection, then the focus. Layers register through `useKeyLayer`.
   Upload anyway / Skip, with the match's name, thumbnail and a link; several offer "Apply to all remaining
   duplicates". The other files keep uploading.
 - **Parallel uploads** is a per-browser setting, bounded by the server's limit. Closing the tab doesn't stop
-  files that have reached the server. When a session expires mid-upload, the affected files are re-checked
+  files that have reached the server, and a failed upload is finished rather than duplicated on retry
+  (ADR 0006). When a session expires mid-upload, the affected files are re-checked
   after login instead of failing. A finished batch is announced ("Upload done: 12 files uploaded").
 
 ## The inspector and editing
@@ -158,8 +163,8 @@ mode, then the selection, then the focus. Layers register through `useKeyLayer`.
 - **The image editor** covers the centre and the filter bar. Crop (ratios, W × H and X, Y fields, handles,
   arrow keys), rotate, flip, scale, "Apply to" (all sizes, thumbnail only, all but the thumbnail), undo and
   redo, then Save in place with Undo; also Restore original, Regenerate thumbnails and Replace file (same id
-  and URL). It asks before discarding unsaved edits when you change folder or use Back or Forward. Before
-  the first edit of a GIF it warns that an animated GIF keeps only its first frame.
+  and URL; ADR 0007). It asks before discarding unsaved edits when you change folder or use Back or Forward.
+  Before the first edit of a GIF it warns that an animated GIF keeps only its first frame.
 - Changes elsewhere show a brief "just changed" flash on a tile; your own saves don't.
 
 ## Folders
@@ -175,7 +180,7 @@ mode, then the selection, then the focus. Layers register through `useKeyLayer`.
   description.
 - **FileBird Lite** shows folders in FileBird's manual order (drag to reorder); sorting by name and colours
   are Pro features, offered only when Pro is detected. **Per-user mode** shows your own folders read-only
-  with a notice. **Without FileBird** there is no folder UI at all.
+  with a notice. **Without FileBird** there is no folder UI at all (ADR 0008).
 - On a desktop the toolbar shows the current folder's path, also while the column is open.
 
 ## Permissions and states
@@ -188,7 +193,7 @@ mode, then the selection, then the focus. Layers register through `useKeyLayer`.
   returns when the bundled plugin version changes.
 - **Author:** a banner; other users' media is read-only with a lock notice. A mixed selection acts on the
   user's own items only and says how many stay unchanged. Every mutation goes through `can()` and
-  `partition()` first, so a refused action is disabled with its reason rather than failing.
+  `partition()` first, so a refused action is disabled with its reason rather than failing (ADR 0011).
 - **Offline** (WordPress unreachable): a banner with retry and back-off, cached browsing, mutations disabled.
   Typed text stays and can be saved once WordPress answers again.
 
@@ -203,9 +208,9 @@ mode, then the selection, then the focus. Layers register through `useKeyLayer`.
 
 ## Accessibility
 
-The target is WCAG 2.2 AA. Axe runs in both colour schemes at every end-to-end checkpoint; keyboard-only,
-focus-order, screen-reader-semantics and display-adaptation specs cover what axe can't. What a change must
-keep:
+The target is WCAG 2.2 AA (ADR 0019). Axe runs in both colour schemes at every end-to-end checkpoint;
+keyboard-only, focus-order, screen-reader-semantics and display-adaptation specs cover what axe can't. What a
+change must keep:
 
 - **Structure:** the grid is an ARIA grid with a roving tabindex and `aria-selected`; the folder tree an
   ARIA tree; the wordmark is the page's `h1` (visually hidden below 1200 px) and the panels have `h2`s; every
@@ -225,26 +230,22 @@ The known exception is single-key shortcuts (above).
 
 ## iPad
 
-The app is used on an iPad Pro with a Magic Keyboard and trackpad, and iPadOS Safari behaves differently
-from desktop browsers in ways that shaped the code:
+The iPad with a Magic Keyboard and trackpad is a first-class target, and iPadOS Safari's differences shaped
+the code (ADR 0022):
 
-- **No `user-select: none` on anything clickable or focusable.** A trackpad click arrives as a plain mouse
-  event, and the page only becomes the keyboard's first responder through WebKit's text interaction, which
-  WebKit refuses over `user-select: none`. With the chrome unselectable, no shortcut reached the page. So
-  chrome is marked `data-mm-no-select` (`noSelectProps`), which cancels `selectstart` and drops selections
+- **No `user-select: none` on anything clickable or focusable,** or keyboard shortcuts stop reaching the page.
+  Chrome is marked `data-mm-no-select` (`noSelectProps`), which cancels `selectstart` and drops selections
   that end up there; only decorative icons inside buttons may be unselectable.
 - **Taps are reported as mouse clicks,** and WebKit may aim a tap's click at a nearby clickable element. The
   pointer type and the element pressed come from the `pointerdown` (`pressTarget`, `pressPointerType`), and
   double taps use `isDoubleTap`. Never move or remount what the user is pressing.
-- **Native pan, and no pinch from the trackpad.** iPadOS sends the page no events for a trackpad pinch (it
-  stays Safari's page zoom) and doesn't pass `Cmd` to wheel events. So the stage zooms with a double click or
+- **Zoom and pan:** a trackpad pinch stays Safari's page zoom, so the stage zooms with a double click or
   double tap (Fit ↔ 100 % around the pointer), `Z` and `+`/`-`; desktop browsers also get `Cmd/Ctrl` with
-  the wheel or a pinch. A zoomed picture pans with the browser's own scrolling, which stops at the edges and
-  feels native; at Fit a horizontal swipe is left to the browser, so swiping back closes detail.
+  the wheel or a pinch. A zoomed picture pans with the browser's own scrolling; at Fit a horizontal swipe is
+  left to the browser, so swiping back closes detail.
 - **The page never scrolls or overscrolls vertically** (`pageOverscroll`): the shell is fixed height and its
-  regions scroll themselves. Without this, a two-finger scroll over the chrome rubber-banded the page and a
-  tap during the bounce was lost. Scrollers use `overscroll-behavior: contain` and are
-  `position: relative`, so visually hidden text can't escape them.
+  regions scroll themselves. Scrollers use `overscroll-behavior: contain` and are `position: relative`, so
+  visually hidden text can't escape them.
 - `touch-action: manipulation` on controls, `none` only on surfaces the app drags itself.
 - No `flushSync` inside React lifecycles.
 - To debug on a device, the mock build accepts `?mock-keylog` and `?mock-gesturelog`, which show the key and

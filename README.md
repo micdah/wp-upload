@@ -296,6 +296,6 @@ in FileBird, media in WordPress, and the browser keeps its "parallel uploads" se
 
 ## Development
 
-See [docs/development.md](docs/development.md) for the dev stack, the tests and CI, and
+See [docs/development.md](docs/development.md) for the dev stack, the tests and CI,
 [docs/architecture.md](docs/architecture.md) and [docs/behaviour.md](docs/behaviour.md) for how the app
-works and why.
+works, and the [decision records](docs/adr/README.md) for why.
