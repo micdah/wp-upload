@@ -1,18 +1,43 @@
 # WordPress Media Uploader
 
-A local web app for uploading multiple media files to your WordPress site in parallel, via the WordPress REST API.
+A self-hosted media manager for a WordPress site: a fast, keyboard-friendly alternative to the WordPress
+Media Library. Upload many files in parallel, browse tens of thousands of items in a justified grid, organise
+them in FileBird folders, edit titles, alt text and captions one by one or in batches, crop and rotate images
+in place, see where an item is used before you delete it, and work through the Trash. It talks to WordPress
+through the REST API and a small companion plugin, and runs as one Docker container.
 
-![Screenshot of the WordPress Media Uploader interface, showing a cyberpunk-themed upload queue with image thumbnails, a FileBird folder picker with a nested folder selected as the upload target, queue items labelled with the folder they're being filed into, uploaded, duplicate, failed and finalizing items, and a bottom status bar with WordPress connection info and live CPU/memory/disk usage rings](docs/screenshot.png)
+![The media manager in the light scheme: a folder column with a nested FileBird tree, type filters with
+counts above a justified grid of placeholder images, two of them selected, the selection bar with Move to
+folder, Edit details, Download and Delete, and the inspector editing the two items' shared fields, which show
+"Mixed" values](docs/screenshot.png)
 
-## Using the Docker image
+## Requirements
 
-A pre-built image is published to GHCR on every merge to `master`: [`ghcr.io/micdah/wp-upload`](https://github.com/micdah/wp-upload/pkgs/container/wp-upload), tagged `latest` and with a version tag (e.g. `v1.0.8`).
+- **WordPress 7.0 or later on PHP 8.1 or later.** These are the companion plugin's minimums; below them the
+  plugin registers nothing and the app explains why.
+- **The companion plugin** (`wp-upload-companion`), bundled with the app. See
+  [The companion plugin](#the-companion-plugin).
+- **A WordPress user with the Editor role** (or Administrator) and an Application Password for it. An Author
+  works too, with WordPress's own limits: other people's media is read-only. A user without `upload_files`
+  (Contributor, Subscriber) can't use the app, and it says so.
+- **Optional: [FileBird](https://wordpress.org/plugins/filebird/) Lite** for folders, tested with 6.5.9.
+  Without it the app works without folders. FileBird Pro's folder colours and name sorting are offered when
+  Pro is detected, but they are tested against simulated data only.
+- **Optional: [Visual Portfolio](https://wordpress.org/plugins/visual-portfolio/)**, tested with 3.11.0.
+  When it is active, its galleries count as places where an image is used.
+- **Docker**, or Node.js 24 to run from a checkout.
 
-Before you start, create a WordPress Application Password: **wp-admin → Users → Profile → Application Passwords**. Give it a name (e.g. "media uploader") and copy the generated password (it includes spaces — keep them).
+## Running it with Docker
+
+An image is published to GHCR on every merge to `master`: [`ghcr.io/micdah/wp-upload`](https://github.com/micdah/wp-upload/pkgs/container/wp-upload),
+tagged `latest` and with its version (for example `v2.0.0`).
+
+Before you start, create a WordPress Application Password: **wp-admin → Users → Profile → Application
+Passwords**. Give it a name (for example "media uploader") and copy the generated password, spaces included.
 
 ### `docker run`
 
-```
+```sh
 docker run -d -p 3001:3001 \
   -e WP_URL=https://example.com \
   -e WP_USERNAME=your-username \
@@ -22,11 +47,12 @@ docker run -d -p 3001:3001 \
   ghcr.io/micdah/wp-upload:latest
 ```
 
-Open `http://localhost:3001` and log in with `AUTH_USERNAME`/`AUTH_PASSWORD`.
+Open `http://localhost:3001` and log in with `AUTH_USERNAME` and `AUTH_PASSWORD`. The first time, the app
+shows how to install the companion plugin.
 
 ### `docker compose`
 
-Create a `docker-compose.yml`:
+A `docker-compose.yml`:
 
 ```yaml
 services:
@@ -45,15 +71,15 @@ services:
       UPLOAD_CONCURRENCY: ${UPLOAD_CONCURRENCY:-8}
       MAX_FILE_SIZE_MB: ${MAX_FILE_SIZE_MB:-200}
       TRUST_PROXY: ${TRUST_PROXY:-false}
-      FILEBIRD_API_KEY: ${FILEBIRD_API_KEY:-}
       SESSION_SECRET: ${SESSION_SECRET:-}
       SESSION_MAX_AGE_DAYS: ${SESSION_MAX_AGE_DAYS:-30}
+      DOWNLOAD_PRIVATE_HOSTS: ${DOWNLOAD_PRIVATE_HOSTS:-}
     restart: unless-stopped
 ```
 
-And a `.env` file next to it with the required values filled in:
+And a `.env` file next to it:
 
-```
+```sh
 WP_URL=https://example.com
 WP_USERNAME=your-username
 WP_APP_PASSWORD=xxxx xxxx xxxx xxxx xxxx xxxx
@@ -63,99 +89,143 @@ AUTH_PASSWORD=change-me-to-something-long-and-random
 SESSION_SECRET=
 ```
 
-Then:
+Then `docker compose up -d`, and `docker compose pull && docker compose up -d` to update.
 
-```
-docker compose up -d
-```
+### About the image
 
-Run `docker compose pull && docker compose up -d` whenever you want to update to the latest published image.
+- It ends on `gcr.io/distroless/nodejs24-debian13:nonroot`: no shell, no package manager, and the process
+  runs as a non-root user (UID 65532).
+- It holds no `.env` file; every setting comes from the environment.
+- It bundles the matching companion plugin, which the app offers for download.
+- `GET /healthz` (no login) answers as soon as the process is up, without touching WordPress, for health
+  checks.
 
-### Notes on the image
+## The companion plugin
 
-- The image is a multi-stage build ending on `gcr.io/distroless/nodejs24-debian13:nonroot` — no shell, no package manager, and the process runs as a non-root user (UID 65532).
-- There's no `.env` file inside the image; every setting is passed in via `-e`/`environment:` (or your orchestrator's env/secret mechanism) — see [Configuration options](#configuration-options) below for the full list.
-- A `GET /healthz` route (no login required) is available for container/orchestrator health checks — it just confirms the process is up, without touching WordPress or requiring credentials.
+The app needs its companion plugin on the WordPress site. Core's REST API can't list a folder in a stable
+order, sort by size or dimensions, find where an image is used, edit an image in place or manage the Trash;
+the plugin adds those routes under `wp-json/wp-upload/v1`, and works with FileBird only through FileBird's own
+functions, without changing FileBird's data. It has no settings page and adds nothing to the front end.
 
-## Configuration options
+**Installing it.** When the plugin is missing, the app opens on a setup screen with a **Download plugin**
+button. Then, as an Administrator, either:
 
-All options are environment variables read once at startup by the server (`server/src/config/env.ts`). The client has no configuration of its own — it talks to the server over the same origin.
+- in wp-admin, go to **Plugins → Add New → Upload Plugin**, choose the zip and activate it; or
+- unzip it and copy the single file `wp-upload-companion.php` into `wp-content/mu-plugins/`. It works the
+  same as a must-use plugin, which can't be deactivated by accident.
+
+Then choose **Check again** in the app.
+
+**Updates.** The app bundles the plugin version it was built with. When the installed plugin is older but
+still compatible, the app keeps working, shows an update icon in the toolbar, and lists what's new with the
+download and the install steps; features that need the newer plugin say so where they would be. When the
+installed plugin is too old to work with this app, or too new for it, the app shows a blocking screen that
+says which one to update. Plugin updates are manual, so they are rare, and changes within a major version
+only add to the plugin's API. Its history is in [plugin/CHANGELOG.md](plugin/CHANGELOG.md).
+
+**Uninstalling.** Deleting the plugin in wp-admin removes its tables, options, upload tokens and the backups
+it kept to undo image edits. Media, metadata, folders and the edited images themselves stay. As a must-use
+plugin, removing the file leaves its tables behind; they are harmless, and a later install reuses them.
+
+## Configuration
+
+All settings are environment variables, read once at startup (`server/src/config/env.ts`). The client has no
+configuration of its own.
 
 | Variable | Required / default | Description |
 | --- | --- | --- |
-| `WP_URL` | Required | Base URL of your WordPress site (no trailing slash). Used for every WordPress REST API call. |
-| `WP_USERNAME` | Required | WordPress username the Application Password below was generated for. |
-| `WP_APP_PASSWORD` | Required | WordPress Application Password (wp-admin → Users → Profile → Application Passwords). Used as HTTP Basic Auth against the WordPress REST API. Keep the spaces exactly as WordPress shows them. |
-| `AUTH_USERNAME` | Required | Username for logging into this app itself, on its login page. |
-| `AUTH_PASSWORD` | Required | Password for logging into this app itself. Pick a long, random value, especially if the app is reachable from the internet. |
-| `HOST` | Default `0.0.0.0` | Network interface the server binds to. `0.0.0.0` is reachable from other devices on your LAN; set to `127.0.0.1` to restrict to this machine only. |
-| `PORT` | Default `3001` | Port the server listens on. |
-| `UPLOAD_CONCURRENCY` | Default `8` | Maximum number of uploads sent to WordPress in parallel, across all browsers and tabs. Also reported to the UI as the cap on the user-adjustable, per-browser parallel upload setting (which can go above the browser's own connection limit — see [Notes](#notes)). |
-| `MAX_FILE_SIZE_MB` | Default `200` | Maximum accepted upload size, in megabytes. WordPress's own PHP limits must allow it too: files are sent to WordPress as multipart form data, so PHP's `upload_max_filesize` and `post_max_size` apply. |
-| `WP_REQUEST_TIMEOUT_MS` | Default `300000` (5 minutes) | How long to wait for WordPress before aborting a request. Deliberately generous: WordPress keeps the connection open while it generates scaled-down image versions after receiving the file, which can take minutes when many uploads are processing in parallel. |
-| `TRUST_PROXY` | Default `false` | Which client IP the login lockout sees when the app runs behind reverse proxies (passed to Express's [`trust proxy`](https://expressjs.com/en/guide/behind-proxies.html) setting). Leave `false` when clients connect directly. Behind proxies, set it to the **number of proxies** in front of the app — e.g. `1` for a single proxy that appends to `X-Forwarded-For` (such as nginx with `proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for`) — so the address the proxy appended is used rather than one the client supplied. Also accepts a comma-separated list of trusted proxy IPs/CIDR subnets and the presets `loopback`, `linklocal`, `uniquelocal` (e.g. `loopback, 172.16.0.0/12`). `true` trusts the *leftmost* `X-Forwarded-For` entry, which clients control unless your proxy overwrites the header, so prefer a hop count. Invalid values stop the server at startup. See [Network access](#network-access-and-exposing-this-publicly). |
-| `SESSION_SECRET` | Optional, default derived | Key that signs the login session cookie. Use at least 32 random characters, e.g. the output of `openssl rand -base64 48`; shorter values stop the server at startup. If unset, `WP_APP_PASSWORD` stands in for it, so sessions still survive restarts. Changing it, `AUTH_USERNAME` or `AUTH_PASSWORD` (or `WP_APP_PASSWORD` while `SESSION_SECRET` is unset) logs out every browser. |
-| `SESSION_MAX_AGE_DAYS` | Default `30` | How long a login lasts, in whole days (1–400). Using the app (opening it, or returning to its tab) renews the session at most once a day, so a device that uses the app at least this often stays logged in. |
-| `FILEBIRD_API_KEY` | Optional, default unset | FileBird REST API key (wp-admin → Settings → FileBird → API). Setting it enables the [FileBird folder picker](#filebird-folders-optional); leave it unset to disable FileBird support entirely. |
+| `WP_URL` | Required | Base URL of the WordPress site (no trailing slash). |
+| `WP_USERNAME` | Required | The WordPress user the Application Password belongs to. Its role decides what the app may do. |
+| `WP_APP_PASSWORD` | Required | That user's Application Password. Keep the spaces as WordPress shows them. |
+| `AUTH_USERNAME` | Required | Username for logging in to this app. |
+| `AUTH_PASSWORD` | Required | Password for logging in to this app. Use a long, random value, especially if the app is reachable from the internet. |
+| `HOST` | `0.0.0.0` | Interface to bind to. `127.0.0.1` restricts the app to this machine. |
+| `PORT` | `3001` | Port to listen on. |
+| `UPLOAD_CONCURRENCY` | `8` | How many uploads the server sends to WordPress at once, across all browsers and tabs. Also the upper bound of the per-browser "parallel uploads" setting. |
+| `MAX_FILE_SIZE_MB` | `200` | Largest accepted upload, in MB. The app enforces the lower of this and WordPress's own limit (PHP's `upload_max_filesize` and `post_max_size`). |
+| `WP_REQUEST_TIMEOUT_MS` | `300000` (5 min) | How long to wait for WordPress. Generous on purpose: WordPress generates an image's smaller sizes while the request is open, which can take minutes under parallel load. |
+| `TRUST_PROXY` | `false` | Which client address the login lockout sees behind reverse proxies (Express's [`trust proxy`](https://expressjs.com/en/guide/behind-proxies.html)). Behind proxies, set the **number of proxies** in front of the app, usually `1`. Also accepts a comma-separated list of proxy addresses or CIDR subnets and the presets `loopback`, `linklocal` and `uniquelocal`. Avoid `true`: it trusts the leftmost `X-Forwarded-For` entry, which clients control unless the proxy overwrites the header. Invalid values stop the server at startup. |
+| `SESSION_SECRET` | Derived | Key that signs the session cookie: at least 32 random characters (`openssl rand -base64 48`); shorter values stop the server. Without it, `WP_APP_PASSWORD` stands in. Changing it, `AUTH_USERNAME` or `AUTH_PASSWORD` logs out every browser. |
+| `SESSION_MAX_AGE_DAYS` | `30` | How long a login lasts, in whole days (1–400). Using the app renews it at most once a day. |
+| `DOWNLOAD_PRIVATE_HOSTS` | Unset | Hosts on private network addresses that downloads may fetch files from, besides `WP_URL`'s own host and port: comma-separated `host` (ports 80 and 443) or `host:port` entries, IPv6 addresses in brackets. See [Downloads](#downloads). An invalid entry stops the server at startup. |
 
-A couple of things worth knowing that aren't configurable: the login lockout (10 failed attempts within 5 minutes, per IP) is fixed in code, not an env var — only wrong usernames/passwords submitted to the login form count, not requests made without a session; and the `docker-compose.yml` shown above hardcodes `PORT`/`HOST` *inside* the container to `3001`/`0.0.0.0` — the `${PORT:-3001}` substitution there only changes the **host-side** port mapping, and `WP_REQUEST_TIMEOUT_MS` isn't declared in that file by default, though you can add it to the `environment:` block the same way as the others.
+The login lockout (10 failed attempts within 5 minutes per client address) is fixed. In the compose file
+above, `PORT` and `HOST` inside the container stay `3001` and `0.0.0.0`; `${PORT:-3001}` only changes the
+host-side port.
 
-## FileBird folders (optional)
+### Downloads
 
-If your site uses the [FileBird](https://ninjateam.gitbook.io/filebird/) media folders plugin, uploads can be filed straight into a FileBird folder:
+Downloading an item streams its file through the app, so the browser saves it under its real name. The
+server fetches the file the way an anonymous visitor would, without WordPress credentials, so a site that
+protects its uploads folder gets a download error. To keep the server from being used to reach your own
+network, a download may reach a private address (LAN, loopback, link-local and similar ranges) only on
+`WP_URL`'s own host and port, or on a host listed in `DOWNLOAD_PRIVATE_HOSTS`. Every other host, CDNs
+included, and every redirect must resolve to public addresses. Downloads ignore `HTTP_PROXY` and
+`HTTPS_PROXY`, because a proxy would hide the address being checked.
 
-1. In wp-admin, go to **Settings → FileBird → API** and generate a REST API key.
-2. Set it as `FILEBIRD_API_KEY` (in `server/.env`, or `-e`/`environment:` for Docker) and restart the server.
+If your files are served from a private address under another name or port than `WP_URL` (split DNS, a file
+server on the LAN, an internal offload host), list it, for example
+`DOWNLOAD_PRIVATE_HOSTS=files.example.com,media.example.com:8080`; otherwise those downloads fail with 502.
 
-A folder picker then appears below the drop zone. Folders are shown as a tree, collapsed by default. Click a folder to make it the upload target, or use **+** next to any folder (or **New folder** for the top level) to create one, which is then selected automatically. **No folder (Uncategorized)** is the default and leaves uploads where FileBird normally puts them.
+## Network access and exposing it publicly
 
-Each file goes into the folder that was selected **when it was dropped** — changing the selection only affects files you drop afterwards, never ones already queued or uploading. If an upload succeeds but filing it into the folder fails (e.g. the folder was deleted in wp-admin meanwhile), the file stays in WordPress, in Uncategorized, and the queue item shows a warning saying so.
+By default the server listens on all interfaces, so other devices on your LAN can reach it. Set
+`HOST=127.0.0.1` to restrict it to this machine.
 
-Without `FILEBIRD_API_KEY` the picker is hidden entirely and the app behaves exactly as before. The FileBird API key is only ever used server-side, like the WordPress credentials. If FileBird's per-user folders mode is on, the folders shown are those of the user who generated the API key.
+The app is protected by its login page. Logging in sets a session cookie (`wp_upload_session`: `HttpOnly`,
+`SameSite=Lax`, `Secure` over HTTPS, signed with `SESSION_SECRET`) that every `/api` request needs. The page
+itself, its scripts, styles and icons are public, since they contain no secrets, and so is `/healthz`. The
+login is all that stands between the internet and your WordPress credentials, so before exposing the app:
 
-## Network access and exposing this publicly
+- **Put a TLS-terminating reverse proxy in front of it** (nginx, Caddy, Cloudflare Tunnel, a hosting
+  platform's load balancer). The app doesn't terminate HTTPS itself. Have the proxy send
+  `X-Forwarded-Proto` and set `TRUST_PROXY`, so the app sees HTTPS and marks the cookie `Secure`.
+- **Set `TRUST_PROXY` to the number of proxies in front of the app** (usually `1`), so the login lockout is
+  keyed on each client's real address. Left at `false`, every request seems to come from the proxy and a few
+  wrong passwords lock everyone out.
+- **Only expose the app through the proxy** when `TRUST_PROXY` is set; otherwise clients could connect
+  directly with their own `X-Forwarded-For`. Docker-published ports bypass host firewalls such as ufw: bind
+  the port to localhost (`"127.0.0.1:${PORT:-3001}:3001"`) or put proxy and app on a shared Docker network
+  without `ports:`.
+- **Use a long, random `AUTH_PASSWORD` and set `SESSION_SECRET`.** Sessions are signed cookies: logging out
+  removes the cookie from that browser, but a copied cookie stays valid until it expires. Change
+  `SESSION_SECRET` or `AUTH_PASSWORD` to log out every browser at once.
+- **Never run the development servers publicly.**
 
-By default the server binds to all network interfaces, so it's also reachable at `http://<this-machine's-LAN-IP>:3001`. Set `HOST=127.0.0.1` if you want to restrict it back to this machine only.
-
-The app is protected by a login page checked against `AUTH_USERNAME`/`AUTH_PASSWORD`. Logging in sets a session cookie (`wp_upload_session`: `HttpOnly`, `SameSite=Lax`, `Secure` over HTTPS, signed with `SESSION_SECRET`) that every `/api` request needs. The page itself, its scripts, styles and icons are public, since they contain no secrets, and so is `/healthz`. The login is the only thing standing between the internet and your WordPress credentials, so before putting this on the open internet:
-
-- **Always put a TLS-terminating reverse proxy in front of it** (nginx, Caddy, Cloudflare Tunnel, your hosting platform's load balancer, etc.) pointed at this app's port over plain HTTP on localhost/an internal network. This app does not terminate HTTPS itself. Over plain HTTP, the password you log in with and the session cookie travel in cleartext. Have the proxy send `X-Forwarded-Proto` and set `TRUST_PROXY` (below) so the app sees the request as HTTPS and marks the cookie `Secure`.
-- **Never run the development server (`npm run dev`) publicly** — it's meant for local development only. Serve a build via `npm run serve` or the Docker image instead. See [Development](#development) below.
-- **Set `TRUST_PROXY` to the number of reverse proxies in front of the app** (usually `1`), so the login lockout is keyed on each client's real IP. Left at `false`, every request appears to come from the proxy, so all users share one lockout counter and a few wrong passwords lock everyone out. Avoid `true` unless your proxy overwrites (rather than appends to) `X-Forwarded-For`: it trusts the leftmost entry, which lets clients fake their IP and bypass the lockout.
-- **Only expose the app through the proxy** when `TRUST_PROXY` is set — otherwise clients could connect to it directly with their own `X-Forwarded-For` header and get a fresh lockout counter on every request. The `docker-compose.yml` above publishes the port on all interfaces, and Docker-published ports bypass host firewalls such as ufw; if the proxy runs on the same host, bind it to localhost (`"127.0.0.1:${PORT:-3001}:3001"`), or put the proxy and app on a shared Docker network and drop `ports:` entirely.
-- Use a long, random `AUTH_PASSWORD` — it's a shared secret with no username enumeration protection beyond the lockout.
-- **Set `SESSION_SECRET`** to a long random value. Sessions are stateless signed cookies: logging out removes the cookie from that browser, but a copied cookie stays valid until it expires. Change `SESSION_SECRET` or `AUTH_PASSWORD` to log out every browser at once.
-
-Logging in sends no browser-level authentication (no HTTP Basic Auth), so browsers never show their own login prompt. State-changing requests are protected against cross-site request forgery: the cookie is `SameSite=Lax`, and the server rejects non-GET requests that the browser marks as coming from another site, including sibling subdomains (`Sec-Fetch-Site`).
+There is no HTTP Basic Auth, so browsers never show their own login prompt. Non-GET requests that the
+browser marks as cross-site (`Sec-Fetch-Site`), sibling subdomains included, are rejected.
 
 ### Serving under a sub-path
 
-The app can be served at the root of a domain or under any sub-path (e.g. `https://example.com/wp-upload/`) — the client only uses relative URLs. The reverse proxy must strip the prefix before forwarding, and the page must be loaded with the trailing slash. With nginx, trailing slashes on both the `location` and the `proxy_pass` URL strip the prefix, and nginx redirects `/wp-upload` to `/wp-upload/` on its own:
+The app works at the root of a domain or under any sub-path, for example `https://example.com/wp-upload/`:
+the client only uses relative URLs and keeps its state in query parameters. The proxy must strip the prefix,
+and the page must be loaded with the trailing slash. With nginx, trailing slashes on both the `location` and
+the `proxy_pass` URL strip the prefix, and nginx redirects `/wp-upload` to `/wp-upload/`:
 
 ```nginx
 location /wp-upload/ {
     proxy_pass http://127.0.0.1:3001/;
 
-    # The client's address, for the login lockout. Pair with TRUST_PROXY=1
-    # (one proxy in front); $proxy_add_x_forwarded_for works with it too.
+    # The client's address, for the login lockout. Pair with TRUST_PROXY=1.
     proxy_set_header X-Forwarded-For $remote_addr;
-    # So the app knows the request was HTTPS and marks the session cookie Secure
-    # (needs TRUST_PROXY too).
+    # So the app knows the request was HTTPS and marks the session cookie Secure.
     proxy_set_header X-Forwarded-Proto $scheme;
 
-    # nginx's default (1 MB) is too small for media uploads. Keep it a bit above
-    # MAX_FILE_SIZE_MB to allow for the multipart overhead.
+    # nginx's default (1 MB) is too small for media. Keep it a little above
+    # MAX_FILE_SIZE_MB for the multipart overhead.
     client_max_body_size 210m;
 }
 ```
 
-The default read timeouts are fine: uploads respond as soon as the file has reached this server, and the WordPress upload continues in the background. The same settings apply when serving the app at the root. Pair `X-Forwarded-For` with `TRUST_PROXY=1` (the number of proxies in front of the app), otherwise every user shares the proxy's IP for the login lockout, and the session cookie isn't marked `Secure`.
+The default read timeouts are fine: an upload's request ends once the file has reached the app, which then
+sends it to WordPress in the background.
 
-The session cookie is set without a `Path` by the login endpoint at the app's root (`<mount>/session`), so the browser scopes it to the mount path (`/wp-upload` here). Other apps on the same host never receive it, even though the app doesn't know its external prefix.
+The session endpoint sits at the app's root (`<mount>/session`) and sets its cookie without a `Path`, so the
+browser scopes it to the mount path (`/wp-upload` here) and other apps on the same host never receive it.
 
 ### Scripted access
 
-There is no HTTP Basic Auth. Scripts log in like the browser does and keep the session cookie, e.g. with curl's cookie jar:
+Scripts log in like the browser and keep the session cookie:
 
 ```sh
 curl -c cookies.txt \
@@ -166,72 +236,66 @@ curl -c cookies.txt \
 curl -b cookies.txt https://example.com/wp-upload/api/status
 ```
 
-`DELETE <mount>/session` logs out. `GET <mount>/session` returns the logged-in user, or `401` without a valid session.
+`GET <mount>/session` returns the logged-in user (401 without a session), and `DELETE <mount>/session` logs
+out. `GET <mount>/api/status` answers `{connected, user, reason}`: whether WordPress accepts the
+Application Password. The app's own API is described in [docs/server-api.md](docs/server-api.md).
+
+## Upgrading from v1
+
+Version 2 replaces the upload page with the media manager. Nothing in WordPress needs migrating: folders stay
+in FileBird, media in WordPress, and the browser keeps its "parallel uploads" setting.
+
+1. **The companion plugin is now required.** After the upgrade the app opens on its setup screen until the
+   plugin is installed ([The companion plugin](#the-companion-plugin)). Uploads need it too.
+2. **WordPress 7.0 and PHP 8.1 are the minimum.** On an older site the plugin registers nothing and the app
+   shows why. Stay on the last v1 image until the site is upgraded: pin the newest `v1.*` tag listed on the
+   [package page](https://github.com/micdah/wp-upload/pkgs/container/wp-upload) instead of `latest`.
+3. **`FILEBIRD_API_KEY` is no longer used.** Folders come from the companion plugin. A leftover value only
+   logs one warning at startup, so existing compose files keep working; remove it when convenient, and
+   delete the FileBird API key in wp-admin if nothing else uses it.
+4. **New: `DOWNLOAD_PRIVATE_HOSTS`.** If item files are served from a private address under another host or
+   port than `WP_URL`, list that host, or downloads fail. Downloads also ignore `HTTP_PROXY` and
+   `HTTPS_PROXY` now. See [Downloads](#downloads).
+5. **Reload tabs of the old page.** An upload page left open across the upgrade gets errors on its next
+   request; reloading opens the media manager.
+6. **Old bookmarks keep working.** The app's root is the media manager; a `?view=library` bookmark still
+   opens it, and the parameter is dropped from the address bar.
+7. **Removed server routes:** `GET /api/media/check`, `POST /api/media`, `GET /api/media/jobs`,
+   `DELETE /api/media/jobs/:id`, `GET /api/folders`, `POST /api/folders` and `GET /api/server-load` now
+   answer 404; the app's API lives under `/api/library/`. `GET /api/status` answers only `connected`, `user`
+   and `reason` (`wpUrl`, `maxFileSizeMb`, `uploadConcurrency` and `filebirdEnabled` are gone). `/healthz`
+   and `/session` are unchanged. The server-load display is gone.
+
+## Compatibility and limits
+
+- **FileBird.** The plugin calls FileBird's own PHP functions for every folder change and only reads its
+  tables, so it never alters FileBird's data. FileBird's internals can change between releases; the plugin
+  detects what it needs and reports FileBird's version, and it is tested with 6.5.9. FileBird's **per-user
+  folders** mode is shown read-only, with a notice: browsing and filtering by your own folders work, folder
+  changes don't.
+- **FileBird Pro.** Colours and sorting by name are offered when Pro is detected, and written only through
+  FileBird's own functions, but they have not been tested against a licensed Pro site.
+- **Where-used** covers core: featured images; image, gallery, file, cover, media-and-text, video and audio
+  blocks; classic content (`wp-image-N`, `[gallery]`); and the site logo and icon. With Visual Portfolio, also
+  its galleries and saved layouts. Page builders, ACF fields, WooCommerce and theme options are not detected,
+  so "not used" can be wrong; the app says the index may be incomplete. The index builds in the background
+  after the plugin is installed.
+- **Places you can't view.** An Author sees only how many places in other people's unpublished posts use an
+  item, never which posts.
+- **Downloads** are fetched without WordPress credentials ([Downloads](#downloads)). There is no ZIP
+  download.
+- **Multisite** is untested; the plugin can be activated per site.
+- **Size.** Tested at 50,000 items. The whole folder's order is loaded at once, so libraries far beyond that
+  will start to feel slower.
+- **Requests to WordPress** stay below 2 kB of URL. A reverse proxy or firewall in front of WordPress that
+  caps request lines below that is not supported.
+- **Uploads** keep running on the server once the browser has sent them, but the server keeps their status
+  in memory: after a restart the app says it lost track of uploads that were still in progress.
+- **Browsers:** current Chromium-based browsers and Safari, including Safari on iPad with a keyboard and
+  trackpad; these are what the automated tests run. Keyboard shortcuts work on US and Danish layouts.
 
 ## Development
 
-### Prerequisites
-
-- Node.js `>=24`.
-
-### Install and configure
-
-```
-npm install
-```
-
-Create a WordPress Application Password as described above, then configure the server:
-
-```
-cp server/.env.example server/.env
-```
-
-Edit `server/.env` and fill in the required variables from the [Configuration options](#configuration-options) table (`WP_URL`, `WP_USERNAME`, `WP_APP_PASSWORD`, `AUTH_USERNAME`, `AUTH_PASSWORD`).
-
-### Run in development
-
-```
-npm run dev
-```
-
-This starts the Express API on `http://localhost:3001` and the Vite dev server on `http://localhost:5173` (which proxies the `/api` and `/session` requests to the backend). Open `http://localhost:5173`. Login works the same as in production; the session cookie just isn't `Secure` over plain HTTP. Use `npm run serve` instead for anything other than local development on your own machine.
-
-### Run as a single local app
-
-```
-npm run serve
-```
-
-Builds the React app and starts the Express server, which serves both the UI and the API from one process on `http://localhost:3001` (port configurable via `PORT` in `.env`). `npm run build` and `npm run start` remain available separately if you only need one of the two steps (e.g. re-running the server without rebuilding).
-
-### Type-checking and tests
-
-```
-npm run typecheck
-npm run test
-```
-
-`typecheck` runs `tsc` across both workspaces; `test` runs the server's Vitest suite. Both also run in CI (`.github/workflows/ci.yml`) on every pull request, alongside a smoke test that builds the Docker image, checks `/healthz` and the public page, and logs in to call `/api/status`.
-
-### Building the Docker image locally
-
-```
-docker build -t wp-upload .
-docker run -d -p 3001:3001 \
-  -e WP_URL=https://example.com \
-  -e WP_USERNAME=your-username \
-  -e WP_APP_PASSWORD="xxxx xxxx xxxx xxxx xxxx xxxx" \
-  -e AUTH_USERNAME=admin \
-  -e AUTH_PASSWORD=change-me-to-something-long-and-random \
-  wp-upload
-```
-
-If you're using Docker Compose, swap `image: ghcr.io/micdah/wp-upload:latest` for `image: wp-upload` in your `docker-compose.yml` and run `docker compose up -d` after building.
-
-## Notes
-
-- Credentials are only ever stored server-side (in `server/.env`, or the environment you pass to the container) — the browser never sees them.
-- Changes to `.env` require restarting the server (`npm run dev` / `npm run start`, or restarting the container).
-- Parallel upload count is adjustable in the UI (capped at the server's `UPLOAD_CONCURRENCY`) and remembered in the browser. It isn't limited by the browser's ~6-connections-per-site limit: a file only holds a browser connection while it's being sent to this server (at most 5 at once, leaving one free for the UI's status polling). The server then uploads it to WordPress in the background and the UI follows its progress.
-- WordPress creates the media item before it generates the scaled-down versions, and for big photos under load that can outlast PHP's `max_execution_time` (30 seconds on many hosts), so the request dies half-way. The server then finishes those versions itself through WordPress's `post-process` endpoint, as the block editor does, instead of failing the upload. It knows which media item to finish from a header WordPress sends, or, when PHP was killed so hard that no answer arrived, from a token each upload carries, which the companion plugin looks up; without the plugin such an upload fails as before. If even that keeps failing, the upload fails, and retrying the same file finishes the existing media item rather than uploading a duplicate (until the server restarts).
-- Removing a file in the UI cancels its upload, even after it has reached the server, as long as WordPress hasn't finished processing it yet. Once WordPress has created the media item, it stays in the media library (and is still filed into its FileBird folder, if one was selected). Also, once a file has been fully sent to this server, closing the browser tab no longer stops it: the server finishes the WordPress upload anyway.
+See [docs/development.md](docs/development.md) for the dev stack, the tests and CI, and
+[docs/architecture.md](docs/architecture.md) and [docs/behaviour.md](docs/behaviour.md) for how the app
+works and why.
