@@ -45,9 +45,9 @@ describe('undo registry', () => {
     const registry = createUndoRegistry()
     registry.push({ key: 'a', label: 'A', run: () => {}, done: 'Undone' })
     registry.push({ key: 'b', label: 'B', run: () => {}, done: 'Undone' })
-    registry.push({ key: 'a', label: 'A2', run: () => {}, done: 'Undone' })
+    registry.push({ key: 'a', label: 'A again', run: () => {}, done: 'Undone' })
     expect(registry.size()).toBe(2)
-    expect(registry.takeLast()?.label).toBe('A2')
+    expect(registry.takeLast()?.label).toBe('A again')
   })
 })
 

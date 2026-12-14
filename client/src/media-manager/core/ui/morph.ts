@@ -1,4 +1,4 @@
-// The grid <-> detail shared-element morph (interaction-spec §5, plan §3):
+// The grid <-> detail shared-element morph:
 // document.startViewTransition plus flushSync, naming only the one element
 // involved. Reduced motion keeps the root cross-fade without the hero.
 // Without the API the update just happens.
@@ -8,7 +8,7 @@
 // and that reveal must happen under reduced motion and without the API too.
 // `to` must not wait for a frame or a scroll event: while the update
 // callback is pending, Chromium and Firefox run neither, so such a wait only
-// freezes the screen until the timeout. See spike C2 (tracks/spikes/C2.md).
+// freezes the screen until the timeout.
 
 import { flushSync } from 'react-dom'
 
@@ -17,7 +17,7 @@ export const MORPH_NAME = 'mm-hero'
 /**
  * How long `to` may take before the morph gives up on the hero (ms). The
  * screen shows the old snapshot meanwhile, and Chromium and Firefox run no
- * frames then, so waiting longer buys nothing (spike C2).
+ * frames then, so waiting longer buys nothing.
  */
 export const MORPH_TARGET_TIMEOUT_MS = 150
 
