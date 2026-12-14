@@ -118,7 +118,10 @@ function openPicker(): void {
   picker.click()
 }
 
-/** Files are dragged, and not over a local drop zone (B1's Replace) that takes them. */
+/**
+ * Files are dragged, and not over a local drop zone (the editor's Replace)
+ * that takes them.
+ */
 function fileDragOf(event: DragEvent): 'window' | 'zone' | null {
   if (!event.dataTransfer?.types.includes('Files')) return null
   const target = event.target
