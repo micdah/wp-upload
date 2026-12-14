@@ -35,8 +35,8 @@ import {
 import { dropFiles, png, tray, trayRow } from '../support/upload.ts'
 
 // Axe in both colour schemes on the screens and states whose behaviour is
-// tested in the client's browser specs against the same fake library
-// (test-speed.md §8). One test per screen group, each reaching its states
+// tested in the client's browser specs against the same fake library. One
+// test per screen group, each reaching its states
 // as cheaply as it can: scenario URLs, the mock's window hooks and the
 // keyboard. The few steps only a real browser checks ride along (real key
 // events, the offline banner over the cached grid, "Restored 2 items").
@@ -365,10 +365,10 @@ test('image editor: the Restore original confirm', async ({
 
 test('upload: a failed upload in the tray', async ({ page }, testInfo) => {
   await openLibrary(page)
-  await dropFiles(page, [png('b2-mock-fail.png')])
+  await dropFiles(page, [png('upload-mock-fail.png')])
   await expect(
-    trayRow(page, 'b2-mock-fail.png').getByRole('button', {
-      name: 'Retry b2-mock-fail.png',
+    trayRow(page, 'upload-mock-fail.png').getByRole('button', {
+      name: 'Retry upload-mock-fail.png',
     }),
   ).toBeVisible({ timeout: 10_000 })
   await expect(tray(page)).toContainText('1 upload failed')

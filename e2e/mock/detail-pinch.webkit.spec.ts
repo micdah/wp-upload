@@ -1,8 +1,8 @@
 import { devices, type Locator, type Page } from '@playwright/test'
 import { expect, test } from '../support/fixtures.ts'
 
-// Pinch to zoom on detail's stage in WebKit (M3 feel review: on the iPad a
-// pinch zoomed the whole page instead of the picture). Against the mock
+// Pinch to zoom on detail's stage in WebKit (on an iPad a pinch must zoom
+// the picture, not the whole page). Against the mock
 // build, like keyboard.webkit.spec.ts (and for the same reasons it accepts
 // the proxy's certificate).
 //

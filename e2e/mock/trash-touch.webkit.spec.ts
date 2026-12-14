@@ -10,10 +10,10 @@ import {
   trashView,
 } from '../support/trash.ts'
 
-// Track B3 without a keyboard, on an iPad profile in WebKit, against the mock
+// Delete and the Trash without a keyboard, on an iPad profile in WebKit, against the mock
 // build like grid-touch.webkit.spec.ts (and for the same reasons it accepts
-// the proxy's certificate). The Trash follows the grid's tap model (D75 via
-// D80): a tap only focuses, the check circle shows on the focused tile and
+// the proxy's certificate). The Trash follows the grid's tap model: a tap
+// only focuses, the check circle shows on the focused tile and
 // on all of them while anything is selected, and a tap on a showing circle
 // toggles its item. The Delete menu opens and works by tap.
 

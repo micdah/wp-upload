@@ -8,7 +8,7 @@ import {
   screenTitle,
 } from '../support/system.ts'
 
-// Track B4's controls by touch on an iPad profile in WebKit, against the
+// The system states' controls by touch on an iPad profile in WebKit, against the
 // mock build like grid-touch.webkit.spec.ts (and for the same reasons it
 // accepts the proxy's certificate): Check again and a banner's dismiss work
 // with a tap, nothing in them is `user-select: none` (it would cut the iPad

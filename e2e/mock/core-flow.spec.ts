@@ -1,6 +1,6 @@
 import { defineCoreFlowTests } from '../support/core-flow.ts'
 
-// The M2 slice against the mock build under /wp-upload-mock/ (the fake
+// The core flow against the mock build under /wp-upload-mock/ (the fake
 // library; saved text lives only until the page reloads).
 defineCoreFlowTests({
   persists: false,

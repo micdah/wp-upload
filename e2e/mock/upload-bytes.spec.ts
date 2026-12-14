@@ -22,7 +22,7 @@ import {
 // must still arrive whole through the worker in Chromium, read by the mock's
 // own parser. upload-service-worker.webkit.spec.ts checks the same upload in WebKit.
 
-/** Spring campaign: a FileBird folder of the prototype's tree. */
+/** Spring campaign: a FileBird folder of the sample data's tree. */
 const SPRING = 7
 /** portrait-cornelia-bu-chse-337.jpg, 1572 × 1179. */
 const PORTRAIT = 1003

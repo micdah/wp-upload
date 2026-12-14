@@ -2,8 +2,8 @@ import type { Locator, Page, TestInfo } from '@playwright/test'
 import { expectNoAxeViolationsInBothSchemes } from '../support/axe.ts'
 import { expect, test } from '../support/fixtures.ts'
 
-// Track A4 (inspector, wave A) against the mock build under /wp-upload-mock/
-// (the fake library): the summary and the alt-text pass, Save & next,
+// The inspector against the mock build under /wp-upload-mock/ (the fake
+// library): the summary and the alt-text pass, Save & next,
 // batch editing with Undo, the item's sections, and the Usage panel, with
 // axe in both colour schemes on each screen.
 
@@ -45,14 +45,14 @@ async function selectedId(page: Page): Promise<number> {
   return Number(await selectedTile(page).getAttribute('data-mm-tile'))
 }
 
-/** The focused tile, which wears the quiet ring while the keyboard is elsewhere (D72). */
+/** The focused tile, which wears the quiet ring while the keyboard is elsewhere. */
 async function focusedId(page: Page): Promise<number> {
   const tile = page.locator('[role="gridcell"][data-focused]')
   await expect(tile).toHaveCount(1)
   return Number(await tile.getAttribute('data-mm-tile'))
 }
 
-test.describe('inspector, wave A', () => {
+test.describe('inspector', () => {
   test('summary, then the alt-text pass walks the missing images with Enter', async ({
     page,
   }, testInfo) => {
@@ -70,7 +70,7 @@ test.describe('inspector, wave A', () => {
     const alt = panel(page).getByLabel('Alt text', { exact: true })
     await expect(alt).toBeFocused()
     await expect(page.getByTestId('alt-pass-strip')).toBeVisible()
-    // The pass moves the focus, not the selection (D68, D72).
+    // The pass moves the focus, not the selection.
     const first = await focusedId(page)
     await expect(selectedTile(page)).toHaveCount(0)
     await axe(page, testInfo)
@@ -86,7 +86,7 @@ test.describe('inspector, wave A', () => {
 
   test('Save & next in the title; Shift+Enter goes back', async ({ page }) => {
     await openLibrary(page)
-    // A click only focuses (D75); Ctrl/Cmd+click selects.
+    // A click only focuses; Ctrl/Cmd+click selects.
     await tiles(page)
       .nth(1)
       .click({ modifiers: ['ControlOrMeta'] })
@@ -158,7 +158,7 @@ test.describe('inspector, wave A', () => {
     page,
   }, testInfo) => {
     // 1000 isn't attached in the fake library. A deep link shows it
-    // (detail mode; the inspector follows the stage, D52).
+    // (detail mode; the inspector follows the stage).
     await openLibrary(page, '&item=1000')
     const row = panel(page).getByTestId('row-attached')
     await expect(row).toHaveText('Not attachedAttach…')

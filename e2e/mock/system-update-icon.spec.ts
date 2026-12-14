@@ -2,7 +2,8 @@ import type { Locator, Page } from '@playwright/test'
 import { expect, test } from '../support/fixtures.ts'
 import { axe, banner, openLibrary, scenarioUrl } from '../support/system.ts'
 
-// D94 (M4 feel review) in the built app: axe on the popover and on the phone's
+// The plugin update icon in the built app: axe on the popover and on the
+// phone's
 // More entry and dialog in both schemes, the icon outliving a dismissed
 // banner, and the tablet toolbar's fit. The behaviour (content, Esc, focus,
 // keys) is in features/system/updateIcon.browser.spec.tsx.

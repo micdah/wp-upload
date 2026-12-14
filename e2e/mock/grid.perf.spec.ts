@@ -1,7 +1,7 @@
 import type { Page, TestInfo } from '@playwright/test'
 import { expect, test } from '../support/fixtures.ts'
 
-// Plan §9 at 50k in mock mode (A1 brief §7), in the production mock build:
+// The grid's performance budget at 50k items, in the production mock build:
 // `?mock-scenario=large` (50 000 items) at 1440 × 900. It scrolls the grid
 // with the mouse wheel and with scrollbar-like jumps, and records every long
 // task (main-thread work over 50 ms) while doing so; then it times density,
@@ -22,21 +22,20 @@ import { expect, test } from '../support/fixtures.ts'
 // the perf tier runs them with WPU_PERF=1 (playwright.config.ts).
 //
 // Enforcing: only with WPU_TIMING_BUDGETS=enforce, which the local perf tier
-// sets when it runs this file alone with one worker (as the A1 handoff's
-// numbers were taken):
+// sets when it runs this file alone with one worker:
 //
 //   WPU_PERF=1 WPU_TIMING_BUDGETS=enforce npx playwright test \
 //     --config e2e/playwright.config.ts --project=mock --workers=1 \
 //     mock/grid.perf.spec.ts
 //
 // Otherwise (parallel workers, whose CPU shows up here as long tasks, or the
-// report-only `[perf]` CI job, D46) it fails only on a frozen UI (a long task
-// over FROZEN_MS while scrolling, over PARALLEL_SWITCH_MS in the median
+// `[perf]` CI job, which only reports, as a shared runner can't hold the
+// budget) it fails only on a frozen UI (a long task over FROZEN_MS while scrolling, over PARALLEL_SWITCH_MS in the median
 // select all) and reports the rest.
 
 const LONG_TASK_MS = 50
 const FROZEN_MS = 250
-/** Select all and Move to… when budgets aren't enforced (D46): a frozen-UI bound. */
+/** Select all and Move to… when budgets aren't enforced: a frozen-UI bound. */
 const PARALLEL_SWITCH_MS = 1000
 const SELECT_ALL_RUNS = 5
 
@@ -147,7 +146,7 @@ async function report(testInfo: TestInfo, line: string): Promise<void> {
   testInfo.annotations.push({ type: 'grid perf', description: line })
 }
 
-test.describe('the grid at 50k (plan §9)', { tag: '@perf' }, () => {
+test.describe('the grid at 50k', { tag: '@perf' }, () => {
   test.setTimeout(180_000)
 
   test('app: no long task while scrolling; switches stay responsive', async ({
@@ -191,8 +190,8 @@ test.describe('the grid at 50k (plan §9)', { tag: '@perf' }, () => {
 
     // Select all, with the inspector open (its batch panel) and closed: five
     // runs each, Esc between. The median run is enforced, so a GC pause in
-    // one run doesn't fail it; a regression in most runs (M4: 3 long tasks
-    // up to 109 ms on every select-all) does.
+    // one run doesn't fail it; a regression in most runs (such as 3 long
+    // tasks up to 109 ms on every select-all) does.
     await page
       .getByRole('group', { name: 'Filters' })
       .getByRole('radio', { name: /^All/ })
@@ -258,7 +257,7 @@ test.describe('the grid at 50k (plan §9)', { tag: '@perf' }, () => {
       `long tasks over ${limit} ms while scrolling`,
     ).toEqual([])
     // Unenforced (a parallel run, where a mount competes with every other
-    // worker for the CPU, or CI, D46): the median run gets a frozen-UI bound.
+    // worker for the CPU, or CI): the median run gets a frozen-UI bound.
     const switchLimit = enforced ? LONG_TASK_MS : PARALLEL_SWITCH_MS
     for (const [name, runs] of [
       ...Object.entries(selectAll).map(

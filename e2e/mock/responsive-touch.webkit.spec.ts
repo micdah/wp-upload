@@ -1,15 +1,15 @@
 import { devices, type Locator, type Page } from '@playwright/test'
 import { expect, test } from '../support/fixtures.ts'
 
-// Track B6 on touch screens in WebKit, against the mock build like
+// Responsive layouts on touch screens in WebKit, against the mock build like
 // grid-touch.webkit.spec.ts (and for the same reasons it accepts the proxy's
-// certificate): the owner's iPad Pro 11 in portrait (834×1194, the tablet
+// certificate): an iPad Pro 11 in portrait (834×1194, the tablet
 // layout) and an iPhone (the phone layout). Taps on the toolbar, drawer,
 // sheet and selection bar; the sheet's handle; the page never scrolls.
 //
 // Playwright's WebKit has no touch moves (no CDP), so the handle's drag is a
 // mouse drag here (its pointer events are the same code path); a real
-// finger drag is on the iPad checklist (B6 handoff).
+// finger drag is only checked by hand on an iPad.
 
 test.use({ browserName: 'webkit', ignoreHTTPSErrors: true })
 
@@ -46,7 +46,7 @@ async function expectNoPageScroll(page: Page): Promise<void> {
   expect(scrolled).toEqual([0, 0])
 }
 
-/** Two items selected by taps on their circles (D75: a first tap focuses). */
+/** Two items selected by taps on their circles (a first tap only focuses). */
 async function selectTwoByTap(page: Page): Promise<void> {
   const [first, second] = [tiles(page).nth(0), tiles(page).nth(1)]
   await first.locator('[data-mm-check]').tap()
@@ -61,7 +61,7 @@ test.describe('iPad Pro 11, portrait', () => {
   const { defaultBrowserType: _ignored, ...iPad } = devices['iPad Pro 11']
   test.use(iPad)
 
-  test('taps: a tile focuses; Folders opens the drawer and a folder closes it (D61)', async ({
+  test('taps: a tile focuses; Folders opens the drawer and a folder closes it', async ({
     page,
   }) => {
     await openLibrary(page)
@@ -178,7 +178,7 @@ test.describe('iPhone', () => {
     await selectTwoByTap(page)
     const bar = page.getByRole('group', { name: 'Selection' })
     await expect(bar).toBeVisible()
-    // B3's Delete menu button is a .barAction like the rest.
+    // The Delete menu button is a .barAction like the rest.
     for (const name of ['Edit details', 'Download', 'Delete']) {
       const box = await bar.getByRole('button', { name }).boundingBox()
       expect(box?.width, name).toBeLessThanOrEqual(36)
