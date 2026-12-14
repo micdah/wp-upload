@@ -1,16 +1,16 @@
-// The selection bar (interaction-spec §2, design-system §6): at 2 or more
-// selected the toolbar becomes "✕ N selected · Move to folder · Edit details
-// · Download · Delete". Under D33 it also says how many of the selected items
-// the current filters hide, because bulk actions act on those too.
+// The selection bar: at 2 or more selected the toolbar becomes "✕ N selected
+// · Move to folder · Edit details · Download · Delete". It also says how many
+// of the selected items the current filters hide, because bulk actions act on
+// those too.
 //
 // The shell's toolbar has no mode of its own, so the bar is a toolbar item
 // that covers the whole toolbar while it shows (the toolbar is its
 // positioned ancestor), and its CSS hides the controls underneath, which also
-// takes them out of the tab order. The actions run commands other tracks
-// implement (A3 move, A4 edit details, B3 download and delete); until then
-// they render disabled with the reason in their tooltip.
+// takes them out of the tab order. The actions run other features' commands
+// (folders' move, the inspector's edit details, trash's download and delete);
+// an unavailable one renders disabled with the reason in its tooltip.
 //
-// Its content is a lazy chunk (D31), fetched when the browser is idle.
+// Its content is a lazy chunk, fetched when the browser is idle.
 
 import { lazy, Suspense, useEffect } from 'react'
 import { useCore } from '../../core/state'
@@ -38,7 +38,7 @@ export function SelectionBar() {
     }
   }, [])
   const count = useCore((state) => state.selection.size)
-  // The Trash has its own bar (B3).
+  // The Trash has its own bar.
   const inTrash = useUrlState((state) => state.folder === 'trash')
   if (count < SELECTION_BAR_MIN || inTrash) {
     return null

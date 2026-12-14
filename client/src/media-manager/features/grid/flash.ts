@@ -1,10 +1,10 @@
-// The "just changed" flash (A1 brief, system.md §1 "Done"): the tile's accent
+// The "just changed" flash: the tile's accent
 // ring flashes once, like the ring on the tile you return to from detail.
 //
 // A tile flashes when:
 // - its upload finishes (the tile upload state goes away without an error);
-// - its item changes while it is on screen and the change isn't our own
-//   write (D64), e.g. an edit made elsewhere that a rev poll brought in: the
+// - its item changes while it is on screen and the change isn't the user's
+//   own write, e.g. an edit made elsewhere that a rev poll brought in: the
 //   tile sees a new `modifiedAt` (Tile.tsx);
 // - someone calls flashTiles(ids), e.g. after a move or an Undo.
 //

@@ -7,7 +7,7 @@ import { cleanupLibrary, renderLibrary } from '../../test/renderLibrary'
 import { noteOverBudget, timingLimit } from '../../test/timingBudgets'
 import { computeJustifiedLayout, DENSITIES, GRID_GAP } from './justifiedLayout'
 
-// Plan §9 at 50k in mock mode (A1 brief §7): the real app over the
+// The grid's performance budgets at 50k in mock mode: the real app over the
 // `large` mock scenario (50 000 items), in Chromium. It measures
 //
 // - the justified layout of the whole collection, at every density and in
@@ -20,11 +20,11 @@ import { computeJustifiedLayout, DENSITIES, GRID_GAP } from './justifiedLayout'
 // answering on the same main thread, so its scrolling numbers are a
 // pessimistic upper bound: they only have to stay clear of a frozen UI
 // here. The scrolling budget itself (no long task over 50 ms) is asserted
-// on the production mock build by e2e/mock/grid.perf.spec.ts. The `[A1 perf]`
-// lines are the numbers in the A1 handoff. The bounds below are enforced only
-// with WPU_TIMING_BUDGETS=enforce (the local perf tier, this file alone);
-// elsewhere only a hung UI (HUNG_MS) fails and overruns are logged
-// (test/timingBudgets.ts).
+// on the production mock build by e2e/mock/grid.perf.spec.ts. The logged
+// lines go into the perf tier's timings report. The bounds below are
+// enforced only with WPU_TIMING_BUDGETS=enforce (the local perf tier, this
+// file alone); elsewhere only a hung UI (HUNG_MS) fails and overruns are
+// logged (test/timingBudgets.ts).
 
 afterEach(cleanupLibrary)
 
@@ -124,7 +124,7 @@ async function timed(change: () => void | Promise<void>): Promise<number> {
   return performance.now() - start
 }
 
-describe('the grid at 50k (plan §9)', () => {
+describe('the grid at 50k', () => {
   it('meets the layout and scrolling budgets', {
     timeout: 120_000,
   }, async () => {
