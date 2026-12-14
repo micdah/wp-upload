@@ -1,6 +1,6 @@
 // The central invalidation map, keyed by the library revision.
 //
-// Every change to the library bumps `rev` (server-api.md §3.1). The client
+// Every change to the library bumps `rev`. The client
 // holds the last rev it knows (per QueryClient). When it learns a new one it
 // invalidates exactly what that change made stale:
 //
@@ -25,9 +25,9 @@
 // scrolls in). That is the simplest option that is always correct; the cost
 // is one refetch per query on its next use after each own mutation.
 //
-// Feature tracks don't add invalidation calls of their own: they describe the
-// change with a `LibraryChange` and call `applyRev`. A new kind of change gets
-// a row here (a change request after the M2 gate).
+// Features don't add invalidation calls of their own: they describe the change
+// with a `LibraryChange` and call `applyRev`. A new kind of change gets a row
+// here.
 
 import type {
   InvalidateQueryFilters,

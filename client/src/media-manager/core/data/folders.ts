@@ -1,4 +1,4 @@
-// The folder feature's queries and mutations (track A3, server-api.md §7.11),
+// The folder feature's queries and mutations,
 // on top of core/data's folder tree query (folderTree.ts).
 //
 // - Every tree mutation (create, rename, move, colour, delete) answers with
@@ -8,7 +8,7 @@
 //   and is put back if the request fails.
 // - Assigning items to a folder is optimistic too (`optimisticMove`: the
 //   items leave other folders' views, their `folder` and the counts change),
-//   then chunked per D24 (`bulkAssign`).
+//   then chunked (`bulkAssign`).
 
 import type { QueryClient } from '@tanstack/react-query'
 import type {
@@ -132,7 +132,7 @@ export interface AssignOutcome extends BulkAssignOutcome {
 
 /**
  * Moves items into a folder (0 = Uncategorized) with an optimistic update,
- * chunked per D24. `optimisticIds` (default: all) are the ones expected to
+ * chunked. `optimisticIds` (default: all) are the ones expected to
  * move, e.g. without the items an Author may not change; the server still
  * decides and reports `skipped`. A run that failed before anything was
  * assigned is rolled back. Otherwise the responses' counts and `applyRev`

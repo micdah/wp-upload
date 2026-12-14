@@ -1,8 +1,7 @@
-// The FileBird folder tree (server-api.md §7.11). Every folder mutation
+// The FileBird folder tree. Every folder mutation
 // answers with the whole tree after the change, and `folders/assign` with
 // fresh counts; both go straight into the cache here instead of a refetch.
-// Track A3 builds the folder UI and its mutations on top
-// (core/data/folders.ts).
+// The folder mutations build on top of it (folders.ts).
 
 import {
   type QueryClient,

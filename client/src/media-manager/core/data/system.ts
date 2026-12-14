@@ -1,6 +1,6 @@
-// The system feature's data (track B4): what the loading hairline watches.
+// The system feature's data: what the loading hairline watches.
 // The offline banner's probe helpers are in its lazy chunk
-// (features/system/banners/probe.ts), to keep this one small (D82).
+// (features/system/banners/probe.ts), so the initial bundle stays small.
 
 import {
   notifyManager,
@@ -46,7 +46,7 @@ const trackers = new WeakMap<QueryCache, FirstViewLoads>()
  * The first view loads in a cache, kept up to date from its events.
  * `isFetching({ predicate })` walks every query, and at 50k the cache holds
  * an item query per tile: walked on every cache event, select all made a
- * long task (M4).
+ * long task.
  */
 function firstViewLoads(cache: QueryCache): FirstViewLoads {
   let tracker = trackers.get(cache)
