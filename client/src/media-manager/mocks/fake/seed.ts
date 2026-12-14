@@ -4,17 +4,17 @@
 // in place, 1029 still processing, 1017 and 1026 in the Trash when the
 // scenario has one).
 
-// `?raw` (Vite) rather than a JSON import: TypeScript treats `*?raw` as an
-// ambient string module, so `tsc` passes where docs/ isn't present (the
-// production image's client build stage copies only client/ and shared/).
-// Only the mock build and tests load this file.
-import foldersText from '../../../../../docs/media-manager/design/prototype/data/folders.json?raw'
-import mediaText from '../../../../../docs/media-manager/design/prototype/data/media.json?raw'
 import type {
   ExifInfo,
   MediaKind,
   UsageContext,
 } from '../../../../../shared/library-api.ts'
+// `?raw` (Vite) rather than a JSON import: TypeScript treats `*?raw` as an
+// ambient string module, so `tsc` passes where docs/ isn't present (the
+// production image's client build stage copies only client/ and shared/).
+// Only the mock build and tests load this file.
+import foldersText from './data/folders.json?raw'
+import mediaText from './data/media.json?raw'
 import { hashString } from './random.ts'
 import type {
   FakeDataset,
