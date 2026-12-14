@@ -14,7 +14,7 @@ import { clientFlow, expect, test } from './fixtures.ts'
 //
 // Nothing here changes the library: the URL is the only state touched.
 
-export type B5Options = {
+export type CommandUiOptions = {
   // Runs before each test, e.g. logging in for the live project.
   prepare?: (page: Page) => Promise<void>
   // Elements axe should skip (the mock's dev scenario switcher).
@@ -50,7 +50,7 @@ async function openLibrary(page: Page, query = ''): Promise<Locator> {
 async function axe(
   page: Page,
   testInfo: TestInfo,
-  options: B5Options,
+  options: CommandUiOptions,
 ): Promise<void> {
   await expectNoAxeViolationsInBothSchemes(page, testInfo, {
     exclude: options.axeExclude,
@@ -79,7 +79,7 @@ async function expectActive(page: Page, option: Locator): Promise<void> {
   )
 }
 
-export function defineB5Tests(options: B5Options): void {
+export function defineCommandUiTests(options: CommandUiOptions): void {
   const clientTest = clientFlow(options.live)
   test.describe('shortcut sheet and palette', () => {
     test.beforeEach(async ({ page }) => {

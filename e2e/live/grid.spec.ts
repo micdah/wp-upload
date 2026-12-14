@@ -1,6 +1,6 @@
-import { defineA1Tests } from '../support/grid.ts'
+import { defineGridTests } from '../support/grid.ts'
 import { logIn } from '../support/session.ts'
 
 // Track A1's flows against the production image under /wp-upload/, logged
 // in, on the stack's WordPress (the `small` seed).
-defineA1Tests({ prepare: logIn, live: true })
+defineGridTests({ prepare: logIn, live: true })

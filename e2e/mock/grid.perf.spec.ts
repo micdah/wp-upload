@@ -44,17 +44,17 @@ test.use({ viewport: { width: 1440, height: 900 } })
 
 declare global {
   interface Window {
-    __a1LongTasks: number[]
+    __gridLongTasks: number[]
   }
 }
 
 /** Records long tasks from the first script on; optionally drops pictures. */
 async function instrument(page: Page, withoutPictures: boolean): Promise<void> {
   await page.addInitScript((dropPictures: boolean) => {
-    window.__a1LongTasks = []
+    window.__gridLongTasks = []
     new PerformanceObserver((list) => {
       for (const entry of list.getEntries()) {
-        window.__a1LongTasks.push(entry.duration)
+        window.__gridLongTasks.push(entry.duration)
       }
     }).observe({ type: 'longtask', buffered: true })
     if (!dropPictures) return
@@ -81,11 +81,11 @@ async function longTasksDuring(
   run: () => Promise<void>,
 ): Promise<number[]> {
   await page.evaluate(() => {
-    window.__a1LongTasks = []
+    window.__gridLongTasks = []
   })
   await run()
   await page.waitForTimeout(300)
-  return page.evaluate(() => window.__a1LongTasks)
+  return page.evaluate(() => window.__gridLongTasks)
 }
 
 function overBudget(tasks: number[]): number[] {
