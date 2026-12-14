@@ -75,9 +75,9 @@ export const ALLOWLIST = [
   {
     reason:
       'Camera lens names in the sample media, where an f-number reads as a track id.',
-    path: /^client\/src\/media-manager\/mocks\/fake\/data\/.*\.json$/,
+    path: /^(?:client\/src\/media-manager\/mocks\/fake\/data\/.*\.json|shared\/fixtures\/items\.ts)$/,
     patterns: ['track id'],
-    line: /"lens":/,
+    line: /\blens"?: ['"]/,
   },
   {
     reason: 'A GitHub CLI field name.',
