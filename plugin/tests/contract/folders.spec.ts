@@ -31,7 +31,7 @@ import {
   wpEvalAvailable,
 } from './support/variants.ts'
 
-const RUN = `p1t${Date.now().toString(36)}`
+const RUN = `run${Date.now().toString(36)}`
 const created: number[] = []
 
 async function createFolder(name: string, parent = 0) {
@@ -118,10 +118,10 @@ describe.skipIf(!authorAvailable)(
     let folder = 0
 
     beforeAll(async () => {
-      folder = (await createFolder(`${RUN} D41`)).folder.id
+      folder = (await createFolder(`${RUN} visibility`)).folder.id
       // An Editor's image attached to the Editor's draft: an Author can't read it.
       const draft = await editor.post('/wp/v2/posts', {
-        title: `${RUN} D41 draft`,
+        title: `${RUN} visibility draft`,
         status: 'draft',
       })
       expect(draft.status).toBe(201)
@@ -130,7 +130,7 @@ describe.skipIf(!authorAvailable)(
       form.append(
         'file',
         new Blob([new Uint8Array(makePng(24, 24))], { type: 'image/png' }),
-        `${RUN}-d41.png`,
+        `${RUN}-visibility.png`,
       )
       form.append('post', String(draftPost))
       const uploaded = await rest('POST', '/wp/v2/media', { form })
@@ -400,11 +400,11 @@ describe('DELETE /folders/{id}', () => {
   it('deletes the subtree depth-first; its files become Uncategorized', async () => {
     const root = await createFolder(`${RUN} delete`)
     const a = await createFolder('A', root.folder.id)
-    const a1 = await createFolder('A1', a.folder.id)
+    const aChild = await createFolder('A child', a.folder.id)
     const b = await createFolder('B', root.folder.id)
     const uncategorized = await ids({ folder: 0 })
     const items = uncategorized.slice(0, 3)
-    await assign(a1.folder.id, [items[0] ?? 0])
+    await assign(aChild.folder.id, [items[0] ?? 0])
     await assign(b.folder.id, [items[1] ?? 0, items[2] ?? 0])
 
     const reply = await editor.del(`${PLUGIN}/folders/${root.folder.id}`)
@@ -413,7 +413,7 @@ describe('DELETE /folders/{id}', () => {
     expect(body.deletedIds).toEqual([
       root.folder.id,
       a.folder.id,
-      a1.folder.id,
+      aChild.folder.id,
       b.folder.id,
     ])
     expect(body.movedFiles).toBe(3)

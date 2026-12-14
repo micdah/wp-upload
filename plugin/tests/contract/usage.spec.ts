@@ -62,7 +62,7 @@ describe.skipIf(!ready)('GET|POST /usage', () => {
   beforeAll(async () => {
     for (let index = 0; index < 5; index++) {
       media.push(
-        await upload(`p2-usage-${index}.png`, makePng(400, 300), 'image/png'),
+        await upload(`test-usage-${index}.png`, makePng(400, 300), 'image/png'),
       )
     }
     const [a, b, c, d] = media
@@ -75,7 +75,7 @@ describe.skipIf(!ready)('GET|POST /usage', () => {
     ].join('\n\n')
     const created = await rest('POST', '/wp/v2/posts', {
       body: {
-        title: 'P2 usage post',
+        title: 'Test usage post',
         status: 'publish',
         content,
         featured_media: a.id,
@@ -113,7 +113,7 @@ describe.skipIf(!ready)('GET|POST /usage', () => {
       postId: post,
       postType: 'post',
       postTypeLabel: 'Post',
-      title: 'P2 usage post',
+      title: 'Test usage post',
       status: 'publish',
     })
     expect(ref.editUrl).toContain(`post=${post}`)
@@ -133,7 +133,7 @@ describe.skipIf(!ready)('GET|POST /usage', () => {
     const [a, b] = media
     const before = await plugin('GET', `/usage?ids=${a.id}`)
     await rest('POST', `/wp/v2/posts/${post}`, {
-      body: { title: 'P2 usage post (renamed)' },
+      body: { title: 'Test usage post (renamed)' },
     })
     const renamed = await plugin('GET', `/usage?ids=${a.id}`)
     expect(renamed.json.rev).toBe(before.json.rev)
@@ -154,7 +154,7 @@ describe.skipIf(!ready)('GET|POST /usage', () => {
   it('drops the refs of a trashed post', async () => {
     const extra = await rest('POST', '/wp/v2/posts', {
       body: {
-        title: 'P2 trashed user',
+        title: 'Test trashed user',
         status: 'publish',
         content: imageBlock(media[4]),
       },
@@ -202,7 +202,11 @@ describe.skipIf(!ready)('GET|POST /usage', () => {
   })
 
   it('reads ids like every other route: integers only, duplicates answered once', async () => {
-    const item = await upload('p2-usage-ids.png', makePng(20, 20), 'image/png')
+    const item = await upload(
+      'test-usage-ids.png',
+      makePng(20, 20),
+      'image/png',
+    )
     const get = await plugin('GET', `/usage?ids=${item.id},${item.id}`)
     expect(get.status).toBe(200)
     expect(get.json.items.map((entry: Json) => entry.id)).toEqual([item.id])
@@ -245,20 +249,20 @@ describe.skipIf(!ready)('GET|POST /usage', () => {
   describe.skipIf(author === null)('as the Author', () => {
     it('only counts another user’s private post', async () => {
       const image = await upload(
-        'p2-usage-private.png',
+        'test-usage-private.png',
         makePng(64, 64),
         'image/png',
       )
       const created = await rest('POST', '/wp/v2/posts', {
         body: {
-          title: 'P2 private user',
+          title: 'Test private user',
           status: 'private',
           content: imageBlock(image),
         },
       })
       expect(created.status).toBe(201)
       const asEditor = await usageOf([image.id])
-      expect(asEditor.get(image.id).refs[0].title).toBe('P2 private user')
+      expect(asEditor.get(image.id).refs[0].title).toBe('Test private user')
       const asAuthor = await usageOf([image.id], author)
       expect(asAuthor.get(image.id)).toEqual({
         id: image.id,
@@ -279,12 +283,12 @@ describe.skipIf(!ready)('Visual Portfolio usage', () => {
     active = (await rest('GET', '/wp/v2/types/vp_lists')).status !== 404
     for (let index = 0; index < 3; index++) {
       media.push(
-        await upload(`p2-vp-${index}.png`, makePng(64, 64), 'image/png'),
+        await upload(`test-vp-${index}.png`, makePng(64, 64), 'image/png'),
       )
     }
     const [a, b, c] = media
     const block = {
-      block_id: 'p2test01',
+      block_id: 'vptest01',
       content_source: 'images',
       images: [
         { id: a.id, imgUrl: a.source_url },
@@ -292,7 +296,7 @@ describe.skipIf(!ready)('Visual Portfolio usage', () => {
       ],
     }
     const loop = {
-      block_id: 'p2test02',
+      block_id: 'vptest02',
       queryType: 'images',
       imagesQuery: { images: [{ id: b.id }, { id: c.id }] },
     }
@@ -301,7 +305,7 @@ describe.skipIf(!ready)('Visual Portfolio usage', () => {
       `<!-- wp:visual-portfolio/loop ${JSON.stringify(loop)} -->\n<div class="wp-block-visual-portfolio-loop"></div>\n<!-- /wp:visual-portfolio/loop -->`,
     ].join('\n\n')
     const created = await rest('POST', '/wp/v2/posts', {
-      body: { title: 'P2 VP post', status: 'publish', content },
+      body: { title: 'Test VP post', status: 'publish', content },
     })
     post = created.json.id
   })
@@ -355,7 +359,7 @@ describe.skipIf(!ready)('Visual Portfolio usage', () => {
       if (!(await driveMaintenance())) {
         // Without a working maintenance step, a save rescans the post.
         await rest('POST', `/wp/v2/posts/${post}`, {
-          body: { title: 'P2 VP post (rescanned)' },
+          body: { title: 'Test VP post (rescanned)' },
         })
       }
       const on = await usageOf([media[0].id])
@@ -393,18 +397,18 @@ describe.skipIf(!ready)('[gallery] without ids', () => {
     // gallery shows the first post's attached images minus one.
     const created = await rest('POST', '/wp/v2/posts', {
       body: {
-        title: 'P2 attached gallery',
+        title: 'Test attached gallery',
         status: 'publish',
         content: 'Our photos:\n\n[gallery columns="2"]',
       },
     })
     expect(created.status).toBe(201)
     post = created.json.id
-    images.push(await uploadAttached('p2-attached-0.png', post))
-    images.push(await uploadAttached('p2-attached-1.png', post))
+    images.push(await uploadAttached('test-attached-0.png', post))
+    images.push(await uploadAttached('test-attached-1.png', post))
     const elsewhere = await rest('POST', '/wp/v2/posts', {
       body: {
-        title: 'P2 gallery of another post',
+        title: 'Test gallery of another post',
         status: 'draft',
         content: `<!-- wp:shortcode -->\n[gallery id="${post}" exclude="${images[1].id}"]\n<!-- /wp:shortcode -->`,
       },
@@ -522,7 +526,7 @@ describe.skipIf(!ready)('[gallery] without ids', () => {
     },
   )
   it('adds a new upload attached to the post at once', async () => {
-    const late = await uploadAttached('p2-attached-late.png', post)
+    const late = await uploadAttached('test-attached-late.png', post)
     expect(await galleryOf(late.id, post)).toEqual(['shortcode-gallery'])
     await rest('DELETE', `/wp/v2/media/${late.id}?force=true`)
   })
@@ -608,7 +612,7 @@ describe.skipIf(!ready || !wpEvalAvailable)(
     it('follows the option, and Visual Portfolio being switched off and on', async () => {
       if (placeholder <= 0) return
       const other = await upload(
-        'p2-vp-placeholder.png',
+        'test-vp-placeholder.png',
         makePng(16, 16),
         'image/png',
       )
