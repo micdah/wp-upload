@@ -1,6 +1,5 @@
 // The `detail` feature, detail mode: the top bar, the stage per media type
 // with zoom, pan and touch gestures, and the filmstrip.
-// The shell imports these exports directly: keep their names.
 //
 // Core implements the commands (detail.open/close/step, zoom) in
 // app/runtime.ts; detail registers the stage with centerApi, and adds
