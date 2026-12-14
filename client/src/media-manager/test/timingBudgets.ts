@@ -12,7 +12,7 @@ declare module 'vitest' {
  * WPU_TIMING_BUDGETS=enforce, which `dev/run test perf-tier` sets for these
  * specs running alone (`--maxWorkers=1`). Everywhere else (the parallel
  * suite, where other workers' CPU shows up as slow runs and long tasks, and
- * the report-only `[perf]` CI job, D46) only a frozen UI fails and the
+ * the report-only `[perf]` CI job) only a frozen UI fails and the
  * numbers are reported.
  */
 export const budgetsEnforced = inject('timingBudgets') === 'enforce'

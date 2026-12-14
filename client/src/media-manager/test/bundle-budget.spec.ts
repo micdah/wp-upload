@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest'
 
 // Runs client/scripts/bundle-budget.mjs (an in-memory production build) so
 // `npm run test -w client`, and with it `dev/run test unit`, enforce the
-// bundle budget of plan §9. The script's header explains the checks.
+// bundle budget. The script's header explains the checks.
 
 const run = promisify(execFile)
 const script = fileURLToPath(

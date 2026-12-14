@@ -7,7 +7,7 @@ import { handlers } from '../mocks/handlers'
 import { type MockSettings, resolveSettings } from '../mocks/scenarios'
 import { mockNetwork } from './msw'
 
-// The mock backend (F2's stateful fake) behind the test project's MSW, for
+// The mock backend (the stateful fake in mocks/fake) behind the test project's MSW, for
 // browser specs that render real app parts against a whole library:
 //
 //   afterEach(stopFakeLibrary)

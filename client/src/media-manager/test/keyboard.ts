@@ -1,8 +1,7 @@
-// US and Danish keyboard helpers for keymap tests (plan §8: "a US/DK event
-// matrix, AltGr rejection").
+// US and Danish keyboard helpers for keymap tests.
 //
 // Shortcuts must be typable on both layouts: letters, digits, `, . - + ?`,
-// named keys and Ctrl/Cmd+letter (tracks/README.md). These helpers describe
+// named keys and Ctrl/Cmd+letter. These helpers describe
 // what the browser reports when someone *types* a character on each layout,
 // so a test can check that a binding fires for both — and that characters
 // needing AltGr on a layout (DK `@ $ { [ ] } | \ ~ €`) never trigger one.
@@ -371,7 +370,7 @@ export function isTypableOnAllLayouts(key: string): boolean {
 }
 
 /**
- * The shortcut policy itself (tracks/README.md): a letter, a digit, one of
+ * The shortcut policy itself: a letter, a digit, one of
  * `, . - + ?`, or a named key. Narrower than isTypableOnAllLayouts: `/` is
  * typable on both (DK Shift+7) but sits on different keys, so it's excluded.
  */
