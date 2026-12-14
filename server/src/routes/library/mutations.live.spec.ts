@@ -163,7 +163,7 @@ async function uploadPng(name: string, folder?: number) {
 let scratch: LibraryItemTile | null = null
 async function scratchImage(): Promise<LibraryItemTile> {
   if (!scratch) {
-    const job = await uploadPng('s2-live-scratch.png')
+    const job = await uploadPng('live-scratch.png')
     expect(job.state, JSON.stringify(job.error)).toBe('succeeded')
     scratch = job.result?.item ?? null
   }
@@ -242,7 +242,7 @@ describe.skipIf(!live)('mutating library routes, live', () => {
         )
         folder = tree.folders[0]?.id
       }
-      const job = await uploadPng('s2-live-upload.png', folder)
+      const job = await uploadPng('live-upload.png', folder)
       expect(job.state, JSON.stringify(job.error)).toBe('succeeded')
       expect(job.progress?.unit).toBe('bytes')
       expect(job.result?.item.kind).toBe('image')
@@ -256,7 +256,7 @@ describe.skipIf(!live)('mutating library routes, live', () => {
       }
 
       const check = await request(app).get(
-        '/upload/check?filename=s2-live-upload.png',
+        '/upload/check?filename=live-upload.png',
       )
       expect(check.status).toBe(200)
       const body = UploadCheckResponseSchema.parse(check.body)
@@ -273,13 +273,13 @@ describe.skipIf(!live)('mutating library routes, live', () => {
       const image = await scratchImage()
       const res = await request(app)
         .post('/items/batch')
-        .send({ ids: [image.id], set: { caption: 'S2 live caption' } })
+        .send({ ids: [image.id], set: { caption: 'Live batch caption' } })
       expect(res.status).toBe(200)
       const body = BatchResponseSchema.parse(res.body)
       const result = body.results[0]
       expect(result?.ok).toBe(true)
       if (!result?.ok) return
-      expect(result.item.caption).toBe('S2 live caption')
+      expect(result.item.caption).toBe('Live batch caption')
 
       const undo = await request(app)
         .post('/items/batch')
@@ -399,7 +399,7 @@ describe.skipIf(!live)('mutating library routes, live', () => {
   it.skipIf(!has('trash') || !has('wpu'))(
     'items/delete trashes or deletes, and trash/restore brings an item back',
     async () => {
-      const job = await uploadPng('s2-live-delete.png')
+      const job = await uploadPng('live-delete.png')
       const id = job.result?.item.id as number
       if (info?.trash.enabled) {
         const trashed = await request(app)
