@@ -169,7 +169,7 @@ function startSynthetic(
   ids: number[],
 ): Response {
   synthetic += 1
-  const id = `b1-fault-${synthetic.toString(16).padStart(4, '0')}`
+  const id = `fault-${synthetic.toString(16).padStart(4, '0')}`
   const error: ApiError | null =
     fault === 'stale'
       ? {
