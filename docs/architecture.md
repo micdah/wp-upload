@@ -35,10 +35,10 @@ dependencies; the schemas and fixtures are for tests and mocks.
 - **`wpu_media_index`**, one row per attachment, denormalises what sorting and filtering need (dimensions,
   size, file name, kind, alt-text presence, searchable text, the FileBird folder), with an index for each.
   `GET /collection` returns the view's whole filtered, sorted list from it in one query, with the item id as
-  the tie-breaker. `/collection`, `/facets` and Uncategorized are budgeted at 300 ms p95 at 50,000 items.
+  the tie-breaker. Its budgets are in [development.md](development.md#performance).
 - **`wpu_usage` and `wpu_usage_sources`** hold the where-used index (ADR 0009).
-- **Image edits** run in the plugin's own `WP_Image_Editor` pipeline, with backups for undo (10 steps) and
-  Restore original (ADR 0007).
+- **Image edits** run in the plugin's own `WP_Image_Editor` pipeline, with backups for undo and Restore
+  original (ADR 0007).
 - **FileBird** is reached only through its PHP functions for writes, and read-only queries (ADR 0008).
 
 The plugin has no settings page, no front-end output and no WP-Cron (the server drives index maintenance),
@@ -50,11 +50,11 @@ and it never answers HTTP 401 (ADR 0012). Table layouts are in
 The plugin's `wpu_rev` option is bumped by hooks on every library change, and every read carries the revision
 read before its query (ADR 0003).
 
-- The server keeps the newest revision it has seen, refreshes it from `GET /rev` at most every 2 s, and keys
-  a small in-memory LRU cache (30 s, 200 entries) on route, query and revision. Concurrent identical reads
-  share one upstream call. Responses carry an ETag built from the revision, so an unchanged view costs a 304.
-- The client polls `rev` every 15 s while the page is visible, and on focus and reconnect. A new revision
-  invalidates the queries that depend on it (one map in `core/data/invalidate.ts`).
+- The server keeps the newest revision it has seen, refreshes it from the plugin every few seconds, and keys
+  a small, short-lived in-memory cache on route, query and revision. Concurrent identical reads share one
+  upstream call, and an unchanged view costs a 304.
+- The client polls the revision while the page is visible, and on focus and reconnect. A new revision
+  invalidates the queries that depend on it, through one invalidation map in `core/data`.
 
 Details: [server-api.md, “Revision, caching and compression”](server-api.md#revision-caching-and-compression).
 
@@ -62,37 +62,36 @@ Details: [server-api.md, “Revision, caching and compression”](server-api.md#
 
 The client loads the current view's whole collection as compact rows of `[id, width, height, kind]`, lays out
 the full justified grid from it, and **hydrates** only what is on screen: titles, URLs and the rest come from
-`items?ids=` in chunks of at most 100 ids, through TanStack Query, and seed the per-item cache (ADR 0004). The
-payload budget is 250 kB gzip at 50,000 items for the default sort.
+the items route in chunks, through TanStack Query, and seed the per-item cache (ADR 0004).
 
-Bulk operations are chunked by the client (100 ids per batch, delete or restore request; 5,000 per folder
-assign; 1,000 per regenerate), with progress in the UI (ADR 0005).
+Bulk operations are chunked by the client to the limits each route documents in
+[server-api.md, “Limits”](server-api.md#limits), with progress in the UI (ADR 0005).
 
 ## Jobs
 
 Image edits, undo, restore, regenerate, replace and uploads run as jobs on the server (ADR 0005). The route
-validates the request, answers `202` with a job id, and the client polls `jobs?ids=` (or `upload/jobs?ids=`)
-in one batched request. Jobs share the `UPLOAD_CONCURRENCY` budget; a large regenerate releases its slot
+validates the request, answers `202` with a job id, and the client polls the job states in one batched
+request. Jobs share the `UPLOAD_CONCURRENCY` budget; a large regenerate releases its slot
 between items. The registry is in memory.
 
 ## The upload pipeline
 
 The reasons for each step are in ADR 0006.
 
-1. **Browser → server.** The client's upload queue (`features/upload/queue/`) sends each file to `POST
-   upload` as multipart. The number of files in parallel is a per-browser setting (default 3, up to the
-   server's `UPLOAD_CONCURRENCY`), with at most 5 transfers at once. Each file first gets a duplicate check
-   (`upload/check`); a likely duplicate waits for the user, and a failed check counts as "no duplicate".
+1. **Browser → server.** The client's upload queue (`features/upload/queue/`) sends each file to the server
+   as multipart. The number of files in parallel is a per-browser setting, bounded by the server's
+   `UPLOAD_CONCURRENCY`, and fewer transfers than the browser's connection limit run at once. Each file
+   first gets a duplicate check; a likely duplicate waits for the user, and a failed check counts as "no
+   duplicate".
 2. **On the server.** The file lands in a temp file, and the job waits for a slot. The browser's request ends
    there.
-3. **Server → WordPress.** The job streams the file to `POST /wp/v2/media` as multipart with a random upload
-   token, which the plugin stores on the new item. It then files the item into its folder through the
-   plugin's `POST /folders/assign` and reads the item back.
-4. **Recovery.** When the create fails, the server looks for the item by WordPress's
-   `X-WP-Upload-Attachment-ID` header, else by the upload token (the plugin's
-   `GET /media/by-upload-token/{token}`, the current user's own items only), and finishes a found item with
-   core's `post-process` within a 10-minute budget. A lookup that can't answer keeps the token for a retry.
-   An item found after a 4xx is finished with a warning.
+3. **Server → WordPress.** The job streams the file to core's media route with a random upload token, which
+   the plugin stores on the new item. It then files the item into its folder through the plugin and reads
+   the item back.
+4. **Recovery.** When the create fails, the server looks for the item by WordPress's attachment-id header,
+   else by the upload token among the current user's own items, and finishes a found item with core's
+   `post-process` within a time budget. A lookup that can't answer keeps the token for a retry. An item
+   found after a 4xx is finished with a warning.
 
 Details: [server-api.md, “Upload”](server-api.md#upload).
 
