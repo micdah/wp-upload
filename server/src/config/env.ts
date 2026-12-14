@@ -14,7 +14,7 @@ const REQUIRED_VARS = [
   'AUTH_PASSWORD',
 ]
 
-// The shapes Express's 'trust proxy' setting accepts that we expose:
+// The shapes of Express's 'trust proxy' setting that TRUST_PROXY offers:
 // false/true, a hop count, or a list of trusted proxy addresses/subnets.
 export type TrustProxy = boolean | number | string[]
 
@@ -94,7 +94,7 @@ export function loadEnv(): Env {
     authPassword: process.env.AUTH_PASSWORD as string,
     // Decides which X-Forwarded-For entry becomes req.ip, which the login
     // lockout is keyed on. A hop count N picks the entry N hops from the
-    // right - i.e. the address appended by the proxy in front of us - which
+    // right - i.e. the address appended by the proxy in front of the app - which
     // is safe behind proxies that append to the header. `true` picks the
     // leftmost entry, which the client controls unless the proxy overwrites
     // the header. Either way, the app must only be reachable via the proxy.

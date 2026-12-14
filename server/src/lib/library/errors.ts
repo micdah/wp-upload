@@ -219,7 +219,7 @@ function mapUpstream(upstream: Upstream): MappedError {
       upstreamDetails,
     )
   }
-  // Not in the table (e.g. 405, 410, 429): an error of WordPress we can't
+  // Not in the table (e.g. 405, 410, 429): an error of WordPress the app can't
   // act on, reported like a 5xx.
   return error(
     502,

@@ -302,7 +302,7 @@ downloadRouter.get(
     res.status(200)
 
     pipeline(upstream.data, res, (err) => {
-      // Headers are out: all we can do is cut the connection.
+      // Headers are out: the only option left is to cut the connection.
       if (err && !res.destroyed) res.destroy(err)
     })
   }),
