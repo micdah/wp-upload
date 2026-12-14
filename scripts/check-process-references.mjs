@@ -11,7 +11,7 @@
 // Each finding prints as `path:line: pattern: text`; the exit code is 1 when there are any.
 
 import { execFileSync } from 'node:child_process'
-import { existsSync, readFileSync, statSync } from 'node:fs'
+import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs'
 import { join, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -25,12 +25,12 @@ export const PATTERNS = [
     regex: /\b(?:[Ww]aves?|[Mm]ilestones?|[Ss]pikes?|[Hh]andoffs?)\b/,
   },
   { id: 'milestone id', regex: /\bM[0-5]\b/ },
-  // `B3`, and the lower-case forms in names (`a1-perf`, `p2-replace`, `b3.spec.ts`); never a
-  // percent-encoded byte (`%A9`).
+  // `B3` and spike ids (`C2`, `X5`), and the lower-case forms (`a1`, `a1-perf`, `p2-replace`,
+  // `b3.spec.ts`); never a percent-encoded byte (`%A9`).
   {
     id: 'track id',
     regex:
-      /(?<!%)\b[ABCFHPS][0-9]\b|\b[abcfhmps][0-9]-[a-z]|\b[abcfhmps][0-9]\.(?:spec|ts)\b/,
+      /(?<!%)\b[ABCFHPSX][0-9]\b|\b[abp][0-9]\b|\b[abcfhmps][0-9]-[a-z]|\b[abcfhmps][0-9]\.(?:spec|ts)\b/,
   },
 ]
 
@@ -150,9 +150,14 @@ function selectFiles(repoRoot, allFiles, args) {
   }
   const selected = new Set()
   for (const arg of args) {
-    const target = relative(repoRoot, resolve(arg)).split(sep).join('/')
-    const isDirectory = existsSync(arg) && statSync(arg).isDirectory()
-    if (isDirectory) {
+    if (!existsSync(arg)) {
+      throw new Error(`No such file or directory: ${arg}`)
+    }
+    // Real paths on both sides, so a symlinked checkout or temp directory still matches.
+    const target = relative(realpathSync(repoRoot), realpathSync(resolve(arg)))
+      .split(sep)
+      .join('/')
+    if (statSync(arg).isDirectory()) {
       const prefix = target === '' ? '' : `${target}/`
       for (const file of allFiles) {
         if (file.startsWith(prefix)) {
@@ -184,13 +189,24 @@ export function checkRepository(repoRoot, args = []) {
     if (isSkippedPath(path)) {
       continue
     }
-    if (args.length === 0 && PENDING_REWRITE.includes(path)) {
+    const text = readText(join(repoRoot, path))
+    if (text === null) {
       continue
     }
-    const text = readText(join(repoRoot, path))
-    if (text !== null) {
-      findings.push(...findProcessReferences(path, text))
+    const found = findProcessReferences(path, text)
+    if (args.length === 0 && PENDING_REWRITE.includes(path)) {
+      // Fails once the doc is clean, so the list can't outlive its purpose.
+      if (found.length === 0) {
+        findings.push({
+          path,
+          line: 0,
+          pattern: 'pending rewrite done',
+          text: 'remove it from PENDING_REWRITE',
+        })
+      }
+      continue
     }
+    findings.push(...found)
   }
   return findings
 }
@@ -199,7 +215,13 @@ function main() {
   const repoRoot = execFileSync('git', ['rev-parse', '--show-toplevel'], {
     encoding: 'utf8',
   }).trim()
-  const findings = checkRepository(repoRoot, process.argv.slice(2))
+  let findings
+  try {
+    findings = checkRepository(repoRoot, process.argv.slice(2))
+  } catch (error) {
+    console.error(error.message)
+    process.exit(2)
+  }
   for (const finding of findings) {
     console.log(formatFinding(finding))
   }

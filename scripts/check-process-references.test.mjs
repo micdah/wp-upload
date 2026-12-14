@@ -45,6 +45,8 @@ describe('process references in text', () => {
     ['track id', "const title = 'p2-replace-source'"],
     ['track id', "import { steps } from '../support/b3.ts'"],
     ['track id', 'mock/a1.spec.ts'],
+    ['track id', '"a grid file maps to client, a1 + slice"'],
+    ['track id', '`X5: include= of 100 tiles`'],
   ]
   for (const [pattern, line] of caught) {
     it(`catches ${pattern}: ${line}`, () => {
@@ -168,6 +170,7 @@ describe('skipped paths', () => {
     'package-lock.json',
     'plugin/composer.lock',
     'docs/screenshot.png',
+    // Remove with the docs/media-manager/ skip line.
     'docs/media-manager/tracks/H7.md',
   ]) {
     it(`skips ${path}`, () => {
@@ -204,6 +207,7 @@ describe('the command', () => {
     const root = makeRepository({
       'src/a.ts': 'export const a = 1 // see D42\n',
       'src/b.ts': 'export const b = 2\n',
+      // Remove with the docs/media-manager/ skip line.
       'docs/media-manager/plan.md': 'D1 and §2\n',
     })
     t.after(() => rmSync(root, { recursive: true, force: true }))
@@ -219,11 +223,23 @@ describe('the command', () => {
     const root = makeRepository({
       'src/a.ts': 'export const a = 1 // see D42\n',
       'docs/adr/0001-example.md': '# Example\n\nSee ADR 0002.\n',
+      'docs/notes.md': 'See ADR 0001.\n',
     })
     t.after(() => rmSync(root, { recursive: true, force: true }))
     const result = runGuard(root, [join(root, 'docs')])
     assert.equal(result.status, 0, result.stdout)
     assert.equal(result.stdout, '')
+    writeFileSync(join(root, 'docs/notes.md'), 'See D7.\n')
+    const changed = runGuard(root, [join(root, 'docs')])
+    assert.equal(changed.stdout, 'docs/notes.md:1: decision id: See D7.\n')
+  })
+
+  it('exits 2 on a path that does not exist', (t) => {
+    const root = makeRepository({ 'a.ts': 'export {}\n' })
+    t.after(() => rmSync(root, { recursive: true, force: true }))
+    const result = runGuard(root, [join(root, 'missing')])
+    assert.equal(result.status, 2)
+    assert.match(result.stderr, /No such file or directory/)
   })
 
   it('checks untracked files git does not ignore', (t) => {
@@ -240,6 +256,12 @@ describe('the command', () => {
     const root = makeRepository({ 'docs/plugin-api.md': '## Routes (§5)\n' })
     t.after(() => rmSync(root, { recursive: true, force: true }))
     assert.equal(runGuard(root).status, 0)
+    writeFileSync(join(root, 'docs/plugin-api.md'), '## Routes\n')
+    assert.equal(
+      runGuard(root).stdout,
+      'docs/plugin-api.md:0: pending rewrite done: remove it from PENDING_REWRITE\n',
+    )
+    writeFileSync(join(root, 'docs/plugin-api.md'), '## Routes (§5)\n')
     const named = runGuard(root, [join(root, 'docs/plugin-api.md')])
     assert.equal(
       named.stdout,
