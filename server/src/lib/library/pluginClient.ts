@@ -35,15 +35,15 @@ import { wpAxios } from '../../config/wpClient.ts'
 import { LibraryError } from './errors.ts'
 
 // The server's client for the companion plugin (`wp-upload/v1`,
-// docs/media-manager/contracts/plugin-api.md) and for the few WordPress core
+// docs/plugin-api.md) and for the few WordPress core
 // routes the library needs. Everything goes through `wpAxios` (the
-// Application Password), with the per-call timeouts of server-api.md §4.2.
+// Application Password), with per-call timeouts.
 //
 // Calls throw the raw axios error (or a LibraryError for a 2xx that isn't
 // JSON); routes turn it into an answer with toLibraryError().
 
 // ---------------------------------------------------------------------------
-// Timeouts (server-api.md §4.2)
+// Timeouts
 // ---------------------------------------------------------------------------
 
 /**
@@ -100,7 +100,7 @@ export interface WpCall {
 /**
  * One call to WordPress through `wpAxios`, returning the JSON body.
  *
- * - Redirects are not followed: a 3xx means WP_URL is wrong (server-api §2.3).
+ * - Redirects are not followed: a 3xx means WP_URL is wrong.
  * - A 2xx whose body isn't JSON (a WAF or maintenance page) is an error.
  * - `PATCH`, `PUT` and `DELETE` are retried once as `POST` with
  *   `X-HTTP-Method-Override` when the host answers 405 (some hosts block those
@@ -197,7 +197,7 @@ let revObserver: RevObserver | null = null
 /**
  * Registers the one listener for every `rev` the plugin reports. cache.ts
  * registers itself here, so `currentRev` follows every plugin response,
- * including S2's mutations, without the routes doing anything.
+ * including mutations, without the routes doing anything.
  */
 export function setRevObserver(observer: RevObserver | null): void {
   revObserver = observer
@@ -245,7 +245,7 @@ export async function pluginRequest<T>(
 }
 
 /**
- * The collection query as the plugin takes it (server-api.md §6): every
+ * The collection query as the plugin takes it: every
  * value already validated and normalised, absent values left out.
  */
 export type CollectionParams = Partial<
@@ -269,7 +269,7 @@ function idList(ids: readonly number[]): string {
   return ids.join(',')
 }
 
-/** Typed calls to every route of plugin-api.md, with their default timeouts. */
+/** Typed calls to every route of docs/plugin-api.md, with their default timeouts. */
 export const pluginClient = {
   info(options?: CallOptions): Promise<PluginInfo> {
     return pluginRequest('/info', { timeoutMs: TIMEOUTS.read }, options)
@@ -496,7 +496,7 @@ export const SEND_MAX_IDLE_ROUNDS = 3
 /**
  * Sends a per-item batch until the plugin has processed every id: the plugin
  * stops starting items when its time budget is spent and returns the rest in
- * `remaining` (plugin-api.md §1.6). Results come back in request order.
+ * `remaining`. Results come back in request order.
  *
  * `send` gets the entries still to do; `idOf` says which id an entry is.
  * Gives up (500 `internal_error`) after SEND_MAX_IDLE_ROUNDS rounds in a row
@@ -586,7 +586,7 @@ let postTypesInFlight: Promise<Map<string, PostTypeInfo>> | null = null
 
 /**
  * Every REST-visible post type with its singular label, cached for 10
- * minutes (server-api.md §7.10). `context=edit` carries `labels`, but only for
+ * minutes. `context=edit` carries `labels`, but only for
  * types this user may edit; `context=view` (plural `name`) fills the rest.
  */
 export async function postTypes(

@@ -24,9 +24,8 @@ import {
   wpGet,
 } from '../pluginClient.ts'
 
-// WordPress `/wp/v2/media` (+ the plugin's `wpu` field) → LibraryItem DTOs
-// (server-api.md §7.5, §8.1), and the hydration call itself, which S2 reuses
-// for job results and uploads.
+// WordPress `/wp/v2/media` (+ the plugin's `wpu` field) → LibraryItem DTOs,
+// and the hydration call itself, which job results and uploads reuse.
 
 // ---------------------------------------------------------------------------
 // What WordPress sends
@@ -727,7 +726,7 @@ function stripTags(html: string): string {
 }
 
 // ---------------------------------------------------------------------------
-// Hydration (server-api.md §7.5)
+// Hydration
 // ---------------------------------------------------------------------------
 
 export interface Hydrated<Item> {
@@ -745,8 +744,8 @@ export function currentNormaliseContext(): NormaliseContext {
     now: Date.now(),
     wpUrl: env.wpUrl,
     sizeOrder: info?.imageSizes.map((size) => size.name) ?? DEFAULT_SIZE_ORDER,
-    // Not in /info yet (change request in the S1 handoff): without it the
-    // view link stays off, since new sites have no attachment pages.
+    // Only set if a plugin build reports it: without it the view link
+    // stays off, since new sites have no attachment pages.
     attachmentPages:
       (info as { attachmentPages?: unknown } | undefined)?.attachmentPages ===
       true,
