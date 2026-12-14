@@ -1,9 +1,9 @@
 <?php
 /**
- * Ensures the dev/test stack's two app users and their Application Passwords exist (D26), plus
+ * Ensures the dev/test stack's two app users and their Application Passwords exist, plus
  * an Application Password for the administrator:
  *
- * - the app user (an Editor, D9) that the `app` container and the host server log in as. Its
+ * - the app user (an Editor, the role the app needs) that the `app` container and the host server log in as. Its
  *   role can be switched with `dev/run variant role=editor|author`;
  * - a separate Author user, so tests can check per-item permissions on another user's media in
  *   one run, without flipping the app user's role;
