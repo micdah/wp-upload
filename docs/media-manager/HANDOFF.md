@@ -101,6 +101,7 @@ From [`research/00-synthesis.md`](research/00-synthesis.md) ("Decisions" and "De
 | D105–D106 | M5 integration: "Attached to" says only "a post you can't view" for an unreadable parent (`attachedToUnreadable`, server and client); vulnerable dependencies updated and a dependency audit (high and critical) in the Media manager workflow's static job, with reviewed 90-day exceptions. See plan §0 |
 | D107–D110 | M5 accessibility: single-key shortcuts stay for 1.0 (WCAG 2.1.4 an accepted exception); drag-free ways to reorder folders (Move up / Move down), set the column width (presets) and place the crop (X and Y); Undo stays available after its toast closes until the next undoable change, and a hovered or focused toast waits; Esc in an inspector field returns focus to the grid's tile, the stage or the crop box. See plan §0 |
 | D112–D114 | M5 performance: the occasional 50–54 ms style frame on a long scroll jump at 50k is accepted for 1.0; today's chunking stays and the README recommends HTTP/2 at the reverse proxy; the built client's hashed `assets/` are served immutable, a missing one answers 404, `index.html` keeps revalidating. See plan §0 |
+| D115 | M5 test strategy: e2e-mock and e2e-live shards use Playwright's `--shard` over fully parallel projects, never recorded spec durations; nothing to update when specs change. See plan §0 |
 
 **v1 scope:**
 

@@ -17,11 +17,12 @@ Parallel jobs, each on its own `ubuntu-latest` runner (4 vCPUs, 16 GB for a publ
 | `contract` | `seed-key small`, `up test`, `seed small`, `test plugin-contract` (three installs at once, on extra stacks) | 6.5 min (11 min on a seed cache miss) |
 | `perf` | only on a push whose head commit says `[perf]`: `up test`, `seed small`, `seed large`, `test perf-tier` (`WPU_PERF_REPORT_ONLY=true`) | ≈ 10 min (seeding both profiles: 5 of them) |
 
-The whole run took 11 min 9 s before e2e-mock was split (run 48532053995); about 6.5 min is expected
-after it. `e2e-mock` was the longest job: 8 min of tests on the runner's 2 workers, one after another.
-Its three shards take about a third each, balanced by duration (below), and `unit` no longer adds 4 min
-to `static`. The estimates come from the runner emulation below: the unsplit e2e-mock took 449 s there
-against GitHub's 497 s step, and its shards 157, 159 and 163 s.
+The whole run took 11 min 9 s before e2e-mock was split (run 48532053995). `e2e-mock` was the longest
+job: 8 min of tests on the runner's 2 workers, one after another. Its three shards take about a third
+each (below), and `unit` no longer adds 4 min to `static`. On GitHub the shards then ran in 5.4–6.1 min
+and the whole run in about 9.5 min (PR #53, shards split by duration then). In the runner emulation
+below, the unsplit e2e-mock took 449 s against GitHub's 497 s step; split by Playwright's `--shard`, its
+shards take 138, 209 and 132 s.
 
 Every step after a failed one still runs where it can (`!cancelled()`), then `dev/run logs`, the
 `test-results/` upload and `dev/run down --volumes`.
@@ -102,18 +103,17 @@ go down first, then the contract installs run one after another on the main stac
 was chosen ("Memory: 23.9 GB available, …: e2e-live on 3 stack(s), plugin-contract's installs at
 once"). `WPU_LIVE_SHARDS` and `WPU_CONTRACT_PARALLEL`, when set, are used as they are.
 
-### How shards are balanced
+### How shards are split
 
-`e2e-live`'s stacks and `e2e-mock`'s CI shards get their spec files spread by duration, longest first,
-each to the shard with the least work. The durations come from the worktree's own last run
-(`dev/.cache/stacks/<suite>-durations.txt`), and for files it hasn't timed from the committed
-`dev/lib/spec-durations/<suite>.txt`, measured on a GitHub runner. When files are added or change a
-lot, refresh the committed ones from a CI run's uploaded junit reports:
+`e2e-live`'s stacks and `e2e-mock`'s CI shards use Playwright's own `--shard=<i>/<n>`. Both projects
+are fully parallel, so Playwright splits them test by test, evenly by count; nothing records how long a
+test takes, and adding, renaming or removing specs needs nothing else. It is less even than splitting
+by measured durations, but close: on a runner's CPU count, e2e-mock's shards take 138, 209 and 132 s
+(157–163 s by durations), e2e-live's two 114 and 103 s (100 and 121 s by durations).
 
-```sh
-dev/run spec-durations e2e-mock test-results-e2e-mock-*/e2e-mock/junit.xml
-dev/run spec-durations e2e-live test-results-live/e2e-live/shard-*/junit.xml
-```
+Live tests on one stack run one at a time (`--workers=1`): they share its WordPress and its variants,
+and each test sets up and removes or restores what it changes, so they can land on any stack in any
+mix.
 
 ## Root causes found and fixed
 

@@ -189,8 +189,9 @@ miss under load), `seed large` 211 s → 15.2 s.
 9. **Extra test stacks:**
    - Named `<project>-<n>`, in the worktree's own port block (up to 10). They share the app image and
      `node_modules`, and restore from the main stack's `small` snapshot. `dev/run down` stops them all.
-   - e2e-live shards over `WPU_LIVE_SHARDS` stacks (default 3), spread by recorded per-file durations
-     (Playwright `--shard` before any are recorded). 3 stacks: 207 s against 383 s; 2 stacks: 253 s.
+   - e2e-live shards over `WPU_LIVE_SHARDS` stacks (default 3) with Playwright's `--shard`, test by
+     test (the live project is fully parallel; one worker per stack). 3 stacks: 207 s against 383 s;
+     2 stacks: 253 s (measured when shards were split by file).
    - `dev/run test e2e-live -- <files>` uses one stack.
    - About 1.5 GB each, so `test all`, sharded e2e-live and parallel plugin-contract stop their extra
      stacks at the end (volumes kept), unless `WPU_KEEP_EXTRA_STACKS=true`.
