@@ -1,5 +1,4 @@
 // The `peek` feature: Quick Look on `Space`.
-// The shell imports these exports directly: keep their names.
 //
 // - `Space` toggles it on the focused item (grid mode only). It is core's
 //   `peek` overlay, so only one centre overlay shows at a time, and

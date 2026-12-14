@@ -2,7 +2,6 @@
 // lazy chunk (chrome.tsx) that loads only at phone width; each export here
 // renders nothing at any other width. The tablet and phone layouts
 // themselves are breakpoint CSS next to what they lay out.
-// The shell imports these exports directly: keep their names.
 
 import { type ComponentType, lazy, Suspense } from 'react'
 import { useCore, viewportForWidth } from '../../core/state'

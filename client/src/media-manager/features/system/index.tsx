@@ -1,7 +1,6 @@
 // The `system` feature: onboarding, the plugin-state screens, the banners
 // row (offline, plugin update, Author, loading hairline) and the toolbar's
 // plugin update icon.
-// Boot and the shell import these exports directly: keep their names.
 //
 // Everything visible is a lazy chunk (the initial chunk has a size budget):
 // SystemBanners only decides whether anything is due, then loads the
