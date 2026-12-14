@@ -8,14 +8,14 @@ import { configDefaults, defineConfig } from 'vitest/config'
 // against the `test` stack; on the host they use the `dev` stack.
 //
 // - In the runner, `dev/run` provides WPU_WP_URL, WPU_APP_USER and
-//   WPU_APP_PASSWORD (docs/media-manager/tracks/D-handoff.md §5).
+//   WPU_APP_PASSWORD.
 // - On the host, `dev/run up dev` writes dev/.env.wp.
 //
 // The default config (vitest.config.ts) must not run these: they need
 // WordPress, and ci.yml runs `npm run test -w server` without one. Each live
 // spec also skips itself unless WPU_LIVE is set, which only this config does.
 //
-// `*.heavy.live.spec.ts` belong to the perf tier (D95): they run only with
+// `*.heavy.live.spec.ts` belong to the opt-in perf tier: they run only with
 // WPU_PERF=1 (`dev/run test perf-tier`), never in the default server-live run.
 const perfTier = process.env.WPU_PERF === '1'
 

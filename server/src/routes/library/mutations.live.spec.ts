@@ -27,10 +27,10 @@ import { libraryApp, resetLibrary } from '../../lib/library/specSupport.ts'
 import { maintenanceIdle } from './bootstrap.ts'
 import { fileAxios } from './download.ts'
 
-// Track S2's routes end to end against the live stack (dev/run test
+// The mutating routes end to end against the live stack (dev/run test
 // server-live), through libraryRouter. Every route sits behind the plugin
 // guard, so each test skips itself until the companion plugin's `/info`
-// answers (tracks P1/P2); `posts` and `items/:id/download` need nothing else,
+// answers; `posts` and `items/:id/download` need nothing else,
 // the rest also need their feature. Items a test uploads are deleted again
 // through core REST.
 
@@ -179,7 +179,7 @@ async function currentModifiedAt(id: number): Promise<string> {
 // Specs
 // ---------------------------------------------------------------------------
 
-describe.skipIf(!live)('S2 library routes, live', () => {
+describe.skipIf(!live)('mutating library routes, live', () => {
   it.skipIf(!info)(
     'posts lists published posts and searches them',
     async () => {

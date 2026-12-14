@@ -13,7 +13,7 @@ import { pluginClient } from '../../lib/library/pluginClient.ts'
 import { requireFeature } from './bootstrap.ts'
 import { parseCollectionQuery } from './collection.ts'
 
-// GET facets (server-api.md §7.4): counts for the same query as collection.
+// GET facets: counts for the same query as collection.
 
 export const facetsRouter = Router()
 
@@ -50,7 +50,7 @@ export function isFacetControls(value: unknown): value is FacetControls {
 }
 
 /**
- * The plugin's answer, with `controls` (D67) only when it is well-formed: a
+ * The plugin's answer, with `controls` only when it is well-formed: a
  * malformed one is dropped, so the client falls back to `folder` and `months`
  * as it does with an older plugin.
  */

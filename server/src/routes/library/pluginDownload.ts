@@ -11,10 +11,10 @@ import {
 } from '../../lib/library/errors.ts'
 import { bundledPlugin, bundledPluginDir } from './bootstrap.ts'
 
-// GET plugin/download (server-api.md §7.17): the companion plugin zip
-// bundled with the app (D12), for onboarding and the update screens. It
+// GET plugin/download: the companion plugin zip
+// bundled with the app, for onboarding and the update screens. It
 // answers whatever state the plugin on the site is in (no plugin guard).
-// The zip and its `plugin.json` sit in the bundle directory S1 reads
+// The zip and its `plugin.json` sit in the bundle directory bootstrap reads
 // (env.pluginBundleDir: WPU_PLUGIN_BUNDLE_DIR, default plugin/dist).
 
 export const pluginDownloadRouter = Router()
