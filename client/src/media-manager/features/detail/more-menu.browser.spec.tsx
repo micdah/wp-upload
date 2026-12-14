@@ -165,6 +165,13 @@ describe('the More menu acts on the item on stage (D54)', () => {
     })
     const detail = await detailRegion()
     await findStageMedia()
+    // The menu names the folder from the folder query, which can settle
+    // after the stage; until then it says "Remove from this folder".
+    await screen.findByRole(
+      'treeitem',
+      { name: /^Press kit/ },
+      { timeout: 5000 },
+    )
     act(() => coreStore.getState().setSelection(others.slice(0, 2)))
     const openMenu = async () => {
       await user.click(
