@@ -9,7 +9,7 @@ namespace WpUpload\Companion\Rest;
 
 use WpUpload\Companion\Index\UsageIndex;
 use WpUpload\Companion\Mutation\Api;
-use WpUpload\Companion\Mutation\Rev;
+use WpUpload\Companion\Rev;
 use WpUpload\Companion\Plugin;
 use WpUpload\Companion\Support\Params;
 

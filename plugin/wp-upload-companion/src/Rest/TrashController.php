@@ -11,7 +11,7 @@ namespace WpUpload\Companion\Rest;
 use WpUpload\Companion\FileBird\Adapter;
 use WpUpload\Companion\Mutation\Api;
 use WpUpload\Companion\Mutation\Budget;
-use WpUpload\Companion\Mutation\Rev;
+use WpUpload\Companion\Rev;
 use WpUpload\Companion\Plugin;
 use WpUpload\Companion\Query\Visibility;
 
@@ -226,7 +226,7 @@ final class TrashController {
 		}
 
 		return array(
-			'rev'       => $deleted > 0 ? Rev::bump() : Rev::current(),
+			'rev'       => $deleted > 0 ? Rev::commit() : Rev::current(),
 			'deleted'   => $deleted,
 			'remaining' => count( $deletable ) - $deleted,
 			'skipped'   => $skipped,

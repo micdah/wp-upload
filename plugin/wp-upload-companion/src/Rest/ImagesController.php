@@ -13,7 +13,7 @@ use WpUpload\Companion\Images\EditStateProvider;
 use WpUpload\Companion\Images\Engine;
 use WpUpload\Companion\Images\Lock;
 use WpUpload\Companion\Mutation\Api;
-use WpUpload\Companion\Mutation\Rev;
+use WpUpload\Companion\Rev;
 use WpUpload\Companion\Plugin;
 
 final class ImagesController {
@@ -238,7 +238,7 @@ final class ImagesController {
 		if ( is_wp_error( $result ) ) {
 			return $result;
 		}
-		$rev = Rev::bump();
+		$rev = Rev::commit();
 		clean_post_cache( $id );
 		$post = get_post( $id );
 		if ( ! $post instanceof \WP_Post ) {
