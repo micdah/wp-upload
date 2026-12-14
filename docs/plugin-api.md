@@ -133,7 +133,8 @@ Both live in the entry file `plugin/wp-upload-companion/wp-upload-companion.php`
 `1.0.0`.
 
 **Minimum versions:** the header declares `Requires at least: 7.0` (the REST `filename` field and the
-6.9 `wp:attached-to` link the server relies on) and `Requires PHP: 8.1` (CI lints 8.1 and 8.4).
+6.9 `wp:attached-to` link the server relies on) and `Requires PHP: 8.1` (CI lints 8.1 and 8.4, and the
+shipped files on 7.4 too, so the minimum check itself still runs and explains itself on an older PHP).
 WordPress enforces them when the plugin is activated. A mu-plugin isn't checked by WordPress, so the
 plugin checks itself on load: below either minimum it registers **no routes** and logs why, so the
 server reports `plugin.state: "missing"` and onboarding names the minimums.
@@ -1103,8 +1104,9 @@ Example (item 1009; fixture `wpuFieldEdited`):
 ### The provider model
 
 - The field is assembled from **providers**, one per key group, registered in `Plugin.php`. Each
-  provider implements `prime(int[] $ids): void` (load everything for a page of items in a few queries)
-  and `value(int $id): mixed`.
+  provider implements `Field\Provider`: `keys(): array` (the `wpu` keys it fills), `prime(array $ids): void`
+  (load everything for a page of items in a few queries) and `value(int $id): array` (that item's values by
+  key; a missing key reads as null).
 - The field primes every provider once per REST response, for all attachment ids of that response (it
   collects them from the query results, e.g. through `the_posts` during a REST request), so a 100-item
   page costs a fixed number of queries, not 100 × N.

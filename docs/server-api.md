@@ -696,6 +696,10 @@ Where items are used: the Usage panel, the rail count, the delete confirm's wher
 
 **Params:** `ids` (1–100 ids, required).
 
+**`POST usage`** with the body `{ ids: number[] }` (1–100 JSON integers, no other fields) is the same read,
+for clients behind proxies that limit URL length, like the plugin's own `POST /usage`. It answers the same
+`UsageResponse` and is cached the same way, per revision and id list.
+
 **Response 200:** `UsageResponse`:
 
 ```ts
@@ -1458,6 +1462,7 @@ Relative to `<mount>/api/library/`.
 | GET | `items/:id/download` | `variant` | 200 file |
 | GET | `jobs` | `ids` | 200 `JobsResponse` |
 | GET | `usage` | `ids` | 200 `UsageResponse` |
+| POST | `usage` | body `{ids}` | 200 `UsageResponse` |
 | GET | `posts` | `search`, `limit` | 200 `PostsResponse` |
 | GET | `folders` | — | 200 `FolderTree` |
 | POST | `folders` | `FolderCreateRequest` | 201 `FolderMutationResponse` |
