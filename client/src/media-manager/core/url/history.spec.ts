@@ -31,7 +31,7 @@ describe('URL history policy', () => {
     expect(store.isPushedDetail()).toBe(true)
   })
 
-  it('replaces on filter, sort and folder changes (D16)', () => {
+  it('replaces on filter, sort and folder changes', () => {
     const { env, store } = setup()
     store.navigate({ q: 'beach' })
     store.navigate({ sort: 'title-asc' })
