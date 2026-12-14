@@ -66,7 +66,7 @@ expect_equal() {
 }
 
 test_first_matching_row_wins() {
-  expect_equal "a grid file maps to client, a1 + slice and perf" \
+  expect_equal "a grid file maps to client, the grid and core-flow specs, and perf" \
     "client mock:grid,core-flow perf" \
     "$(changed_tokens_for_path client/src/media-manager/features/grid/GridView.tsx | one_line)"
   expect_equal "a nested core file falls back to every mock spec" \
@@ -75,7 +75,7 @@ test_first_matching_row_wins() {
   expect_equal "docs map to nothing beyond lint and typecheck" \
     "" \
     "$(changed_tokens_for_path docs/plugin-api.md | one_line)"
-  expect_equal "a plugin Query file maps to its contract specs, live a1 and perf" \
+  expect_equal "a plugin Query file maps to its contract specs, the live grid specs and perf" \
     "plugin contract:collection,facets live:grid perf" \
     "$(changed_tokens_for_path plugin/wp-upload-companion/src/Query/CollectionQuery.php | one_line)"
 }
@@ -84,7 +84,7 @@ test_client_feature_change() {
   plan_changed_paths client/src/media-manager/features/folders/Column.tsx
   expect_equal "folders: client unit" "true" "$CHANGED_RUN_CLIENT"
   expect_equal "folders: no server unit" "false" "$CHANGED_RUN_SERVER"
-  expect_equal "folders: a3, the breadcrumb and the axe sweep" \
+  expect_equal "folders: the folder specs, the breadcrumb and the axe sweep" \
     "mock/axe-sweep.spec.ts mock/breadcrumb.spec.ts mock/folders.spec.ts" "$(one_line_value "$CHANGED_MOCK_SPECS")"
   expect_equal "folders: no live specs for a client-only change" "" "$CHANGED_LIVE_SPECS"
   expect_equal "folders: the perf tier (the Move dialog at 50k)" "true" "$CHANGED_RUN_PERF"
@@ -92,7 +92,7 @@ test_client_feature_change() {
 
 test_feature_change_includes_its_webkit_specs() {
   plan_changed_paths client/src/media-manager/features/upload/Tray.tsx
-  expect_equal "upload: b2 specs with its WebKit spec and the axe sweep, never the perf spec" \
+  expect_equal "upload: the upload specs with their WebKit spec and the axe sweep, never the perf spec" \
     "mock/axe-sweep.spec.ts mock/upload-bytes.spec.ts mock/upload-touch.webkit.spec.ts mock/upload.spec.ts" \
     "$(one_line_value "$CHANGED_MOCK_SPECS")"
 }
@@ -168,7 +168,7 @@ test_server_library_change() {
   plan_changed_paths server/src/routes/library/upload.ts
   expect_equal "upload route: server unit" "true" "$CHANGED_RUN_SERVER"
   expect_equal "upload route: every server-live spec" "all" "$CHANGED_SERVER_LIVE_SPECS"
-  expect_equal "upload route: live b2" "live/upload.spec.ts" "$(one_line_value "$CHANGED_LIVE_SPECS")"
+  expect_equal "upload route: the live upload spec" "live/upload.spec.ts" "$(one_line_value "$CHANGED_LIVE_SPECS")"
   plan_changed_paths server/src/lib/uploadResume.ts
   expect_equal "upload resume: its live spec only" \
     "src/routes/library/upload.live.spec.ts" "$(one_line_value "$CHANGED_SERVER_LIVE_SPECS")"
@@ -219,7 +219,7 @@ test_combined_change() {
     docs/plugin-api.md
   expect_equal "grid + dev/run: perf tier" "true" "$CHANGED_RUN_PERF"
   expect_equal "grid + dev/run: dev/run's tests" "true" "$CHANGED_RUN_DEV_TESTS"
-  expect_equal "grid + dev/run: a1 (with its WebKit spec), slice and the smoke test" \
+  expect_equal "grid + dev/run: the grid specs (with their WebKit spec), core-flow and the smoke test" \
     "mock/core-flow.spec.ts mock/grid-touch.webkit.spec.ts mock/grid.spec.ts mock/smoke.spec.ts" "$(one_line_value "$CHANGED_MOCK_SPECS")"
   expect_equal "grid + dev/run: the live smoke test" "live/smoke.spec.ts" "$(one_line_value "$CHANGED_LIVE_SPECS")"
   expect_equal "three paths counted" "3" "$CHANGED_PATH_COUNT"

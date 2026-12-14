@@ -258,7 +258,7 @@ e2e_importers_of() {
 
 # The spec files (relative to e2e/) a changed e2e file stands for: itself when it is a spec,
 # else the specs that import it, directly or through one more helper (e.g. support/folders.ts
-# -> mock/folders.spec.ts; support/axe.ts -> mock/grid.ts -> mock/grid.spec.ts).
+# -> mock/folders.spec.ts; support/axe.ts -> support/grid.ts -> mock/grid.spec.ts).
 changed_e2e_spec_files() {
   local changed_path="$1"
   local e2e_path="${changed_path#e2e/}"

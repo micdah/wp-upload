@@ -69,8 +69,8 @@ export interface StageProps {
 
 /**
  * The stage's inner box, kept current by a ResizeObserver. Its padding
- * (Detail.module.css) is the interaction spec's 40 px at the sides and 16 px
- * top and bottom, less on a phone.
+ * (Detail.module.css) is 40 px at the sides and 16 px top and bottom, less on
+ * a phone.
  */
 function useStageBox(ref: RefObject<HTMLElement | null>) {
   const [box, setBox] = useState({ width: 0, height: 0 })
