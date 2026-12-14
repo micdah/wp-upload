@@ -9,9 +9,9 @@ import { wpAxios } from '../config/wpClient.ts'
 // afterwards. For big photos under parallel load that can outlast PHP's
 // max_execution_time (30 s on many hosts): the request dies with a 500, or a
 // proxy's 502 when PHP kills the process outright, and the attachment stays
-// without its sub-sizes. Failing the upload then invited a retry that
-// uploaded a duplicate (`photo-1.jpg`). Instead, like the block editor, we
-// find exactly that attachment and finish it with
+// without its sub-sizes. Failing the upload then would invite a retry that
+// uploads a duplicate (`photo-1.jpg`). Instead, like the block editor, the
+// server finds exactly that attachment and finishes it with
 // `POST /wp/v2/media/<id>/post-process`, which resumes where the last call
 // stopped. Used by the upload jobs (routes/library/upload.ts); a job keeps
 // its concurrency slot throughout.
