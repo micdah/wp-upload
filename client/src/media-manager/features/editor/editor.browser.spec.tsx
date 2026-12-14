@@ -120,7 +120,7 @@ describe('the canvas', () => {
       within(panel()).getByRole('button', { name: 'Flip H (horizontal)' }),
     )
     expect(reset.disabled).toBe(false)
-    // A control with an edge, like the panel's other buttons (M4 feel review).
+    // A control with an edge, like the panel's other buttons.
     expect(reset.dataset.variant).toBe('default')
     expect(getComputedStyle(reset).borderTopStyle).toBe('solid')
 
@@ -128,7 +128,7 @@ describe('the canvas', () => {
     expect(dims.textContent).toBe('1572 × 1179')
     expect(reset.disabled).toBe(true)
     expect(saveButton(canvas).disabled).toBe(true)
-    // Focus goes to the crop box, not the page (M4 feel review).
+    // Focus goes to the crop box, not the page.
     const crop = canvas.querySelector('[data-mm-crop]')
     expect(document.activeElement).toBe(crop)
 
