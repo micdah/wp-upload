@@ -9,7 +9,7 @@ through the REST API and a small companion plugin, and runs as one Docker contai
 ![The media manager in the light scheme: a folder column with a nested FileBird tree, type filters with
 counts above a justified grid of placeholder images, two of them selected, the selection bar with Move to
 folder, Edit details, Download and Delete, and the inspector editing the two items' shared fields, which show
-"Mixed" values](docs/screenshot.png)
+"Mixed" values](docs/screenshot.webp)
 
 ## Requirements
 
