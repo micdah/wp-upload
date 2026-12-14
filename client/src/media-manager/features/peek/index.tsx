@@ -1,8 +1,8 @@
-// The `peek` feature (track A1): Quick Look on `Space` (interaction-spec §4).
+// The `peek` feature: Quick Look on `Space`.
 // The shell imports these exports directly: keep their names.
 //
 // - `Space` toggles it on the focused item (grid mode only). It is core's
-//   `peek` overlay, so only one centre overlay shows at a time (D36), and
+//   `peek` overlay, so only one centre overlay shows at a time, and
 //   core closes it when detail opens or the folder changes.
 // - While it is open, ←/→/↑/↓ still move the grid's focus (the keymap's grid
 //   bindings; focus stays on the tile) and the peek follows. `Esc` closes it
@@ -10,7 +10,8 @@
 //   closes it. Clicking the scrim closes it.
 // - Not detail mode: the grid, the selection and the URL don't change.
 //
-// The content is a lazy chunk (D31), fetched when the browser is idle.
+// The content is a lazy chunk, kept out of the initial bundle and fetched
+// when the browser is idle.
 
 import { lazy, Suspense, useEffect } from 'react'
 import {

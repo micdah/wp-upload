@@ -1,6 +1,6 @@
-// Quick peek's content (interaction-spec §4, screens.md S7): the focused
+// Quick peek's content: the focused
 // item over a scrim with a blur, fitted into the centre, and a caption pill
-// with its name, dimensions, size and key hints. A lazy chunk (D31); the
+// with its name, dimensions, size and key hints. A lazy chunk; the
 // peek's keys and open state live in index.tsx.
 //
 // Focus never moves here: it stays on the grid's tile, so ←/→/↑/↓ keep
@@ -120,7 +120,7 @@ function close(): void {
 export function Peek() {
   const focus = useCore((state) => state.focus)
   const { item } = useItem(focus)
-  // D88: in the Trash Enter opens nothing (a trashed item is read-only).
+  // In the Trash Enter opens nothing (a trashed item is read-only).
   const inTrash = useUrlState((state) => state.folder === 'trash')
   const [ref, area] = useAreaSize()
   return (
