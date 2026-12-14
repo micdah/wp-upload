@@ -1,4 +1,4 @@
-// The command registry (plan §4 "Foundation APIs").
+// The command registry.
 //
 // - CommandMap declares every cross-feature command up front, with its
 //   argument type (`undefined` = none). Features add their own commands through
@@ -53,7 +53,7 @@ export interface CoreCommandMap {
   'panels.toggle-inspector': undefined
   'inspector.open-tab': { tab: InspectorTab }
   // Edit
-  /** `ids`: the item(s) to edit instead of the targets (detail's More menu, D54). */
+  /** `ids`: the item(s) to edit instead of the targets (detail's More menu). */
   'inspector.edit-image': { ids?: number[] } | undefined
   'inspector.focus-alt': undefined
   /** The selection bar's Edit details: Info tab, first field focused. */
@@ -61,7 +61,7 @@ export interface CoreCommandMap {
   // Folders
   'folders.create': undefined
   'folders.rename': undefined
-  /** `ids`: move these instead of the targets (detail's More menu, D54). */
+  /** `ids`: move these instead of the targets (detail's More menu). */
   'folders.move-to': { ids?: number[] } | undefined
   'folders.context-menu': undefined
   // Files
@@ -70,7 +70,7 @@ export interface CoreCommandMap {
   'upload.retry': { key: TileKey }
   /**
    * `Delete`: move to the Trash; `permanent` (`Shift+Delete`): delete
-   * permanently (D93). `ids`: those items instead of the targets.
+   * permanently. `ids`: those items instead of the targets.
    */
   'items.delete': { permanent?: boolean; ids?: number[] } | undefined
   'items.download': undefined
