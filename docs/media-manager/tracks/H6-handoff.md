@@ -42,7 +42,6 @@ batches 1 and 2). Not pushed. Phase 1 (drafting, beside H5) is done; phase 2 (af
 | `TODO(H7)` | `docs/development.md` "Performance" | The 50k flow's new spec file, tag and env var (today `e2e/mock/a1-perf.spec.ts`, `@perf`, `WPU_PERF`) |
 | `TODO(H7)` | `docs/architecture.md` "Server structure" | New names of `lib/wpUpload.ts` and `lib/uploadJobs.ts` (H1's naming note), and the structure block |
 | `TODO(H7)` | `docs/architecture.md` "Vocabulary" | H7's vocabulary table |
-| `TODO(H5)` | `docs/architecture.md` "Bundle and lazy loading" | The budget's definition if H5 changes it (static import, one combined budget) |
 | `TODO(release)` | `docs/development.md` "Releasing" | Confirm `#major` with the pinned `anothrNick/github-tag-action` 1.75.0 |
 
 Also for phase 2 beyond the markers: `dev/run test changed` defaults to `--base feature/media-manager`
@@ -232,7 +231,98 @@ permissions, accessibility, iPad); the README links the ADRs.
 - make sure the guard checks `docs/adr/` strictly (no allowlist entries there); the orchestrator asks H7 for
   guard cases where `ADR 0007` and `docs/adr/0001-….md` pass and `D12` fails.
 
-## 11. Commits on `mm/h6`
+## 11. Phase 2a (after H5, beside H7)
+
+Merged `feature/media-manager` at `a9c8178` (`37cfc9f`; the only conflicts were the D111 and D112–D116 rows
+in plan §0 and HANDOFF §4, both kept in order).
+
+**Docs against H5 (D112–D116).** The coordinator's summary attached first tiles to D112, a 404 for missing
+assets to D113, and so on. The plan's own rows say otherwise: D112 is the accepted scroll frame, D113 is
+"the chunking stays, recommend HTTP/2", D114 is immutable hashed assets with a 404 for a missing one, D115
+is shards by count, and D116 is plugin downloads that survive an outage. The docs follow the plan's rows.
+First tiles (the render after the chunk loads) is H5's fix, not a decision.
+
+- `docs/development.md`:
+  - verified third-party plugins, with the outage behaviour and its trade-off;
+  - `dev/run test changed` as it is today (a table in `dev/lib/changed.sh`, `--dry-run`), with no
+    permanence claimed;
+  - the memory cap on extra stacks;
+  - sharding by count (ADR 0020);
+  - the client runner's network namespace and why it exists;
+  - the budgets table: the best of three scroll passes, and first tiles cold and warm;
+  - the perf tier's five steps, plus `dev/run test first-tiles`;
+  - the accepted occasional frame, and why the README recommends HTTP/2;
+  - the CI job table: `static`, `unit`, e2e-mock on three runners, `live`, `contract`, `perf`;
+  - caches, including the verified downloads;
+  - reproducing CI with `WPU_CPUSET=github` and `WPU_E2E_MOCK_SHARD`, and stressing races on the
+    runner's CPU count;
+  - the suite-wide UI wait;
+  - report-only output.
+
+  What I distilled from `ci.md` and `test-speed.md` is now all in `development.md`. Their history (root-cause
+  tables, measurements, prune lists) isn't durable and goes with the folder.
+- `README.md`: immutable hashed assets, a revalidated page and a 404 for a missing asset (under "About the
+  image"); HTTP/2 at the proxy, with the reason.
+- `docs/architecture.md`:
+  - the entry now holds React plus the loader in `main.tsx`; `App.tsx` is gone;
+  - the static client's caching;
+  - the `TODO(H5)` marker is resolved: the budget definition didn't change;
+  - the duplicated tuning values (cache TTL and size, poll intervals, chunk sizes, upload defaults, the
+    recovery budget, route paths) are removed in favour of links to the API references, following the
+    owner's "one home per fact" rule.
+
+**ADR coherence pass** (all 22 re-read against the merged code and D112–D116):
+
+- **0014:** now records that the chunking stays and HTTP/2 is the fix (D113), with the vendor-chunk
+  alternative and its measurement. It also records immutable built files with a 404 for a missing one
+  (D114), and the entry's real contents.
+- **0013:** the entry only loads the media manager, which runs from the login screen on.
+- **0020:** shards split by count, never by recorded durations (D115), with that alternative "tried and
+  replaced". It also covers verified third-party plugins and outage handling (D116), with the zip-hash
+  alternative "tried and replaced".
+- **0021:** checked; nothing changed. The `#major` check is still open for the release.
+- **No other ADR is affected.** H5 changed no plugin, API or behaviour rules. D112 (the occasional scroll
+  frame) is a budget nuance, recorded in `development.md`, not a new concept. No new ADR.
+
+**API references:**
+- `POST usage` is documented: a paragraph under "GET `usage`" and a row in the route summary. The heading is
+  unchanged, so the anchors and H7's heading references still hold.
+- The provider interface matches `Field\Provider` (`keys`, `prime`, `value(): array`).
+- PHP 7.4 lint of the shipped files.
+- H5 changed no route or field.
+
+**Screenshot:** `docs/screenshot.webp`, 183 kB, replaces the 513 kB PNG. It is lossy WebP at quality 90 from
+the same 2× capture, with no visible artifacts on the UI text. GitHub renders WebP in Markdown images, but
+that can only be confirmed after a push. If it doesn't render, restore `docs/screenshot.png` from `9f2bc73^`.
+
+**Plugin changelog:** only the user-facing `1.0.0` draft section remains; the `-dev` history is gone (git
+keeps it). The build still produces `changelog.json` as `[]` until the section gets its date at the cut.
+
+**Guard** (`73926d5`'s script, run from `/tmp` over README, CLAUDE.md, `docs/adr`, the other `docs/*.md` and
+the changelog): the only findings are the 6 `TODO(H7)` markers, which phase 2 resolves. A probe file
+confirmed that `docs/adr/` is scanned: "D12" fails and "ADR 0007" passes.
+
+**Governing-docs coherence check: outcome.**
+- The ADRs agree with each other and with the README, architecture, behaviour, development, the API
+  references and CLAUDE.md after the edits above.
+- Against the code: no new discrepancy beyond the open replace / `-scaled` question (section 4).
+- Links: 234 relative links and anchors over the doc set, 0 broken.
+
+**For the owner (not decided here):**
+
+1. **ADR authoring rules.** The owner's documentation rules ask to propose ADR authoring rules where a repo's
+   index lacks them:
+   - edit an ADR only when a decision or one of its rules changes;
+   - add one only for a new concept;
+   - prefer a few concept-level ADRs;
+   - never write a rule that forces edits on routine changes.
+
+   `docs/adr/README.md` has numbering and status rules but not these. Its "refine in place when details
+   sharpen" also leans the other way.
+2. **The replace / `-scaled` mismatch** (section 4) is still open.
+3. **The WebP screenshot** depends on GitHub rendering it (above).
+
+## 12. Commits on `mm/h6`
 
 - `177fd31` docs: durable server and plugin API references, cleaned of process references
 - `be17986` docs: architecture, behaviour and development guides
@@ -244,4 +334,12 @@ permissions, accessibility, iPad); the README links the ADRs.
 - `18ffa2c` docs: add architecture decision records for the decisions accepted at 1.0
 - `5dddbf3` docs: CLAUDE.md points to the ADRs and allows ADR numbers as the only decision reference
 - `6e36cd7` docs: link the guides to the ADRs for reasons instead of repeating them
+- `1734c84` docs: H6 handoff covers the ADRs
+- `37cfc9f` chore: merge feature/media-manager (performance and test health)
+- `3a1cb2f` docs: API references document POST usage, the provider interface and the PHP 7.4 lint
+- `879e219` docs: bring testing, CI and deployment docs in line with the performance and test-health work
+- `d26493e` docs: ADRs cover chunking and asset caching, shard splitting and verified plugin downloads
+- `a544bea` docs: the README screenshot as WebP (183 kB instead of 513 kB)
+- `9f2bc73` docs: the plugin changelog keeps only the 1.0.0 notes
+- `1c88403` docs: architecture.md links to the API references for limits and tuning values instead of repeating them
 - (this handoff update)
