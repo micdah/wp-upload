@@ -1,7 +1,7 @@
 // Wire types of the companion plugin's `wp-upload/v1` REST namespace that the
 // server's plugin client and the plugin contract tests need.
 //
-// The contract itself is docs/media-manager/contracts/plugin-api.md. Where a
+// The contract itself is docs/plugin-api.md. Where a
 // plugin response is identical to the server's (collection, facets, folders,
 // usage, trash summary, …), it is not repeated here: import it from
 // library-api.ts. Same runtime rule as library-api.ts: dependency-free, types
@@ -130,10 +130,10 @@ export interface PluginImageOpResponse {
   restorable: boolean
 }
 
-/** The multipart field that carries an upload's token to `POST /wp/v2/media` (D92). */
+/** The multipart field that carries an upload's token to `POST /wp/v2/media`. */
 export const UPLOAD_TOKEN_FIELD = 'meta[_wpu_upload_token]'
 
-/** `GET /media/by-upload-token/{token}` (feature `upload-token`, D92). */
+/** `GET /media/by-upload-token/{token}` (feature `upload-token`). */
 export interface PluginUploadTokenMatch {
   id: number
   /** the item's post status, e.g. `inherit`, or `trash` */

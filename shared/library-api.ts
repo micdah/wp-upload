@@ -1,9 +1,9 @@
 // Types and constants for the media manager's `/api/library/*` contract.
 //
-// The contract itself is docs/media-manager/contracts/server-api.md; this file
+// The contract itself is docs/server-api.md; this file
 // mirrors it, and docs win if the two ever disagree (then fix this file).
 //
-// Runtime rule (implementation plan §2.3): the server imports this file at
+// Runtime rule: the server imports this file at
 // runtime, so it must stay dependency-free. Only types and `as const` lists
 // live here: no enums (`erasableSyntaxOnly`), no functions, no imports of
 // packages. Importers use relative paths: `.ts` extensions on the server, none
@@ -42,7 +42,7 @@ export type MediaKind = (typeof MEDIA_KINDS)[number]
 /** Kinds that have alt text and count for the "missing alt" filter. */
 export const IMAGE_LIKE_KINDS = ['image', 'svg'] as const
 
-/** The `type` URL/query parameter (interaction-spec §1). */
+/** The `type` URL/query parameter. */
 export const TYPE_FILTERS = ['image', 'video', 'audio', 'document'] as const
 export type TypeFilter = (typeof TYPE_FILTERS)[number]
 
@@ -130,7 +130,7 @@ export type UsageContext = (typeof USAGE_CONTEXTS)[number]
 export const WP_STATES = ['ok', 'unreachable', 'auth_failed'] as const
 export type WpState = (typeof WP_STATES)[number]
 
-/** `bootstrap.plugin.state` (implementation plan §2.6). */
+/** `bootstrap.plugin.state`. */
 export const PLUGIN_STATES = [
   'ok',
   'missing',
@@ -163,9 +163,9 @@ export const PLUGIN_FEATURES = [
   'folder-colors',
   'maintenance',
   'usage-visual-portfolio',
-  /** `facets` returns `controls` (D67) */
+  /** `facets` returns `controls` */
   'facets-controls',
-  /** uploads carry a token the plugin finds the item by (D92) */
+  /** uploads carry a token the plugin finds the item by */
   'upload-token',
 ] as const
 export type PluginFeature = (typeof PLUGIN_FEATURES)[number]
@@ -637,7 +637,7 @@ export interface Facets {
   /** months of the folder alone, newest first, only months with items */
   months: MonthCount[]
   /**
-   * D67: counts for the filter controls. Absent from plugins without the
+   * Counts for the filter controls. Absent from plugins without the
    * `facets-controls` feature; the client then falls back to `folder` and `months`.
    */
   controls?: FacetControls
@@ -646,7 +646,7 @@ export interface Facets {
 }
 
 /**
- * Faceted counts (D67): each dimension is counted with the folder, `q` and
+ * Faceted counts: each dimension is counted with the folder, `q` and
  * every other active filter applied, but not its own filter.
  */
 export interface FacetControls {
@@ -1108,7 +1108,7 @@ export interface UploadJobResult {
   item: LibraryItemTile
   /** null when no folder was requested */
   folder: FolderAssignment | null
-  /** WordPress refused part of the upload (a 4xx) after saving the file (§7.15) */
+  /** WordPress refused part of the upload (a 4xx) after saving the file */
   warning?: string
 }
 
@@ -1116,7 +1116,7 @@ export interface ImageJobResult {
   /** the item after the operation */
   item: LibraryItemFull
   sizesRegenerated: number
-  /** the file URL changed (escape hatch for spikes X2/X3, see plugin-api.md §5.11, §5.15) */
+  /** the file URL changed; the plugin keeps it in every known case, so this is an escape hatch */
   urlChanged: boolean
 }
 

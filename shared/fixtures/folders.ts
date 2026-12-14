@@ -1,6 +1,6 @@
-// Fixture data for tests and mocks, consistent with the prototype's sample
-// data (docs/media-manager/design/prototype/data/*.json): a 20-item subset,
-// the same folder tree, users and posts. Imported only by tests and mocks.
+// Fixture data for tests and mocks: a 20-item subset of the mock's sample data
+// (client/src/media-manager/mocks/fake/data/*.json), with the same folder tree,
+// users and posts. Imported only by tests and mocks.
 // Keep fixtures mutually consistent (ids, counts, folders) when editing.
 
 import type {
