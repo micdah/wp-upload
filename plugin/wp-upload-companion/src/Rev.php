@@ -1,6 +1,6 @@
 <?php
 /**
- * The library revision `wpu_rev` (plugin-api.md §6): a monotonic integer that
+ * The library revision `wpu_rev`: a monotonic integer that
  * changes whenever any route's answer could change. The server caches by it.
  *
  * - `current()` reads it with a direct SELECT (never a possibly stale cache).
@@ -10,8 +10,6 @@
  *   shutdown), so a response is never tagged with a rev older than its data.
  * - Mutation routes call `commit()` before building their response, so they
  *   report the rev after their change.
- *
- * Shared by tracks P1 and P2. Owned by track P1.
  *
  * @package WpUpload\Companion
  */
@@ -35,7 +33,7 @@ final class Rev {
 		'_wp_trash_meta_time',
 	);
 
-	/** FileBird actions that change folders or assignments (plugin-api.md §6). */
+	/** FileBird actions that change folders or assignments. */
 	private const FILEBIRD_ACTIONS = array(
 		'fbv_after_set_folder',
 		'fbv_after_assign_folder',
@@ -91,7 +89,7 @@ final class Rev {
 	}
 
 	/**
-	 * Creates the option on install (plugin-api.md §9.2), starting from the
+	 * Creates the option on install, starting from the
 	 * clock so a reinstall never reuses an old value.
 	 */
 	public static function ensure_exists(): void {
@@ -111,7 +109,7 @@ final class Rev {
 	}
 
 	/**
-	 * The current rev, read straight from the table (§6 "Read"). A missing
+	 * The current rev, read straight from the table. A missing
 	 * option is created once; if it still can't be read (a failing database),
 	 * the clock stands in rather than retrying forever.
 	 */

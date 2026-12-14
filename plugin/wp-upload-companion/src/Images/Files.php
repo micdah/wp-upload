@@ -1,10 +1,8 @@
 <?php
 /**
- * File helpers for in-place image operations (spike X2). Every name is a
+ * File helpers for in-place image operations. Every name is a
  * basename inside the attachment's own upload folder, built from WordPress's
- * stored metadata, never from a request (contract §11).
- *
- * Owned by track P2.
+ * stored metadata, never from a request.
  *
  * @package WpUpload\Companion
  */

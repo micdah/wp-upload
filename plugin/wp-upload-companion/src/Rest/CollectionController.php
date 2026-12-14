@@ -1,10 +1,8 @@
 <?php
 /**
- * GET /rev, GET /collection and GET /facets (plugin-api.md §5.1-5.3).
- * Every read takes the rev before it queries (§1.7), so a response is never
+ * GET /rev, GET /collection and GET /facets.
+ * Every read takes the rev before it queries, so a response is never
  * tagged with a newer rev than its data.
- *
- * Owned by track P1.
  *
  * @package WpUpload\Companion
  */
@@ -34,7 +32,7 @@ final class CollectionController {
 	}
 
 	/**
-	 * Cheap change detection: options only (§5.1).
+	 * Cheap change detection: options only.
 	 *
 	 * @return array<string, mixed>
 	 */

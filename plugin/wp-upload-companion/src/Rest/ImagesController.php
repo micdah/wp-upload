@@ -1,10 +1,7 @@
 <?php
 /**
  * `POST /media/{id}/edit`, `/edit/undo`, `/restore`, `/regenerate` and
- * `/replace` (docs/media-manager/contracts/plugin-api.md §5.11–5.15). The
- * work itself is in Images\Engine.
- *
- * Owned by track P2.
+ * `/replace`. The work itself is in Images\Engine.
  *
  * @package WpUpload\Companion
  */
@@ -296,7 +293,7 @@ final class ImagesController {
 	}
 
 	/**
-	 * The `EditRequest` body, with every field checked for shape (§5.11).
+	 * The `EditRequest` body, with every field checked for shape.
 	 * Bounds against the image are checked later, under the lock.
 	 *
 	 * @param array<string, mixed> $body
@@ -393,7 +390,7 @@ final class ImagesController {
 			$crop = array( 'op' => 'crop' );
 			foreach ( array( 'x', 'y', 'width', 'height' ) as $key ) {
 				$value = $op[ $key ] ?? null;
-				// JSON integers only, as every number the API reads (plugin-api.md §1.2).
+				// JSON integers only, as every number the API reads.
 				if ( ! is_int( $value ) ) {
 					return Api::invalid( "{$param}.{$key}", sprintf( '"%s" must be an integer number of pixels.', $key ) );
 				}
@@ -406,7 +403,7 @@ final class ImagesController {
 
 	/**
 	 * Checks the replacement and moves it into the uploads folder with
-	 * wp_handle_sideload() (§5.15, §11): 413 wpu_file_too_large, 415
+	 * wp_handle_sideload(): 413 wpu_file_too_large, 415
 	 * wpu_unsupported_type, 415 wpu_mime_mismatch. Returns its path.
 	 *
 	 * @param array<string, mixed> $file

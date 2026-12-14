@@ -1,9 +1,6 @@
 <?php
 /**
- * `GET /usage` and `POST /usage`: where items are used
- * (docs/media-manager/contracts/plugin-api.md §5.10).
- *
- * Owned by track P2.
+ * `GET /usage` and `POST /usage`: where items are used.
  *
  * @package WpUpload\Companion
  */
@@ -20,7 +17,7 @@ final class UsageController {
 
 	public const MAX_IDS = 100;
 
-	/** Refs returned per item; `count` is always the full number (§5.10). */
+	/** Refs returned per item; `count` is always the full number. */
 	public const MAX_REFS = 200;
 
 	public static function register(): void {
@@ -157,8 +154,8 @@ final class UsageController {
 	}
 
 	/**
-	 * A site-level use: the logo or the icon (§5.10), or Visual Portfolio's
-	 * "no image" placeholder (D44), which links to Visual Portfolio's settings.
+	 * A site-level use: the logo or the icon, or Visual Portfolio's "no image"
+	 * placeholder, which links to Visual Portfolio's settings.
 	 *
 	 * @return array<string, mixed>
 	 */
@@ -205,7 +202,7 @@ final class UsageController {
 	}
 
 	/**
-	 * Site-level refs first, then refs with `featured`, then by title (§5.10).
+	 * Site-level refs first, then refs with `featured`, then by title.
 	 *
 	 * @param array<string, mixed> $a
 	 * @param array<string, mixed> $b

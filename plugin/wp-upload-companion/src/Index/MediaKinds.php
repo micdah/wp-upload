@@ -1,9 +1,7 @@
 <?php
 /**
- * MIME type → media kind (server-api.md §5). The numeric code is the position
+ * MIME type → media kind. The numeric code is the position
  * in `MEDIA_KINDS` (shared/library-api.ts), so the order is frozen.
- *
- * Owned by track P1.
  *
  * @package WpUpload\Companion
  */
@@ -89,7 +87,7 @@ final class MediaKinds {
 
 	/**
 	 * The same mapping as a SQL CASE over a MIME column, for items that have
-	 * no index row yet (plugin-api.md §5.2, `indexComplete: false`).
+	 * no index row yet (`indexComplete: false`).
 	 */
 	public static function sql_case( string $mime_column ): string {
 		$quote = static function ( array $values ): string {

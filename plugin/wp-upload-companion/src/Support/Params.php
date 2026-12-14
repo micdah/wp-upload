@@ -1,13 +1,11 @@
 <?php
 /**
- * Validation helpers for request bodies and query strings (plugin-api.md §1.2,
- * §11): JSON bodies are objects with known keys only, numbers are real JSON
- * integers, id lists are bounded.
+ * Validation helpers for request bodies and query strings: JSON bodies are
+ * objects with known keys only, numbers are real JSON integers, id lists are
+ * bounded.
  *
  * Each helper returns the value or a WP_Error (400 `wpu_invalid_param` /
  * `wpu_too_many_items`); callers return the error as is.
- *
- * Shared by tracks P1 and P2. Owned by track P1.
  *
  * @package WpUpload\Companion
  */

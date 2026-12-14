@@ -1,10 +1,8 @@
 <?php
 /**
- * Wire formats shared by every route (plugin-api.md §1.2): ISO 8601 UTC times
+ * Wire formats shared by every route: ISO 8601 UTC times
  * with whole seconds and `Z`, and plain text decoded from WordPress's stored
  * HTML entities.
- *
- * Shared by tracks P1 and P2. Owned by track P1.
  *
  * @package WpUpload\Companion
  */

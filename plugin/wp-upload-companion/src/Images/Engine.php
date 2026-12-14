@@ -1,15 +1,11 @@
 <?php
 /**
- * In-place image operations: edit, undo, restore, regenerate and replace
- * (docs/media-manager/contracts/plugin-api.md §5.11–5.15, §8.3; spikes X2 and
- * X3, decisions D19 and D20).
+ * In-place image operations: edit, undo, restore, regenerate and replace.
  *
  * The rule behind all of them: a file is never written in place. New content
  * is saved under a temporary name in the same folder and then renamed over
  * the target, so the URL stays the same while a hard link (or copy) made
  * before the rename keeps the old content for Undo and Restore.
- *
- * Owned by track P2.
  *
  * @package WpUpload\Companion
  */
@@ -28,12 +24,12 @@ final class Engine {
 
 	/**
 	 * Marks the `_wp_attachment_backup_sizes` keys of sub-size files a replace
-	 * kept (D38, §5.15): `<size>-wpu-kept-<token>`.
+	 * kept: `<size>-wpu-kept-<token>`.
 	 */
 	private const KEPT_KEY = '-wpu-kept-';
 
 	/**
-	 * Loads the admin includes, raises limits (§1.6) and pins the output
+	 * Loads the admin includes, raises limits and pins the output
 	 * format so a configured conversion (e.g. JPEG → WebP) never changes a
 	 * file's type or name.
 	 */
@@ -58,7 +54,7 @@ final class Engine {
 	}
 
 	// -------------------------------------------------------------------------
-	// Edit (§5.11)
+	// Edit
 	// -------------------------------------------------------------------------
 
 	/**
@@ -176,8 +172,8 @@ final class Engine {
 	}
 
 	/**
-	 * Validates the recipe against the image's size as it changes (§5.11
-	 * `wpu_invalid_edit`), before any pixel is touched.
+	 * Validates the recipe against the image's size as it changes
+	 * (`wpu_invalid_edit`), before any pixel is touched.
 	 *
 	 * @param list<array<string, mixed>>          $ops
 	 * @param array{width: int, height: int}|null $scale
@@ -215,7 +211,7 @@ final class Engine {
 
 	/**
 	 * Clockwise angles and on-screen flips, mapped to WP_Image_Editor's
-	 * counter-clockwise rotate() and axis-named flip() (spike X2).
+	 * counter-clockwise rotate() and axis-named flip().
 	 *
 	 * @param list<array<string, mixed>>          $ops
 	 * @param array{width: int, height: int}|null $scale
@@ -255,7 +251,7 @@ final class Engine {
 	/**
 	 * Records the item's current files as the original in WordPress's
 	 * `_wp_attachment_backup_sizes` (`full-orig`, `<size>-orig`), so
-	 * wp-admin's "Restore image" keeps working (§8.3).
+	 * wp-admin's "Restore image" keeps working.
 	 *
 	 * Files this edit replaces by rename get a hard link (the rename gives the
 	 * live name a new inode, so the link keeps the original bytes); files that
@@ -313,7 +309,7 @@ final class Engine {
 	}
 
 	// -------------------------------------------------------------------------
-	// Undo and restore (§5.12, §5.13)
+	// Undo and restore
 	// -------------------------------------------------------------------------
 
 	/**
@@ -470,7 +466,7 @@ final class Engine {
 	}
 
 	// -------------------------------------------------------------------------
-	// Regenerate (§5.14)
+	// Regenerate
 	// -------------------------------------------------------------------------
 
 	/**
@@ -691,14 +687,14 @@ final class Engine {
 	}
 
 	// -------------------------------------------------------------------------
-	// Replace (§5.15, spike X3)
+	// Replace
 	// -------------------------------------------------------------------------
 
 	/**
 	 * Swaps in a new file under the item's existing name and rebuilds its
 	 * metadata. `$upload` is the already validated file in the uploads folder.
 	 * The undo stack and the original this plugin recorded describe the old
-	 * image, so they go (§5.15), but only once the new file is in place: a
+	 * image, so they go, but only once the new file is in place: a
 	 * failure before that leaves the item, its undo stack and its original as
 	 * they were.
 	 *
@@ -724,8 +720,8 @@ final class Engine {
 			self::drop_recorded_original( $id, $stack );
 			$current = wp_get_attachment_metadata( $id );
 			$current = is_array( $current ) ? $current : array();
-			// D38 for edited items too: sub-sizes from before an edit that posts made then
-			// still embed survive the stack.
+			// Edited items too: sub-sizes from before an edit that posts made then still
+			// embed survive the stack.
 			self::keep_stack_sizes( $id, $dir, $current, $stack );
 			self::drop_stack( $id, $dir, $current, $stack );
 		}
@@ -735,7 +731,7 @@ final class Engine {
 	/**
 	 * Before a replace drops the undo stack, the sub-size files of its
 	 * earlier states that still exist and aren't current sizes are kept
-	 * like the replaced image's own (D38, keep_dropped_sizes()): a post
+	 * like the replaced image's own (keep_dropped_sizes()): a post
 	 * made before an edit may embed one of them.
 	 *
 	 * @param array<string, mixed>       $meta  the metadata after the replace
@@ -860,7 +856,7 @@ final class Engine {
 	}
 
 	/**
-	 * D38: a replace keeps the old sub-size files whose names the new image
+	 * A replace keeps the old sub-size files whose names the new image
 	 * doesn't produce (another aspect ratio, or a size the new image is too
 	 * small for), so a post that embedded one keeps showing an image. They
 	 * are recorded in `_wp_attachment_backup_sizes` under `<size>-wpu-kept-<token>`
@@ -893,7 +889,7 @@ final class Engine {
 	}
 
 	/**
-	 * Kept sub-sizes (D38) whose file is a current size again (a later
+	 * Kept sub-sizes whose file is a current size again (a later
 	 * replace or regenerate made a size of that name) are no longer kept.
 	 *
 	 * @param array<string, mixed> $backup_sizes
@@ -912,7 +908,7 @@ final class Engine {
 	}
 
 	/**
-	 * The backup sizes without the kept sub-sizes (D38): those never stop a
+	 * The backup sizes without the kept sub-sizes: those never stop a
 	 * new size of the same name from being written.
 	 *
 	 * @param array<string, mixed> $backup_sizes
@@ -996,7 +992,7 @@ final class Engine {
 	// -------------------------------------------------------------------------
 
 	/**
-	 * `edited`, `editedAt`, `undoable` and `restorable` (§7.1). Reads only
+	 * `edited`, `editedAt`, `undoable` and `restorable`. Reads only
 	 * post meta, so a primed meta cache answers it without queries.
 	 *
 	 * @return array{edited: bool, editedAt: string|null, undoable: bool, restorable: bool}
@@ -1048,8 +1044,8 @@ final class Engine {
 	}
 
 	/**
-	 * Deleting an attachment deletes the files only the undo stack kept
-	 * (§8.3). WordPress deletes the rest, including the backup sizes.
+	 * Deleting an attachment deletes the files only the undo stack kept.
+	 * WordPress deletes the rest, including the backup sizes.
 	 */
 	public static function on_delete_attachment( int $id ): void {
 		$stack = EditStack::get( $id );
@@ -1273,7 +1269,7 @@ final class Engine {
 
 	/**
 	 * Saves the metadata, the undo stack, the backup sizes and `post_modified`
-	 * (so `expectedModified` detects concurrent edits, §5.11).
+	 * (so `expectedModified` detects concurrent edits).
 	 *
 	 * @param array<string, mixed>       $meta
 	 * @param list<array<string, mixed>> $stack
@@ -1302,7 +1298,7 @@ final class Engine {
 	 * the content filters over the item's text as the current user. No core
 	 * hook fires for this write (and none for metadata saved unchanged), so
 	 * the media index row is re-read here: it records `post_modified_gmt`,
-	 * and a row behind it would make the index look stale (§9.3).
+	 * and a row behind it would make the index look stale.
 	 */
 	public static function touch_modified( int $id ): void {
 		global $wpdb;

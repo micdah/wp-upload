@@ -1,9 +1,7 @@
 <?php
 /**
- * Stub values for the `wpu` keys track P2 owns, until P2's providers are
- * registered (plugin-api.md §7.2: false, null, false, false, false, null).
- *
- * Owned by track P1.
+ * Default values for the edit and usage keys of the `wpu` field, used until
+ * `EditStateProvider` and `UsageCountProvider` take those keys over.
  *
  * @package WpUpload\Companion
  */

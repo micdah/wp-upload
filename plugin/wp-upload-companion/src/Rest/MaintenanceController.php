@@ -1,13 +1,11 @@
 <?php
 /**
- * POST /maintenance/step (plugin-api.md §5.21): one time-budgeted unit of
+ * POST /maintenance/step: one time-budgeted unit of
  * index work, driven by the server instead of WP-Cron.
  *
- * Order: lock → schemas → media index → folder column → usage index (P2,
- * through UsageBridge) → unlock. Bumps the rev only when something visible
+ * Order: lock → schemas → media index → folder column → usage index
+ * (through UsageBridge) → unlock. Bumps the rev only when something visible
  * changed.
- *
- * Owned by track P1.
  *
  * @package WpUpload\Companion
  */

@@ -1,29 +1,26 @@
 <?php
 /**
- * How P1's code reaches P2's usage index (`UsageIndex`, owned by track P2)
- * without either track editing the other's files. Every call is optional:
- * while a method doesn't exist yet, the bridge answers like the M0 stub
- * (the usage index is `building`, every item counts as unused, §7.2).
+ * Calls into the usage index (`UsageIndex`) from the collection query, /info,
+ * /rev, the maintenance step and deactivation. Every call is optional: when a
+ * method is missing, the bridge answers as if the usage index were `building`
+ * (every item counts as unused).
  *
- * P2 implements any of these public static methods on
- * `WpUpload\Companion\Index\UsageIndex`:
+ * The public static methods it calls on `WpUpload\Companion\Index\UsageIndex`:
  *
  * - `status(): array{state: 'ready'|'building'|'stale', done: int, total: int}`
  *   Cheap (options only): used by GET /rev and /info.
  * - `check_consistency(bool $use_cache): void`
- *   The /info consistency check for usage (§9.3); may mark the index stale.
+ *   The /info consistency check for usage; may mark the index stale.
  * - `ensure_schema(): void`
- *   Maintenance step 2 (§5.21).
+ *   Maintenance step 2.
  * - `step(float $deadline): array{did: int, changed: bool}`
  *   Maintenance step 5: scan until microtime(true) reaches $deadline.
  * - `mark_stale(): void`
- *   Called by the deactivation hook (§9.3).
+ *   Called by the deactivation hook.
  * - `unused_condition(string $attachment_id_sql): string`
  *   A SQL boolean expression, true when that attachment has no usage row
  *   (e.g. `NOT EXISTS (SELECT 1 FROM wp_wpu_usage u WHERE u.attachment_id = <expr>)`).
  *   Used by the `unused` facet.
- *
- * Owned by track P1.
  *
  * @package WpUpload\Companion
  */
@@ -97,8 +94,8 @@ final class UsageBridge {
 	}
 
 	/**
-	 * SQL that is true when the attachment is unused. While P2's provider is a
-	 * stub, every item counts as unused.
+	 * SQL that is true when the attachment is unused. Without
+	 * `UsageIndex::unused_condition()`, every item counts as unused.
 	 */
 	public static function unused_condition( string $attachment_id_sql ): string {
 		if ( self::has( 'unused_condition' ) ) {

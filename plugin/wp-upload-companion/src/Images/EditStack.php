@@ -1,7 +1,7 @@
 <?php
 /**
- * The undo stack of in-place edits, post meta `_wpu_edit_backups`
- * (contract §8.3): a list, newest last, at most 10 entries.
+ * The undo stack of in-place edits, post meta `_wpu_edit_backups`: a list,
+ * newest last, at most 10 entries.
  *
  * Each entry describes how to go back to the state before one edit:
  *
@@ -20,8 +20,6 @@
  * - `touched` names referenced by intermediate states that merged entries
  *             skipped, so undo can clean them up.
  *
- * Owned by track P2.
- *
  * @package WpUpload\Companion
  */
 
@@ -31,7 +29,7 @@ final class EditStack {
 
 	public const META_KEY = '_wpu_edit_backups';
 
-	/** Entries kept; older ones are merged into the oldest (§8.3). */
+	/** Entries kept; older ones are merged into the oldest. */
 	public const MAX_ENTRIES = 10;
 
 	/**

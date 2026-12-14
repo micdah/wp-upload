@@ -1,11 +1,8 @@
 <?php
 /**
- * Small helpers shared by track P2's REST controllers: errors, permission
- * callbacks, request-body validation, time formatting and the catch-all
- * wrapper (docs/media-manager/contracts/plugin-api.md §1 and §4).
- *
- * Owned by track P2. P1 may publish equivalents; the orchestrator can fold
- * these into them when the two tracks are integrated.
+ * Small helpers shared by the mutation, trash, usage and image controllers:
+ * errors, permission callbacks, request-body validation, time formatting and
+ * the catch-all wrapper.
  *
  * @package WpUpload\Companion
  */
@@ -15,7 +12,7 @@ namespace WpUpload\Companion\Mutation;
 final class Api {
 
 	/**
-	 * A contract error (§4) as WordPress serialises it.
+	 * An API error as WordPress serialises it.
 	 *
 	 * @param array<string, mixed> $extra Extra `data` keys.
 	 */
@@ -31,7 +28,7 @@ final class Api {
 	}
 
 	/**
-	 * One failed entry of a per-item result list (§1.5).
+	 * One failed entry of a per-item result list.
 	 *
 	 * @return array{id: int, ok: false, error: array{code: string, message: string}}
 	 */
@@ -71,8 +68,8 @@ final class Api {
 	}
 
 	/**
-	 * The baseline permission of every route (§1.3). Never returns false, so
-	 * WordPress never answers 401 on the plugin's behalf (§1.4).
+	 * The baseline permission of every route. Never returns false, so
+	 * WordPress never answers 401 on the plugin's behalf.
 	 *
 	 * @return true|\WP_Error
 	 */
@@ -85,7 +82,7 @@ final class Api {
 
 	/**
 	 * Wraps a route callback so any Throwable becomes a generic 500
-	 * wpu_internal, with the detail only in the PHP error log (§11).
+	 * wpu_internal, with the detail only in the PHP error log.
 	 */
 	public static function guarded( callable $callback ): callable {
 		return static function ( \WP_REST_Request $request ) use ( $callback ) {
@@ -100,8 +97,8 @@ final class Api {
 	}
 
 	/**
-	 * The JSON body as an associative array, with unknown keys rejected
-	 * (§1.2). An absent or empty body is an empty array.
+	 * The JSON body as an associative array, with unknown keys rejected.
+	 * An absent or empty body is an empty array.
 	 *
 	 * @param list<string> $allowed_keys
 	 * @return array<string, mixed>|\WP_Error
@@ -158,7 +155,7 @@ final class Api {
 	}
 
 	/**
-	 * A `*_gmt` column (`Y-m-d H:i:s`) as ISO 8601 UTC with a `Z` (§1.2).
+	 * A `*_gmt` column (`Y-m-d H:i:s`) as ISO 8601 UTC with a `Z`.
 	 * The zero date is null.
 	 */
 	public static function iso_from_gmt( ?string $mysql_gmt ): ?string {
@@ -176,7 +173,7 @@ final class Api {
 	}
 
 	/**
-	 * Plain-text title: WordPress's kses stores `&amp;`, the API returns `&` (§1.2).
+	 * Plain-text title: WordPress's kses stores `&amp;`, the API returns `&`.
 	 */
 	public static function plain_text( string $value ): string {
 		return html_entity_decode( $value, ENT_QUOTES | ENT_HTML5, 'UTF-8' );
@@ -194,7 +191,7 @@ final class Api {
 	}
 
 	/**
-	 * The per-item 404 message the contract's examples use.
+	 * The per-item 404 message the API document's examples use.
 	 */
 	public static function not_found_message( int $id ): string {
 		return sprintf( 'Media item %d does not exist.', $id );

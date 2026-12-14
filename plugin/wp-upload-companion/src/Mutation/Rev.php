@@ -1,12 +1,9 @@
 <?php
 /**
- * The library revision `wpu_rev` (contract §6) for track P2's code.
- *
- * P1 owns `wpu_rev` (`WpUpload\Companion\Rev`); this forwards to it:
- * `commit()` for mutation routes (it flushes P1's pending media-index rows
- * before bumping), `touch()` for hooks (one bump at the end of the request).
- * Before the M1 integration P2 also carried its own fallback for builds
- * without P1; every build now has P1's class.
+ * The library revision `wpu_rev` for the mutation routes, forwarding to
+ * `WpUpload\Companion\Rev`: `commit()` for mutation routes (it flushes the
+ * pending media-index rows before bumping), `touch()` for hooks (one bump at
+ * the end of the request).
  *
  * @package WpUpload\Companion
  */
@@ -18,7 +15,7 @@ use WpUpload\Companion\Rev as LibraryRev;
 final class Rev {
 
 	/**
-	 * The stored revision, read with a direct SELECT (§1.7: read before querying).
+	 * The stored revision, read with a direct SELECT (read it before querying).
 	 */
 	public static function current(): string {
 		return LibraryRev::current();
@@ -32,8 +29,8 @@ final class Rev {
 	}
 
 	/**
-	 * For hooks: something visible changed; P1 bumps once at the end of the
-	 * request.
+	 * For hooks: something visible changed; the rev is bumped once at the end
+	 * of the request.
 	 */
 	public static function touch(): void {
 		LibraryRev::touch();

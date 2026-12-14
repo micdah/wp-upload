@@ -1,9 +1,6 @@
 <?php
 /**
- * `POST /media/batch`, `POST /media/trash` and `POST /media/delete`
- * (docs/media-manager/contracts/plugin-api.md §5.4–5.6).
- *
- * Owned by track P2.
+ * `POST /media/batch`, `POST /media/trash` and `POST /media/delete`.
  *
  * @package WpUpload\Companion
  */
@@ -20,7 +17,7 @@ final class MediaController {
 
 	public const MAX_ITEMS = 100;
 
-	/** Length limits of `set` (characters), §5.4. */
+	/** Length limits of `set` (characters). */
 	private const LIMITS = array(
 		'title'       => 1000,
 		'alt'         => 1000,
@@ -28,7 +25,7 @@ final class MediaController {
 		'description' => 65535,
 	);
 
-	/** Post types that can never own media (§5.4 `wpu_invalid_parent`). */
+	/** Post types that can never own media (`wpu_invalid_parent`). */
 	private const UNATTACHABLE_TYPES = array(
 		'attachment',
 		'revision',
@@ -76,7 +73,7 @@ final class MediaController {
 	// -------------------------------------------------------------------------
 
 	/**
-	 * Metadata for up to 100 items, attach and detach (§5.4).
+	 * Metadata for up to 100 items, attach and detach.
 	 *
 	 * @return array<string, mixed>|\WP_Error
 	 */
@@ -113,7 +110,7 @@ final class MediaController {
 	}
 
 	/**
-	 * Checks the whole body before any item runs (§11: validate first).
+	 * Checks the whole body before any item runs.
 	 *
 	 * @return list<array{id: int, set: array<string, mixed>, appendDescription: ?string}>|\WP_Error
 	 */
@@ -209,7 +206,7 @@ final class MediaController {
 	}
 
 	/**
-	 * Applies one item's change (§5.4 "Per item").
+	 * Applies one item's change.
 	 *
 	 * @param array{id: int, set: array<string, mixed>, appendDescription: ?string} $item
 	 * @return array<string, mixed>
@@ -297,7 +294,7 @@ final class MediaController {
 	}
 
 	/**
-	 * §5.4 step 4: trailing whitespace removed, a blank line, then the text.
+	 * Appended text: trailing whitespace removed, a blank line, then the text.
 	 */
 	private static function appended( string $old, string $text ): string {
 		$trimmed = rtrim( $old );
@@ -325,7 +322,7 @@ final class MediaController {
 	}
 
 	/**
-	 * `ItemMetaSnapshot`: the values as stored (§5.4).
+	 * `ItemMetaSnapshot`: the values as stored.
 	 *
 	 * @return array{title: string, alt: string, caption: string, description: string, post: int|null, modifiedAt: string|null}
 	 */
@@ -346,7 +343,7 @@ final class MediaController {
 	// -------------------------------------------------------------------------
 
 	/**
-	 * Moves items to the Trash (§5.5).
+	 * Moves items to the Trash.
 	 *
 	 * @return array<string, mixed>|\WP_Error
 	 */
@@ -386,7 +383,7 @@ final class MediaController {
 	}
 
 	/**
-	 * Deletes items permanently, trashed or not (§5.6).
+	 * Deletes items permanently, trashed or not.
 	 *
 	 * @return array<string, mixed>|\WP_Error
 	 */
@@ -431,7 +428,7 @@ final class MediaController {
 	}
 
 	/**
-	 * Runs one callback per id within the batch budget (§1.6) and builds the
+	 * Runs one callback per id within the batch budget and builds the
 	 * `PluginBatchEnvelope`. A result's `changed` flag decides the rev bump.
 	 *
 	 * @param list<int>                      $ids
