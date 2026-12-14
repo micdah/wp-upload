@@ -9,7 +9,7 @@ namespace WpUpload\Companion\Rest;
 
 use WpUpload\Companion\Mutation\Api;
 use WpUpload\Companion\Mutation\Budget;
-use WpUpload\Companion\Mutation\Rev;
+use WpUpload\Companion\Rev;
 use WpUpload\Companion\Plugin;
 use WpUpload\Companion\Support\Params;
 
@@ -103,7 +103,7 @@ final class MediaController {
 		}
 
 		return array(
-			'rev'       => $changed ? Rev::bump() : Rev::current(),
+			'rev'       => $changed ? Rev::commit() : Rev::current(),
 			'results'   => $results,
 			'remaining' => $remaining,
 		);
@@ -451,7 +451,7 @@ final class MediaController {
 			$results[] = $result;
 		}
 		return array(
-			'rev'       => $changed ? Rev::bump() : Rev::current(),
+			'rev'       => $changed ? Rev::commit() : Rev::current(),
 			'results'   => $results,
 			'remaining' => $remaining,
 		);

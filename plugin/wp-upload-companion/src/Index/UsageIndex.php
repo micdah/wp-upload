@@ -12,7 +12,7 @@ namespace WpUpload\Companion\Index;
 
 use WpUpload\Companion\Field\WpuField;
 use WpUpload\Companion\Mutation\OptionLock;
-use WpUpload\Companion\Mutation\Rev;
+use WpUpload\Companion\Rev;
 use WpUpload\Companion\Plugin;
 use WpUpload\Companion\Usage\Parser;
 use WpUpload\Companion\Usage\UsageCountProvider;
