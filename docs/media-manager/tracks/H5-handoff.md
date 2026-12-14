@@ -226,6 +226,17 @@ on GitHub the Trash confirm's Enter before its focus. All fixed in their batches
   Playwright's `--shard` (`playwright_shard_arguments`), test by test (D115). Arguments after `--` win
   over the shard setting.
 - **`dev/run test changed`** maps `e2e/live/*.perf.spec.ts` to the perf tier (and never to e2e-live).
+- **wordpress.org outages (D116):** three CI jobs once failed `up` on a wordpress.org 502. The plugin zip
+  and checksum downloads now retry what may pass later (no connection, timeout, 5xx, 429: five attempts,
+  2 + 4 + 8 + 16 s, each logged; `dev/wordpress/setup/fetch-with-retries.sh`); a 404 fails at once and a
+  mismatch is never retried. A verified zip's checksums are saved next to it, and when wordpress.org stays
+  unreachable the cached zip is verified against that copy with a warning (none saved: nothing installed).
+  CI caches `dev/.cache/downloads` in every stack job, saved only after a successful `up`. Tests: a fake
+  curl in `dev/tests/fetch-with-retries.sh` (502 then 200, no answer and 429, 404, giving up); in the
+  container, an unreachable checksum host fell back to the saved copy and, without one, failed clearly;
+  `dev/run up test` from an empty download cache installed and verified both plugins. Changing
+  `dev/lib/wordpress.sh` and `dev/wordpress/setup/` changes the seed cache key, so the first CI run seeds
+  `small` (and `large` with `[perf]`) once.
 
 ## 9. Lazy-chunk waits
 
@@ -438,4 +449,9 @@ are cached for good after the first visit, so later visits skip a request per fi
 - a193cf5 fix(inspector): no fade on the Saved status when motion is reduced
 - 6d2d244 refactor(dev): split shards with Playwright's --shard, not recorded spec durations
 - 5ffbc18 docs: record D115 (M5 test strategy) and how shards are split now
+- 7b31e2b docs: H5 handoff for the Saved-fade axe fix and D115
+- 4f7ec12 docs: fix a table row in the H5 handoff
+- bd85b0d fix(dev): retry wordpress.org plugin downloads, and verify offline against saved checksums
+- 9dc16ca ci: cache the verified plugin downloads in every job that starts a stack
+- c97c8dd docs: record D116 (M5 test strategy) and the plugin download retries and cache
 - (this handoff's update)
