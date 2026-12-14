@@ -11,8 +11,8 @@ Track [H5](H5.md) of M5 ([M5.md](M5.md)), on `mm/h5`, branched from `feature/med
 - **First tiles: 581 → 291 ms cold, 455 → 171 ms warm** (median of 7, large seed): the app no longer
   waits 300 ms for React's Suspense reveal throttle before it asks for its data (§3).
 - **Select all then M at 50k:** 0 of 50 openings over 50 ms in a1-perf alone ×10 (2 of 50 before) (§4).
-- **CI:** e2e-mock runs on three runners, balanced by committed spec durations; `unit` has its own runner;
-  e2e-live's two CI stacks are balanced by duration too (§6).
+- **CI:** e2e-mock runs on three runners and `unit` on its own; e2e-mock's shards and e2e-live's stacks
+  use Playwright's `--shard` test by test (D115, §6).
 - **Test infrastructure:**
   - the browser runner's start-up failures ("The iframe … did not become ready within 60000ms") are
     root-caused and gone (§7);
@@ -152,12 +152,11 @@ runner image from the Actions cache), then `test e2e-mock` 8 min 17 s, of which 
 **What changed** (`media-manager.yml` and `dev/run` only; every job still checkout → caches → `dev/run`;
 actionlint clean; `permissions: contents: read`, no publishing, triggers unchanged):
 
-- `e2e-mock` is a matrix of three runners, each running `WPU_E2E_MOCK_SHARD=<i>/3 dev/run test e2e-mock`:
-  the spec files spread by the durations measured on GitHub (`dev/lib/spec-durations/e2e-mock.txt`),
-  315–317 s of test time each by that record. Its timeout is 20 min (was 30).
+- `e2e-mock` is a matrix of three runners, each running `WPU_E2E_MOCK_SHARD=<i>/3 dev/run test e2e-mock`,
+  which passes Playwright's `--shard=<i>/3`. Its timeout is 20 min (was 30).
 - `unit` moved out of `static` to a job of its own.
-- `e2e-live`'s two CI stacks now get files by duration too (they had Playwright's split by test count,
-  114 s against 82 s of tests); H3's new files are in the committed durations.
+- `e2e-live`'s project is fully parallel now, so `--shard` splits its tests, not its files, over the
+  stacks (it had split files: 114 s against 82 s of tests on GitHub).
 
 **After, estimated by emulating the runner** (`WPU_CPUSET=github`: 4 threads, 2 Playwright workers; the
 same commit's whole e2e-mock took 449 s there against GitHub's 497 s step, so GitHub ≈ 1.1 × local):
@@ -172,8 +171,26 @@ same commit's whole e2e-mock took 449 s there against GitHub's 497 s step, so Gi
 | **Whole run** | **11 min 9 s** | **≈ 6.5 min** (≈ 8 min when `live`'s image import is slow) |
 
 The orchestrator's push will show the real times; the runner-image import (32–150 s across runs) is
-now the largest variable. Shards balance by the committed GitHub durations: refresh them with
-`dev/run spec-durations` when files are added.
+now the largest variable.
+
+**Measured on GitHub (PR #53, shards split by duration then):** each e2e-mock shard 5.4–6.1 min, the whole
+run about 9.5 min.
+
+**D115 (owner, 2026-12-14): no duration files.** The first version spread spec files by committed and
+recorded durations; the owner found the files fragile (every added, renamed or removed spec means
+updating them). Now both suites use Playwright's own `--shard` over fully parallel projects (`6d2d244`):
+tests are split evenly by count, with nothing to update. On a runner's CPU count (`WPU_CPUSET=github`):
+
+| Shards | By durations | By Playwright's `--shard` |
+| --- | --- | --- |
+| e2e-mock 1, 2, 3 | 159, 157, 163 s | 138, 209, 132 s |
+| e2e-live 1, 2 | 100, 121 s | 114, 103 s |
+
+The longest e2e-mock shard is about 45 s longer (about 50 s on GitHub); e2e-live comes out more even.
+Accepted, as the owner asked. Live isolation: within a shard the live tests still run one at a time
+(`--workers=1`, one stack each); every file resets its per-test state in `beforeEach`/`afterEach`
+(`TestData`, variant restore, upload cleanup), none uses serial mode or a shared `beforeAll`, so a test can
+land on any stack in any mix. The full sharded e2e-live passed on three stacks and on two pinned ones.
 
 ## 7. Flakes: root causes and fixes
 
@@ -183,6 +200,7 @@ now the largest variable. Shards balance by the committed GitHub durations: refr
 | e2e mock `keyboard-only.spec.ts` "search, sort, filter and select" | 2 selected, one `aria-selected` tile (baseline gate; 1 of 48 at load 17) | Its keys reached the grid while it still showed the filtered rows (`aria-busy`), so X and Shift+→ selected neighbours there; once the unfiltered rows replaced them, the second item was off-screen (the failure's page snapshot) | Wait for the grid's `aria-busy` to clear after Clear all (`667f7ee`) | 192 of 192 at load 14 after |
 | client `batch.browser.spec.tsx` "reports a partial Undo with the real count" | no Undo message (full run at load 46) | It waited for the fake library to hold the new captions, then undid at once, before the app had the save's answer and registered its Undo | Wait for `canUndo()`; the same wait in two usage specs that undo after waiting only for the fake (`9e27dc3`) | With the save held 1.5 s by an MSW handler: fails every time before, passes after |
 | perf tier: a1-perf select all then M; scrolling | tasks over 50 ms | §5 | §5 | §5 |
+| e2e live `author-permissions.spec.ts` "…a mixed selection edits and deletes only the own items" (GitHub, PR #53) | axe `color-contrast` on the inspector's save status (`.status`) | "Saved" starts fading out 1.55 s after it appears (220 ms, `saved-fade`), the app's one delayed animation; the axe check after the caption save landed in that fade. The axe helper emulates reduced motion, but nothing stopped this fade under it | Under `prefers-reduced-motion: reduce` "Saved" doesn't fade; it stays fully visible until it goes (`a193cf5`). Checked the rest: the other text-bearing fades (peek, editor) end within the helper's 400 ms settle, the folder flash already stops under reduced motion, the return ring changes no text, and every other colour or opacity transition takes 90 ms | With the animation held part-way (opacity 0.01) axe failed on the same selector before and passes after; the live test alone under `WPU_CPUSET=github --repeat-each=15`: 15 of 15 |
 
 Flakes seen in M5 before this track (batch notes): the detail nudge read after its animation cleared it,
 the delete menu's lazy-chunk wait, the kept-Undo spec checking the server instead of the app, the
@@ -204,12 +222,9 @@ on GitHub the Trash confirm's Enter before its focus. All fixed in their batches
   that fit: e2e-live's shards go down first, then the contract installs run one after another. One line
   says what was chosen. `WPU_LIVE_SHARDS` and `WPU_CONTRACT_PARALLEL`, when set, win. Tests: 7 cases in
   `dev/tests/test-stacks.sh`.
-- **Duration-balanced shards everywhere:** `known_spec_durations` merges the worktree's record with the
-  committed `dev/lib/spec-durations/<suite>.txt` (from GitHub run 48532053995: e2e-mock's junit, and
-  e2e-live's two shards including H3's new files), so a fresh worktree and CI balance by duration instead
-  of Playwright's split by test count. `WPU_E2E_MOCK_SHARD=<i>/<n>` runs one e2e-mock shard; a full
-  e2e-mock run records its durations. `dev/run spec-durations <suite> <junit.xml>…` refreshes the
-  committed file.
+- **Shards:** `WPU_E2E_MOCK_SHARD=<i>/<n>` runs one e2e-mock shard; it and e2e-live's stacks pass
+  Playwright's `--shard` (`playwright_shard_arguments`), test by test (D115). Arguments after `--` win
+  over the shard setting.
 - **`dev/run test changed`** maps `e2e/live/*.perf.spec.ts` to the perf tier (and never to e2e-live).
 
 ## 9. Lazy-chunk waits
@@ -344,7 +359,7 @@ checked out. Fixed (`16a49b3`):
 | --- | --- | --- |
 | 1 | `WPU_E2E_MOCK_SHARD` with no files ran the whole project; with `-- <files>` (or the perf tier's a1-perf) it added the shard's files | An empty shard stops with a message; arguments after `--` win and the shard is ignored, as for e2e-live |
 | 2 | `mock_spec_files` dropped any file containing `tag: '@perf'` | Excluded by name (`a1-perf`, `*.perf.spec.ts`) like the live list and `changed.sh`; the tag stays Playwright's |
-| 3 | `dev/run spec-durations` emptied the committed file before parsing | Writes aside; a run with no durations stops and keeps the committed file |
+| 3 | `dev/run spec-durations` emptied the committed file before parsing | Writes aside; a run with no durations stops and keeps the committed file | (the command is gone since D115)
 | 6 | first-tiles closed its contexts only on success, and the console guard didn't watch its pages | Each context closes in `finally`; console and page errors of the measured pages fail the test |
 | 7 | `addrgenmode` fails on a kernel without IPv6, silently dropping the isolation | Only set where `/proc/sys/net/ipv6` exists |
 | 8 | `dev/run test first-tiles` alone enforced nothing and didn't build the plugin | Enforces like the tier (report-only with `WPU_PERF_REPORT_ONLY=true`) and builds the plugin first |
@@ -379,7 +394,7 @@ Not acted on, with reasons:
   (`WPU_E2E_MOCK_SHARD=<i>/3`), `live`, `contract`, `perf` (`[perf]` only);
 - `WPU_CPUSET=github` and `dev/run cpuset github` to reproduce the runner and stress a racy spec;
 - `dev/run test first-tiles` and the perf tier's five steps; the budgets table of §2;
-- `dev/run spec-durations <suite> <junit.xml>…` to refresh the shard balance;
+- shards: Playwright's `--shard` over fully parallel projects, nothing to maintain (D115);
 - the memory cap and its one-line message;
 - the supported load for the browser specs (§9);
 - `isolated-network.mjs` now also pins the namespace's addresses (why: §7);
@@ -419,4 +434,8 @@ are cached for good after the first visit, so later visits skip a request per fi
 - 16a49b3 fix: final review of the perf and test-health work
 - 5d6a4fc docs: H5 handoff
 - 3edffef perf(server): serve the client's hashed assets as immutable, and 404 a missing one
-- (D112–D114 in plan §0 and HANDOFF, and this handoff's update)
+- 509fd3d docs: record D112-D114 (M5 performance) and update the H5 handoff
+- a193cf5 fix(inspector): no fade on the Saved status when motion is reduced
+- 6d2d244 refactor(dev): split shards with Playwright's --shard, not recorded spec durations
+- 5ffbc18 docs: record D115 (M5 test strategy) and how shards are split now
+- (this handoff's update)
