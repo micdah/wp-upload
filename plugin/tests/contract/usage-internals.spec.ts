@@ -1,5 +1,5 @@
-// PHP-level regression checks of the usage index (track P2): the backfill step that P1's
-// maintenance route drives, and hook paths HTTP can't reach in one request. They run PHP
+// PHP-level regression checks of the usage index: the backfill step that the maintenance
+// route drives, and hook paths HTTP can't reach in one request. They run PHP
 // inside WordPress through `dev/run wp eval`, so they need Docker on the host and are skipped
 // inside the runner.
 
@@ -41,7 +41,7 @@ const runnable = wpEvalAvailable
 vi.setConfig({ testTimeout: 120_000 })
 
 describe.skipIf(!runnable)('usage index internals', () => {
-  it('ends a reconcile pass whose last batch was full, or that found no post (finding 5)', () => {
+  it('ends a reconcile pass whose last batch was full, or that found no post', () => {
     const result = php(`
       p2_backfill();
       UsageIndex::mark_stale();
@@ -57,7 +57,7 @@ describe.skipIf(!runnable)('usage index internals', () => {
     expect(result.steps).toBeLessThanOrEqual(2)
   })
 
-  it('doesn’t rescan a future-dated post forever, nor call the index stale for it (finding 6)', () => {
+  it('doesn’t rescan a future-dated post forever, nor call the index stale for it', () => {
     const result = php(`
       $image = p2_image_ids( 1 )[0];
       $post = wp_insert_post( array(
@@ -76,7 +76,7 @@ describe.skipIf(!runnable)('usage index internals', () => {
     expect(result).toEqual({ did: 0, more: false, state: 'ready', rows: 1 })
   })
 
-  it('sees a saved layout’s vp_images written later in the same request (finding 7)', () => {
+  it('sees a saved layout’s vp_images written later in the same request', () => {
     const result = php(`
       if ( ! UsageIndex::visual_portfolio_active() ) { echo wp_json_encode( array( 'skip' => true ) ); return; }
       [ $a, $b ] = p2_image_ids( 2 );
@@ -95,7 +95,7 @@ describe.skipIf(!runnable)('usage index internals', () => {
     expect(result.ids).toEqual(result.expected)
   })
 
-  it('rescans the site slots after a stale mark, and sees a first theme mod (finding 12)', () => {
+  it('rescans the site slots after a stale mark, and sees a first theme mod', () => {
     const result = php(`
       global $wpdb;
       p2_backfill();

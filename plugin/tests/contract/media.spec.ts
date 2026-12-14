@@ -1,8 +1,8 @@
-// Contract tests for POST /media/batch (plugin-api.md §5.4), track P2.
+// Contract tests for POST /media/batch.
 //
 // They run over HTTP against this worktree's WordPress (`dev/run up test` in CI,
 // `dev/run up dev` locally), as the Editor app user and, when the stack has one,
-// the separate Author user (D26).
+// the separate Author user.
 
 import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { PluginMediaBatchResponseSchema } from '../../../shared/library-api.schema.ts'

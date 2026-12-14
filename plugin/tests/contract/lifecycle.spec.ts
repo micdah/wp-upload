@@ -1,5 +1,5 @@
 // The plugin's lifecycle hooks when the plugin is managed through core's REST API
-// (`/wp/v2/plugins`) rather than wp-admin or WP-CLI (plugin-api.md §9.3).
+// (`/wp/v2/plugins`) rather than wp-admin or WP-CLI.
 //
 // Needs an Administrator: the test creates a temporary Application Password for one
 // through `wp eval`, so it runs on the host only.
@@ -44,7 +44,7 @@ describe.skipIf(!wpEvalAvailable)(
       )
     })
 
-    it('marks the index stale when the plugin is deactivated over REST (P-9)', async () => {
+    it('marks the index stale when the plugin is deactivated over REST', async () => {
       const { install } = await info()
       if (install !== 'plugin') {
         return

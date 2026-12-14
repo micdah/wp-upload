@@ -1,4 +1,4 @@
-// Helpers of the P2 contract specs (media, trash, usage, images; CR-P2-1): REST calls that
+// Helpers of the media, trash, usage and images contract specs: REST calls that
 // answer `{status, json}` and can send multipart bodies, the Editor and Author logins, the
 // variant switch, and test images. Built on the shared env, HTTP retry and variants modules,
 // so every spec finds WordPress and switches variants the same way.

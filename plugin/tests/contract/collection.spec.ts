@@ -1,4 +1,4 @@
-// GET /collection (plugin-api.md §5.2, server-api.md §6).
+// GET /collection.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { MEDIA_KINDS } from '../../../shared/library-api.ts'
 import { anonymous, editor, PLUGIN } from './support/http.ts'
@@ -398,7 +398,7 @@ describe('GET /collection with the Trash', () => {
         const items = await hydrate([first ?? 0, second ?? 0], editor, 'trash')
         expect(items.get(first ?? 0)?.wpu.trashedAt).toMatch(/Z$/)
       } finally {
-        // P2's restore route (feature `trash`), so this runs in the runner too.
+        // The plugin's restore route (feature `trash`), so this runs in the runner too.
         await editor.post(`${PLUGIN}/trash/restore`, { ids: [first, second] })
         resetVariant()
       }

@@ -1,4 +1,4 @@
-// GET /facets (plugin-api.md §5.3, server-api.md §7.4).
+// GET /facets.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { UsageResponseSchema } from '../../../shared/library-api.schema.ts'
 import type { Facets } from '../../../shared/library-api.ts'
@@ -112,7 +112,7 @@ describe('GET /facets', () => {
     expect(body.view.total).toBe((await collection({ folder: 'trash' })).total)
   })
 
-  it('reports usage as incomplete and every item unused while the usage index is a stub', async () => {
+  it('reports usage as incomplete and every item unused without the usage feature', async () => {
     const { features } = await info()
     const body = await facets()
     expect(body.indexComplete).toBe(true)
@@ -178,7 +178,7 @@ describe.skipIf(!variantsAvailable)(
   },
 )
 
-// D67: faceted counts for the filter controls (feature `facets-controls`).
+// Faceted counts for the filter controls (feature `facets-controls`).
 
 const TYPES = ['image', 'video', 'audio', 'document'] as const
 const SIZES = ['gt1', 'gt5'] as const
@@ -235,7 +235,7 @@ function orientOf(row: Row): string | null {
   return 'square'
 }
 
-// An older plugin (the `oldest` install, once a release predates D67) has neither.
+// An older plugin (the `oldest` install, once a release predates `facets-controls`) has neither.
 const controlsAvailable =
   (await editor.get(`${PLUGIN}/info`)).body?.features?.includes(
     'facets-controls',
@@ -251,7 +251,7 @@ it('answers controls exactly when it advertises facets-controls', async () => {
   }
 })
 
-describe.skipIf(!controlsAvailable)('GET /facets controls (D67)', () => {
+describe.skipIf(!controlsAvailable)('GET /facets controls', () => {
   let month = ''
 
   beforeAll(async () => {

@@ -1,4 +1,4 @@
-// Contract tests for the image operations (plugin-api.md §5.11–5.15, §8.3), track P2.
+// Contract tests for the image operations.
 //
 // Every check works on real files: dimensions are read from the bytes served at the
 // item's URL, and Undo and Restore must bring back byte-identical files at the same URL.
@@ -392,7 +392,7 @@ describe.skipIf(!ready)('Image operations', () => {
     expect(sha256(await download(item.source_url))).toBe(sha256(originalBytes))
   })
 
-  // Regression (review finding 3): regenerate wrote its outputs over the live sub-size
+  // Regression: regenerate wrote its outputs over the live sub-size
   // files in place, which changed the recorded original's thumbnail (a hard link).
   it('keeps the original thumbnail through nothumb edit, regenerate and restore', async () => {
     const sizes = async () => (await media(item.id)).media_details.sizes
@@ -416,7 +416,7 @@ describe.skipIf(!ready)('Image operations', () => {
     expect(sha256(await download(item.source_url))).toBe(sha256(originalBytes))
   })
 
-  // Regression (review finding 4): a PDF regenerate discarded the old previews and
+  // Regression: a PDF regenerate discarded the old previews and
   // answered 200 even when no preview could be rendered.
   it('regenerates a PDF preview under the same names, or refuses with 415', async () => {
     const list = await rest(
@@ -498,7 +498,7 @@ describe.skipIf(!ready)('Image operations', () => {
       )
     })
 
-    it('keeps old sub-size files whose dimensions no longer exist, until the item is deleted (D38)', async () => {
+    it('keeps old sub-size files whose dimensions no longer exist, until the item is deleted', async () => {
       const target = await jpegCopy('p2-replace-aspect.jpg')
       const ratio = target.media_details.width / target.media_details.height
       const list = await rest(
@@ -571,7 +571,7 @@ describe.skipIf(!ready)('Image operations', () => {
       }
     })
 
-    it('also keeps the sub-sizes from before an edit when an edited item is replaced (D38)', async () => {
+    it('also keeps the sub-sizes from before an edit when an edited item is replaced', async () => {
       const target = await jpegCopy('p2-replace-edited.jpg')
       const folder = target.source_url.slice(
         0,
@@ -729,11 +729,11 @@ describe.skipIf(!ready)('Image operations', () => {
     })
   })
 
-  it('fills the wpu field keys P2 provides, once P1’s field is loaded', async () => {
+  it('fills the edit keys of the wpu field, when the plugin has the field', async () => {
     await operation(item.id, 'edit', { ops: [{ op: 'flipV' }], applyTo: 'all' })
     const reply = await rest('GET', `/wp/v2/media/${item.id}?_fields=id,wpu`)
     const field = reply.json.wpu
-    if (field === undefined) return // P1's wpu field isn't on this branch yet.
+    if (field === undefined) return // The plugin has no wpu field.
     expect(field).toMatchObject({
       edited: true,
       undoable: true,
@@ -770,7 +770,7 @@ describe.skipIf(!ready)('Image operations', () => {
 
     const reply = await rest('GET', `/wp/v2/media/${target.id}?_fields=id,wpu`)
     const field = reply.json.wpu
-    if (field === undefined) return // P1's wpu field isn't on this branch yet.
+    if (field === undefined) return // The plugin has no wpu field.
     expect(field).toMatchObject({
       edited: true,
       undoable: true,

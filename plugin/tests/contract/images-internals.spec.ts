@@ -1,4 +1,4 @@
-// PHP-level regression checks of the image engine (track P2): failure paths that HTTP can't
+// PHP-level regression checks of the image engine: failure paths that HTTP can't
 // provoke (an editor that can't load, a missing backup, a failed replace) and the locking and
 // file helpers. They run PHP inside WordPress through `dev/run wp eval`, so they need Docker
 // on the host and are skipped inside the runner.
@@ -53,7 +53,7 @@ const runnable = wpEvalAvailable
 vi.setConfig({ testTimeout: 120_000 })
 
 describe.skipIf(!runnable)('image engine internals', () => {
-  it('keeps the undo stack and the original when a replace fails (finding 1)', () => {
+  it('keeps the undo stack and the original when a replace fails', () => {
     const result = php(`
       $id = p2_jpeg_copy( 'p2-replace-fail.jpg' );
       $before = md5_file( get_attached_file( $id ) );
@@ -78,7 +78,7 @@ describe.skipIf(!runnable)('image engine internals', () => {
     expect(result.restored).toBe(true)
   })
 
-  it('answers an error and keeps every size when the editor can’t load (finding 2)', () => {
+  it('answers an error and keeps every size when the editor can’t load', () => {
     const result = php(`
       $id = p2_jpeg_copy( 'p2-regenerate-fail.jpg' );
       $files = p2_files( $id );
@@ -99,7 +99,7 @@ describe.skipIf(!runnable)('image engine internals', () => {
     expect(result.same).toBe(true)
   })
 
-  it('never writes sub-sizes in place while regenerating (finding 3)', () => {
+  it('never writes sub-sizes in place while regenerating', () => {
     const result = php(`
       $id = p2_jpeg_copy( 'p2-regenerate-inodes.jpg' );
       $dir = dirname( get_attached_file( $id ) );
@@ -119,7 +119,7 @@ describe.skipIf(!runnable)('image engine internals', () => {
     expect(result).toEqual({ linkUnchanged: true, newInode: true })
   })
 
-  it('refuses a PDF regenerate the site can’t render and keeps its previews (finding 4)', () => {
+  it('refuses a PDF regenerate the site can’t render and keeps its previews', () => {
     const result = php(`
       $pdf = get_posts( array( 'post_type' => 'attachment', 'post_mime_type' => 'application/pdf', 'posts_per_page' => 1, 'fields' => 'ids' ) );
       if ( ! $pdf ) { echo wp_json_encode( array( 'skip' => true ) ); return; }
@@ -145,7 +145,7 @@ describe.skipIf(!runnable)('image engine internals', () => {
     })
   })
 
-  it('takes the item lock atomically and releases only its own (finding 8)', () => {
+  it('takes the item lock atomically and releases only its own', () => {
     const result = php(`
       global $wpdb;
       $key = 'wpu_p2_test_lock';
@@ -170,7 +170,7 @@ describe.skipIf(!runnable)('image engine internals', () => {
     })
   })
 
-  it('copies over a file without writing through its hard links (finding 9)', () => {
+  it('copies over a file without writing through its hard links', () => {
     const result = php(`
       $dir = get_temp_dir();
       file_put_contents( "$dir/p2-target", 'old' );
@@ -184,7 +184,7 @@ describe.skipIf(!runnable)('image engine internals', () => {
     expect(result).toEqual({ ok: true, target: 'new', backup: 'old' })
   })
 
-  it('refuses an undo whose backup is missing and keeps the stack (finding 10)', () => {
+  it('refuses an undo whose backup is missing and keeps the stack', () => {
     const result = php(`
       $id = p2_jpeg_copy( 'p2-undo-missing.jpg' );
       Engine::edit( $id, array( array( 'op' => 'rotate', 'angle' => 90 ) ), null, 'all' );
@@ -206,7 +206,7 @@ describe.skipIf(!runnable)('image engine internals', () => {
     expect(result.width).toBe(result.rotatedWidth)
   })
 
-  it('treats a wp-admin thumbnail-only edit as a change that ends the undo stack (finding 11)', () => {
+  it('treats a wp-admin thumbnail-only edit as a change that ends the undo stack', () => {
     const result = php(`
       $id = p2_jpeg_copy( 'p2-admin-thumb.jpg' );
       Engine::edit( $id, array( array( 'op' => 'flipH' ) ), null, 'all' );

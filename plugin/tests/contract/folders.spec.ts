@@ -1,4 +1,4 @@
-// The folder routes (plugin-api.md §5.16-5.20). Every test cleans up after
+// The folder routes. Every test cleans up after
 // itself: folders it creates are deleted, items it moves are moved back.
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 import {
@@ -111,7 +111,7 @@ describe('GET /folders', () => {
 })
 
 describe.skipIf(!authorAvailable)(
-  'GET /folders as an Author (D41: counts follow the collection’s visibility)',
+  'GET /folders as an Author (counts follow the collection’s visibility)',
   () => {
     let hiddenItem = 0
     let draftPost = 0
@@ -119,7 +119,7 @@ describe.skipIf(!authorAvailable)(
 
     beforeAll(async () => {
       folder = (await createFolder(`${RUN} D41`)).folder.id
-      // An Editor's image attached to the Editor's draft: an Author can't read it (§5.2).
+      // An Editor's image attached to the Editor's draft: an Author can't read it.
       const draft = await editor.post('/wp/v2/posts', {
         title: `${RUN} D41 draft`,
         status: 'draft',
