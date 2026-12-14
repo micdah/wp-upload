@@ -139,7 +139,7 @@ describe_exit_status() {
   if [ "$status" -eq 0 ]; then
     echo "passed"
   elif [ "$status" -eq "$EXIT_NOT_AVAILABLE" ]; then
-    echo "not available yet"
+    echo "not available"
   else
     echo "FAILED"
   fi

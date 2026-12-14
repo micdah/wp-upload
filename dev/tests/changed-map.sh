@@ -19,12 +19,12 @@ source "$DEV_DIR/lib/changed.sh"
 
 FAILURES=0
 
-# A small e2e/ tree with the shapes the real one has: specs per track, WebKit specs, a perf
+# A small e2e/ tree with the shapes the real one has: specs per area, WebKit specs, a perf
 # spec, a flows file shared by mock and live, and helpers in support/.
 make_scratch_e2e() {
   mkdir -p "$SCRATCH_E2E/mock" "$SCRATCH_E2E/live" "$SCRATCH_E2E/support"
   printf "import { x } from '../support/fixtures.ts'\n" > "$SCRATCH_E2E/support/grid.ts"
-  printf "import { defineA1Tests } from '../support/grid.ts'\n" > "$SCRATCH_E2E/mock/grid.spec.ts"
+  printf "import { defineGridTests } from '../support/grid.ts'\n" > "$SCRATCH_E2E/mock/grid.spec.ts"
   printf "import { x } from '../support/fixtures.ts'\n" > "$SCRATCH_E2E/mock/grid.perf.spec.ts"
   printf "import { x } from '../support/fixtures.ts'\n" > "$SCRATCH_E2E/mock/grid-touch.webkit.spec.ts"
   printf "import { x } from '../support/folders.ts'\n" > "$SCRATCH_E2E/mock/folders.spec.ts"
@@ -34,7 +34,7 @@ make_scratch_e2e() {
   printf "import { x } from '../support/smoke.ts'\n" > "$SCRATCH_E2E/mock/smoke.spec.ts"
   printf "import { x } from '../support/core-flow.ts'\n" > "$SCRATCH_E2E/mock/core-flow.spec.ts"
   printf "import { x } from '../support/breadcrumb.ts'\n" > "$SCRATCH_E2E/mock/breadcrumb.spec.ts"
-  printf "import { defineA1Tests } from '../support/grid.ts'\n" > "$SCRATCH_E2E/live/grid.spec.ts"
+  printf "import { defineGridTests } from '../support/grid.ts'\n" > "$SCRATCH_E2E/live/grid.spec.ts"
   printf "import { x } from '../support/folders.ts'\n" > "$SCRATCH_E2E/live/folders.spec.ts"
   printf "import { x } from '../support/upload.ts'\n" > "$SCRATCH_E2E/live/upload.spec.ts"
   printf "import { x } from '../support/smoke.ts'\n" > "$SCRATCH_E2E/live/smoke.spec.ts"
@@ -74,7 +74,7 @@ test_first_matching_row_wins() {
     "$(changed_tokens_for_path client/src/media-manager/core/url/codec.ts | one_line)"
   expect_equal "docs map to nothing beyond lint and typecheck" \
     "" \
-    "$(changed_tokens_for_path docs/media-manager/test-speed.md | one_line)"
+    "$(changed_tokens_for_path docs/plugin-api.md | one_line)"
   expect_equal "a plugin Query file maps to its contract specs, live a1 and perf" \
     "plugin contract:collection,facets live:grid perf" \
     "$(changed_tokens_for_path plugin/wp-upload-companion/src/Query/CollectionQuery.php | one_line)"
@@ -216,7 +216,7 @@ test_combined_change() {
   plan_changed_paths \
     client/src/media-manager/features/grid/justifiedLayout.ts \
     dev/lib/suites.sh \
-    docs/media-manager/test-speed.md
+    docs/plugin-api.md
   expect_equal "grid + dev/run: perf tier" "true" "$CHANGED_RUN_PERF"
   expect_equal "grid + dev/run: dev/run's tests" "true" "$CHANGED_RUN_DEV_TESTS"
   expect_equal "grid + dev/run: a1 (with its WebKit spec), slice and the smoke test" \

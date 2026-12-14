@@ -2,7 +2,7 @@
 # Entrypoint of the `runner` image. It runs as the host user (dev/run passes
 # --user "$(id -u):$(id -g)"), with a writable tmpfs HOME.
 #
-# Why: the dev CA must be trusted by everything that talks to the stack over TLS (plan §5.3),
+# Why: the dev CA must be trusted by everything that talks to the stack over TLS,
 # but the runner isn't root, so it can't touch the system store. Instead it builds a per-run
 # bundle for Node, curl and git, and an NSS database for Chromium.
 set -euo pipefail

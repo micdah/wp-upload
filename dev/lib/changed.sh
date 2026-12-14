@@ -1,9 +1,9 @@
 # shellcheck shell=bash
-# `dev/run test changed [--base <ref>] [--dry-run]`: tier (a) of the test strategy (D95,
-# test-speed.md §6a). It maps the paths a change touches to the suites and specs that can catch
-# a regression in them, prints that plan, and runs it.
+# `dev/run test changed [--base <ref>] [--dry-run]`: the targeted tier of the test strategy.
+# It maps the paths a change touches to the suites and specs that can catch a regression in
+# them, prints that plan, and runs it.
 #
-# Why: while a track works, the full gate is too slow to run after every step, and guessing
+# Why: while working on a change, the full gate is too slow to run after every step, and guessing
 # which specs matter is error-prone. One table, CHANGED_PATH_MAP, holds the mapping.
 #
 # The change is `git diff <base>` (commits since the base plus uncommitted edits) and untracked
@@ -25,16 +25,17 @@
 #   live:<p>,...         e2e-live, the same for e2e/live/ (`all`). Only server and plugin rows
 #                        name live specs: a client-only change is covered by the mock specs.
 #   webkit               with `mock:all`, include every *.webkit.spec.ts (touch and Safari code);
-#                        a named prefix always includes its own WebKit specs (a1 -> a1-touch)
+#                        a named prefix always includes its own WebKit specs (grid -> grid-touch)
 #   perf                 the perf tier (performance-relevant code)
-# Spec prefixes are the tracks' (a1 grid, filters, peek; a2 detail; a3 folders; a4 inspector;
-# b1 editor; b2 upload; b3 trash, delete, download; b4 system; b5 palette and command UI;
-# b6 responsive and shell; d the stack's smoke test; slice the M2 slice; m4-* the M4 fixes;
-# axe-sweep the axe checks of screens no flow spec reaches; keyboard the WebKit keyboard flow).
+# Spec prefixes are the feature areas (grid, also filters and peek; detail; folders;
+# breadcrumb; inspector; editor; upload; trash, also delete and download; system; command-ui,
+# the palette and shortcut sheet; responsive, the shell's layouts); plus smoke, the app under
+# its sub-path; core-flow, boot to editing alt text; axe-sweep, the axe checks of screens no
+# flow spec reaches; keyboard, the WebKit keyboard flow; mock-worker, the mock's service worker.
 # dev/tests/changed-map.sh checks that every prefix names at least one existing spec.
 # Changed spec files and e2e helpers are added on top of the table (changed_e2e_spec_files).
 CHANGED_PATH_MAP=(
-  # Client: the media manager's features, by track.
+  # Client: the media manager's features, by area.
   "client/src/media-manager/features/grid/*[Tt]ouch*        client mock:grid perf"
   "client/src/media-manager/features/grid/*                 client mock:grid,core-flow perf"
   "client/src/media-manager/features/filters/*              client mock:grid"
