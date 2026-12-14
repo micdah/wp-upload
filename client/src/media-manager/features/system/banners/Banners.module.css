@@ -1,5 +1,5 @@
-/* The banners row (prototype css/features/system.css: .mm-banner,
-   .mm-hairline). Full width under the toolbar; empty, it takes no space. */
+/* The banners row. Full width under the toolbar; empty, it takes no
+   space. */
 
 .row {
   position: relative;
@@ -92,7 +92,8 @@
   padding-top: var(--space-1);
   overflow-y: auto;
   overscroll-behavior: contain;
-  /* Contains its own absolutely positioned descendants (m3f-click §11). */
+  /* Contains its own absolutely positioned descendants (screen-reader-only
+     text), which would otherwise make the page scrollable. */
   position: relative;
 }
 

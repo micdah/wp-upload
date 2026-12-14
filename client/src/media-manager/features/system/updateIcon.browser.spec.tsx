@@ -8,7 +8,7 @@ import { setToastBackendForTesting } from '../../core/ui/toast'
 import { failOnReactWarnings } from '../../test/consoleErrors'
 import { cleanupLibrary, renderLibrary } from '../../test/renderLibrary'
 
-// D94: the toolbar's plugin update icon and its popover, and the phone's
+// The toolbar's plugin update icon and its popover, and the phone's
 // More menu entry with the same content as a dialog.
 
 failOnReactWarnings()
@@ -53,7 +53,7 @@ describe('the plugin update icon', () => {
     const button = await screen.findByRole('button', { name: LABEL })
     expect(button.getAttribute('aria-haspopup')).toBe('dialog')
     expect(button.getAttribute('aria-expanded')).toBe('false')
-    // The banner stays (D83); the icon can't be dismissed. The banner is
+    // The banner stays; the icon can't be dismissed. The banner is
     // lazy and the icon isn't, so it can come later.
     await screen.findByRole('region', { name: 'Plugin update' })
 
