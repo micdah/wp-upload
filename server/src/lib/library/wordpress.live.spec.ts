@@ -13,8 +13,8 @@ import {
 import { postTypes, resetPluginClientForTests, wpGet } from './pluginClient.ts'
 
 // What the server relies on from WordPress core itself, checked against the
-// live stack (dev/run test server-live). Needs no companion plugin routes, so
-// it runs before track P1 lands. Spike X5's timing is the last test.
+// live stack (dev/run test server-live). Needs no companion plugin routes.
+// The hydration timing is the last test.
 
 const live = process.env.WPU_LIVE === '1'
 
@@ -169,8 +169,8 @@ describe.skipIf(!live)('WordPress core, live', () => {
     })
   })
 
-  // Spike X5: over 500 ms for 100 tiles would call for a plugin `tiles` route.
-  it('hydrates 100 tiles well within 500 ms (spike X5)', async () => {
+  // Over 500 ms for 100 tiles would call for a plugin `tiles` route.
+  it('hydrates 100 tiles well within 500 ms', async () => {
     const ids = (await firstIds(100)).reverse()
     await fetchMedia(ids, 'tile')
     const times: number[] = []

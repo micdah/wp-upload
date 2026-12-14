@@ -16,7 +16,7 @@ import { wpAxios } from '../config/wpClient.ts'
 // stopped. Used by the upload jobs (routes/library/upload.ts); a job keeps
 // its concurrency slot throughout.
 //
-// Finding it (D92): WordPress's X-WP-Upload-Attachment-ID header, sent before
+// Finding it: WordPress's X-WP-Upload-Attachment-ID header, sent before
 // the sub-sizes, so a PHP fatal keeps it; else the upload's token, which
 // every create stores as meta right after the insert and the companion
 // plugin looks up (`upload-token`). Looked up after any failed create, as

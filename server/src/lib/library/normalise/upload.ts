@@ -8,8 +8,7 @@ import {
   type WpMedia,
 } from './items.ts'
 
-// `/wp/v2/media?slug=` → the matches of `upload/check` (server-api.md
-// §7.15).
+// `/wp/v2/media?slug=` → the matches of `upload/check`.
 
 /** Existing items that look like the file about to be uploaded (at most 5). */
 export function toDuplicateMatches(media: WpMedia[]): DuplicateMatch[] {

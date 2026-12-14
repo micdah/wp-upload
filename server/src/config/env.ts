@@ -41,7 +41,7 @@ export interface Env {
   sessionSecret: Buffer
   sessionMaxAgeDays: number
   // Where the bundled companion plugin lives: its zip plus the build's
-  // plugin.json and changelog.json sidecars (implementation plan §2.6).
+  // plugin.json and changelog.json sidecars.
   pluginBundleDir: string
   // File hosts on private addresses that downloads may reach besides WP_URL's.
   downloadPrivateHosts: TrustedHost[]

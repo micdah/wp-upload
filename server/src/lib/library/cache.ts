@@ -11,12 +11,13 @@ import {
   setRevObserver,
 } from './pluginClient.ts'
 
-// Revision tracking and caching for /api/library/* (server-api.md §3): the
-// server's `currentRev`, a rev-keyed LRU with single-flight, and the HTTP
-// caching headers (ETag/304, X-Library-Rev, Cache-Control).
+// Revision tracking and caching for /api/library/* (`docs/server-api.md`,
+// "Revision, caching and compression"): the server's `currentRev`, a rev-keyed
+// LRU with single-flight, and the HTTP caching headers (ETag/304,
+// X-Library-Rev, Cache-Control).
 
 // ---------------------------------------------------------------------------
-// The library revision (§3.1)
+// The library revision
 // ---------------------------------------------------------------------------
 
 /** `currentRev` is refreshed from the plugin's `GET /rev` at most this often. */
@@ -158,7 +159,7 @@ export function lastKnownRev(): string | null {
 }
 
 // ---------------------------------------------------------------------------
-// The LRU (§3.2)
+// The LRU
 // ---------------------------------------------------------------------------
 
 export const CACHE_LIMITS = {
@@ -312,7 +313,7 @@ export function knownPluginInfo(): { info: PluginInfo; at: number } | null {
 }
 
 // ---------------------------------------------------------------------------
-// HTTP caching (§3.3)
+// HTTP caching
 // ---------------------------------------------------------------------------
 
 /** `W/"<rev>-<hash of the normalised query>"`. */
@@ -343,8 +344,7 @@ export function setNoStore(res: Response, rev?: string | null): void {
 }
 
 /**
- * Answers a route that is never cached (`no-store`, no ETag, server-api.md
- * §3.3), with `X-Library-Rev` when the answer knows a rev. Written with
+ * Answers a route that is never cached (`no-store`, no ETag), with `X-Library-Rev` when the answer knows a rev. Written with
  * `res.end()` because Express's `res.json()` would add its own ETag.
  */
 export function sendNoStore(
