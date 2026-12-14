@@ -1,7 +1,7 @@
 /*
  * Global styles of the media manager that a Mantine theme object can't
  * express: reduced motion, the focus ring colour, base type, and the few
- * Mantine surfaces that don't read a colour variable we can redirect.
+ * Mantine surfaces that don't read a colour variable that can be redirected.
  * Loaded only inside the media-manager chunk (MediaManagerThemeProvider).
  *
  * `:root:root` and `:root` raise specificity over Mantine's own rules,
@@ -119,7 +119,7 @@
  *
  * Never `user-select: none` on them: iPadOS Safari doesn't hand the
  * keyboard to a page whose content a trackpad click can't select, and then
- * no shortcut works (mm/m2-keys). Fields stay selectable wherever they sit,
+ * no shortcut works. Fields stay selectable wherever they sit,
  * and the inspector panel (file name, URLs, EXIF) isn't chrome, so its
  * values can still be copied.
  */
