@@ -34,9 +34,10 @@ What CI adds, and nothing else:
 - Caches: the npm cache (`dev/.cache/npm`, keyed on `package-lock.json`), the composer cache
   (`static`), and the seed snapshot (`dev/.cache/seed-snapshots`, keyed on `dev/run seed-key small`,
   saved right after seeding).
-- Nothing else is cached. In particular the FileBird and Visual Portfolio zips are downloaded on every
-  run: verification needs wordpress.org's checksums anyway (below), and the downloads take about a
-  second.
+- The verified plugin downloads (`dev/.cache/downloads`: the FileBird and Visual Portfolio zips and
+  their checksums), in every job that starts a stack, keyed on `dev/lib/common.sh` (the pins). Saved
+  only after `up` succeeded, so it never holds a file that didn't verify (below).
+- Nothing else is cached.
 
 ## Third-party plugins
 
@@ -45,7 +46,20 @@ FileBird Lite and Visual Portfolio are pinned by slug and version (`dev/lib/comm
 official per-file checksums, `https://downloads.wordpress.org/plugin-checksums/<slug>/<version>.json`
 (`dev/wordpress/setup/verify-plugin-zip.php`): the zip must hold exactly the listed files, each with a
 listed SHA-256. A file can list several hashes (readme.txt does after a rebuild); any of them matches. If
-the checksums can't be fetched, or anything doesn't match, nothing is installed and `up` fails.
+anything doesn't match, the zip is removed, nothing is installed and `up` fails.
+
+wordpress.org's download servers answer 502 now and then. Both downloads retry what may pass a moment
+later (no connection, a timeout, a 5xx or a 429) up to five times, 2 + 4 + 8 + 16 s apart, logging each
+retry (`dev/wordpress/setup/fetch-with-retries.sh`); a 404 fails at once, and a mismatch is never
+retried. The zip is kept in `dev/.cache/downloads` once downloaded, locally and in CI. The checksums are
+fetched for every install; a copy is saved next to the zip once it has verified. When wordpress.org
+still can't be reached after the retries, the cached zip is verified against that saved copy, with a
+warning. Without a saved copy nothing is installed.
+
+The trade-off: during an outage the files are checked against wordpress.org's checksums as they were
+when that zip last verified, not as they are now. The saved copy came from wordpress.org over TLS, and
+a version's checksums only change when wordpress.org rebuilds it with other files, which a fresh fetch
+catches on the next run that reaches it.
 
 A pinned hash of the zip itself doesn't work: wordpress.org rebuilds plugin zips, which changes their
 bytes while the files stay the same.
