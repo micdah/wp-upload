@@ -399,7 +399,7 @@ jobs:
       WPU_SEED_CACHE_DIR: ${{ github.workspace }}/dev/.cache/seed-snapshots
       # D46: report-only. GitHub's runners are slower than the reference machine, so the job
       # records and uploads the numbers and never fails on a budget (perf, the client timing
-      # specs and a1-perf alike; only a frozen UI fails); local runs enforce them.
+      # specs and grid-perf alike; only a frozen UI fails); local runs enforce them.
       WPU_PERF_REPORT_ONLY: 'true'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -479,7 +479,7 @@ jobs:
           path: dev/.cache/seed-snapshots/large-${{ steps.seed-key.outputs.large }}.tar
           key: seed-large-${{ steps.seed-key.outputs.large }}
 
-      # The perf tier: the client timing specs alone, e2e a1-perf alone, one real 24 MP
+      # The perf tier: the client timing specs alone, e2e grid-perf alone, one real 24 MP
       # upload, perf on the large seed, then first tiles on it.
       - name: perf-tier (report-only)
         if: ${{ !cancelled() && steps.seed.outcome == 'success' }}
@@ -489,7 +489,7 @@ jobs:
         if: ${{ !cancelled() && hashFiles('test-results/perf/perf.md') != '' }}
         run: cat test-results/perf/perf.md >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Add the client and a1-perf timings to the job summary
+      - name: Add the client and grid-perf timings to the job summary
         if: ${{ !cancelled() && hashFiles('test-results/perf-tier/timings.md') != '' }}
         run: cat test-results/perf-tier/timings.md >> "$GITHUB_STEP_SUMMARY"
 

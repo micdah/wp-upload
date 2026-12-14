@@ -92,7 +92,7 @@ test_client_feature_change() {
 
 test_feature_change_includes_its_webkit_specs() {
   plan_changed_paths client/src/media-manager/features/upload/Tray.tsx
-  expect_equal "upload: b2 specs with its WebKit spec and the axe sweep, never a1-perf" \
+  expect_equal "upload: b2 specs with its WebKit spec and the axe sweep, never the perf spec" \
     "mock/axe-sweep.spec.ts mock/upload-bytes.spec.ts mock/upload-touch.webkit.spec.ts mock/upload.spec.ts" \
     "$(one_line_value "$CHANGED_MOCK_SPECS")"
 }
@@ -176,7 +176,7 @@ test_server_library_change() {
 
 test_e2e_helpers_map_to_their_importers() {
   plan_changed_paths e2e/support/fixtures.ts
-  expect_equal "fixtures.ts: its importers, directly or through a helper, never a1-perf" \
+  expect_equal "fixtures.ts: its importers, directly or through a helper, never the perf spec" \
     "mock/axe-sweep.spec.ts mock/folders.spec.ts mock/grid-touch.webkit.spec.ts mock/grid.spec.ts" \
     "$(one_line_value "$CHANGED_MOCK_SPECS")"
   expect_equal "fixtures.ts: WebKit specs of other prefixes stay off" "false" "$CHANGED_WEBKIT"
@@ -186,7 +186,7 @@ test_e2e_helpers_map_to_their_importers() {
   expect_equal "a changed WebKit spec runs, in WebKit" \
     "mock/upload-touch.webkit.spec.ts" "$(one_line_value "$CHANGED_MOCK_SPECS")"
   plan_changed_paths e2e/mock/grid.perf.spec.ts
-  expect_equal "a changed a1-perf runs the perf tier, not e2e-mock" \
+  expect_equal "a changed mock perf spec runs the perf tier, not e2e-mock" \
     "true " "$CHANGED_RUN_PERF $CHANGED_MOCK_SPECS"
   plan_changed_paths e2e/live/first-tiles.perf.spec.ts
   expect_equal "a changed live perf spec runs the perf tier, not e2e-live" \

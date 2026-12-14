@@ -39,7 +39,7 @@
 #                                  once on extra stacks (in `test all`: stacks n+2 and n+3)
 #   WPU_KEEP_EXTRA_STACKS=true     leave the extra test stacks running after a run (by default
 #                                  they are stopped: about 1.5 GB of memory each)
-#   WPU_PERF=1                     reaches the runner: e2e a1-perf and the heavy upload spec run
+#   WPU_PERF=1                     reaches the runner: e2e grid-perf and the heavy upload spec run
 #   WPU_PERF_REPORT_ONLY=true      `perf` reports an over-budget run without failing (CI, D46)
 #   WPU_CPUSET=<cpus>              run the test stacks' containers on these CPUs only (e.g.
 #                                  0,1,8,9), to reproduce a CI runner (docs/media-manager/ci.md);
@@ -424,7 +424,7 @@ cmd_help() {
   echo "               plugin-contract + server-live (main stack), e2e-live (extra stacks) and"
   echo "               e2e-mock at once. Logs: test-results/all/<suite>.log; the summary lists"
   echo "               each suite's wall time."
-  echo "  perf-tier  = the client timing specs alone, e2e a1-perf alone, one real 24 MP upload,"
+  echo "  perf-tier  = the client timing specs alone, e2e grid-perf alone, one real 24 MP upload,"
   echo "               seed large + perf, then first-tiles (opt-in, for performance-relevant"
   echo "               changes)."
   echo "  first-tiles = the production image on the large seed: navigation to the first"

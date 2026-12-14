@@ -737,7 +737,7 @@ mock_build_script() {
 #
 # WPU_E2E_MOCK_SHARD=<i>/<n> runs only shard i of n (Playwright's --shard, dev/lib/shards.sh),
 # so CI can split the suite over runners. Arguments after `--` (a targeted run, the perf tier's
-# a1-perf) win over it.
+# grid-perf) win over it.
 suite_e2e_mock() {
   local shard selection status
   require_e2e_workspace e2e-mock
@@ -1059,7 +1059,7 @@ suite_all() {
 # run one after another on a quiet machine, because timing budgets only hold when a check runs
 # alone. The tier sets WPU_TIMING_BUDGETS=enforce for them, the only place that does:
 #   client-timing  the client's timing specs alone (--maxWorkers=1)
-#   a1-perf        e2e-mock's 50k flow alone (WPU_PERF=1 lets the @perf-tagged spec run)
+#   grid-perf      e2e-mock's 50k flow alone (WPU_PERF=1 lets the @perf-tagged spec run)
 #   heavy-upload   one real 24 MP upload that outlasts PHP's time limit (server-live, WPU_PERF=1)
 #   perf           seed large (from the seed cache when it matches), then the `perf` suite
 #   first-tiles    the production image on the large seed: navigation to the first picture,
@@ -1071,7 +1071,7 @@ suite_all() {
 # test-results/perf-tier/timings.md.
 
 PERF_TIER_CLIENT_TIMING_SPECS="src/media-manager/features/grid/perf.browser.spec.tsx"
-PERF_TIER_A1_PERF_SPEC="mock/grid.perf.spec.ts"
+PERF_TIER_GRID_PERF_SPEC="mock/grid.perf.spec.ts"
 PERF_TIER_HEAVY_UPLOAD_SPEC="src/routes/library/upload.heavy.live.spec.ts"
 PERF_TIER_FIRST_TILES_SPEC="live/first-tiles.perf.spec.ts"
 
@@ -1081,9 +1081,9 @@ perf_tier_client_timing() {
     client-timing
 }
 
-perf_tier_a1_perf() {
+perf_tier_grid_perf() {
   export WPU_PERF=1
-  SUITE_EXTRA_ARGS=("$PERF_TIER_A1_PERF_SPEC" --workers=1)
+  SUITE_EXTRA_ARGS=("$PERF_TIER_GRID_PERF_SPEC" --workers=1)
   suite_e2e_mock
 }
 
@@ -1130,7 +1130,7 @@ perf_tier_timing_budgets() {
   fi
 }
 
-# The timing lines of client-timing, a1-perf and first-tiles in one file, also printed, so a
+# The timing lines of client-timing, grid-perf and first-tiles in one file, also printed, so a
 # report-only run shows its numbers (and any overrun) in the job log and in test-results/.
 # shellcheck disable=SC2016
 report_perf_tier_timings() {
@@ -1138,10 +1138,10 @@ report_perf_tier_timings() {
   timings_file="$(suite_results_dir perf-tier)/timings.md"
   {
     printf '# perf-tier timings (budgets: %s)\n\n```text\n' "$WPU_TIMING_BUDGETS"
-    cat "$(parallel_log_file client-timing)" "$(parallel_log_file a1-perf)" \
+    cat "$(parallel_log_file client-timing)" "$(parallel_log_file grid-perf)" \
       "$(parallel_log_file first-tiles)" 2>/dev/null \
       | sed 's/\x1b\[[0-9;]*m//g' \
-      | grep -E '\[(A1 perf|timing budgets|first tiles)\]' \
+      | grep -E '\[(grid perf|timing budgets|first tiles)\]' \
       || true
     printf '```\n'
   } > "$timings_file"
@@ -1150,7 +1150,7 @@ report_perf_tier_timings() {
 }
 
 suite_perf_tier() {
-  local tier_steps="client-timing a1-perf heavy-upload perf first-tiles"
+  local tier_steps="client-timing grid-perf heavy-upload perf first-tiles"
   export WPU_TIMING_BUDGETS
   WPU_TIMING_BUDGETS="$(perf_tier_timing_budgets)"
   parallel_begin "$(suite_results_dir perf-tier)/steps"
@@ -1159,7 +1159,7 @@ suite_perf_tier() {
   ensure_plugin_built perf-tier build
 
   run_timed_step client-timing perf_tier_client_timing
-  run_timed_step a1-perf perf_tier_a1_perf
+  run_timed_step grid-perf perf_tier_grid_perf
   run_timed_step heavy-upload perf_tier_heavy_upload
   run_timed_step perf perf_tier_perf
   run_timed_step first-tiles perf_tier_first_tiles
