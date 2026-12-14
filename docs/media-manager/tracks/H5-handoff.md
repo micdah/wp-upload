@@ -359,7 +359,7 @@ checked out. Fixed (`16a49b3`):
 | --- | --- | --- |
 | 1 | `WPU_E2E_MOCK_SHARD` with no files ran the whole project; with `-- <files>` (or the perf tier's a1-perf) it added the shard's files | An empty shard stops with a message; arguments after `--` win and the shard is ignored, as for e2e-live |
 | 2 | `mock_spec_files` dropped any file containing `tag: '@perf'` | Excluded by name (`a1-perf`, `*.perf.spec.ts`) like the live list and `changed.sh`; the tag stays Playwright's |
-| 3 | `dev/run spec-durations` emptied the committed file before parsing | Writes aside; a run with no durations stops and keeps the committed file | (the command is gone since D115)
+| 3 | `dev/run spec-durations` emptied the committed file before parsing | Writes aside; a run with no durations stops and keeps the committed file (the command is gone since D115) |
 | 6 | first-tiles closed its contexts only on success, and the console guard didn't watch its pages | Each context closes in `finally`; console and page errors of the measured pages fail the test |
 | 7 | `addrgenmode` fails on a kernel without IPv6, silently dropping the isolation | Only set where `/proc/sys/net/ipv6` exists |
 | 8 | `dev/run test first-tiles` alone enforced nothing and didn't build the plugin | Enforces like the tier (report-only with `WPU_PERF_REPORT_ONLY=true`) and builds the plugin first |
