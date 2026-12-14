@@ -29,9 +29,8 @@ import {
   stageScroller,
 } from './testing'
 
-// The stage per media type (interaction-spec §5), the player bar's keys
-// (spike C4), zoom and pan, and the touch gestures (system.md §5), in
-// Chromium over the fake library.
+// The stage per media type, the player bar's keys, zoom and pan, and the
+// touch gestures, in Chromium over the fake library.
 
 failOnReactWarnings()
 afterEach(() => {
@@ -375,7 +374,7 @@ describe('zoom and pan', () => {
   })
 })
 
-describe('pinch claims the gesture from the page (M3 feel review)', () => {
+describe('pinch claims the gesture from the page', () => {
   /** WebKit's GestureEvent, as Safari sends it (Chromium has none). */
   function gesture(
     target: EventTarget,
@@ -844,7 +843,7 @@ describe('pinch claims the gesture from the page (M3 feel review)', () => {
   })
 })
 
-describe('swipe to step on touch (system.md §5)', () => {
+describe('swipe to step on touch', () => {
   async function openSecond() {
     const rows = rowsOf(probeLibrary())
     const second = rows[1] as { id: number }
@@ -888,7 +887,7 @@ describe('swipe to step on touch (system.md §5)', () => {
     expect(search()).toContain(`item=${rows[1]?.id}`)
   })
 
-  it('resists at the first item, and a full swipe there nudges and announces (D34)', async () => {
+  it('resists at the first item, and a full swipe there nudges and announces', async () => {
     const first = rowsOf(probeLibrary())[0] as { id: number }
     const { search } = await renderLibrary({
       search: `?item=${first.id}`,

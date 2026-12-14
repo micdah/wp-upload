@@ -22,19 +22,19 @@ import {
   renderLibrary,
 } from '../../test/renderLibrary'
 
-// Detail mode of the M2 slice in Chromium, over the mock library: opening
-// pushes `?item=`, stepping replaces it and stops at both ends (D34), leaving
-// goes back to the grid entry and to the tile, with the return ring.
+// Detail mode in Chromium, over the mock library: opening pushes `?item=`,
+// stepping replaces it and stops at both ends, leaving goes back to the grid
+// entry and to the tile, with the return ring.
 
 // The grid follows the item while detail is open; that must not flush
-// React synchronously from inside a lifecycle (iPad feel review).
+// React synchronously from inside a lifecycle (seen on the iPad).
 // Registered first, so it checks after the cleanup below has run.
 failOnReactWarnings()
 afterEach(cleanupLibrary)
 
 // Without the View Transitions API here: in Vitest's iframe, Chromium's
 // renderer crashed when a keyboard-opened detail started a view transition
-// (not reproducible in a top-level page, where the e2e slice checks the
+// (not reproducible in a top-level page, where the e2e specs check the
 // morph). core/ui/morph.spec.ts covers the morph itself, and the update runs
 // the same way without the API.
 const startViewTransition: unknown = Reflect.get(
@@ -117,7 +117,7 @@ describe('detail mode', () => {
     expect(coreStore.getState().focus).toBe(idOf(first))
   })
 
-  it('stepping moves the focus, never the selection (D68, D75)', async () => {
+  it('stepping moves the focus, never the selection', async () => {
     const user = userEvent.setup()
     await renderLibrary()
     const [first, second, third] = tiles() as [
@@ -152,7 +152,7 @@ describe('detail mode', () => {
     expect([...coreStore.getState().selection]).toEqual([idOf(second)])
   })
 
-  it('entering and leaving never change the selection (D75)', async () => {
+  it('entering and leaving never change the selection', async () => {
     const user = userEvent.setup()
     const { history } = await renderLibrary()
     const [first, second, third] = tiles() as [
@@ -189,7 +189,7 @@ describe('detail mode', () => {
     expect(coreStore.getState().selection.size).toBe(0)
   })
 
-  describe('two taps open detail (touch, D75)', () => {
+  describe('two taps open detail (touch)', () => {
     function press(target: Element, pointerType: 'touch' | 'mouse') {
       target.dispatchEvent(
         new PointerEvent('pointerdown', {
@@ -255,7 +255,7 @@ describe('detail mode', () => {
     })
   })
 
-  it('says the edge after the item when the item loads after the key (D34)', async () => {
+  it('says the edge after the item when the item loads after the key', async () => {
     const user = userEvent.setup()
     let release = () => {}
     const held = new Promise<void>((resolve) => {
@@ -289,7 +289,7 @@ describe('detail mode', () => {
     await waitFor(() => expect(liveRegion()).toBe('First item in this view'))
   })
 
-  it('stops at both ends with a nudge and an announcement (D34)', async () => {
+  it('stops at both ends with a nudge and an announcement', async () => {
     const user = userEvent.setup()
     const { search } = await renderLibrary()
     const first = tiles()[0] as HTMLElement
@@ -362,7 +362,7 @@ describe('detail mode', () => {
   })
 })
 
-describe('keys with nothing focused (mm/m2-keys)', () => {
+describe('keys with nothing focused', () => {
   // A fresh tab, or a click on something that takes no focus (Safari
   // doesn't focus buttons on click): keydown goes to <body>, and the
   // window-level dispatcher must still run grid and detail keys.
@@ -381,7 +381,7 @@ describe('keys with nothing focused (mm/m2-keys)', () => {
     blurToBody()
 
     // The first arrow starts at the first item and focuses its tile; it
-    // doesn't select (D68).
+    // doesn't select.
     await user.keyboard('{ArrowRight}')
     await waitFor(() => expect(document.activeElement).toBe(first))
     expect(coreStore.getState().focus).toBe(idOf(first))
@@ -440,7 +440,7 @@ describe('keys with nothing focused (mm/m2-keys)', () => {
   })
 })
 
-describe('fast taps on the chrome (iPad feel review)', () => {
+describe('fast taps on the chrome (iPad)', () => {
   function style(element: Element | null): CSSStyleDeclaration {
     if (!element) throw new Error('element not rendered')
     return getComputedStyle(element)
@@ -464,8 +464,7 @@ describe('fast taps on the chrome (iPad feel review)', () => {
       stage: stageBox,
     }
     // The selection guard covers them (core/ui/noSelect.ts), and none is
-    // `user-select: none`: on iPadOS that keeps the keyboard from the page
-    // (mm/m2-keys).
+    // `user-select: none`: on iPadOS that keeps the keyboard from the page.
     for (const [name, element] of Object.entries(chrome)) {
       expect(element?.closest('[data-mm-no-select]'), name).not.toBeNull()
       expect(style(element).userSelect, name).not.toBe('none')
@@ -505,7 +504,7 @@ describe('fast taps on the chrome (iPad feel review)', () => {
 })
 
 describe('detail mode at the edges of the view', () => {
-  it('stops at the last item too, with its announcement (D34)', async () => {
+  it('stops at the last item too, with its announcement', async () => {
     const user = userEvent.setup()
     const { search } = await renderLibrary()
     await user.click(tiles()[0] as HTMLElement)

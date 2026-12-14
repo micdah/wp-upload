@@ -1,5 +1,5 @@
-// What detail does when the item on stage leaves the view (system.md §4
-// "After any removal", folders.md §11). Pure, so it is tested in Node.
+// What detail does when the item on stage leaves the view. Pure, so it is
+// tested in Node.
 
 import type { CollectionQuery } from '../../../../../shared/library-api'
 import type { CollectionRows } from '../../core/collection/rows'
@@ -15,7 +15,7 @@ export interface RemovalItem {
  * trashed, removed from (or moved out of) the folder on view, or restored
  * out of the Trash view. An item that only stopped matching a filter (alt
  * text saved under Missing alt) wasn't: it stays on stage and steps on from
- * its place (M2).
+ * its place.
  */
 export function wasRemoved(
   item: RemovalItem | null,

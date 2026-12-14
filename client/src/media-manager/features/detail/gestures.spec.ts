@@ -35,7 +35,7 @@ describe('swipeOffset', () => {
     expect(swipeOffset(80, true, false)).toBe(80)
   })
 
-  it('resists where there is nothing further (system.md §5)', () => {
+  it('resists where there is nothing further', () => {
     // Moving left heads for the next item; at the last one it resists.
     expect(swipeOffset(-100, true, false)).toBeCloseTo(-100 * RESISTANCE)
     expect(swipeOffset(100, false, true)).toBeCloseTo(100 * RESISTANCE)
