@@ -1,5 +1,4 @@
-// The default fake library: the prototype's sample data
-// (docs/media-manager/design/prototype/data/*.json), turned into fake
+// The default fake library: the sample data in data/*.json, turned into fake
 // records, with the states the shared fixtures give some items (1009 edited
 // in place, 1029 still processing, 1017 and 1026 in the Trash when the
 // scenario has one).
@@ -9,10 +8,6 @@ import type {
   MediaKind,
   UsageContext,
 } from '../../../../../shared/library-api.ts'
-// `?raw` (Vite) rather than a JSON import: TypeScript treats `*?raw` as an
-// ambient string module, so `tsc` passes where docs/ isn't present (the
-// production image's client build stage copies only client/ and shared/).
-// Only the mock build and tests load this file.
 import foldersText from './data/folders.json?raw'
 import mediaText from './data/media.json?raw'
 import { hashString } from './random.ts'
