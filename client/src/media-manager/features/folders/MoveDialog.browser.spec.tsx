@@ -13,8 +13,8 @@ import {
 } from '../../test/renderLibrary'
 import { openMoveRequest, resetFolderUi } from './store'
 
-// Move to… (folders.md §7) in Chromium, through the whole app over the fake
-// library (the prototype's 93 items and 16 folders): select tiles, press M,
+// Move to… in Chromium, through the whole app over the fake library (93
+// items and 16 folders): select tiles, press M,
 // search, choose, and check the fake's state, the toast and focus.
 //
 //   Brand (1)          Logos (2), Icons (3)
@@ -188,7 +188,7 @@ describe('Move to… for media', () => {
     expect(activeOption()?.textContent).toBe('Uncategorized')
     expect(activeOption()?.getAttribute('aria-selected')).toBe('true')
     expect(current.getBoundingClientRect().height).toBeGreaterThanOrEqual(32)
-    // The hint line is for sighted keyboard users only (D60).
+    // The hint line is for sighted keyboard users only.
     expect(
       within(dialog)
         .getByText(/choose ·/)
@@ -269,7 +269,7 @@ describe('Move to… for media', () => {
     expect(spring.textContent).toContain('Blog · 2026')
     expect(spring.querySelector('mark')?.textContent).toBe('Spr')
     expect(activeOption()).toBe(spring)
-    // Searching lists only real folders (D59).
+    // Searching lists only real folders.
     expect(optionLabels(dialog)).not.toContain('Uncategorized')
 
     await user.keyboard('{Enter}')
@@ -520,7 +520,7 @@ describe('Move to… for media', () => {
   })
 })
 
-describe('Move to… for given ids (D54)', () => {
+describe('Move to… for given ids', () => {
   it('moves exactly those items, not the selection', async () => {
     const user = userEvent.setup()
     const library = await renderLibrary()

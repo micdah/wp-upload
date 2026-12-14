@@ -1,4 +1,4 @@
-// The Move to… dialog's content (folders.md §7) as plain data: the title and
+// The Move to… dialog's content as plain data: the title and
 // subtitle, and the option list for a query. No React, no DOM, so every rule
 // (Recent, Current, the blocked subtree, search paths, Create) is
 // unit-tested in Node; MoveDialog.tsx only renders the result and keeps the
@@ -116,7 +116,7 @@ export function buildMoveOptions(input: MoveOptionsInput): MoveOption[] {
     pro ? (index.byId.get(id)?.color ?? null) : null
   const options: MoveOption[] = []
 
-  // A search lists only real folders (D59).
+  // A search lists only real folders.
   if (!searching) {
     options.push({
       key: 'root',
@@ -222,7 +222,7 @@ export function findChoosable(
 
 /**
  * ↑/↓ from the active option, skipping Current. At either end it stays
- * where it is (no wrap-around), as in the prototype.
+ * where it is (no wrap-around).
  */
 export function stepActive(
   options: readonly MoveOption[],

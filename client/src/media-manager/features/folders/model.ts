@@ -1,9 +1,8 @@
-// The folder tree's pure model (folders.md §1–§8). No React, no DOM, no drag
+// The folder tree's pure model. No React, no DOM, no drag
 // and drop library: the column, the drop targets and the Move dialog call
 // into this module, so every rule is unit-tested in Node.
 //
-// Lifted from spike C3 (tracks/spikes/C3.md, its `folderTree.ts`)
-// and extended with what the column needs beyond the spike:
+// It provides:
 //
 // - indexFolders / flattenVisible: the API's flat list as the rows a
 //   virtualiser renders, with the ARIA fields, a display sort (FileBird Pro's
@@ -22,7 +21,7 @@ import type {
 /** The top level's parent id, as in the API (`Folder.parent`). */
 export const ROOT_ID = 0
 
-/** FileBird's longest folder name (server-api.md §7.11). */
+/** FileBird's longest folder name (`docs/server-api.md`, "POST `folders`"). */
 export const MAX_FOLDER_NAME_LENGTH = 200
 
 /** Sibling order: FileBird's manual `ord`, or Pro's name sort (A–Z / Z–A). */
@@ -309,7 +308,7 @@ export function searchNeedle(query: string): string {
 }
 
 /**
- * Client-side, case-insensitive substring search (folders.md §8). Matching
+ * Client-side, case-insensitive substring search. Matching
  * folders and all their ancestors stay visible.
  */
 export function searchFolders(
@@ -426,7 +425,7 @@ export interface DropRuleOptions {
  *   reordering next to a descendant would also land inside the subtree).
  * - An expanded row with children has no "after": its bottom edge sits
  *   right above its first child, so "after" would be ambiguous. The bottom
- *   quarter means "inside" there (folders spec §6).
+ *   quarter means "inside" there.
  * - Without a manual order only "inside" exists.
  */
 export function folderDropAvailability(
@@ -500,7 +499,7 @@ function siblingsWithout(
  * Where a folder is now, in the API's terms: its parent and its index among
  * that parent's children in manual order, counted without itself. That is
  * exactly the `{ parent, position }` that moves it back (Undo,
- * server-api.md §7.11).
+ * `docs/server-api.md`, "PATCH `folders/:id`").
  */
 export function currentPlacement(
   index: FolderIndex,

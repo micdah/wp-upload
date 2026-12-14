@@ -1,5 +1,5 @@
-// The folder column's rows, top to bottom (folders.md §2): All files,
-// Uncategorized and the Trash stub, a separator, then the folder tree with
+// The folder column's rows, top to bottom: All files,
+// Uncategorized and the Trash row, a separator, then the folder tree with
 // the inline "new folder" input (or the pending row while a create runs).
 // Pure, so the ARIA numbers and the placement of the input row are
 // unit-tested; the tree component virtualises this list.

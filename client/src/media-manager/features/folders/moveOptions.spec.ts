@@ -191,7 +191,7 @@ describe('buildMoveOptions with a query', () => {
     expect(summary(options)).toEqual(['Logos@0', 'Blog@0', '+LOG@0'])
   })
 
-  it('hides the root option while searching, even when its label matches (D59)', () => {
+  it('hides the root option while searching, even when its label matches', () => {
     expect(summary(build({ query: 'uncat' }))).toEqual(['+uncat@0'])
     expect(
       build({ subject: { kind: 'folder', folderId: 2 }, query: 'top' }).map(

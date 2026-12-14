@@ -1,4 +1,4 @@
-// The column's menus (folders.md §2, §4–§7, §9):
+// The column's menus:
 //
 // - FolderContextMenu: right-click or the ContextMenu key on a row (and the
 //   `folders.context-menu` command for the folder you're viewing): New
@@ -60,7 +60,7 @@ import {
 } from './store'
 import { focusRowNow, treeApi } from './treeApi'
 
-/** FileBird Pro's palette (the prototype's nine colours). */
+/** FileBird Pro's palette: nine colours. */
 export const FOLDER_COLORS: readonly (readonly [string, string])[] = [
   ['Grey', '#8f8f8f'],
   ['Red', '#ff4d5e'],
@@ -538,7 +538,7 @@ export function OptionsMenu({ pro }: { pro: boolean }) {
   const compact = useCore((state) => isCompactViewport(state.viewport))
   const radio = (on: boolean) => ({
     // Mantine's Menu.Item always renders role="menuitem"; these are radio
-    // items (folders.md §12 request 3), so the role is corrected on the DOM
+    // items, so the role is corrected on the DOM
     // node. Mantine's arrow keys find items by [data-menu-item], not role.
     ref: asRadioItem,
     'aria-checked': on,

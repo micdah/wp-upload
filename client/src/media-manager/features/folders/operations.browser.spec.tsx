@@ -8,10 +8,11 @@ import { failOnReactWarnings } from '../../test/consoleErrors'
 import { renderLibrary } from '../../test/renderLibrary'
 import { cleanupFolders } from './test/cleanup'
 
-// Folder operations through the real app and the mock library (folders.md
-// §4–§5, system.md §2): create and rename in place, delete with its
-// confirm, the context menu, and Remove from folder (no key since D93). The mock's tree: Brand (1) › Logos (2), Icons (3); Blog (4) ›
-// 2025 (5), 2026 (6) › Spring campaign (7); …; Press kit (15, 6 items).
+// Folder operations through the real app and the mock library: create and
+// rename in place, delete with its confirm, the context menu, and Remove
+// from folder (no key). The mock's tree: Brand (1) › Logos (2), Icons (3);
+// Blog (4) › 2025 (5), 2026 (6) › Spring campaign (7); …; Press kit (15, 6
+// items).
 
 failOnReactWarnings()
 afterEach(cleanupFolders)
@@ -46,7 +47,7 @@ function focusRow(name: string | RegExp): HTMLElement {
   return element
 }
 
-describe('create (folders.md §4)', () => {
+describe('create', () => {
   it('N on a focused folder adds a subfolder; a taken name is suffixed and explained', async () => {
     const library = await renderColumn()
     const user = userEvent.setup()
@@ -133,7 +134,7 @@ describe('create (folders.md §4)', () => {
   })
 })
 
-describe('rename (folders.md §4)', () => {
+describe('rename', () => {
   it('R renames in place with Undo', async () => {
     const library = await renderColumn()
     const user = userEvent.setup()
@@ -191,7 +192,7 @@ describe('rename (folders.md §4)', () => {
   })
 })
 
-describe('delete (folders.md §5)', () => {
+describe('delete', () => {
   it('explains the subtree, deletes it, and leaves a deleted folder you were in', async () => {
     const library = await renderColumn('?folder=7')
     const user = userEvent.setup()
@@ -431,7 +432,7 @@ describe('Move up and Move down (reordering without a drag)', () => {
   })
 })
 
-describe('Remove from folder (system.md §2, D93)', () => {
+describe('Remove from folder', () => {
   it('removes the targets from the folder, with Undo, and focus moves on', async () => {
     const library = await renderColumn('?folder=15')
     const user = userEvent.setup()
@@ -460,7 +461,7 @@ describe('Remove from folder (system.md §2, D93)', () => {
     await waitFor(() => expect(screen.getAllByRole('gridcell')).toHaveLength(6))
   })
 
-  it('removes exactly the given ids, not the selection (D54)', async () => {
+  it('removes exactly the given ids, not the selection', async () => {
     const library = await renderColumn('?folder=15')
     const user = userEvent.setup()
     await waitFor(() => expect(screen.getAllByRole('gridcell')).toHaveLength(6))
@@ -480,7 +481,7 @@ describe('Remove from folder (system.md §2, D93)', () => {
     expect([...coreStore.getState().selection]).toEqual([firstId])
   })
 
-  it('in detail, removes the item on stage only and steps on (D54)', async () => {
+  it('in detail, removes the item on stage only and steps on', async () => {
     const library = await renderColumn('?folder=15')
     const user = userEvent.setup()
     await waitFor(() => expect(screen.getAllByRole('gridcell')).toHaveLength(6))
@@ -521,7 +522,7 @@ describe('Remove from folder (system.md §2, D93)', () => {
   })
 })
 
-describe('an Author (D41)', () => {
+describe('an Author', () => {
   it('moves only their own items; the rest are skipped and the toast says so', async () => {
     const library = await renderColumn('', 'author')
     const user = userEvent.setup()
@@ -551,7 +552,7 @@ describe('an Author (D41)', () => {
       expect(library.mock.library.item(own.id)?.folder).toBe(16),
     )
     expect(library.mock.library.item(others.id)?.folder).toBe(othersFolder)
-    // Counts are the server's (D41): Archive's row shows the fake's count.
+    // Counts are the server's, so they match what the Author sees: Archive's row shows the fake's count.
     const archive = library.mock.library
       .folderTree()
       .folders.find((folder) => folder.id === 16)
