@@ -1,9 +1,7 @@
 <?php
 /**
- * A request's time budget (contract §1.6): batch routes stop *starting*
+ * A request's time budget: batch routes stop *starting*
  * items once it is spent and report the rest in `remaining`.
- *
- * Owned by track P2.
  *
  * @package WpUpload\Companion
  */

@@ -1,14 +1,12 @@
 <?php
 /**
- * The plugin's `wpu_*` errors (plugin-api.md §4), built in one place so codes,
+ * The plugin's `wpu_*` errors, built in one place so codes,
  * statuses and extra `data` keys stay consistent across controllers.
- *
- * Shared by tracks P1 and P2. Owned by track P1.
  *
  * Syntax rule for every shipped file: it must parse on PHP 7.4, because the
  * single-file build is also dropped into mu-plugins, where WordPress doesn't
  * check `Requires PHP` and the entry file's own version check can only run if
- * the file parses (plugin-api.md §2.1).
+ * the file parses.
  *
  * @package WpUpload\Companion
  */
@@ -82,7 +80,7 @@ final class Errors {
 
 	/**
 	 * A caught Throwable: a generic message for the client, the details only in
-	 * the PHP error log (plugin-api.md §11).
+	 * the PHP error log.
 	 */
 	public static function internal( \Throwable $error ): \WP_Error {
 		// phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log
@@ -99,7 +97,7 @@ final class Errors {
 	}
 
 	/**
-	 * `{code, message}` of a per-item failure (plugin-api.md §1.5).
+	 * `{code, message}` of a per-item failure.
 	 *
 	 * @return array{code: string, message: string}
 	 */

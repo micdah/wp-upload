@@ -1,6 +1,7 @@
 <?php
 /**
- * The only code that touches FileBird (plugin-api.md §10, D17).
+ * The only code that touches FileBird (docs/plugin-api.md, "FileBird
+ * integration"). FileBird is never modified: no schema, table or option writes.
  *
  * - Reads use read-only SQL on `{prefix}fbv` and `{prefix}fbv_attachment_folder`
  *   and read FileBird's options.
@@ -8,9 +9,7 @@
  *   A missing function answers 501 `wpu_not_implemented`; we never fall back
  *   to writing FileBird's tables or options ourselves.
  * - Per-user mode is resolved at request time (`get_current_user_id()`), not
- *   from FileBird's user cached at plugins_loaded (research 02 §2.1).
- *
- * Owned by track P1.
+ *   from FileBird's user cached at plugins_loaded.
  *
  * @package WpUpload\Companion
  */
@@ -35,7 +34,7 @@ final class Adapter {
 	public static function register(): void {
 	}
 
-	// ---- Detection (plugin-api.md §10.2) ---------------------------------------------------
+	// ---- Detection --------------------------------------------------------------------------
 
 	public static function is_active(): bool {
 		return class_exists( self::MODEL );
@@ -72,7 +71,7 @@ final class Adapter {
 	}
 
 	/**
-	 * FileBird Pro, detected from public signals only (spike X9, D15): the
+	 * FileBird Pro, detected from public signals only (no Pro licence to test with): the
 	 * plugin's directory (`filebird-pro/`, how Pro is distributed) or a header
 	 * name that says Pro. Lite's directory is `filebird/` and its header says
 	 * "FileBird Lite", so Lite is never detected as Pro. Unverified against a
@@ -126,7 +125,7 @@ final class Adapter {
 	// ---- Reads (read-only SQL) -------------------------------------------------------------
 
 	/**
-	 * Every folder of one owner, sorted by parent, ord, id (plugin-api.md §5.16).
+	 * Every folder of one owner, sorted by parent, ord, id.
 	 *
 	 * @return list<array{id: int, name: string, parent: int, ord: int}>
 	 */
@@ -195,7 +194,7 @@ final class Adapter {
 	}
 
 	/**
-	 * Folder colours, lowercase `#rrggbb`; anything else is dropped (§5.16).
+	 * Folder colours, lowercase `#rrggbb`; anything else is dropped.
 	 *
 	 * @return array<int, string>
 	 */
@@ -327,7 +326,7 @@ final class Adapter {
 		return null;
 	}
 
-	// ---- Mutations (FileBird's own functions only, §10.3) ------------------------------------
+	// ---- Mutations (FileBird's own functions only) -----------------------------------------
 
 	/**
 	 * Creates a folder through FileBird (auto-suffixed on a clash).
@@ -419,7 +418,7 @@ final class Adapter {
 
 	/**
 	 * Sets or clears a colour through the logic behind FileBird's
-	 * `update-folder-color` route. Callers check Pro detection first (D23).
+	 * `update-folder-color` route. Callers check Pro detection first: colours are Pro-only.
 	 *
 	 * @return true|\WP_Error
 	 */

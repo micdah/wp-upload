@@ -1,13 +1,11 @@
 <?php
 /**
- * Upload tokens (plugin-api.md §5.22, D92): the server sends a fresh token
+ * Upload tokens: the server sends a fresh token
  * as `meta[_wpu_upload_token]` with every `POST /wp/v2/media`. Core stores
  * meta before it makes the sub-sizes, so when PHP is killed making them (and
  * the X-WP-Upload-Attachment-ID header is lost with the response), the server
  * still finds exactly the item its upload created through
  * `GET /media/by-upload-token/{token}`, and finishes it.
- *
- * Owned by the orchestrator (M4 integration).
  *
  * @package WpUpload\Companion
  */

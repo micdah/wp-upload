@@ -2,11 +2,8 @@
 /**
  * The usage index: the `wpu_usage` and `wpu_usage_sources` tables, the hooks
  * that keep them current, and the time-budgeted backfill that
- * `POST /maintenance/step` drives (docs/media-manager/contracts/plugin-api.md
- * §5.21, §6, §8.2, §9).
- *
- * Owned by track P2. P1's maintenance step, `/info`, `/rev` and facets call
- * the public static methods below.
+ * `POST /maintenance/step` drives. The maintenance step, `/info`, `/rev` and
+ * facets call the public static methods below.
  *
  * @package WpUpload\Companion
  */
@@ -22,13 +19,13 @@ use WpUpload\Companion\Usage\UsageCountProvider;
 
 final class UsageIndex {
 
-	/** Schema version; a change runs dbDelta() (§9.2). 2: `modified_gmt` on sources. */
+	/** Schema version; a change runs dbDelta(). 2: `modified_gmt` on sources. */
 	public const DB_VERSION = '2';
 
 	/**
 	 * Parser version; sources scanned with a lower one are rescanned. 2: fills
-	 * `modified_gmt`. 3: `[gallery]` without ids (D40) and Visual Portfolio's
-	 * placeholder image (D44).
+	 * `modified_gmt`. 3: `[gallery]` without ids and Visual Portfolio's
+	 * placeholder image.
 	 */
 	public const ROW_VERSION = 3;
 
@@ -36,23 +33,23 @@ final class UsageIndex {
 	public const STATE_OPTION      = 'wpu_usage_index_state';
 	private const SCHEMA_LOCK      = 'wpu_usage_index_schema_lock';
 
-	/** Posts per backfill batch (§5.21). */
+	/** Posts per backfill batch. */
 	private const BATCH = 50;
 
-	/** Post types with `show_ui` that never use media in a way we index (§8.2). */
+	/** Post types with `show_ui` that never use media in a way we index. */
 	private const EXCLUDED_TYPES = array( 'attachment', 'revision', 'nav_menu_item', 'wp_global_styles', 'wp_font_family', 'wp_font_face' );
 
-	/** Types indexed even when a site hides their UI (§8.2). */
+	/** Types indexed even when a site hides their UI. */
 	private const ALWAYS_TYPES = array( 'wp_template', 'wp_template_part', 'wp_block', 'wp_navigation' );
 
 	private const STATUSES = array( 'publish', 'future', 'draft', 'pending', 'private' );
 
-	/** Site-level options that hold a used attachment id (`vp_general`: Visual Portfolio's placeholder, D44). */
+	/** Site-level options that hold a used attachment id (`vp_general`: Visual Portfolio's placeholder). */
 	private const SITE_OPTIONS = array( 'site_logo', 'site_icon', 'vp_general' );
 
 	private static ?Parser $parser = null;
 
-	/** @var array<int, true> Posts whose attached images changed in this request (D40), rescanned once at its end. */
+	/** @var array<int, true> Posts whose attached images changed in this request, rescanned once at its end. */
 	private static array $gallery_parents = array();
 
 	public static function register(): void {
@@ -67,7 +64,7 @@ final class UsageIndex {
 		add_action( 'trashed_post', array( self::class, 'on_post_changed' ) );
 		add_action( 'untrashed_post', array( self::class, 'on_post_changed' ) );
 		add_action( 'delete_attachment', array( self::class, 'on_delete_attachment' ) );
-		// D40: a `[gallery]` without ids shows the post's attached images.
+		// A `[gallery]` without ids shows the post's attached images.
 		add_action( 'add_attachment', array( self::class, 'on_add_attachment' ) );
 		add_action( 'attachment_updated', array( self::class, 'on_attachment_updated' ), 10, 3 );
 		add_action( 'wp_media_attach_action', array( self::class, 'on_media_attach_action' ), 10, 3 );
@@ -90,7 +87,7 @@ final class UsageIndex {
 	}
 
 	// -------------------------------------------------------------------------
-	// Public API for P1 (maintenance step, /info, /rev, facets) and P2 routes.
+	// Public API for the maintenance step, /info, /rev, facets and the mutation routes.
 	// -------------------------------------------------------------------------
 
 	public static function usage_table(): string {
@@ -105,7 +102,7 @@ final class UsageIndex {
 
 	/**
 	 * Whether the `visual-portfolio` context is scanned: only while Visual
-	 * Portfolio is active (feature `usage-visual-portfolio`, D22).
+	 * Portfolio is active (feature `usage-visual-portfolio`).
 	 */
 	public static function visual_portfolio_active(): bool {
 		return class_exists( '\Visual_Portfolio' ) || function_exists( 'visual_portfolio' );
@@ -128,7 +125,7 @@ final class UsageIndex {
 
 	/**
 	 * SQL true when the attachment has no usage row (the `unused` facet).
-	 * `$attachment_id_sql` is a column expression from P1's query, never input.
+	 * `$attachment_id_sql` is a column expression from the collection query, never input.
 	 */
 	public static function unused_condition( string $attachment_id_sql ): string {
 		return 'NOT EXISTS (SELECT 1 FROM ' . self::usage_table() . " wpu_u WHERE wpu_u.attachment_id = {$attachment_id_sql})";
@@ -143,9 +140,9 @@ final class UsageIndex {
 	}
 
 	/**
-	 * One budgeted unit of backfill (§5.21 step 5): drops sources of posts
-	 * that are gone, scans posts not yet scanned or changed since, then the
-	 * site-level slots. Called by P1's `POST /maintenance/step`.
+	 * One budgeted unit of backfill (step 5 of `POST /maintenance/step`): drops
+	 * sources of posts that are gone, scans posts not yet scanned or changed
+	 * since, then the site-level slots.
 	 *
 	 * @param float $deadline `microtime(true)` value after which no new post is started.
 	 * @return array{did: int, more: bool, changed: bool}
@@ -209,7 +206,7 @@ final class UsageIndex {
 	}
 
 	/**
-	 * Marks the index stale (deactivation, a failed consistency check, §9.3):
+	 * Marks the index stale (deactivation, a failed consistency check):
 	 * the next maintenance steps rescan every post once.
 	 */
 	public static function mark_stale(): void {
@@ -225,7 +222,7 @@ final class UsageIndex {
 	}
 
 	/**
-	 * The cheap check `/info` runs (§9.3): an indexable post whose
+	 * The cheap check `/info` runs: an indexable post whose
 	 * `post_modified_gmt` differs from the one recorded when it was scanned
 	 * (or that was never scanned) means hooks were missed. Cached for 60 s.
 	 */
@@ -335,7 +332,7 @@ final class UsageIndex {
 
 	/**
 	 * Scans one post and replaces its rows. Returns true when its set of
-	 * rows changed (only then does rev move, §6).
+	 * rows changed (only then does rev move).
 	 */
 	public static function reindex_post( int $post_id ): bool {
 		$post = get_post( $post_id );
@@ -357,7 +354,7 @@ final class UsageIndex {
 	}
 
 	/**
-	 * The post types the index covers (§8.2), resolved at call time so types
+	 * The post types the index covers, resolved at call time so types
 	 * registered by other plugins count.
 	 *
 	 * @return list<string>
@@ -390,14 +387,14 @@ final class UsageIndex {
 		}
 		if ( 'attachment' === $post->post_type ) {
 			// Trashing or restoring an attachment goes through wp_update_post(), so
-			// on_attachment_updated() handles its galleries (D40).
+			// on_attachment_updated() handles its galleries.
 			return;
 		}
 		self::changed_post( $post_id, $post );
 	}
 
 	/**
-	 * An upload attached to a post at once joins that post's `[gallery]` (D40).
+	 * An upload attached to a post at once joins that post's `[gallery]`.
 	 */
 	public static function on_add_attachment( int $attachment_id ): void {
 		$post = get_post( $attachment_id );
@@ -408,7 +405,7 @@ final class UsageIndex {
 
 	/**
 	 * Attaching, detaching or moving an image through wp_update_post() (core
-	 * REST, `/media/batch`'s `set.post`), or changing its status (D40).
+	 * REST, `/media/batch`'s `set.post`), or changing its status.
 	 *
 	 * @param int      $attachment_id The attachment.
 	 * @param \WP_Post $after         The attachment after the update.
@@ -429,7 +426,7 @@ final class UsageIndex {
 
 	/**
 	 * wp-admin's Attach and Detach (wp_media_attach_action()) write
-	 * `post_parent` with SQL and then fire this with the parent (D40).
+	 * `post_parent` with SQL and then fire this with the parent.
 	 *
 	 * @param string $action        `attach` or `detach`.
 	 * @param int    $attachment_id The attachment.
@@ -501,7 +498,7 @@ final class UsageIndex {
 
 	/**
 	 * Visual Portfolio was activated or deactivated since the last request:
-	 * its context appears or disappears (D22).
+	 * its context appears or disappears.
 	 */
 	public static function check_visual_portfolio(): void {
 		$state  = self::state();
@@ -521,7 +518,7 @@ final class UsageIndex {
 					'%' . $wpdb->esc_like( '[visual_portfolio' ) . '%'
 				)
 			);
-			// And the site-level slots: Visual Portfolio's placeholder image (D44).
+			// And the site-level slots: Visual Portfolio's placeholder image.
 			$wpdb->update( self::sources_table(), array( 'row_version' => 0 ), array( 'source_id' => 0 ), array( '%d' ), array( '%d' ) );
 			if ( 'ready' === $state['state'] ) {
 				$state['state'] = 'building';
@@ -547,7 +544,7 @@ final class UsageIndex {
 	}
 
 	/**
-	 * Posts that embed a saved layout report its images (§8.2), so they are
+	 * Posts that embed a saved layout report its images, so they are
 	 * rescanned when the layout changes. A few are done now, the rest are
 	 * left for the maintenance step.
 	 */
@@ -592,7 +589,7 @@ final class UsageIndex {
 	}
 
 	/**
-	 * The attached images of a post changed (D40): it is rescanned, with the
+	 * The attached images of a post changed: it is rescanned, with the
 	 * posts whose `[gallery id="<post>"]` shows them, once at the end of the
 	 * request (flush_gallery_parents), however many items changed.
 	 */
@@ -840,7 +837,7 @@ final class UsageIndex {
 	}
 
 	/**
-	 * `wpu_usage_index_state` (§8.4) plus two internal keys: `cursor` (the
+	 * `wpu_usage_index_state` plus two internal keys: `cursor` (the
 	 * reconcile pass's last id, null outside one) and `vp` (whether Visual
 	 * Portfolio was active at the last check).
 	 *
@@ -883,8 +880,8 @@ final class UsageIndex {
 
 	/**
 	 * Creates or upgrades the tables when the code's schema version differs
-	 * from the stored one (§9.2). Never relies on activation hooks. Runs on
-	 * every load (cheap: one autoloaded option) and from P1's maintenance step.
+	 * from the stored one. Never relies on activation hooks. Runs on every load
+	 * (cheap: one autoloaded option) and from the maintenance step.
 	 */
 	public static function ensure_schema(): void {
 		if ( self::DB_VERSION === get_option( self::DB_VERSION_OPTION ) ) {

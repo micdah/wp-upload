@@ -8,9 +8,7 @@
  * License:           MIT
  * Text Domain:       wp-upload-companion
  *
- * Works as a regular plugin and as a mu-plugin (implementation plan D12).
- * This entry file is owned by the orchestrator: tracks never change the
- * version constants (implementation plan §2.6).
+ * Works as a regular plugin and as a mu-plugin.
  *
  * @package WpUpload\Companion
  */
@@ -19,12 +17,12 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-// Release version (semver). Bumped by the orchestrator whenever shipped
-// plugin source changes; plugin/scripts/check-version-bump.mjs enforces it.
+// Release version (semver). Bumped whenever shipped plugin source changes;
+// plugin/scripts/check-version-bump.mjs enforces it.
 const WPU_VERSION = '1.0.0-dev.8';
 
-// Contract level (major.minor) of the wp-upload/v1 API
-// (docs/media-manager/contracts/plugin-api.md §2).
+// Contract level (major.minor) of the wp-upload/v1 API (docs/plugin-api.md,
+// "Versioning").
 const WPU_API = '1.2';
 
 const WPU_MIN_PHP = '8.1';
@@ -32,7 +30,7 @@ const WPU_MIN_WP  = '7.0';
 const WPU_FILE    = __FILE__;
 
 // Below the minimums the plugin registers no routes, so the app shows its
-// setup screen with an explanation (D27).
+// setup screen with an explanation.
 if ( version_compare( PHP_VERSION, WPU_MIN_PHP, '<' ) ) {
 	error_log( sprintf( 'wp-upload companion: PHP %s is below the required %s; no routes registered.', PHP_VERSION, WPU_MIN_PHP ) ); // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log
 	return;

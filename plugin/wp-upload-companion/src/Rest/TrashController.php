@@ -1,10 +1,7 @@
 <?php
 /**
- * `GET /trash`, `POST /trash/restore` and `POST /trash/empty`
- * (docs/media-manager/contracts/plugin-api.md §5.7–5.9), plus the trash
+ * `GET /trash`, `POST /trash/restore` and `POST /trash/empty`, plus the trash
  * state helpers `POST /media/trash` uses.
- *
- * Owned by track P2.
  *
  * @package WpUpload\Companion
  */
@@ -20,7 +17,7 @@ use WpUpload\Companion\Query\Visibility;
 
 final class TrashController {
 
-	/** `POST /trash/empty` budget bounds and default, in ms (§5.9). */
+	/** `POST /trash/empty` budget bounds and default, in ms. */
 	private const EMPTY_BUDGET_MIN     = 100;
 	private const EMPTY_BUDGET_MAX     = 20000;
 	private const EMPTY_BUDGET_DEFAULT = 10000;
@@ -72,7 +69,7 @@ final class TrashController {
 
 	/**
 	 * `TrashState` of a trashed item: `trashedAt` from `_wp_trash_meta_time`
-	 * and `daysLeft` until WordPress's daily purge (§5.5). Null when the item
+	 * and `daysLeft` until WordPress's daily purge. Null when the item
 	 * isn't trashed.
 	 *
 	 * @return array{trashedAt: string|null, daysLeft: int|null}|null
@@ -98,7 +95,7 @@ final class TrashController {
 
 	/**
 	 * `GET /trash`: the summary of the trashed attachments this user may see
-	 * in the Trash, the same set as `/collection?folder=trash` (§5.2, §5.7).
+	 * in the Trash, the same set as `/collection?folder=trash`.
 	 *
 	 * @return array<string, mixed>
 	 */
@@ -140,7 +137,7 @@ final class TrashController {
 	}
 
 	/**
-	 * `POST /trash/restore` (§5.8).
+	 * `POST /trash/restore`.
 	 *
 	 * @return array<string, mixed>|\WP_Error
 	 */
@@ -191,7 +188,7 @@ final class TrashController {
 
 	/**
 	 * `POST /trash/empty`: deletes trashed attachments oldest-trashed first
-	 * until the budget is spent (§5.9).
+	 * until the budget is spent.
 	 *
 	 * @return array<string, mixed>|\WP_Error
 	 */

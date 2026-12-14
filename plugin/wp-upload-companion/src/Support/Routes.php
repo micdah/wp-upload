@@ -1,10 +1,8 @@
 <?php
 /**
  * Registers `wp-upload/v1` routes with the plugin's common rules: the
- * `upload_files` permission check that answers 403 (never 401, plugin-api.md
- * §1.4), and a wrapper that turns any Throwable into 500 `wpu_internal`.
- *
- * Shared by tracks P1 and P2. Owned by track P1.
+ * `upload_files` permission check that answers 403 (never 401), and a wrapper
+ * that turns any Throwable into 500 `wpu_internal`.
  *
  * @package WpUpload\Companion
  */
