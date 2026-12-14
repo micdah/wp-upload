@@ -1,6 +1,5 @@
 // The `upload` feature: drop anywhere, the Upload button and `U` (the native
 // picker), the upload queue, pending tiles and the tray.
-// The shell imports these exports directly: keep their names.
 //
 // This entry is in the initial chunk, so it only holds what must be there
 // at once: the commands, the toolbar button, the picker (iOS opens it only
