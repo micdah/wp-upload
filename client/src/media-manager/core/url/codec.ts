@@ -1,4 +1,4 @@
-// The URL codec: query parameters <-> UrlState (interaction-spec §1).
+// The URL codec: query parameters <-> UrlState.
 //
 // All state that matters for sharing or Back/Forward lives in query
 // parameters, never in path segments, so the app works under any sub-path.
@@ -209,7 +209,7 @@ export function collectionQueryOf(state: UrlState): CollectionQuery {
 
 /**
  * `collection`/`facets` query string for a query, defaults left out
- * (server-api.md §6: the client passes URL values straight through).
+ * (the client passes URL values straight through).
  */
 export function collectionSearch(query: CollectionQuery): string {
   const params = new URLSearchParams()
