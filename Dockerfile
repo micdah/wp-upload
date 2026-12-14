@@ -21,9 +21,9 @@ COPY server server
 COPY client client
 RUN npm run build
 
-# ---- plugin-builder: builds the companion plugin zip the app offers (D12) ----
+# ---- plugin-builder: builds the companion plugin zip the app offers ----
 # Writes plugin/dist/: the zip plus its plugin.json and changelog.json
-# sidecars, which the server reads at startup (implementation plan §2.6).
+# sidecars, which the server reads at startup.
 FROM workspace-deps AS plugin-builder
 COPY plugin/CHANGELOG.md plugin/CHANGELOG.md
 COPY plugin/scripts plugin/scripts
@@ -47,7 +47,7 @@ COPY --from=server-deps /app/node_modules /app/node_modules
 COPY server/package.json server/package.json
 COPY server/src server/src
 # Only the dependency-free shared files: the server must never import
-# schemas or fixtures at runtime (implementation-plan §2.3).
+# schemas or fixtures at runtime.
 COPY shared/package.json shared/package.json
 COPY shared/library-api.ts shared/library-api.ts
 COPY shared/plugin-api.ts shared/plugin-api.ts
