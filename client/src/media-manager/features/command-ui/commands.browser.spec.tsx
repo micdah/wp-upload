@@ -24,10 +24,9 @@ import {
   PALETTE_HIDDEN,
 } from './argumentCommands'
 
-// Commands are the palette's contract (M4-wave-B, "Overlaps"): the palette
-// runs every implemented command without arguments unless it is on the list
-// of commands that need them (argumentCommands.ts). The orchestrator reruns
-// this at integration, against every track's commands.
+// Commands are the palette's contract: the palette runs every implemented
+// command without arguments unless it is on the list of commands that need
+// them (argumentCommands.ts). This runs against every feature's commands.
 //
 // - The type side: ARGUMENT_COMMANDS' type is every declared command whose
 //   argument is required, so a missing entry fails `npm run typecheck`.

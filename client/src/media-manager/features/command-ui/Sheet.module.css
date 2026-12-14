@@ -1,5 +1,5 @@
-/* The `?` sheet (system.md §4), after the prototype's `.mm-sheet*` rules.
-   Tokens only. Lazy chunk. Nothing here is `user-select: none`. */
+/* The `?` sheet. Tokens only. Lazy chunk. Nothing here is
+   `user-select: none`. */
 
 /* As tall as its content, up to Mantine's max-height (the viewport less
    yOffset twice); then the body scrolls. */

@@ -1,4 +1,4 @@
-// The `?` sheet (system.md §4, screens.md S16): every shortcut, built from the
+// The `?` sheet: every shortcut, built from the
 // live keymap each time it opens, so any feature's keys appear without changes
 // here. A modal dialog: Mantine traps focus and closes it on Esc, `?` closes
 // it too, and focus goes back to where it was. The keymap pauses while it is
