@@ -16,7 +16,7 @@ import { expect, test } from '../support/fixtures.ts'
 //   of five runs, inspector open and closed) applies to this run.
 // - "with placeholders": the mock as it is, reported for the record.
 //
-// The numbers are attached to the report and printed as `[A1 perf]` lines.
+// The numbers are attached to the report and printed as `[grid perf]` lines.
 //
 // Both tests are tagged @perf: the default e2e-mock run leaves them out, and
 // the perf tier runs them with WPU_PERF=1 (playwright.config.ts).
@@ -143,8 +143,8 @@ async function scrollThrough(page: Page): Promise<void> {
 }
 
 async function report(testInfo: TestInfo, line: string): Promise<void> {
-  console.log(`[A1 perf] ${line}`)
-  testInfo.annotations.push({ type: 'A1 perf', description: line })
+  console.log(`[grid perf] ${line}`)
+  testInfo.annotations.push({ type: 'grid perf', description: line })
 }
 
 test.describe('the grid at 50k (plan §9)', { tag: '@perf' }, () => {

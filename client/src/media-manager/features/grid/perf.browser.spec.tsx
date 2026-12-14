@@ -163,7 +163,7 @@ describe('the grid at 50k', () => {
       }
     }
     console.log(
-      `[A1 perf] layout of 50k at ${width} px (median ms): ${layout.join(', ')}; worst run ${worstLayout.toFixed(1)} ms, worst median ${worstMedian.toFixed(1)} ms`,
+      `[grid perf] layout of 50k at ${width} px (median ms): ${layout.join(', ')}; worst run ${worstLayout.toFixed(1)} ms, worst median ${worstMedian.toFixed(1)} ms`,
     )
     noteOverBudget('layout, worst median', worstMedian, LAYOUT_BUDGET_MS)
     expect(worstMedian).toBeLessThanOrEqual(
@@ -189,7 +189,7 @@ describe('the grid at 50k', () => {
       }
     })
     console.log(
-      `[A1 perf] scroll 260 steps over ${Math.round(total)} px: frame p50 ${median(frameTimes).toFixed(1)} ms, p95 ${percentile(frameTimes, 0.95).toFixed(1)} ms, max ${Math.max(...frameTimes).toFixed(1)} ms; long tasks ${scrolling.length} (max ${Math.max(0, ...scrolling).toFixed(0)} ms)`,
+      `[grid perf] scroll 260 steps over ${Math.round(total)} px: frame p50 ${median(frameTimes).toFixed(1)} ms, p95 ${percentile(frameTimes, 0.95).toFixed(1)} ms, max ${Math.max(...frameTimes).toFixed(1)} ms; long tasks ${scrolling.length} (max ${Math.max(0, ...scrolling).toFixed(0)} ms)`,
     )
     noteOverBudget(
       'scrolling, longest task',
@@ -224,7 +224,7 @@ describe('the grid at 50k', () => {
       await frames(2)
     })
     console.log(
-      `[A1 perf] switches at 50k (ms, to the next frame): ${switches.join(', ')}; long tasks ${switchTasks.length} (max ${Math.max(0, ...switchTasks).toFixed(0)} ms); select all: long tasks ${selectAll.length} (max ${Math.max(0, ...selectAll).toFixed(0)} ms)`,
+      `[grid perf] switches at 50k (ms, to the next frame): ${switches.join(', ')}; long tasks ${switchTasks.length} (max ${Math.max(0, ...switchTasks).toFixed(0)} ms); select all: long tasks ${selectAll.length} (max ${Math.max(0, ...selectAll).toFixed(0)} ms)`,
     )
     noteOverBudget('worst switch', worstSwitch, SWITCH_MS)
     expect(worstSwitch).toBeLessThan(timingLimit(SWITCH_MS, HUNG_MS))

@@ -202,7 +202,7 @@ CHANGED_E2E_DIR="${CHANGED_E2E_DIR:-$REPO_ROOT/e2e}"
 
 # The spec files of the given prefixes in e2e/<project>/, relative to e2e/ (`all` for every
 # spec). A named prefix includes its WebKit specs (the feature's touch code); `all` only with
-# include_webkit=true. Never a1-perf or a live *.perf.spec.ts (they belong to the perf tier).
+# include_webkit=true. Never the grid perf spec or a live *.perf.spec.ts (they belong to the perf tier).
 e2e_spec_files_for_prefixes() {
   local project="$1"
   local include_webkit="$2"
@@ -371,7 +371,7 @@ $(changed_e2e_spec_files "$changed_path")"
     CHANGED_MOCK_SPECS="$(
       {
         e2e_spec_files_for_prefixes mock "$CHANGED_WEBKIT" $mock_prefixes
-        # a1-perf belongs to the perf tier (its own row above).
+        # The grid perf spec belongs to the perf tier (its own row above).
         printf '%s\n' "$e2e_files" | grep '^mock/' | grep -v '/grid\.perf\.spec\.ts$' || true
       } | sed '/^$/d' | LC_ALL=C sort -u
     )"
