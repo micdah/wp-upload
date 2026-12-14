@@ -1,7 +1,7 @@
 import { defineBreadcrumbTests } from '../support/breadcrumb.ts'
 import { logIn } from '../support/session.ts'
 
-// The folder breadcrumb (D91) against the production image under /wp-upload/,
+// The folder breadcrumb against the production image under /wp-upload/,
 // logged in, on the stack's WordPress (the `small` seed's FileBird folders).
 // Only the URL changes.
 defineBreadcrumbTests({

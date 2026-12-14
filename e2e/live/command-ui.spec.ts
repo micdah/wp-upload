@@ -1,9 +1,9 @@
 import { defineCommandUiTests } from '../support/command-ui.ts'
 import { logIn } from '../support/session.ts'
 
-// Track B5's sheet and palette against the production image under /wp-upload/,
-// logged in, on the stack's WordPress (the `small` seed's FileBird folders and
-// its "Annual report" PDF). Only the URL changes.
+// The shortcut sheet and command palette against the production image under
+// /wp-upload/, logged in, on the stack's WordPress (the `small` seed's
+// FileBird folders and its "Annual report" PDF). Only the URL changes.
 defineCommandUiTests({
   prepare: logIn,
   live: true,

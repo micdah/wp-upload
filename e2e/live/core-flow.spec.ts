@@ -1,7 +1,7 @@
 import { defineCoreFlowTests } from '../support/core-flow.ts'
 import { logIn } from '../support/session.ts'
 
-// The M2 slice against the production image under /wp-upload/, logged in,
+// The core flow against the production image under /wp-upload/, logged in,
 // on the stack's WordPress (the `small` seed): saved text survives a reload.
 defineCoreFlowTests({
   prepare: logIn,

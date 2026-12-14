@@ -17,9 +17,9 @@ import {
   wpMedia,
 } from '../support/wordpress.ts'
 
-// Track B3 against the production image under /wp-upload/, logged in, on the
-// stack's WordPress: a permanent delete with MEDIA_TRASH off, and Trash plus
-// Restore with the dev stack's `trash=on` variant.
+// Delete and the Trash against the production image under /wp-upload/,
+// logged in, on the stack's WordPress: a permanent delete with MEDIA_TRASH
+// off, and Trash plus Restore with the dev stack's `trash=on` variant.
 //
 // The tests only delete images they upload themselves (straight to
 // WordPress's REST API as the app user, so each upload has its id at once).

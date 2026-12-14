@@ -15,7 +15,7 @@ import {
 import { expect, test } from '../support/fixtures.ts'
 import { logIn } from '../support/session.ts'
 
-// Track B1 (image editor) against the production image under /wp-upload/,
+// The image editor against the production image under /wp-upload/,
 // logged in as the Editor app user, on the stack's WordPress (the `small`
 // seed): a rotation saved in place, the toast's Undo, a crop saved, and
 // Restore original, each checked through the app's own API.

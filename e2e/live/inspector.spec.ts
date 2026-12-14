@@ -3,11 +3,11 @@ import { expectNoAxeViolationsInBothSchemes } from '../support/axe.ts'
 import { expect, test } from '../support/fixtures.ts'
 import { logIn } from '../support/session.ts'
 
-// Track A4 (inspector, wave A) against the production image under
-// /wp-upload/, logged in, on the stack's WordPress (the `small` seed):
-// Save & next and batch editing persist across a reload, Undo puts the
-// old values back, attach and detach go through the post picker (published
-// posts only, D21), and the Usage panel answers from the plugin's index.
+// The inspector against the production image under /wp-upload/, logged in,
+// on the stack's WordPress (the `small` seed): Save & next and batch editing
+// persist across a reload, Undo puts the old values back, attach and detach
+// go through the post picker (published posts only: it uses WordPress's own
+// search), and the Usage panel answers from the plugin's index.
 //
 // Each test snapshots the items it is about to change (through the app's
 // own API), and afterEach writes the snapshot back, so a failing test
@@ -49,7 +49,7 @@ async function tileId(tile: Locator): Promise<number> {
   return Number(await tile.getAttribute('data-mm-tile'))
 }
 
-/** Selects `id` on a page with nothing selected (a plain click only focuses, D75). */
+/** Selects `id` on a page with nothing selected (a plain click only focuses). */
 async function selectOnly(page: Page, id: number): Promise<void> {
   await page
     .locator(`[data-mm-tile="${id}"]`)
@@ -95,7 +95,7 @@ async function restore(page: Page, snapshots: Snapshot[]): Promise<void> {
   }
 }
 
-test.describe('inspector, wave A', () => {
+test.describe('inspector', () => {
   let changed: Snapshot[] = []
 
   test.beforeEach(async ({ page }) => {
@@ -117,7 +117,7 @@ test.describe('inspector, wave A', () => {
     await selectOnly(page, first)
     const title = panel(page).getByLabel('Title', { exact: true })
     const original = await title.inputValue()
-    const text = `${original} (A4)`
+    const text = `${original} (edited)`
     await title.fill(text)
     await page.keyboard.press('Enter')
     await expect(page.locator(`[data-mm-tile="${second}"]`)).toHaveAttribute(
@@ -146,7 +146,7 @@ test.describe('inspector, wave A', () => {
     await expect(panel(page).getByText('Editing 2 items')).toBeVisible()
     await axe(page, testInfo)
     const caption = panel(page).getByLabel('Caption', { exact: true })
-    const text = `A4 batch ${Date.now()}`
+    const text = `Batch caption ${Date.now()}`
     await caption.fill(text)
     await page.keyboard.press('Control+Enter')
     await expect(toastWith(page, 'Updated caption on 2 items')).toBeVisible()
@@ -171,7 +171,7 @@ test.describe('inspector, wave A', () => {
     await expect(caption).toHaveValue(text)
   })
 
-  test('attach and detach through the post picker (published posts, D21)', async ({
+  test('attach and detach through the post picker (published posts)', async ({
     page,
   }, testInfo) => {
     await openLibrary(page)
