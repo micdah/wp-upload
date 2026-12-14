@@ -11,7 +11,7 @@ import {
   info,
   parse,
 } from './support/library.ts'
-import { makePng, plugin, rest, upload } from './support/p2.ts'
+import { makePng, plugin, rest, upload } from './support/rest.ts'
 import {
   WP_EVAL_SKIP_REASON,
   wpEval,

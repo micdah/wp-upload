@@ -16,7 +16,7 @@ import {
   plugin,
   rest,
   wpUrl,
-} from './support/p2.ts'
+} from './support/rest.ts'
 import {
   WP_EVAL_SKIP_REASON,
   wpEval,

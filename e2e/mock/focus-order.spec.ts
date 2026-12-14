@@ -1,11 +1,11 @@
 import type { Page } from '@playwright/test'
-import { pickFiles, png } from '../support/b2-upload.ts'
 import { expect, test } from '../support/fixtures.ts'
 import {
   firstStopsByLandmark,
   landmarkOrder,
   walkTabOrder,
 } from '../support/focus.ts'
+import { pickFiles, png } from '../support/upload.ts'
 
 // Tab order on each main screen: Tab walks the page once round, in the
 // order it reads (toolbar, folder column, centre, inspector), every stop

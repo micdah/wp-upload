@@ -1071,7 +1071,7 @@ suite_all() {
 # test-results/perf-tier/timings.md.
 
 PERF_TIER_CLIENT_TIMING_SPECS="src/media-manager/features/grid/perf.browser.spec.tsx"
-PERF_TIER_A1_PERF_SPEC="mock/a1-perf.spec.ts"
+PERF_TIER_A1_PERF_SPEC="mock/grid.perf.spec.ts"
 PERF_TIER_HEAVY_UPLOAD_SPEC="src/routes/library/upload.heavy.live.spec.ts"
 PERF_TIER_FIRST_TILES_SPEC="live/first-tiles.perf.spec.ts"
 

@@ -20,7 +20,7 @@ import { computeJustifiedLayout, DENSITIES, GRID_GAP } from './justifiedLayout'
 // answering on the same main thread, so its scrolling numbers are a
 // pessimistic upper bound: they only have to stay clear of a frozen UI
 // here. The scrolling budget itself (no long task over 50 ms) is asserted
-// on the production mock build by e2e/mock/a1-perf.spec.ts. The `[A1 perf]`
+// on the production mock build by e2e/mock/grid.perf.spec.ts. The `[A1 perf]`
 // lines are the numbers in the A1 handoff. The bounds below are enforced only
 // with WPU_TIMING_BUDGETS=enforce (the local perf tier, this file alone);
 // elsewhere only a hung UI (HUNG_MS) fails and overruns are logged

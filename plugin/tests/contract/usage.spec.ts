@@ -18,7 +18,7 @@ import {
   upload,
   variant,
   wpUrl,
-} from './support/p2.ts'
+} from './support/rest.ts'
 import { wpEvalAvailable, wpEvalJson } from './support/variants.ts'
 
 // Uploads and image operations wait for WordPress to make every sub-size.
