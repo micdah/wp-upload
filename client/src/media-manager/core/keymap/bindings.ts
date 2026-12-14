@@ -1,6 +1,6 @@
 // Key bindings: which key runs which command, in which mode.
 //
-// The layout rule (interaction-spec §8, owner rule): shortcuts are matched on
+// The layout rule: shortcuts are matched on
 // `event.key` and must be typable natively on US *and* Danish keyboards.
 // Allowed: letters, digits, `, . - + ?`, named keys, and Ctrl/Cmd + a letter
 // (plus Ctrl/Cmd+Enter, the text-field commit). Forbidden: `[ ] { } \ | @ $ ~`
@@ -34,9 +34,9 @@ interface BindingBase {
   /** Leave it out of the `?` sheet (e.g. the second of two keys for one action). */
   hidden?: boolean
   /**
-   * A folder key: the `?` sheet lists it only while FileBird is active
-   * (folders.md §9). Without FileBird the key still answers, with a toast
-   * saying folders need the plugin.
+   * A folder key: the `?` sheet lists it only while FileBird is active.
+   * Without FileBird the key still answers, with a toast saying folders need
+   * the plugin.
    */
   folders?: boolean
   /** Runs again while the key is held (arrows, zoom); otherwise repeats are ignored. */
@@ -177,7 +177,7 @@ export function listBindings(): readonly RegisteredBinding[] {
 
 /**
  * The bindings the `?` sheet lists: not hidden, and the folder keys only
- * while FileBird is active (folders.md §9, A3 CR-5).
+ * while FileBird is active.
  */
 export function sheetBindings(options: {
   filebird: boolean
