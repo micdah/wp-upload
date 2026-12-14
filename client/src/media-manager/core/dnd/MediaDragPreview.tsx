@@ -9,12 +9,11 @@ import classes from './MediaDragPreview.module.css'
 import { mediaDragStore } from './mediaDrag'
 
 const OFFSET = 14
-/** Thumbnails in the stack (folders.md §6). */
 const STACK = 3
 const THUMB = 36
 
 /**
- * The pointer-following media drag preview (folders.md §6): up to three
+ * The pointer-following media drag preview: up to three
  * stacked thumbnails, "Move N items", and where the drop goes: "to “X”" in
  * the accent colour, a refusal in the danger colour, or "Drop on a folder"
  * over nothing. Mount once.
