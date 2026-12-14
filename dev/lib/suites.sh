@@ -735,10 +735,9 @@ mock_build_script() {
 # runs it beside the WordPress suites. WPU_PERF=1 (the perf tier) reaches the runner through
 # compose.test.yml.
 #
-# WPU_E2E_MOCK_SHARD=<i>/<n> runs only shard i of n: the spec files spread by their known
-# durations (dev/lib/shards.sh), so CI can split the suite over runners. Arguments after `--`
-# (a targeted run, the perf tier's a1-perf) win over it. A full run records the files'
-# durations for that.
+# WPU_E2E_MOCK_SHARD=<i>/<n> runs only shard i of n (Playwright's --shard, dev/lib/shards.sh),
+# so CI can split the suite over runners. Arguments after `--` (a targeted run, the perf tier's
+# a1-perf) win over it.
 suite_e2e_mock() {
   local shard selection status
   require_e2e_workspace e2e-mock
@@ -750,11 +749,8 @@ suite_e2e_mock() {
     shard=""
   fi
   if [ -n "$shard" ]; then
-    selection="$(mock_shard_spec_files "${shard% *}" "${shard#* }" | tr '\n' ' ')"
-    if [ -z "${selection// /}" ]; then
-      die "e2e-mock shard ${shard% *} of ${shard#* } has no spec files; use fewer shards."
-    fi
-    log_info "e2e-mock shard ${shard% *} of ${shard#* }: $selection"
+    selection="$(playwright_shard_arguments "${shard% *}" "${shard#* }")"
+    log_info "e2e-mock shard ${shard% *} of ${shard#* } ($selection)"
   fi
   set +e
   run_in_runner e2e-mock "
@@ -763,9 +759,6 @@ suite_e2e_mock() {
   "
   status=$?
   set -e
-  if [ -z "$shard" ] && [ "${#SUITE_EXTRA_ARGS[@]}" -eq 0 ]; then
-    record_spec_durations "$E2E_MOCK_DURATIONS_FILE" "$(suite_results_dir e2e-mock)/junit.xml"
-  fi
   return "$status"
 }
 
@@ -808,27 +801,21 @@ run_e2e_live_on_main_stack() {
   "
   status=$?
   set -e
-  # A targeted run may time only part of a file.
-  if [ "${#SUITE_EXTRA_ARGS[@]}" -eq 0 ]; then
-    record_spec_durations "$E2E_LIVE_DURATIONS_FILE" "$(suite_results_dir e2e-live)/junit.xml"
-  fi
   collect_stack_logs
   return "$status"
 }
 
-# One shard on the current stack, its results in test-results/e2e-live/shard-<n>/: the spec
-# files plan_live_shards gave shard n, or Playwright's --shard=n/N when it planned none (a
-# targeted run passes its own arguments instead).
+# One shard on the current stack, its results in test-results/e2e-live/shard-<n>/: Playwright's
+# --shard=n/N, test by test (a targeted run passes its own arguments instead). One worker, so
+# the tests sharing this stack's WordPress run one at a time.
 run_e2e_live_shard() {
   local shard_number="$1"
   local shard_count="$2"
   local shard_selection status
   if [ "${#SUITE_EXTRA_ARGS[@]}" -gt 0 ]; then
     shard_selection="$(quoted_extra_args)"
-  elif [ -n "$SHARD_SPEC_ASSIGNMENT" ]; then
-    shard_selection="$(shard_spec_files "$shard_number" | tr '\n' ' ')"
   else
-    shard_selection="--shard=$shard_number/$shard_count"
+    shard_selection="$(playwright_shard_arguments "$shard_number" "$shard_count")"
   fi
   set +e
   run_in_runner e2e-live "
@@ -883,9 +870,6 @@ run_e2e_live_sharded() {
     ensure_seeded_test_stack
   fi
   export_main_snapshot_for_extra_stacks
-  if [ "${#SUITE_EXTRA_ARGS[@]}" -eq 0 ]; then
-    plan_live_shards "$shard_count"
-  fi
   wait_for_background_jobs
 
   step_names=()
@@ -900,14 +884,6 @@ run_e2e_live_sharded() {
     fi
   done
   wait_for_background_jobs
-
-  if [ "${#SUITE_EXTRA_ARGS[@]}" -eq 0 ]; then
-    local junit_reports=()
-    for (( shard_number = 1; shard_number <= shard_count; shard_number++ )); do
-      junit_reports+=("$(suite_results_dir e2e-live)/shard-$shard_number/junit.xml")
-    done
-    record_spec_durations "$E2E_LIVE_DURATIONS_FILE" "${junit_reports[@]}"
-  fi
 
   # shellcheck disable=SC2046
   stop_extra_test_stacks $(seq "$first_stack" "$last_stack")

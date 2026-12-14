@@ -94,38 +94,6 @@ test_recorded_extra_stacks() {
     "2 3 10" "$(recorded_extra_test_stack_indexes | tr '\n' ' ' | sed 's/ $//')"
 }
 
-test_spec_durations_are_recorded() {
-  local durations_file="$SCRATCH_STATE/durations.txt"
-  mkdir -p "$SCRATCH_STATE/shard-1" "$SCRATCH_STATE/shard-2"
-  printf '%s\n' \
-    '<testsuites id="" name="" tests="3" time="60">' \
-    '<testsuite name="live/a1.spec.ts" timestamp="2026-12-08T20:00:00.000Z" hostname="live" tests="2" failures="0" skipped="0" time="37.5" errors="0">' \
-    '<testsuite name="live/d.spec.ts" timestamp="2026-12-08T20:00:40.000Z" hostname="live" tests="1" failures="0" skipped="0" time="5.2" errors="0">' \
-    > "$SCRATCH_STATE/shard-1/junit.xml"
-  printf '%s\n' \
-    '<testsuite name="live/b6-responsive.spec.ts" timestamp="2026-12-08T20:00:00.000Z" hostname="live" tests="9" failures="0" skipped="0" time="83.3" errors="0">' \
-    > "$SCRATCH_STATE/shard-2/junit.xml"
-  printf 'live/a1.spec.ts 99\nlive/old.spec.ts 12\n' > "$durations_file"
-  record_spec_durations "$durations_file" "$SCRATCH_STATE/shard-1/junit.xml" "$SCRATCH_STATE/shard-2/junit.xml" "$SCRATCH_STATE/missing.xml"
-  expect_equal "durations: the newest per spec, older specs kept, sorted" \
-    "live/a1.spec.ts 37.5|live/b6-responsive.spec.ts 83.3|live/d.spec.ts 5.2|live/old.spec.ts 12" \
-    "$(tr '\n' '|' < "$durations_file" | sed 's/|$//')"
-}
-
-test_specs_are_balanced_by_duration() {
-  local durations_file="$SCRATCH_STATE/balance.txt"
-  printf '%s\n' 'live/a.spec.ts 80' 'live/b.spec.ts 50' 'live/c.spec.ts 40' 'live/d.spec.ts 30' 'live/e.spec.ts 10' > "$durations_file"
-  expect_equal "longest first, each to the stack with the least work" \
-    "1 live/a.spec.ts|2 live/b.spec.ts|2 live/c.spec.ts|1 live/d.spec.ts|2 live/e.spec.ts" \
-    "$(balance_spec_files 2 "$durations_file" live/e.spec.ts live/d.spec.ts live/c.spec.ts live/b.spec.ts live/a.spec.ts | tr '\n' '|' | sed 's/|$//')"
-  expect_equal "an unrecorded spec counts as the average (42 s), ties go to the lower stack" \
-    "1 live/a.spec.ts|2 live/b.spec.ts|3 live/new.spec.ts" \
-    "$(balance_spec_files 3 "$durations_file" live/a.spec.ts live/b.spec.ts live/new.spec.ts | tr '\n' '|' | sed 's/|$//')"
-  expect_equal "every stack gets a file when there are enough" \
-    "1 2 3" \
-    "$(balance_spec_files 3 "$durations_file" live/a.spec.ts live/b.spec.ts live/c.spec.ts live/d.spec.ts | cut -d' ' -f1 | sort -u | tr '\n' ' ' | sed 's/ $//')"
-}
-
 test_extra_stacks_are_capped_by_memory() {
   # 3 GB kept free, 1.5 GB per extra stack.
   expect_equal "plenty of memory: e2e-live's 3 extra stacks and the contract's 2 at once" \
@@ -144,18 +112,8 @@ test_extra_stacks_are_capped_by_memory() {
     "1 true" "$(extra_stack_plan 1000 3 false 2 false true)"
 }
 
-test_known_durations_prefer_the_worktree_record() {
-  local local_record="$SCRATCH_STATE/local-durations.txt"
-  local committed_dir="$SCRATCH_STATE/committed"
-  mkdir -p "$committed_dir"
-  printf '%s\n' 'live/a.spec.ts 5' > "$local_record"
-  printf '%s\n' 'live/a.spec.ts 80' 'live/b.spec.ts 50' > "$committed_dir/e2e-live.txt"
-  expect_equal "the worktree's record wins, the committed file fills in" \
-    "live/a.spec.ts 5|live/b.spec.ts 50" \
-    "$(COMMITTED_DURATIONS_DIR="$committed_dir" known_spec_durations e2e-live "$local_record" | tr '\n' '|' | sed 's/|$//')"
-  expect_equal "without a record, the committed file alone" \
-    "live/a.spec.ts 80|live/b.spec.ts 50" \
-    "$(COMMITTED_DURATIONS_DIR="$committed_dir" known_spec_durations e2e-live "$SCRATCH_STATE/none.txt" | tr '\n' '|' | sed 's/|$//')"
+test_shard_arguments() {
+  expect_equal "a shard is Playwright's own --shard, test by test" "--shard=2/3" "$(playwright_shard_arguments 2 3)"
 }
 
 test_mock_shard_setting() {
@@ -189,11 +147,9 @@ test_github_runner_cpus() {
 main() {
   test_names_and_state_dirs
   test_extra_stacks_are_capped_by_memory
-  test_known_durations_prefer_the_worktree_record
+  test_shard_arguments
   test_mock_shard_setting
   test_github_runner_cpus
-  test_spec_durations_are_recorded
-  test_specs_are_balanced_by_duration
   test_index_checks
   test_ports_stay_in_the_block
   test_shard_count

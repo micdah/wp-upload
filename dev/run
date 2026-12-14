@@ -21,9 +21,6 @@
 #   dev/run down [--volumes]       stop every stack of this worktree (and delete their data)
 #   dev/run info                   print this worktree's project names, ports and URLs
 #   dev/run cpuset github          print the CPUs WPU_CPUSET=github picks (for taskset -c)
-#   dev/run spec-durations e2e-mock|e2e-live <junit.xml>...
-#                                  replace the committed spec durations the shards are spread
-#                                  by (dev/lib/spec-durations/) with these reports' durations
 #   dev/run wp <args>              run any wp-cli command against the stack
 #
 # seed, reset, variant and logs act on the mode of the last `up` (override with WPU_MODE=...).
@@ -48,8 +45,8 @@
 #                                  0,1,8,9), to reproduce a CI runner (docs/media-manager/ci.md);
 #                                  `github` picks two cores and their hyperthreads, like
 #                                  GitHub's 4 vCPU runner (Vitest 3 workers, Playwright 2)
-#   WPU_E2E_MOCK_SHARD=<i>/<n>     e2e-mock runs only shard i of n, its spec files spread by
-#                                  their durations (CI splits the suite over runners this way)
+#   WPU_E2E_MOCK_SHARD=<i>/<n>     e2e-mock runs only shard i of n (Playwright's --shard, test
+#                                  by test; CI splits the suite over runners this way)
 set -euo pipefail
 
 DEV_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
@@ -318,7 +315,7 @@ cmd_test() {
   fi
 }
 
-# ---- cpuset / spec-durations -----------------------------------------------------------------
+# ---- cpuset ----------------------------------------------------------------------------------
 
 # Prints the CPU list WPU_CPUSET=github resolves to, for `taskset -c` on the host (the client's
 # Vitest run outside dev/run).
@@ -331,34 +328,6 @@ cmd_cpuset() {
       die "Usage: dev/run cpuset github"
       ;;
   esac
-}
-
-# Replaces the committed spec durations of e2e-mock or e2e-live (dev/lib/spec-durations/) with
-# the ones in the given junit reports, e.g. from a CI run's uploaded test-results.
-cmd_spec_durations() {
-  local suite="${1:-}"
-  case "$suite" in
-    e2e-mock | e2e-live)
-      ;;
-    *)
-      die "Usage: dev/run spec-durations e2e-mock|e2e-live <junit.xml>..."
-      ;;
-  esac
-  shift
-  if [ "$#" -eq 0 ]; then
-    die "Usage: dev/run spec-durations $suite <junit.xml>..."
-  fi
-  local durations_file="$COMMITTED_DURATIONS_DIR/$suite.txt"
-  local new_durations_file="$durations_file.new-run"
-  # Written aside first: reports that hold no durations (a wrong path) keep the committed file.
-  rm -f "$new_durations_file"
-  record_spec_durations "$new_durations_file" "$@"
-  if [ ! -s "$new_durations_file" ]; then
-    rm -f "$new_durations_file"
-    die "No <testsuite> durations in: $*"
-  fi
-  mv "$new_durations_file" "$durations_file"
-  log_info "${durations_file#"$REPO_ROOT"/}: $(wc -l < "$durations_file") spec files"
 }
 
 # ---- logs / down / info --------------------------------------------------------------------
@@ -499,10 +468,6 @@ main() {
       ;;
     cpuset)
       cmd_cpuset "$@"
-      return 0
-      ;;
-    spec-durations)
-      cmd_spec_durations "$@"
       return 0
       ;;
     test)
