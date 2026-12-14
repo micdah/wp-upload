@@ -1,12 +1,11 @@
 #!/usr/bin/env node
 // Fails when shipped plugin source changed since a base commit without a
-// WPU_VERSION bump (implementation plan §2.6). Only files under
+// WPU_VERSION bump. Only files under
 // plugin/wp-upload-companion/ count: tests, scripts and the changelog don't
 // ship, so they never force a release.
 //
 // Usage: node plugin/scripts/check-version-bump.mjs --base <commit>
-// Run by `dev/run test version-bump` in the orchestrator's post-merge gate
-// and in CI; tracks never run it, because only the orchestrator bumps.
+// Run by `dev/run test version-bump` in CI.
 import { execFileSync } from 'node:child_process'
 
 const SHIPPED_SOURCE = 'plugin/wp-upload-companion/'
