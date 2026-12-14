@@ -48,7 +48,7 @@ describe('pickSource', () => {
 })
 
 describe('pictureFor', () => {
-  it('versions the URL with modifiedAt (D19 cache busting)', () => {
+  it('versions the URL with modifiedAt to bust the cache', () => {
     expect(
       withVersion('https://example.com/a.jpg', '2026-11-20T10:00:00Z'),
     ).toBe('https://example.com/a.jpg?v=2026-11-20T10%3A00%3A00Z')
