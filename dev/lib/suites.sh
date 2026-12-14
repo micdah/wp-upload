@@ -248,13 +248,13 @@ suite_typecheck() {
 }
 
 # The server tests read client/dist, so build first (as ci.yml does). dev/run's own tests
-# (dev/tests/*.sh, dev/perf/*.test.mjs) run here too: they need no stack.
+# (dev/tests/*.sh, dev/perf/*.test.mjs) and the scripts/ tests run here too: they need no stack.
 suite_unit() {
   run_in_runner unit '
     for dev_test in dev/tests/*.sh; do
       bash "$dev_test"
     done
-    node --test "dev/perf/*.test.mjs"
+    node --test "dev/perf/*.test.mjs" "scripts/*.test.mjs"
     npm run build
     npm run test -w server
     if node -e "process.exit(require(\"./client/package.json\").scripts?.test ? 0 : 1)"; then
