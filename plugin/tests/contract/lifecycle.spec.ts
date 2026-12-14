@@ -6,7 +6,7 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { PLUGIN } from './support/http.ts'
 import { ensureMediaIndexReady, info } from './support/library.ts'
-import { type Credentials, rest } from './support/p2.ts'
+import { type Credentials, rest } from './support/rest.ts'
 import {
   WP_EVAL_SKIP_REASON,
   wpEval,

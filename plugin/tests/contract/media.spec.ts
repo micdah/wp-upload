@@ -18,7 +18,7 @@ import {
   upload,
   variant,
   wpUrl,
-} from './support/p2.ts'
+} from './support/rest.ts'
 
 // Uploads and image operations wait for WordPress to make every sub-size.
 vi.setConfig({ testTimeout: 120_000, hookTimeout: 120_000 })

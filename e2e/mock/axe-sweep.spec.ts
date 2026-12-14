@@ -1,7 +1,21 @@
 import type { Page, TestInfo } from '@playwright/test'
 import { expectNoAxeViolationsInBothSchemes } from '../support/axe.ts'
-import { canvas, openEditorOn, panelButton, saveButton } from '../support/b1.ts'
-import { dropFiles, png, tray, trayRow } from '../support/b2-upload.ts'
+import {
+  canvas,
+  openEditorOn,
+  panelButton,
+  saveButton,
+} from '../support/editor.ts'
+import { expect, test } from '../support/fixtures.ts'
+import {
+  banner,
+  checkStatus,
+  liveRegion,
+  openLibrary as openWithTree,
+  pollRevNow,
+  scenarioUrl,
+  screenTitle,
+} from '../support/system.ts'
 import {
   cancelButton,
   confirmDialog,
@@ -17,17 +31,8 @@ import {
   trashTiles,
   trashView,
   usageNotice,
-} from '../support/b3.ts'
-import {
-  banner,
-  checkStatus,
-  liveRegion,
-  openLibrary as openWithTree,
-  pollRevNow,
-  scenarioUrl,
-  screenTitle,
-} from '../support/b4-system.ts'
-import { expect, test } from '../support/fixtures.ts'
+} from '../support/trash.ts'
+import { dropFiles, png, tray, trayRow } from '../support/upload.ts'
 
 // Axe in both colour schemes on the screens and states whose behaviour is
 // tested in the client's browser specs against the same fake library

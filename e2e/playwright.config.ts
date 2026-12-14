@@ -28,12 +28,12 @@ import { defineConfig, devices } from '@playwright/test'
 // files, over the stacks.
 //
 // Tests tagged @perf belong to the perf tier and are left out unless
-// WPU_PERF=1: the 50k flow (mock/a1-perf.spec.ts) and the first tiles on the
+// WPU_PERF=1: the 50k flow (mock/grid.perf.spec.ts) and the first tiles on the
 // large seed (live/first-tiles.perf.spec.ts). The tier runs them alone, where
 // their budgets are enforced:
 //
 //   WPU_PERF=1 npx playwright test --config e2e/playwright.config.ts \
-//     --project=mock --workers=1 mock/a1-perf.spec.ts
+//     --project=mock --workers=1 mock/grid.perf.spec.ts
 //
 // Results go to WPU_SUITE_RESULTS_DIR (test-results/<suite>/ on the host).
 // Traces are off by default; pass `-- --trace on` to dev/run to record them.

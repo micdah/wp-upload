@@ -19,7 +19,7 @@ import {
   parse,
   toRows,
 } from './support/library.ts'
-import { makePng, rest } from './support/p2.ts'
+import { makePng, rest } from './support/rest.ts'
 import {
   asAuthor,
   authorAvailable,
