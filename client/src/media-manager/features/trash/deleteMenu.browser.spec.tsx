@@ -12,10 +12,10 @@ import {
   renderLibrary,
 } from '../../test/renderLibrary'
 
-// The mouse's Delete (system.md §2 "Mouse", D93): inside a folder, the
-// selection bar's and the inspector's Delete open a menu, Move to Trash (Del)
-// or Delete permanently… (Shift+Del) and Remove from the folder (no key);
-// outside a folder they do the first at once, after its confirm.
+// The mouse's Delete: inside a folder, the selection bar's and the
+// inspector's Delete open a menu, Move to Trash (Del) or Delete
+// permanently… (Shift+Del) and Remove from the folder (no key); outside a
+// folder they do the first at once, after its confirm.
 
 failOnReactWarnings()
 afterEach(() => {
