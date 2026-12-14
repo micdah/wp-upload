@@ -35,8 +35,8 @@ afterAll(async () => {
   if (!server) return
   await new Promise<void>((resolve) => server?.close(() => resolve()))
   // Let the maintenance loop the suite's bootstrap started settle, but never
-  // wait forever: against a plugin whose usage index is a stub, `more` stays
-  // true and the loop never ends.
+  // wait forever: against a plugin whose maintenance never finishes, `more`
+  // stays true and the loop never ends.
   await Promise.race([
     maintenanceIdle(),
     new Promise((resolve) => setTimeout(resolve, 10_000)),
