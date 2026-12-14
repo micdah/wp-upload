@@ -26,8 +26,8 @@ import {
   rowsOf,
 } from './testing'
 
-// D54: the More menu's Move / Remove from folder / Edit image / Delete act on
-// the item on stage only, whatever is selected. The menu passes `ids`; the commands'
+// The More menu's Move / Remove from folder / Edit image / Delete act on the
+// item on stage only, whatever is selected. The menu passes `ids`; the commands'
 // implementations (folders, inspector) are spies here, so this checks what
 // the menu asks for, and that it asks availability with the same args.
 
@@ -73,7 +73,7 @@ function onlyFor(stage: () => number) {
       : { ok: false, code: 'test', reason: 'Not the item on stage' }
 }
 
-describe('the More menu acts on the item on stage (D54)', () => {
+describe('the More menu acts on the item on stage', () => {
   it('passes the stage item’s id to Move, Edit image and Delete, with several selected', async () => {
     const user = userEvent.setup()
     const rows = rowsOf(probeLibrary())
@@ -126,7 +126,7 @@ describe('the More menu acts on the item on stage (D54)', () => {
     expect(move).toHaveBeenCalledWith({ ids: [shown] })
     await choose(/^Edit image/)
     expect(edit).toHaveBeenCalledWith({ ids: [shown] })
-    // The Trash is off: Delete permanently… (D93).
+    // The Trash is off: Delete permanently….
     await choose(/^Delete permanently…/)
     expect(remove).toHaveBeenCalledWith({ permanent: true, ids: [shown] })
     // The selection is untouched.
@@ -141,7 +141,7 @@ describe('the More menu acts on the item on stage (D54)', () => {
     expect(remove).toHaveBeenLastCalledWith({ permanent: true, ids: [next] })
   })
 
-  it('in a folder with the Trash on: Move to Trash and Remove from the folder (D93)', async () => {
+  it('in a folder with the Trash on: Move to Trash and Remove from the folder', async () => {
     const user = userEvent.setup()
     const rows = rowsOf(probeLibrary('trash'), { ...ALL_FILES, folder: 15 })
     const shown = rows[1]?.id as number
@@ -194,14 +194,14 @@ describe('the More menu acts on the item on stage (D54)', () => {
     const fromFolder = await within(menu).findByRole('menuitem', {
       name: 'Remove from “Press kit”',
     })
-    // No key: Remove from folder has none since D93.
+    // No key: Delete moves to the Trash inside a folder too.
     expect(fromFolder.textContent).toBe('Remove from “Press kit”')
     await user.click(fromFolder)
     expect(removeFromFolder).toHaveBeenCalledWith({ ids: [shown] })
     expect([...coreStore.getState().selection]).toEqual(others.slice(0, 2))
   })
 
-  it('in the Trash view it offers Delete permanently, even before the item has loaded (D93)', async () => {
+  it('in the Trash view it offers Delete permanently, even before the item has loaded', async () => {
     const user = userEvent.setup()
     const rows = rowsOf(probeLibrary('trash'), {
       ...ALL_FILES,

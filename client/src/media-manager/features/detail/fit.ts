@@ -35,7 +35,7 @@ function aspectOf(shape: Shape): number {
 /**
  * The largest box with the item's aspect ratio inside `maxWidth` ×
  * `maxHeight`, but no larger than the item's own pixels (a small image stays
- * small, as in the prototype). Unknown sizes fill the box as a square.
+ * small). Unknown sizes fill the box as a square.
  */
 export function fitInto(
   shape: Shape,

@@ -1,28 +1,27 @@
-// The filmstrip (interaction-spec §5, design-system "Detail bar, stage,
-// filmstrip"): the whole collection in a virtual strip (TanStack Virtual,
+// The filmstrip: the whole collection in a virtual strip (TanStack Virtual,
 // horizontal) under the stage.
 //
 // - Cells are dimmed except the current item, which has a neutral outline
 //   outside the cell and is kept centred (the strip has half a strip of
 //   padding at both ends, so the first and last items centre too).
 // - Selected items keep the grid's neon ring and check. Clicks match the
-//   grid (D75): a plain click or tap steps there (replacing the history
+//   grid: a plain click or tap steps there (replacing the history
 //   entry, like ←/→) without selecting; Ctrl/Cmd+click, or the check circle,
 //   toggles; Shift+click selects the range from the item on stage. The last
-//   two don't step, and keep the focus on the item on stage (D68).
+//   two don't step, and keep the focus on the item on stage.
 // - It reads the collection through useCollection(), so it follows filters,
 //   sort and library changes, and hydrates the visible cells in the same id
 //   chunks the grid uses (their items come from cache when the grid has them).
-// - The tile upload state shows on a cell too (interaction-spec §13.1).
+// - The tile upload state shows on a cell too.
 //
 // ARIA: a one-row grid of gridcells with aria-selected (the selection) and
 // aria-current (the item on stage), and a roving tab stop on the current
-// cell, like the grid (interaction-spec §10). The app keymap runs as usual
-// there: ←/→ step (moving the focus, not the selection) and keyboard focus
-// follows the current cell, X toggles its selection, Esc leaves detail.
+// cell, like the grid. The app keymap runs as usual there: ←/→ step (moving
+// the focus, not the selection) and keyboard focus follows the current
+// cell, X toggles its selection, Esc leaves detail.
 //
-// The whole strip is chrome: `data-mm-no-select` (iPad lesson), no
-// user-select: none.
+// The whole strip is chrome: `data-mm-no-select`, no user-select: none
+// (core/ui/noSelect.ts).
 
 import { useVirtualizer } from '@tanstack/react-virtual'
 import {
@@ -105,8 +104,7 @@ function useInnerSize(ref: React.RefObject<HTMLElement | null>) {
 
 /**
  * Toggles and ranges move the focus to the cell in core; in detail mode it
- * stays on the item on stage (D68), and the next Shift range starts there
- * (D75).
+ * stays on the item on stage, and the next Shift range starts there.
  */
 function keepFocusOnStage(): void {
   const shown = urlStore().get().item
@@ -137,7 +135,7 @@ export function Filmstrip({
   const pad = Math.max(0, (size.width - cell) / 2)
   const currentIndex = rows.indexOf(currentId)
   const selection = useCore((state) => state.selection)
-  // Cells drag onto folders, so only while FileBird is there (A3).
+  // Cells drag onto folders, so only while FileBird is there.
   const folderDrops = useCore((state) =>
     Boolean(state.bootstrap?.site?.filebird?.active),
   )
@@ -179,7 +177,7 @@ export function Filmstrip({
   // is long, smoothly when stepping (never under reduced motion). Scrolling
   // the element directly (not virtualizer.scrollToIndex) keeps react-virtual's
   // synchronous re-render in its own scroll handler, outside React's
-  // lifecycles (iPad feel review: no flushSync inside effects).
+  // lifecycles (no flushSync inside effects).
   const placed = useRef(false)
   useEffect(() => {
     const element = scrollRef.current
@@ -381,7 +379,7 @@ function FilmCellView({
   onToggle,
   canDrag,
 }: FilmCellProps) {
-  // Cells drag onto folders like tiles (folders.md §6).
+  // Cells drag onto folders like tiles.
   const ref = useRef<HTMLDivElement>(null)
   useMediaDraggable(ref, id, { disabled: !canDrag, getOrder: collectionOrder })
   const dragged = useIsMediaDragged(id)
@@ -466,8 +464,8 @@ function FilmCellView({
             if (cell) onClick(Number(cell.dataset.mmFilm), event)
             return
           }
-          // A tap where the circle wasn't showing (D75: on the stage cell,
-          // and on all while anything is selected) is a plain tap.
+          // A tap where the circle wasn't showing (it shows on the stage
+          // cell, and on all while anything is selected) is a plain tap.
           const hidden = !current && coreStore.getState().selection.size === 0
           if (pressPointerType(event.nativeEvent) !== 'mouse' && hidden) {
             onClick(id, event)

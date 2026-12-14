@@ -1,5 +1,4 @@
-/* Detail mode (interaction-spec §5, prototype components.css `.detail`,
-   `.stage`): an overlay over the centre only; the toolbar, folders and
+/* Detail mode: an overlay over the centre only; the toolbar, folders and
    inspector stay put. The media per kind are in Media.module.css, the
    filmstrip in Filmstrip.module.css. */
 
@@ -183,16 +182,16 @@
 
 /* The step buttons' icons: on the iPad a quick double-click is a UIKit
    text-selection gesture, which WebKit doesn't start over user-select:
-   none (mm/m2-select). Only the icon, a leaf: we don't make the button or
-   the stage unselectable, since a click there is what can hand the page
-   the keyboard (core/ui/noSelect.ts). The selection guard drops whatever
+   none. Only the icon, a leaf: the button and the stage stay selectable,
+   since a click there is what can hand the page the keyboard
+   (core/ui/noSelect.ts). The selection guard drops whatever
    a gesture around the icon still selects. */
 .nav svg {
   -webkit-user-select: none;
   user-select: none;
 }
 
-/* Decorative icons in the bar's buttons only (iPad lesson). */
+/* Decorative icons in the bar's buttons only, for the same iPad gesture. */
 .bar button svg,
 .bar a svg {
   -webkit-user-select: none;
@@ -223,8 +222,7 @@
   right: var(--space-1);
 }
 
-/* Phone (system.md §5): detail is full screen with swipe; no arrows and no
-   zoom button. */
+/* Phone: detail is full screen with swipe; no arrows and no zoom button. */
 :global([data-viewport="phone"]) .nav,
 :global([data-viewport="phone"]) .zoomButton {
   display: none;
