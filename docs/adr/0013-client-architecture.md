@@ -11,7 +11,7 @@ drag and drop, view transitions) need a current React.
 ## Decision
 
 - **Stack:** React 19, Mantine 9 and Vite. The media manager is a lazily loaded chunk with its own Mantine
-  provider and theme; the entry holds only login and boot (ADR 0014).
+  provider and theme, from the login screen on; the entry only loads it (ADR 0014).
 - **State has one owner per kind:**
   - server state in TanStack Query, with one invalidation map driven by the library revision (ADR 0003);
   - UI state that crosses features (selection, focus, overlay, panels, connectivity) in one Zustand store,
