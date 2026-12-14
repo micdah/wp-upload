@@ -1,7 +1,6 @@
-/* The filter bar, search and sort (prototype components.css `.filterbar`,
-   `.chip`, `.search`). Chips are borderless toggles; the type filter is
-   one framed segmented control. Active ones are accent-subtle with accent
-   text. */
+/* The filter bar, search and sort. Chips are borderless toggles; the type
+   filter is one framed segmented control. Active ones are accent-subtle with
+   accent text. */
 
 .bar {
   display: flex;
@@ -228,7 +227,7 @@
   white-space: nowrap;
 }
 
-/* Our own clear button replaces the engine's. */
+/* The search box's ✕ button replaces the engine's. */
 .searchInput::-webkit-search-cancel-button {
   display: none;
   appearance: none;
@@ -286,7 +285,7 @@
   color: var(--text-1);
 }
 
-/* Below 900 px (system.md §5) search is a button that expands the box over
+/* Below 900 px search is a button that expands the box over
    the toolbar (its positioned ancestor), with a Close button; on a phone the
    sort menu moves into the More menu, the bar loses its summary, and only
    the chips scroll sideways. */

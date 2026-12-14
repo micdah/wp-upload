@@ -1,16 +1,15 @@
-// The filter bar above the grid (interaction-spec §3, screens.md S8): the
+// The filter bar above the grid: the
 // type filter as one segmented control, the Missing alt toggle, removable
 // chips for the active extra filters, the "+ Filter" menu (size,
 // orientation, months with media), Clear all, and the live summary
 // `N items · total size`.
 //
-// Counts come from facets (server-api.md §7.4): D67's faceted `controls`
-// for the controls (`folder` and `months` from an older plugin without
-// them), the `view` scope for the summary. Which type segments show comes
-// from the `folder` scope. Never stale counts, never spinners (system.md
-// §3, `loading`); see Bar for what shows while counts load. Every filter
-// lives in the URL and is written with replace (D16); changing filters
-// keeps the selection (§1).
+// Counts come from facets (`docs/server-api.md`, "GET `facets`"): the faceted
+// `controls` for the controls (`folder` and `months` from an older plugin
+// without them), the `view` scope for the summary. Which type segments show
+// comes from the `folder` scope. Never stale counts, never spinners; see Bar
+// for what shows while counts load. Every filter lives in the URL and is
+// written with replace; changing filters keeps the selection.
 
 import { Menu } from '@mantine/core'
 import { type MouseEvent, useRef } from 'react'
@@ -157,7 +156,7 @@ function AddFilterMenu({
 export function FilterBar() {
   const inTrash = useUrlState((state) => state.folder === 'trash')
   if (inTrash) {
-    // The Trash ignores every filter (server-api.md §6); B3 owns its bar.
+    // The Trash ignores every filter; the trash feature owns its bar.
     return null
   }
   return <Bar />
