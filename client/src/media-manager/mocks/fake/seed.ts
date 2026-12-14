@@ -156,7 +156,7 @@ function toItem(entry: PrototypeMedia): FakeItem {
     MEDIA_KIND_SET.has(entry.kind) ? entry.kind : 'other'
   ) as MediaKind
   const scaled = /-scaled\.[a-z0-9]+$/i.test(entry.filename)
-  // The prototype stores 1×1 for files without dimensions.
+  // The sample data stores 1×1 for files without dimensions.
   const hasDimensions = entry.width > 1 && entry.height > 1
   const width = hasDimensions ? entry.width : 0
   const height = hasDimensions ? entry.height : 0
@@ -287,7 +287,7 @@ function toFolder(entry: PrototypeFolder): FakeFolder {
   }
 }
 
-/** The prototype's library (93 items, 16 folders, 10 posts). */
+/** The sample library (93 items, 16 folders, 10 posts). */
 export function prototypeDataset(options: { withTrash: boolean }): FakeDataset {
   const entries = JSON.parse(mediaText) as PrototypeMedia[]
   const items = entries.map(toItem)

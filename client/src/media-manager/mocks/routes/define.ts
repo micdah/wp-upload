@@ -1,5 +1,5 @@
 // One wrapper for every `api/library/*` mock route, so each behaves like the
-// server in front of its handler (server-api.md §2, §9.4):
+// server in front of its handler (`docs/server-api.md`, "Guards"):
 //
 // 1. no session → 401 `unauthorized` (the only 401 anywhere under /api);
 // 2. settle due jobs, wait the scenario's latency;

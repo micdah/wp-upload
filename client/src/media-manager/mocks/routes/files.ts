@@ -1,6 +1,6 @@
-// File routes: `items/:id/download`, `plugin/download` (server-api.md §7.16,
-// §7.17), and the mock's own media route that draws placeholder renditions
-// (or serves an uploaded file back).
+// File routes: `items/:id/download`, `plugin/download`, and the mock's
+// own media route that draws placeholder renditions (or serves an uploaded
+// file back).
 
 import { HttpResponse, http } from 'msw'
 import { DOWNLOAD_VARIANTS } from '../../../../../shared/library-api'

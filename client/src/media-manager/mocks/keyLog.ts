@@ -3,7 +3,7 @@
 // corner lists the last keydowns the page received, where they went, and
 // whether the app handled them.
 //
-// It tells two iPad problems apart (mm/m2-keys): a key that never shows up
+// It tells two iPad problems apart: a key that never shows up
 // here never reached the page (Safari kept it, because the web view wasn't
 // the keyboard's first responder), while a key that shows up as "ignored"
 // reached the page and the app's dispatcher passed on it.
@@ -31,7 +31,7 @@ function describeTarget(target: EventTarget | null): string {
 function createPanel(): HTMLElement {
   const panel = document.createElement('div')
   panel.id = PANEL_ID
-  // The slice's axe checks skip the mock's own dev UI.
+  // The e2e axe checks skip the mock's own dev UI.
   panel.dataset.mockDevtools = ''
   panel.setAttribute('aria-hidden', 'true')
   Object.assign(panel.style, {

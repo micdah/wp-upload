@@ -189,7 +189,7 @@ export function pluginStatus(context: MockContext): PluginStatus | null {
   }
 }
 
-/** The fixture's features; `no-facets-controls` plays a plugin from before D67. */
+/** The fixture's features; `no-facets-controls` plays a plugin without faceted counts. */
 function pluginFeatures(
   fixture: readonly string[],
   settings: MockSettings,
