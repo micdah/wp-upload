@@ -99,6 +99,9 @@ Then `docker compose up -d`, and `docker compose pull && docker compose up -d` t
 - It bundles the matching companion plugin, which the app offers for download.
 - `GET /healthz` (no login) answers as soon as the process is up, without touching WordPress, for health
   checks.
+- The app's scripts and styles carry a content hash in their file names, so the server marks them cacheable
+  for a year (`immutable`); browsers, proxies and CDNs never need to ask for them again. The page itself is
+  always revalidated, so an upgrade shows at the next load. A missing script or style answers 404.
 
 ## The companion plugin
 
@@ -219,6 +222,10 @@ location /wp-upload/ {
 
 The default read timeouts are fine: an upload's request ends once the file has reached the app, which then
 sends it to WordPress in the background.
+
+**Enable HTTP/2 at the proxy** (in recent nginx, `http2 on;` in the `server` block). The app loads as several dozen
+small files, which HTTP/1.1 fetches about six at a time; over a slow connection, HTTP/2 roughly halves the
+time until the first pictures show. On a fast local network it makes no noticeable difference.
 
 The session endpoint sits at the app's root (`<mount>/session`) and sets its cookie without a `Path`, so the
 browser scopes it to the mount path (`/wp-upload` here) and other apps on the same host never receive it.

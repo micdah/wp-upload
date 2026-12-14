@@ -98,24 +98,25 @@ Details: [server-api.md, “Upload”](server-api.md#upload).
 
 ## Bundle and lazy loading
 
-The page's entry chunk holds only the login and the app's boot. The media manager is one lazily loaded chunk
-with its own Mantine provider and theme, and what isn't needed for the first grid is lazy again: detail mode
-and peek, the image editor, the Trash view, onboarding and the plugin screens, the command palette and
-shortcut sheet, the upload tray, the phone chrome and the selection bar's actions (ADR 0014). Budgets,
-checked by `npm run budget -w client` and in the unit tests:
+The page's entry chunk holds React and the few lines in `main.tsx` that load the media manager and render it
+once its chunk has arrived. The media manager is one lazily loaded chunk with its own Mantine provider and
+theme, from the login screen on. What isn't needed for the first grid is lazy again: detail mode and peek,
+the image editor, the Trash view, onboarding and the plugin screens, the command palette and shortcut sheet,
+the upload tray, the phone chrome and the selection bar's actions (ADR 0014). Budgets, checked by
+`npm run budget -w client` and in the unit tests:
 
 - the initial media-manager chunk, all its files together: at most **200 kB gzip**;
 - the entry chunk: at most 5 kB above its original baseline (today's limit is 74.10 kB);
 - no media-manager code in the entry, and no mock code (MSW, `mocks/`) in a production build.
 
-<!-- TODO(H5): update if the perf work changes the budget's definition (for example a static import of the
-media manager with one combined budget for the initial load). -->
+The built files' names carry content hashes, so the server serves them as immutable and the page itself
+revalidates (ADR 0014).
 
 ## Client structure
 
 ```
 client/src/
-  main.tsx, App.tsx       entry: login and session, then the lazy media manager
+  main.tsx                entry: loads the media manager's chunk and renders it
   lib/api.ts              apiFetch, the 401 listener, login/logout/session calls
   media-manager/
     app/                  MediaManagerApp, boot (bootstrap → onboarding, plugin screens or the shell),
@@ -152,7 +153,8 @@ transition where it is unsupported; Mantine's notifications behind the app's own
 
 ```
 server/src/
-  index.ts, app.ts        startup, middleware order, static client with SPA fallback, /healthz
+  index.ts, app.ts        startup, middleware order, the static client (hashed assets immutable, a
+                          missing one a 404) with SPA fallback, /healthz
   config/                 env.ts (every setting), wpClient.ts (WordPress axios client, connection state)
   middleware/             requireSession, sameOriginOnly (CSRF), errorHandler
   routes/session.ts       login, logout, current user
