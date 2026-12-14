@@ -1,6 +1,6 @@
 // A count in a chip, segment or menu item. While it loads, a skeleton as
 // wide as the last known number (or two digits): never a stale count, and
-// the control keeps its width (system.md §3).
+// the control keeps its width.
 
 import classes from './Filters.module.css'
 

@@ -9,11 +9,10 @@ import type { MockContext } from '../../mocks/context'
 import { failOnReactWarnings } from '../../test/consoleErrors'
 import { cleanupLibrary, renderLibrary } from '../../test/renderLibrary'
 
-// The filter bar, search and sort (interaction-spec §3, A1 brief §3, M3
-// feel review) in Chromium over the mock library (93 items; 19 images
-// without alt). Every filter is URL state written with replace (D16), and
-// keeps the selection. Counts are D67's faceted `controls`, or the folder's
-// for an older plugin (`no-facets-controls`).
+// The filter bar, search and sort in Chromium over the mock library (93
+// items; 19 images without alt). Every filter is URL state written with
+// replace, and keeps the selection. Counts are the faceted `controls`, or the
+// folder's for an older plugin (`no-facets-controls`).
 
 failOnReactWarnings()
 afterEach(cleanupLibrary)
@@ -209,7 +208,7 @@ describe('the filter bar', () => {
   })
 })
 
-describe('faceted counts (D67)', () => {
+describe('faceted counts', () => {
   it('count each control with the other filters, and keep the folder’s types at 0', async () => {
     const user = userEvent.setup()
     const { mock } = await renderLibrary({
