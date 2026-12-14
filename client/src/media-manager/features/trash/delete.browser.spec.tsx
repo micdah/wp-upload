@@ -11,13 +11,13 @@ import { failOnReactWarnings } from '../../test/consoleErrors'
 import { cleanupLibrary, renderLibrary } from '../../test/renderLibrary'
 import { offeredDeleteAvailability } from '.'
 
-// D93's keys through the real app and the mock library: Delete / Backspace
+// The Delete keys through the real app and the mock library: Delete / Backspace
 // move to the Trash after a small confirm (Undo after), Shift+Delete /
 // Shift+Backspace delete permanently after the rich one, in a folder too;
 // with the Trash off, or on trashed items, plain Delete only says why. In
-// grid mode and detail mode (the item on stage, D73; the Trash view's keys
+// grid mode and detail mode (the item on stage; the Trash view's keys
 // are in trashView.browser.spec.tsx); with nothing targeted it says what to
-// do (system.md §7).
+// do.
 
 failOnReactWarnings()
 afterEach(() => {
@@ -103,7 +103,7 @@ describe('Delete with the Trash on (scenario trash)', () => {
     expect([...coreStore.getState().selection]).toEqual([firstId])
   })
 
-  it('in a folder: Backspace moves to the Trash, Shift+Delete and Shift+Backspace delete permanently (D93)', async () => {
+  it('in a folder: Backspace moves to the Trash, Shift+Delete and Shift+Backspace delete permanently', async () => {
     const library = await renderLibrary({
       scenario: 'trash',
       search: '?folder=15',
@@ -120,7 +120,7 @@ describe('Delete with the Trash on (scenario trash)', () => {
     // Not out of the folder: it is in the Trash from there.
     expect(library.mock.library.item(idOf(first))?.folder).toBe(15)
 
-    // The bug D93 fixes: Shift+Backspace trashed with the Trash on.
+    // Shift+Backspace deletes permanently, even with the Trash on.
     await user.click(second as HTMLElement)
     await deleteWith(user, '{Shift>}{Backspace}{/Shift}')
     await expectToast(/^Deleted “.+” permanently$/)
@@ -146,7 +146,7 @@ describe('Delete with the Trash on (scenario trash)', () => {
   })
 })
 
-describe('Delete in detail mode (D73)', () => {
+describe('Delete in detail mode', () => {
   it('Trash on: Delete and Backspace trash the item on stage, Shift+Delete and Shift+Backspace delete it; detail steps on', async () => {
     const library = await renderLibrary({ scenario: 'trash' })
     const user = userEvent.setup()

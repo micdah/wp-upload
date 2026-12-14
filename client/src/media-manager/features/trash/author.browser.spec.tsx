@@ -17,7 +17,7 @@ import {
 } from '../../test/renderLibrary'
 import { trashQueryClient } from './runtime'
 
-// An Author's mixed selection (D9, system.md §2 and §7): only their own
+// An Author's mixed selection: only their own
 // items are trashed or deleted, and the toast or the confirm says how many
 // were left alone. All foreign: nothing happens, and the toast says why.
 
@@ -94,7 +94,7 @@ describe('an Author’s mixed selection, Trash on (author,trash)', () => {
     const requests = recordDeletes()
     deleteSelection([...mine, ...theirs])
 
-    // The confirm counts only their own, and says how many stay (D93).
+    // The confirm counts only their own, and says how many stay.
     const dialog = await screen.findByRole('dialog', {
       name: 'Move 2 items to Trash?',
     })

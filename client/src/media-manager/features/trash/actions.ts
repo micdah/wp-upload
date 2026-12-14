@@ -1,7 +1,7 @@
-// Delete, restore, empty and download as the user sees them (system.md §2):
-// each checks permission first and says why when it can't run, splits an
-// Author's mixed selection (D9), calls the data layer (core/data/trash.ts),
-// and ends in the toast, Undo, focus and announcement the spec describes.
+// Delete, restore, empty and download as the user sees them: each checks
+// permission first and says why when it can't run, splits an Author's mixed
+// selection, calls the data layer (core/data/trash.ts), and ends in the
+// toast, Undo, focus and announcement.
 // Commands, the Delete menu, the Trash bar and the inspector all go through
 // here. A lazy chunk: the initial chunk only has the commands' wrappers.
 
@@ -91,7 +91,7 @@ function permitted(
   return { allowed, skipped }
 }
 
-/** D33: selected ids the current view doesn't show. */
+/** Selected ids the current view doesn't show (bulk actions include them). */
 function hiddenCount(ids: readonly number[]): number {
   if (urlStore().get().item !== null) return 0
   const shown = new Set(getCurrentCollection()?.ids ?? [])
@@ -117,7 +117,7 @@ function failedText(outcome: RemovalOutcome, skipped: number): string {
   )
 }
 
-// ---- Focus and selection after a removal (system.md §2) --------------------------
+// ---- Focus and selection after a removal --------------------------
 
 /**
  * Where keyboard focus is now counts as the centre's (or nowhere): the
@@ -141,7 +141,7 @@ function keyboardInCenter(): boolean {
  * The removed items leave the selection; in grid mode (and the Trash) the
  * selection clears and focus moves to the item that took the first removed
  * one's place. Detail steps on by itself once the cache says the item is
- * gone (A2-handoff §5). Returns what puts it back when nothing was removed.
+ * gone. Returns what puts it back when nothing was removed.
  */
 function settleAfterRemoval(ids: readonly number[]): () => void {
   const core = coreStore.getState()
@@ -177,7 +177,7 @@ function settleAfterRemoval(ids: readonly number[]): () => void {
   return restore
 }
 
-// ---- Progress (D24) -------------------------------------------------------------------
+// ---- Progress (bulk operations run in chunks) ------------------------------------------
 
 let progressSequence = 0
 
@@ -210,7 +210,7 @@ export interface DeleteArgs {
 }
 
 /**
- * `items.delete` (D93): `Delete` moves to the Trash after a small confirm,
+ * `items.delete`: `Delete` moves to the Trash after a small confirm,
  * `Shift+Delete` (`permanent`) deletes after the rich one; also the buttons
  * and the More menu.
  */
@@ -315,7 +315,7 @@ async function moveToTrash(
   }
 }
 
-/** Undo of Move to Trash (D35): restore, and select them again in place. */
+/** Undo of Move to Trash: restore, and select them again in place. */
 async function undoTrash(
   queryClient: QueryClient,
   ids: readonly number[],
@@ -389,7 +389,10 @@ async function deleteForGood(
 
 // ---- The Trash ---------------------------------------------------------------------------
 
-/** `trash.open` ("Go to Trash"): the Trash replaces the view (D16). */
+/**
+ * `trash.open` ("Go to Trash"): the Trash replaces the view, like changing
+ * folder (no new history entry).
+ */
 export function openTrash(): void {
   urlStore().navigate({ folder: 'trash', item: null })
   announce('Trash')
@@ -509,7 +512,7 @@ export async function emptyTrashNow(): Promise<void> {
   })
 }
 
-// ---- Download (system.md §2 "Download", D43) ------------------------------------------------
+// ---- Download ------------------------------------------------
 
 /** Pause between the downloads of "Download N", so browsers keep up. */
 const DOWNLOAD_GAP_MS = 700

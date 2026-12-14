@@ -1,10 +1,10 @@
-// The `trash` feature (track B3): Delete (move to the Trash, delete
-// permanently; D93), the Trash view, and Download (system.md §2).
+// The `trash` feature: Delete (move to the Trash, delete permanently), the
+// Trash view, and Download.
 //
-// This entry is in the initial chunk (D31), so it only holds the
-// commands' thin wrappers and two lazy components: the Trash view the shell
-// renders at `?folder=trash`, and a toolbar item that binds the QueryClient
-// and keeps the Trash row's count. Everything else loads on first use.
+// This entry is in the initial chunk, which has a size budget, so it only
+// holds the commands' thin wrappers and two lazy components: the Trash view
+// the shell renders at `?folder=trash`, and a toolbar item that binds the
+// QueryClient and keeps the Trash row's count. Everything else loads on first use.
 
 import { lazy, Suspense } from 'react'
 import { currentItemTargetsUnordered } from '../../core/collection/hooks'
@@ -75,7 +75,7 @@ function targetsTrashed(): boolean {
 }
 
 /**
- * Why plain Delete can't act now (D93: Trash off, already trashed), or null;
+ * Why plain Delete can't act now (Trash off, already trashed), or null;
  * also null before bootstrap, when can() says "Still loading".
  */
 function plainDeleteRefusal(): string | null {
@@ -110,10 +110,10 @@ let registered = false
 export function register(): void {
   if (registered) return
   registered = true
-  // D93: Delete moves to the Trash, Shift+Delete deletes permanently, in a
+  // Delete moves to the Trash, Shift+Delete deletes permanently, in a
   // folder too. Where plain Delete can't act (Trash off, already trashed) it
   // stays available whenever Shift+Delete is, so the key says why; so does it
-  // with nothing targeted (system.md §7).
+  // with nothing targeted.
   implementCommand('items.delete', {
     available: (args) =>
       args?.permanent || plainDeleteRefusal() !== null
@@ -163,8 +163,9 @@ export function register(): void {
     },
     { label: 'Empty trash', group: 'Files' },
   )
-  // D81: the Magic Keyboard has no forward Delete. The same commands, args,
-  // labels and group as core's Delete rows (D93), so the sheet lists them there.
+  // Backspace aliases Delete: the Magic Keyboard has no forward Delete. The
+  // same commands, args, labels and group as core's Delete rows, so the sheet
+  // lists them there.
   registerBindings(
     'trash',
     DEFAULT_BINDINGS.filter((binding) => binding.key === 'Delete').map(
