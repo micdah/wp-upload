@@ -21,9 +21,16 @@ were tried and reverted before 1.0 are recorded in the alternatives of the ADR t
 A code or doc change that contradicts an ADR either changes course or comes with an amended or new ADR in the
 same change.
 
-**Numbering and status.** Numbers are never reused. Refine an ADR in place when the decision stays the same
-and only its details or reasons sharpen. To reverse or replace a decision, write a new ADR, set the old one's
-status to "Superseded by ADR NNNN", and move the old decision into the new one's alternatives.
+**Authoring rules.**
+
+- Edit an ADR only when a decision or one of its rules changes. Building out a feature within the rules needs
+  no ADR edit. Edit in place; git keeps the history.
+- Add an ADR only for a new concept.
+- Prefer a few concept-level ADRs to many narrow ones, and merge ADRs that describe one concept.
+- Never write a rule that forces ADR edits on routine changes.
+
+**Numbering and status.** Numbers are never reused. To reverse or replace a decision, write a new ADR, set the
+old one's status to "Superseded by ADR NNNN", and move the old decision into the new one's alternatives.
 
 | #    | Title | Status |
 | ---- | ----- | ------ |
