@@ -124,6 +124,14 @@ describe('the allowlist', () => {
     ['dev/fixtures/sample.svg', '<path d="M0 0 A1 1 0 0 1 2 2"/>'],
     ['client/src/media-manager/test/keyboard.ts', "  F5: 'F5',"],
     [
+      'client/src/media-manager/test/keyboard.ts',
+      "  { code: 'Backquote', key: '§', shift: true },",
+    ],
+    [
+      'client/src/media-manager/mocks/fake/data/media.json',
+      '      "lens": "XF 23mm F1.4 R LM WR",',
+    ],
+    [
       '.claude/skills/issue/SKILL.md',
       'gh issue view <N> --json number,title,milestone,url',
     ],

@@ -66,6 +66,20 @@ export const ALLOWLIST = [
     line: /['"]F[0-9]{1,2}['"]/,
   },
   {
+    reason:
+      "The key left of 1 on the Danish layout, in the keymap's test data.",
+    path: /^client\/src\//,
+    patterns: ['paragraph sign'],
+    line: /key: '§'/,
+  },
+  {
+    reason:
+      'Camera lens names in the sample media, where an f-number reads as a track id.',
+    path: /^client\/src\/media-manager\/mocks\/fake\/data\/.*\.json$/,
+    patterns: ['track id'],
+    line: /"lens":/,
+  },
+  {
     reason: 'A GitHub CLI field name.',
     path: /^\.claude\/skills\/issue\/SKILL\.md$/,
     patterns: ['process word'],
