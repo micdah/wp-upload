@@ -2,7 +2,6 @@
 // non-image cards, the upload state, the "just changed" flash, the check
 // circle), selection, the selection bar, the layout and density controls,
 // and the empty states.
-// The shell imports these exports directly: keep their names.
 
 import { implementCommand } from '../../core/commands/registry'
 import { registerToolbarItem } from '../../shell/slots'
