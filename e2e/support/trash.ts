@@ -2,7 +2,7 @@ import type { Locator, Page, TestInfo } from '@playwright/test'
 import { expectNoAxeViolationsInBothSchemes } from './axe.ts'
 import { expect } from './fixtures.ts'
 
-// Track B3 (delete, Trash and download; system.md §2) end to end: locators,
+// Delete, Trash and download end to end: locators,
 // helpers and the two flows both projects run.
 //
 // - mock: e2e/mock/trash.spec.ts (the fake library, `?mock-scenario=trash` for
@@ -123,7 +123,7 @@ export async function axe(
   })
 }
 
-/** Adds tiles to the selection with Cmd/Ctrl-click (a plain click focuses, D75). */
+/** Adds tiles to the selection with Cmd/Ctrl-click (a plain click focuses). */
 export async function ctrlClick(tiles: Locator[]): Promise<void> {
   for (const tile of tiles) {
     await tile.click({ modifiers: ['ControlOrMeta'] })
@@ -150,7 +150,7 @@ export async function usageNotice(dialog: Locator): Promise<string> {
 }
 
 /**
- * D79: a focused trashed item's inspector is read-only, says why, and only
+ * A focused trashed item's inspector is read-only, says why, and only
  * offers Restore and Delete permanently.
  */
 export async function expectReadOnlyTrashInspector(page: Page): Promise<void> {
@@ -166,7 +166,7 @@ export async function expectReadOnlyTrashInspector(page: Page): Promise<void> {
   const actions = panel.getByTestId('item-actions')
   await expect(actions.getByRole('button')).toHaveCount(2)
   expect(await buttonTexts(actions)).toEqual(['Restore', 'Delete permanently'])
-  // Detail mode is the library's (D79): no Open on the preview.
+  // Detail mode is the library's: no Open on the preview.
   await expect(panel.getByRole('button', { name: 'Open' })).toHaveCount(0)
 }
 
@@ -178,7 +178,7 @@ export type FlowOptions = TrashOptions & {
 }
 
 /**
- * MEDIA_TRASH off (D93): Delete only says to use Shift+Delete, which asks
+ * MEDIA_TRASH off: Delete only says to use Shift+Delete, which asks
  * first (where-used, focus on Cancel, Esc cancels), then deletes for good.
  * Returns the where-used notice's text.
  */
@@ -225,10 +225,10 @@ export async function deletePermanentlyFlow(
 }
 
 /**
- * MEDIA_TRASH on: Delete asks with the small Move-to-Trash confirm (D93;
- * focus on its button, Esc cancels, Enter confirms), then moves the item to
+ * MEDIA_TRASH on: Delete asks with the small Move-to-Trash confirm (focus
+ * on its button, Esc cancels, Enter confirms), then moves the item to
  * the Trash (with Undo); the Trash row opens the Trash, where the item is
- * read-only (D79) and Restore puts it back.
+ * read-only and Restore puts it back.
  */
 export async function trashAndRestoreFlow(
   page: Page,
@@ -275,7 +275,7 @@ export async function trashAndRestoreFlow(
   ).toBeVisible()
   await axe(page, testInfo, options)
 
-  // A click focuses only (D80); the inspector is read-only (D79).
+  // A click focuses only; the inspector is read-only.
   await trashed.click()
   await expect(trashed).toBeFocused()
   await expect(trashed).toHaveAttribute('aria-selected', 'false')

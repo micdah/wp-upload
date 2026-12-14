@@ -2,9 +2,10 @@ import type { CDPSession, Locator, Page, TestInfo } from '@playwright/test'
 import { expectNoAxeViolationsInBothSchemes } from './axe.ts'
 import { expect, test } from './fixtures.ts'
 
-// Track B6 (responsive layouts) end to end in the mock project: the toolbar and panels at the owner's iPad sizes (834×1194 and
-// 1194×834), a small and a large desktop, and a phone (390×844), with axe in
-// both colour schemes on every screen: the drawer, the inspector sheet (open,
+// Responsive layouts end to end in the mock project: the toolbar and panels
+// at the target iPad sizes (834×1194 and 1194×834), a small and a large
+// desktop, and a phone (390×844), with axe in both colour schemes on every
+// screen: the drawer, the inspector sheet (open,
 // tabs, drag to close), the More menu, the collapsed search, detail full
 // screen with swipe, and toasts. Rotating keeps the focused tile in view.
 // Pure client layout, so there is no live copy.
@@ -116,7 +117,7 @@ async function focusedTileInView(page: Page): Promise<boolean> {
 }
 
 export function defineResponsiveTests(options: ResponsiveOptions): void {
-  test.describe('responsive layouts (B6)', () => {
+  test.describe('responsive layouts', () => {
     test.describe('1280×800', () => {
       test.use({ viewport: { width: 1280, height: 800 } })
 
@@ -289,7 +290,7 @@ export function defineResponsiveTests(options: ResponsiveOptions): void {
           () => Reflect.get(window, '__responsiveLongTasks') as number[],
         )
         // Reported, not enforced: the shared runner's load decides it (as
-        // grid.perf.spec.ts, D46). Idle, rotation makes none at 50k items.
+        // grid.perf.spec.ts). Idle, rotation makes none at 50k items.
         test.info().annotations.push({
           type: 'long tasks over 50 ms (report only)',
           description: JSON.stringify(longTasks.filter((ms) => ms > 50)),

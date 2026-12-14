@@ -2,7 +2,7 @@ import type { Locator, Page, TestInfo } from '@playwright/test'
 import { expectNoAxeViolationsInBothSchemes } from './axe.ts'
 import { expect } from './fixtures.ts'
 
-// Helpers for track B4's system states (onboarding, plugin-state screens,
+// Helpers for the system states (onboarding, plugin-state screens,
 // banners) in the mock and live projects.
 
 export const LIBRARY = './'

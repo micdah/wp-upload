@@ -2,12 +2,12 @@ import type { Locator, Page, TestInfo } from '@playwright/test'
 import { expectNoAxeViolationsInBothSchemes } from './axe.ts'
 import { clientFlow, expect, test } from './fixtures.ts'
 
-// Track A1's end-to-end flows (grid, filters and peek; M3 wave A), shared by
-// e2e/mock/grid.spec.ts (the mock build under /wp-upload-mock/) and
-// e2e/live/grid.spec.ts (the production image under /wp-upload/ against the
-// stack's WordPress, `small` seed). They run axe in both colour schemes on
-// every new screen, and never assume a mount path: every URL is
-// relative and no request may leave the sub-path.
+// The grid, filters and peek end to end, shared by e2e/mock/grid.spec.ts (the
+// mock build under /wp-upload-mock/) and e2e/live/grid.spec.ts (the
+// production image under /wp-upload/ against the stack's WordPress, `small`
+// seed). They run axe in both colour schemes on every new screen, and never
+// assume a mount path: every URL is relative and no request may leave the
+// sub-path.
 //
 // The flows only assume what both libraries have: landscape images, some
 // without alt text, at least one video and one PDF.
@@ -64,7 +64,7 @@ async function openLibrary(page: Page, query = ''): Promise<void> {
   await expect(typeSegment(page, /^All/)).toBeVisible({ timeout: 20_000 })
 }
 
-// The type filter is one radio group (M3 feel review).
+// The type filter is one radio group.
 function typeSegment(page: Page, name: RegExp): Locator {
   return filterBar(page)
     .getByRole('radiogroup', { name: 'Type' })
@@ -83,7 +83,7 @@ async function axe(
 
 export function defineGridTests(options: GridOptions): void {
   const clientTest = clientFlow(options.live)
-  test.describe('A1 grid, filters and peek', () => {
+  test.describe('grid, filters and peek', () => {
     test.beforeEach(async ({ page }) => {
       await options.prepare?.(page)
     })
@@ -197,7 +197,7 @@ export function defineGridTests(options: GridOptions): void {
         const first = tiles(page).first()
         const second = tiles(page).nth(1)
         const third = tiles(page).nth(2)
-        // A click only focuses (D75): Ctrl/Cmd+click selects.
+        // A click only focuses: Ctrl/Cmd+click selects.
         await first.click({ modifiers: ['ControlOrMeta'] })
         await second.click({ modifiers: ['ControlOrMeta'] })
 

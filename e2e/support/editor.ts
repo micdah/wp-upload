@@ -2,7 +2,7 @@ import type { Locator, Page, TestInfo } from '@playwright/test'
 import { expectNoAxeViolationsInBothSchemes } from './axe.ts'
 import { expect } from './fixtures.ts'
 
-// Shared by the B1 (image editor) specs: mock, the WebKit touch spec and
+// Shared by the image editor specs: mock, the WebKit touch spec and
 // live. Selectors follow features/editor (Canvas.tsx, Panel.tsx).
 
 export function tiles(page: Page): Locator {
@@ -57,7 +57,7 @@ export function panelButton(page: Page, name: string | RegExp): Locator {
 }
 
 /**
- * Waits until the canvas shows, with the crop box focused (inspector.md §6)
+ * Waits until the canvas shows, with the crop box focused
  * and laid out: the stage settles as the panels around it do, and the box
  * follows with a transition.
  */
@@ -100,7 +100,7 @@ export async function waitForStableBox(target: Locator): Promise<void> {
     .toBe(true)
 }
 
-/** A click on a tile only focuses it (D75); `e` opens the Edit tab. */
+/** A click on a tile only focuses it; `e` opens the Edit tab. */
 export async function openEditorOn(page: Page, id: number): Promise<void> {
   const target = tile(page, id)
   await expect(target).toBeVisible({ timeout: 20_000 })

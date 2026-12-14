@@ -2,7 +2,7 @@ import { crc32, deflateSync } from 'node:zlib'
 import type { Locator, Page } from '@playwright/test'
 import { expect } from './fixtures.ts'
 
-// Track B2 (upload) helpers shared by the mock, WebKit and live specs: real
+// Upload helpers shared by the mock, WebKit and live specs: real
 // PNG files of any size, a file drop dispatched on the page, the picker,
 // and the tray's parts.
 
