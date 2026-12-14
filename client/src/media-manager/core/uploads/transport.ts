@@ -1,5 +1,5 @@
-// The upload transport against `api/library/upload*` (server-api.md §7.15).
-// The upload feature (B2) owns the queue, the tray and polling policy; this
+// The upload transport against `api/library/upload*`.
+// The upload feature owns the queue, the tray and polling policy; this
 // is only the wire: send one file with progress, read job states, cancel,
 // and the duplicate check.
 //
