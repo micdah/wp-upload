@@ -24,8 +24,8 @@ import { mockNetwork } from '../../../test/msw'
 import { renderWithProviders } from '../../../test/renderWithProviders'
 import { AttachedToRow, UsagePanel } from './UsagePanel'
 
-// The Usage panel (inspector.md §5, §7) in Chromium over the fake library.
-// Items (prototype data): 1003 is Jonas Holm's photo, attached to the page
+// The Usage panel in Chromium over the fake library.
+// Items (the fake's seed data): 1003 is Jonas Holm's photo, attached to the page
 // "Home" and the featured image of "Five ideas for summer"; 1004 is used in
 // that post too; 1000 (Site Admin's) is used nowhere and attached to
 // nothing; 1091 is the site logo. The Author scenario's user is Jonas Holm.

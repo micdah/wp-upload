@@ -6,8 +6,8 @@ import { coreStore, isInspectorOpen } from '../../core/state'
 import { failOnReactWarnings } from '../../test/consoleErrors'
 import { cleanupLibrary, renderLibrary } from '../../test/renderLibrary'
 
-// Edit details (inspector.edit-details), the selection bar's button
-// (interaction-spec §2, inspector.md §1): opens the inspector on Info and
+// Edit details (inspector.edit-details), the selection bar's button: opens
+// the inspector on Info and
 // focuses the first field; unavailable when nothing targeted is editable.
 //
 // In the `author` scenario the user uploaded 1079 and 1078, not 1085–1083.

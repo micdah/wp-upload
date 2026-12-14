@@ -1,10 +1,10 @@
-// A button that copies a URL (inspector.md §2 File and Sizes, §9). On
-// success it says "Copied" for a moment and announces "URL copied". Without
+// A button that copies a URL. On success it says "Copied" for a moment and announces "URL copied". Without
 // a usable clipboard it selects the URL instead, in the given input or in a
 // read-only field it reveals, and tells the user to copy it by hand.
 //
 // The URL is copied as the server sent it: never with the display-only
-// `?v=` cache buster (server-api.md §8.1), never root-relative.
+// `?v=` cache buster (docs/server-api.md, "`LibraryItem` (tile and full)"),
+// never root-relative.
 
 import { ActionIcon, Button, Tooltip } from '@mantine/core'
 import {

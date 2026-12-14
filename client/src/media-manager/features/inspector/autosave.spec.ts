@@ -179,7 +179,7 @@ describe('autosave state machine', () => {
     expect(expireSaved(entry)).toBe(entry)
   })
 
-  it('counts typing done during a save as pending (the M2 gap)', () => {
+  it('counts typing done during a save as pending', () => {
     const { entry } = sending('New')
     expect(hasPendingText(entry)).toBe(false)
     const typedOn = edit(entry, 'Newer', CURRENT)

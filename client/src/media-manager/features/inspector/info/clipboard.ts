@@ -1,4 +1,4 @@
-// Writing to the clipboard (inspector.md §9 "Clipboard unavailable"). The
+// Writing to the clipboard. The
 // async Clipboard API is missing on plain-HTTP origins and in some embeds, and
 // it rejects without a user gesture or permission; callers then fall back to
 // selecting the text so the user can copy it by hand.

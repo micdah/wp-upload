@@ -1,6 +1,4 @@
-/* The Usage panel and the post picker (inspector.md §5), from the
-   prototype's features/inspector.css (usage parts) and components.css
-   (.section, .stat, .notice, .menu). Tokens only. Lazy panel chunk. */
+/* The Usage panel and the post picker. Tokens only. Lazy panel chunk. */
 
 .section {
   display: flex;
