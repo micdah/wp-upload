@@ -87,9 +87,16 @@ commands. `dev/run --help` lists everything; the main parts:
   role=editor|author`, through a dev-only mu-plugin that never ships. It also offers dev hooks that make
   slow and failing paths happen on demand, such as making PHP die while an upload's sizes are generated.
 - **Pinned everything:** images by digest; WordPress 7.1.5; FileBird Lite 6.5.9 and Visual Portfolio
-  3.11.0, downloaded from wordpress.org and verified file by file against wordpress.org's published
-  checksums (a hash of the zip itself can't be pinned, because wordpress.org rebuilds zips); npm through the
-  lockfile; Playwright in both `package.json` and the runner image, checked against each other.
+  3.11.0; npm through the lockfile; Playwright in both `package.json` and the runner image, checked against
+  each other.
+- **Verified third-party plugins.** FileBird and Visual Portfolio come from wordpress.org and are verified
+  file by file against wordpress.org's published checksums; a hash of the zip itself can't be pinned,
+  because wordpress.org rebuilds zips without changing their files. Nothing that fails verification is
+  installed. A wordpress.org outage doesn't stop a stack: downloads retry what may pass a moment later
+  (never a missing file or a mismatch), a verified zip is kept with a copy of its checksums, and when
+  wordpress.org stays unreachable the kept zip is verified against that copy, with a warning. During an
+  outage the files are therefore checked against the checksums as they were when that zip last verified;
+  the next run that reaches wordpress.org checks them afresh.
 - **Output** (results, Playwright traces, WordPress's `debug.log`, compose logs) goes to `test-results/`,
   locally and in CI. `dev/run down` stops the stacks (add `--volumes` to delete their data).
 
@@ -137,8 +144,9 @@ dev/run test perf-tier           # only when performance-relevant code changed
 dev/run down                     # keep the volumes
 ```
 
-`dev/run test changed [--base <ref>]` maps changed paths to suites and spec files through one table
-(`dev/lib/changed.sh`); a path the table doesn't know runs the full gate's suites. By hand:
+`dev/run test changed [--base <ref>]` maps the changed paths to suites and spec files through a table in
+`dev/lib/changed.sh`; a path the table doesn't know runs the full gate's suites. Check its plan with
+`--dry-run`. By hand:
 `npm run test -w client -- --changed <ref>`, `npm run test -w server`, `dev/run test e2e-mock -- mock/<files>`,
 `dev/run test e2e-live -- live/<files>`, `WPU_CONTRACT_INSTALLS=plugin dev/run test plugin-contract --
 tests/contract/<area>.spec.ts`, `dev/run test server-live -- <files>`.
@@ -147,8 +155,24 @@ tests/contract/<area>.spec.ts`, `dev/run test server-live -- <files>`.
 budget), `plugin-static`, `plugin-contract`, `server-live`, `e2e-mock` and `e2e-live`. The static suites run
 while the stack starts and seeds; then the contract and server-live suites on the main stack, e2e-live on
 extra stacks and e2e-mock all at once. Logs go to `test-results/all/<suite>.log`, and every suite runs even
-after a failure. Extra stacks take about 1.5 GB of memory each (`WPU_LIVE_SHARDS`,
-`WPU_CONTRACT_PARALLEL`).
+after a failure.
+
+Extra test stacks take about 1.5 GB of memory each. On Linux, `dev/run` starts only as many as fit in the
+free memory, keeping some headroom, and prints one line saying what it chose; e2e-live's shards go first,
+then the contract installs run one after another. `WPU_LIVE_SHARDS` and `WPU_CONTRACT_PARALLEL`, when set,
+win.
+
+**Sharding.** e2e-live's stacks and e2e-mock's CI shards use Playwright's own `--shard` over fully parallel
+projects, so tests are split evenly by count and nothing records how long a spec takes: adding, renaming or
+removing specs needs no other change (ADR 0020). On one stack, live tests run one at a time, because they
+share its WordPress and its variants; each test sets up and restores what it changes, so any test can land
+on any stack.
+
+**The client's test runner** runs Vitest in a private network namespace on Linux (the client's `test`
+scripts, `client/scripts/isolated-network.mjs`). Docker adds and removes host network interfaces whenever
+any stack starts or stops a container, and Chromium fails requests in flight on every such change, which
+broke test imports at random. The namespace fixes its own addresses before the browser starts for the same
+reason. Where the namespace can't be created (containers, CI), the tests run as before.
 
 Also run the `ci.yml` steps on the host when you touch what they cover (see [CI](#ci)).
 
@@ -159,22 +183,30 @@ Also run the `ci.yml` steps on the host when you touch what they cover (see [CI]
 | Plugin `/collection`, `/facets` and Uncategorized | p95 ≤ 300 ms at 50,000 items (searches are measured, not budgeted) |
 | Collection payload | ≤ 250 kB gzip at 50,000 items for the default sort, ≤ 300 kB for any sort |
 | Justified layout of 50,000 items | ≤ 50 ms |
-| Long tasks while scrolling, and opening Move to… after selecting all | none over 50 ms |
+| Long tasks while scrolling (best of three passes), selecting all, and opening Move to… after selecting all | none over 50 ms |
 | Initial media-manager chunk | ≤ 200 kB gzip (with the entry chunk's own limit; see architecture.md) |
-| First tiles, production image under the sub-path, large seed | ≤ 1.5 s |
+| First tiles: navigation to the first picture painted, production image under the sub-path, logged in, 50,000 items | p95 ≤ 1.5 s, with a cold and a warm browser cache |
 
 The **perf tier** (`dev/run test perf-tier`) is opt-in: run it when you change performance-relevant code
 (the grid, `core/collection`, the justified layout, the plugin's query and index code, selection at scale).
-It runs the client timing specs alone (`--maxWorkers=1`), the 50,000-item end-to-end flow alone, one real
-24-megapixel upload that genuinely outlasts PHP's time limit, then the `large` seed and the plugin query
-benchmark.
+It runs, one after another: the client timing specs alone (`--maxWorkers=1`), the 50,000-item end-to-end
+flow alone, one real 24-megapixel upload that genuinely outlasts PHP's time limit, the plugin query and
+payload benchmark on the `large` seed, and the first-tiles measurement (also runnable alone with
+`dev/run test first-tiles`), which prints the network shape behind its numbers.
+
+A long scroll jump at 50,000 items can still produce an occasional frame just over 50 ms (the browser's own
+style work for a screenful of new tiles); the scrolling budget takes the best of three passes, which holds.
+Over a slow link, first tiles depend mostly on how many files load in parallel: HTTP/2 at the reverse proxy
+roughly halves the time over HTTP/1.1, which is why the README recommends it rather than fewer, larger
+chunks (ADR 0014).
 
 <!-- TODO(H7): the 50,000-item flow's spec file, its tag and env var, once renamed. -->
 
 Timing budgets are enforced only with `WPU_TIMING_BUDGETS=enforce`, which the local perf tier sets when it
 runs each check alone. Everywhere else, in the parallel suites and in CI, a timing check fails only on a hung
 or frozen UI and logs its numbers: a wall-clock budget measured on a shared, busy machine measures the
-machine, not the code. The reference for the budgets is a 16-core developer machine.
+machine, not the code. In the report-only CI job the numbers, with any overrun, go to the job summary and
+`test-results/`. The reference for the budgets is a 16-core developer machine.
 
 ### Principles
 
@@ -187,7 +219,8 @@ The reasons are in ADR 0020.
   stack's mu-plugin (for example `X-WPU-Dev-Die-In-Subsizes`), held MSW handlers, injectable intervals and
   policies. The one real heavy case lives in the perf tier.
 - **Wait for signals, not time.** Wait for what the app shows (a tile, a lazy feature's root, an
-  announcement), never a fixed sleep.
+  announcement), never a fixed sleep. The browser specs' default wait for the UI is raised suite-wide, and it
+  holds for lazy chunks even under heavy machine load; a lazy feature needs no longer wait of its own.
 - **One flow per end-to-end test, axe in both schemes at each checkpoint;** don't repeat a browser spec in
   end-to-end.
 - **Live specs clean up after themselves** and restore any variant they switch, even after a failure.
@@ -218,15 +251,21 @@ caches, `dev/run`", with no CI-only logic: anything CI needs goes into `dev/run`
 
 | Job | Runs |
 |---|---|
-| `static` | `dev/run test lint`, `typecheck`, `unit`, `plugin-static`, `version-bump` against the push's previous commit, and the dependency audit; uploads the plugin zip |
-| `e2e-mock` | `dev/run up test`, `dev/run test e2e-mock` (no seed) |
+| `static` | `dev/run test lint`, `typecheck`, `plugin-static`, `version-bump` against the push's previous commit, and the dependency audit; uploads the plugin zip |
+| `unit` | `dev/run test unit`: dev/run's own tests, both builds, the server's and the client's specs, the bundle budget |
+| `e2e-mock` (three runners) | `dev/run up test`, then one shard of `dev/run test e2e-mock` each (`WPU_E2E_MOCK_SHARD=<i>/3`; no seed) |
 | `live` | `up test`, `seed small` (a restore on a cache hit), `test server-live`, `test e2e-live` on two stacks |
 | `contract` | `up test`, `seed small`, `test plugin-contract` (three installs at once) |
 | `perf` | Only on a push whose head commit message contains `[perf]`: the perf tier, report-only |
 
+Steps after a failed one still run where they can, then the logs and `test-results/` are uploaded and the
+stack is removed.
+
 What CI adds, and nothing else: `CI=true` makes `dev/run` use the GitHub Actions build cache for the runner
-and app images, and makes Playwright refuse `.only`; caches hold the npm and composer downloads and the seed
-snapshot. Only the build cache, the seed snapshot cache and real runner speed can't be checked locally.
+and app images, and makes Playwright refuse `.only`; caches hold the npm and composer downloads, the seed
+snapshot, and the verified plugin downloads (saved only after a stack started, so they never hold a file
+that failed verification). Caches only affect speed. Only the caches and real runner speed can't be checked
+locally.
 
 ### Reproducing CI locally
 
@@ -236,14 +275,23 @@ Run a job's steps in a fresh clone, so nothing from your worktrees is reused, on
 ```sh
 git clone --branch <branch> <your clone> /tmp/wpu-ci && cd /tmp/wpu-ci
 export WPU_MODE=test
-export WPU_CPUSET=0,1,8,9   # two free cores and their hyperthreads (see lscpu -e)
+export WPU_CPUSET=github   # two cores and their hyperthreads, like a 4-vCPU runner
 export WPU_SEED_CACHE_DIR="$PWD/dev/.cache/seed-snapshots"   # empty, as on a cache miss
 ```
 
-Don't set `CI=true` (its cache needs the Actions runtime). With `WPU_CPUSET`, Vitest and Playwright start as
-many workers as on the runner. For the live job set `WPU_LIVE_SHARDS=2`, for the perf job
-`WPU_PERF_REPORT_ONLY=true`, and give `version-bump` the push's previous commit with `--base <sha>`. Then run
-the job's steps from the table and finish with `dev/run down --volumes`.
+`WPU_CPUSET=github` picks the machine's last two cores and their hyperthreads and says which (a list such as
+`0,1,8,9` works too); Vitest and Playwright then start as many workers as on the runner. Don't set `CI=true`
+(its cache needs the Actions runtime). For an e2e-mock shard set `WPU_E2E_MOCK_SHARD=<i>/3`, for the live job
+`WPU_LIVE_SHARDS=2`, for the perf job `WPU_PERF_REPORT_ONLY=true`, and give `version-bump` the push's previous
+commit with `--base <sha>`. Then run the job's steps from the table and finish with `dev/run down --volumes`.
+
+**Races that only show on the slower runner** show up locally on the runner's CPU count. Stress a spec there
+before pushing a change to it:
+
+```sh
+WPU_CPUSET=github dev/run test e2e-mock -- mock/<file>.spec.ts --repeat-each=20
+taskset -c "$(dev/run cpuset github)" npm run test:browser -w client -- <spec file>
+```
 
 ## Guards in `npm run check`
 
@@ -253,8 +301,8 @@ the job's steps from the table and finish with `dev/run down --volumes`.
   reasons. They contain no paragraph numbers and no references to the planning process (its phases, work
   streams, experiments, reviews and change requests). The only decision reference allowed is an ADR number
   ("ADR 0007"), because ADRs are part of the repository ([docs/adr/](adr/README.md)). A reference to an API
-  document names it by path and heading (`docs/plugin-api.md`, "Uploads into a folder"). The guard fails `npm run check` on such
-  references in tracked files, with a small allowlist whose entries each say why.
+  document names it by path and heading (`docs/plugin-api.md`, "Uploads into a folder"). The guard fails
+  `npm run check` on such references in tracked files, with a small allowlist whose entries each say why.
 
 <!-- TODO(H7): the guard's script path and how to run it alone. -->
 
