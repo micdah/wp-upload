@@ -24,8 +24,8 @@ function focusedInView(oldWindowHeight: number): number | null {
 }
 
 /**
- * Keeps core's `viewport` in step with the window width (interaction-spec
- * §6 breakpoints: 1200, 900 and 600 px). Before the first paint, so a phone
+ * Keeps core's `viewport` in step with the window width (breakpoints
+ * at 1200, 900 and 600 px). Before the first paint, so a phone
  * never shows the wide layout first. A focused tile that was in view is
  * revealed again once the size settles (a backstop to the grid's clamp).
  */
