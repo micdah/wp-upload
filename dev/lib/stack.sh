@@ -167,6 +167,64 @@ write_env_wp_file() {
   chmod 600 "$ENV_WP_FILE"
 }
 
+# ---- A GitHub runner's CPUs -----------------------------------------------------------------
+#
+# Why: timing races in tests (focus arriving after a heading, a flag read after an animation
+# cleared it) tend to show only on GitHub's 4 vCPU runners. WPU_CPUSET=github pins the test
+# stacks to 4 CPUs of this machine, two cores and their hyperthreads like the runner, so Vitest
+# and Playwright start the runner's worker counts (Vitest 3, Playwright 2) and such races show
+# up locally first. `dev/run cpuset github` prints the same list, for taskset on the host.
+GITHUB_RUNNER_CPU_COUNT=4
+
+# The CPU groups (a core and its hyperthreads, "5,13"), one per line, lowest core first.
+cpu_core_groups() {
+  local siblings_file
+  for siblings_file in /sys/devices/system/cpu/cpu[0-9]*/topology/thread_siblings_list; do
+    if [ -f "$siblings_file" ]; then
+      cat "$siblings_file"
+    fi
+  done | sort -u -t, -k1,1n
+}
+
+# The last cores' groups until there are GITHUB_RUNNER_CPU_COUNT CPUs: on a machine with
+# hyperthreads two cores and their siblings, without them four cores. The last cores, because
+# the first ones are where the desktop and other suites usually run.
+github_runner_cpuset() {
+  local chosen=""
+  local chosen_count=0
+  local group
+  while read -r group; do
+    if [ "$chosen_count" -ge "$GITHUB_RUNNER_CPU_COUNT" ]; then
+      break
+    fi
+    chosen="${group}${chosen:+,$chosen}"
+    chosen_count=$(( chosen_count + $(cpu_list_size "$group") ))
+  done < <(cpu_core_groups | sort -t, -k1,1nr)
+  if [ "$chosen_count" -lt "$GITHUB_RUNNER_CPU_COUNT" ]; then
+    die "WPU_CPUSET=github needs $GITHUB_RUNNER_CPU_COUNT CPUs and their topology (/sys/devices/system/cpu); set WPU_CPUSET to a CPU list instead."
+  fi
+  echo "$chosen"
+}
+
+# How many CPUs a list like "0-2,8" names.
+cpu_list_size() {
+  local cpu_list="$1"
+  printf '%s\n' "$cpu_list" | tr ',' '\n' | awk -F- '
+    NF == 2 { total += $2 - $1 + 1; next }
+    NF == 1 && $1 != "" { total += 1 }
+    END { print total + 0 }'
+}
+
+# Turns WPU_CPUSET=github into this machine's CPU list, once, and says which it chose.
+resolve_cpuset() {
+  if [ "${WPU_CPUSET:-}" != "github" ]; then
+    return 0
+  fi
+  WPU_CPUSET="$(github_runner_cpuset)"
+  export WPU_CPUSET
+  log_info "WPU_CPUSET=github: the test stacks run on CPUs $WPU_CPUSET, like a 4 vCPU GitHub runner."
+}
+
 build_compose_file_args() {
   local mode="$1"
   COMPOSE_FILE_ARGS=(--file "$DEV_DIR/compose.yml")

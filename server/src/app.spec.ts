@@ -9,7 +9,7 @@ import os from 'node:os'
 import path from 'node:path'
 import request from 'supertest'
 import { describe, expect, it, onTestFinished, vi } from 'vitest'
-import { app, clientDist } from './app.ts'
+import { app, clientDist, IMMUTABLE, isContentHashed } from './app.ts'
 import { env } from './config/env.ts'
 import { wpAxios } from './config/wpClient.ts'
 import { failures } from './lib/loginLockout.ts'
@@ -89,6 +89,53 @@ describe('app', () => {
       .get('/some/nested/path')
       .expect('Content-Type', 'text/html; charset=UTF-8')
       .expect(200)
+  })
+
+  describe('caching', () => {
+    const hashedAsset = readdirSync(path.join(clientDist, 'assets')).find(
+      (name) => name.endsWith('.js'),
+    ) as string
+
+    it('lets browsers keep a content-hashed asset for a year', async () => {
+      expect(isContentHashed(hashedAsset)).toBe(true)
+      const res = await request(app).get(`/assets/${hashedAsset}`).expect(200)
+      expect(res.headers['cache-control']).toBe(IMMUTABLE)
+    })
+
+    it('has index.html revalidated, at the root and by name', async () => {
+      for (const url of ['/', '/index.html']) {
+        const res = await request(app).get(url).expect(200)
+        expect(res.headers['cache-control']).not.toContain('immutable')
+        expect(res.headers['cache-control']).toContain('max-age=0')
+      }
+    })
+
+    it('answers 404 for a missing asset, never the page or an immutable header', async () => {
+      const res = await request(app)
+        .get('/assets/MediaManagerApp-AAAAAAAA.js')
+        .expect(404)
+      expect(res.headers['content-type']).not.toContain('text/html')
+      expect(res.headers['cache-control'] ?? '').not.toContain('immutable')
+      await request(app).get('/assets/nested/missing.css').expect(404)
+    })
+
+    it('serves the page for a nested app path without an immutable header', async () => {
+      const res = await request(app)
+        .get('/library/some/view')
+        .expect('Content-Type', 'text/html; charset=UTF-8')
+        .expect(200)
+      expect(res.headers['cache-control'] ?? '').not.toContain('immutable')
+    })
+
+    it('treats only names with a content hash as hashed', () => {
+      expect(isContentHashed('index-C5jfSQY8.js')).toBe(true)
+      expect(
+        isContentHashed('geist-latin-ext-wght-normal-DC-KSUi6.woff2'),
+      ).toBe(true)
+      expect(isContentHashed('index.html')).toBe(false)
+      expect(isContentHashed('favicon.svg')).toBe(false)
+      expect(isContentHashed('vendor-chunk.js')).toBe(false)
+    })
   })
 
   it('rejects API requests without a session with a JSON 401 and no challenge', async () => {

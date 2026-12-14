@@ -230,6 +230,14 @@
   }
 }
 
+/* Without motion "Saved" stays fully there until it goes: part-way through
+   the fade its text is too faint to read. */
+@media (prefers-reduced-motion: reduce) {
+  .status[data-status="saved"] {
+    animation: none;
+  }
+}
+
 .retry {
   height: 20px;
   margin-left: var(--space-1);

@@ -49,9 +49,15 @@ plugin_checksums_url() {
 # Downloads a pinned plugin zip once into dev/.cache/downloads and checks every file in it
 # against wordpress.org's official checksums for that version (setup/verify-plugin-zip.php).
 # Why not a pinned hash of the zip: wordpress.org rebuilds plugin zips, so the zip's bytes
-# change while its files don't. The checksums are fetched for every install, and without them
-# nothing is installed. A zip that doesn't match is removed. Runs as the host user, so the
-# cache stays deletable without root.
+# change while its files don't. Downloads retry what may pass a moment later (no connection, a
+# timeout, a 5xx; setup/fetch-with-retries.sh), never a mismatch.
+#
+# The checksums are fetched for every install. A copy is saved next to the zip once it has
+# verified (<slug>.<version>.checksums.json): when wordpress.org can't be reached, the zip is
+# verified against that copy instead, with a warning, so a short outage doesn't stop a stack
+# whose zip is already cached (CI caches the directory). Without either, nothing is installed. A
+# zip that doesn't match is removed with its saved checksums. Runs as the host user, so the cache
+# stays deletable without root.
 # shellcheck disable=SC2016
 download_verified_plugin_zip() {
   local plugin_slug="$1"
@@ -61,19 +67,28 @@ download_verified_plugin_zip() {
     slug="$1"
     version="$2"
     zip_path="/cache/downloads/$slug.$version.zip"
-    checksums_path="$(mktemp)"
+    saved_checksums="/cache/downloads/$slug.$version.checksums.json"
+    fresh_checksums="$(mktemp)"
+    fetch="/opt/wpu/setup/fetch-with-retries.sh"
     if [ ! -s "$zip_path" ]; then
-      curl --fail --silent --show-error --location --output "$zip_path.partial" "$3"
-      mv "$zip_path.partial" "$zip_path"
+      sh "$fetch" "$3" "$zip_path" "$slug $version zip"
     fi
-    if ! curl --fail --silent --show-error --location --output "$checksums_path" "$4"; then
-      echo "$slug $version: could not fetch the official checksums ($4), so the plugin is not installed." >&2
-      exit 1
+    checksums_path="$fresh_checksums"
+    if ! sh "$fetch" "$4" "$fresh_checksums" "$slug $version checksums"; then
+      if [ ! -s "$saved_checksums" ]; then
+        echo "$slug $version: could not fetch the official checksums ($4), and none were saved with an earlier verified download, so the plugin is not installed." >&2
+        exit 1
+      fi
+      echo "$slug $version: wordpress.org is unreachable; verifying against the checksums saved when this zip last verified." >&2
+      checksums_path="$saved_checksums"
     fi
     if ! php /opt/wpu/setup/verify-plugin-zip.php "$zip_path" "$checksums_path" "$slug" "$version"; then
-      rm -f "$zip_path"
+      rm -f "$zip_path" "$saved_checksums"
       echo "$slug $version: the download was removed." >&2
       exit 1
+    fi
+    if [ "$checksums_path" = "$fresh_checksums" ]; then
+      cp "$fresh_checksums" "$saved_checksums"
     fi
   '
   compose_run \

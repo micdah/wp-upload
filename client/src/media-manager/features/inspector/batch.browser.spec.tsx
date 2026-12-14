@@ -628,6 +628,9 @@ describe('batch editing, review fixes', () => {
     await waitFor(() =>
       expect(captions([1085, 1084])).toEqual(['Credit', 'Credit']),
     )
+    // The fake has the new captions once it handled the save; the app offers
+    // its Undo only once the answer has arrived.
+    await waitFor(() => expect(canUndo()).toBe(true))
     // The Undo request: the server refuses one of the two items.
     mockNetwork.use(
       http.post('*/api/library/items/batch', async ({ request }) => {

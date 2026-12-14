@@ -1,9 +1,9 @@
 # shellcheck shell=bash
-# Extra test stacks for sharded suites (test-speed.md §5 #4).
+# Extra test stacks for sharded suites.
 #
 # Why: the live suites share one WordPress and its stack-wide variants, so on one stack they
-# run one spec file at a time. `dev/run test e2e-live` spreads its files over WPU_LIVE_SHARDS
-# stacks instead (Playwright --shard=i/N, one worker per stack):
+# run one test at a time. `dev/run test e2e-live` splits its tests over WPU_LIVE_SHARDS stacks
+# instead (Playwright's --shard=i/N, test by test, one worker per stack):
 # - stack 1 is the worktree's normal test stack;
 # - stacks 2..N are extra compose projects of the same worktree (WPU_STACK_INDEX,
 #   dev/lib/identity.sh): their own volumes, CA and app passwords, the next proxy ports of the
@@ -22,15 +22,10 @@ DEFAULT_LIVE_SHARDS=3
 # A snapshot file the extra stacks restore from (per worktree; rewritten every run).
 SHARD_SNAPSHOT_FILE="$CACHE_DIR/stacks/small.tar"
 
-# "<spec> <seconds>" per live spec file, from the last runs' junit reports (per worktree).
-E2E_LIVE_DURATIONS_FILE="$CACHE_DIR/stacks/e2e-live-durations.txt"
-
-# "<stack> <spec>" lines from plan_live_shards; empty means Playwright's --shard splits.
-SHARD_SPEC_ASSIGNMENT=""
-
-# WPU_LIVE_SHARDS, checked: 1 (one stack, as before) up to MAX_TEST_STACKS.
+# WPU_LIVE_SHARDS, checked: 1 (one stack, as before) up to MAX_TEST_STACKS. Without it, the
+# default, lowered when free memory is short (plan_extra_stacks_by_memory).
 live_shard_count() {
-  local shard_count="${WPU_LIVE_SHARDS:-$DEFAULT_LIVE_SHARDS}"
+  local shard_count="${WPU_LIVE_SHARDS:-${MEMORY_LIVE_SHARDS:-$DEFAULT_LIVE_SHARDS}}"
   case "$shard_count" in
     "" | *[!0-9]*)
       die "WPU_LIVE_SHARDS must be a number from 1 to $MAX_TEST_STACKS, not '$shard_count'."
@@ -40,6 +35,180 @@ live_shard_count() {
     die "WPU_LIVE_SHARDS must be a number from 1 to $MAX_TEST_STACKS, not '$shard_count'."
   fi
   echo "$shard_count"
+}
+
+# ---- Extra stacks by free memory -------------------------------------------------------------
+#
+# Why: every extra test stack holds about 1.5 GB, and a machine that runs out of memory swaps or
+# kills containers mid-run, which fails tests for no reason in the code. On Linux, a run caps the
+# extra stacks it starts by MemAvailable (keeping room for the browsers and the main stack's
+# suites) and says in one line what it chose. WPU_LIVE_SHARDS and WPU_CONTRACT_PARALLEL, when
+# set, always win; elsewhere (no /proc/meminfo) nothing changes.
+
+EXTRA_STACK_MEMORY_MB=1536
+MEMORY_HEADROOM_MB=3072
+
+# Set by plan_extra_stacks_by_memory; empty: no cap.
+MEMORY_LIVE_SHARDS=""
+MEMORY_CONTRACT_PARALLEL=""
+EXTRA_STACKS_PLANNED=false
+
+# MemAvailable in MB, or nothing where the kernel doesn't report it.
+available_memory_mb() {
+  if [ ! -r /proc/meminfo ]; then
+    return 0
+  fi
+  awk '/^MemAvailable:/ { print int($2 / 1024) }' /proc/meminfo
+}
+
+# Prints "<live shards> <contract parallel: true|false>" for a run with <available MB> free that
+# wants <live shards> e2e-live stacks and <contract extras> extra stacks for plugin-contract's
+# other installs at once. <live on main> is true when e2e-live's first stack is the main one (it
+# then needs one extra stack fewer). Live shards are lowered first, then the contract installs
+# run one after another; a value set explicitly (<live explicit>, <contract explicit>) is kept.
+extra_stack_plan() {
+  local available_mb="$1"
+  local live_shards="$2"
+  local live_on_main="$3"
+  local contract_extras="$4"
+  local live_explicit="$5"
+  local contract_explicit="$6"
+  local affordable=$(( (available_mb - MEMORY_HEADROOM_MB) / EXTRA_STACK_MEMORY_MB ))
+  if [ "$affordable" -lt 0 ]; then
+    affordable=0
+  fi
+  if [ "$live_explicit" != "true" ]; then
+    while [ "$live_shards" -gt 1 ] && [ $(( $(live_extra_stacks "$live_shards" "$live_on_main") + contract_extras )) -gt "$affordable" ]; do
+      live_shards=$(( live_shards - 1 ))
+    done
+  fi
+  if [ "$contract_explicit" != "true" ] && [ $(( $(live_extra_stacks "$live_shards" "$live_on_main") + contract_extras )) -gt "$affordable" ]; then
+    contract_extras=0
+  fi
+  if [ "$contract_extras" -gt 0 ]; then
+    echo "$live_shards true"
+  else
+    echo "$live_shards false"
+  fi
+}
+
+# The extra stacks <live shards> need: one fewer when the main stack is one of them.
+live_extra_stacks() {
+  local live_shards="$1"
+  local live_on_main="$2"
+  if [ "$live_on_main" = "true" ]; then
+    echo $(( live_shards - 1 ))
+  else
+    echo "$live_shards"
+  fi
+}
+
+# The extra stacks plugin-contract's parallel run wants: one per install besides `plugin`.
+wanted_contract_extra_stacks() {
+  local install_name count=0
+  if [ "${WPU_CONTRACT_PARALLEL:-true}" = "false" ]; then
+    echo 0
+    return 0
+  fi
+  for install_name in $(contract_installs); do
+    if [ "$install_name" != "plugin" ]; then
+      count=$(( count + 1 ))
+    fi
+  done
+  echo "$count"
+}
+
+# Sets MEMORY_LIVE_SHARDS and MEMORY_CONTRACT_PARALLEL for a run of <suite> (all, e2e-live or
+# plugin-contract), once per dev/run invocation, and logs the choice. It reads MemAvailable when
+# the run starts: a main stack that `test all` has yet to bring up still counts as free then,
+# which the headroom covers.
+plan_extra_stacks_by_memory() {
+  local suite="$1"
+  local available_mb wanted_live live_on_main contract_extras plan chosen_live chosen_parallel
+  if [ "$EXTRA_STACKS_PLANNED" = "true" ]; then
+    return 0
+  fi
+  EXTRA_STACKS_PLANNED=true
+  available_mb="$(available_memory_mb)"
+  if [ -z "$available_mb" ]; then
+    return 0
+  fi
+  wanted_live="$(live_shard_count)"
+  live_on_main=true
+  contract_extras="$(wanted_contract_extra_stacks)"
+  case "$suite" in
+    all)
+      live_on_main=false
+      ;;
+    e2e-live)
+      contract_extras=0
+      ;;
+    plugin-contract)
+      wanted_live=1
+      ;;
+  esac
+  plan="$(extra_stack_plan "$available_mb" "$wanted_live" "$live_on_main" "$contract_extras" \
+    "$(is_set WPU_LIVE_SHARDS)" "$(is_set WPU_CONTRACT_PARALLEL)")"
+  chosen_live="${plan% *}"
+  chosen_parallel="${plan#* }"
+  if [ "$suite" != "plugin-contract" ]; then
+    MEMORY_LIVE_SHARDS="$chosen_live"
+  fi
+  MEMORY_CONTRACT_PARALLEL="$chosen_parallel"
+  local description
+  description="$(describe_extra_stack_plan "$suite" "$available_mb" "$wanted_live" "$chosen_live" "$contract_extras" "$chosen_parallel")"
+  if [ -n "$description" ]; then
+    log_info "$description"
+  fi
+}
+
+# Megabytes as gigabytes with one decimal, for the log line.
+gigabytes() {
+  local megabytes="$1"
+  awk -v megabytes="$megabytes" 'BEGIN { printf "%.1f", megabytes / 1024 }'
+}
+
+# "true" when the named variable is set and not empty: an explicit setting the plan keeps.
+is_set() {
+  local variable_name="$1"
+  if [ -n "${!variable_name:-}" ]; then
+    echo true
+  else
+    echo false
+  fi
+}
+
+# The one log line saying what the plan chose and why (or nothing when there was no choice).
+describe_extra_stack_plan() {
+  local suite="$1"
+  local available_mb="$2"
+  local wanted_live="$3"
+  local chosen_live="$4"
+  local contract_extras="$5"
+  local chosen_parallel="$6"
+  local summary
+  summary="Memory: $(gigabytes "$available_mb") GB available, about $(gigabytes "$EXTRA_STACK_MEMORY_MB") GB per extra test stack, $(gigabytes "$MEMORY_HEADROOM_MB") GB kept free:"
+  local parts=()
+  if [ "$suite" != "plugin-contract" ]; then
+    if [ "$chosen_live" -lt "$wanted_live" ]; then
+      parts+=("e2e-live on $chosen_live stack(s) instead of $wanted_live")
+    else
+      parts+=("e2e-live on $chosen_live stack(s)")
+    fi
+  fi
+  if [ "$suite" != "e2e-live" ] && [ "$contract_extras" -gt 0 ]; then
+    if [ "$chosen_parallel" = "true" ]; then
+      parts+=("plugin-contract's installs at once")
+    else
+      parts+=("plugin-contract's installs one after another")
+    fi
+  fi
+  if [ "${#parts[@]}" -eq 0 ]; then
+    return 0
+  fi
+  local joined
+  joined="$(printf '%s, ' "${parts[@]}")"
+  printf '%s %s' "$summary" "${joined%, }"
 }
 
 # Runs a command in the context of test stack <index>, in a subshell, so the caller's stack
@@ -111,106 +280,45 @@ export_main_snapshot_for_extra_stacks() {
   export_snapshot_to_file small "$SHARD_SNAPSHOT_FILE"
 }
 
-# ---- Spreading spec files over the stacks ----------------------------------------------------
+# ---- Splitting the tests over shards --------------------------------------------------------
 #
-# Why: Playwright's --shard splits by test count in file order, and live spec files differ a
-# lot in length (5 s to 80 s), so one stack would finish minutes after the others. When the
-# file durations of an earlier run are known, the files are spread by duration instead
-# (longest first, each to the stack with the least work so far); a file without a recorded
-# duration counts as the average. Without any record (a fresh worktree, CI), --shard=i/N.
+# Why: Playwright's --shard=i/N splits a project's tests evenly by count. With fullyParallel
+# set (both projects) it splits test by test, not file by file, so the shards come out close
+# in length without any record of how long each test takes, whatever specs are added, renamed
+# or removed.
 
-# Merges "<spec> <seconds>" from the given junit reports into the durations file; a spec's
-# newest duration wins.
-record_spec_durations() {
-  local durations_file="$1"
-  shift
-  local junit_file new_durations
-  new_durations="$(
-    for junit_file in "$@"; do
-      if [ -f "$junit_file" ]; then
-        sed -n 's/.*<testsuite name="\([^"]*\)"[^>]* time="\([0-9.]*\)".*/\1 \2/p' "$junit_file"
-      fi
-    done
-  )"
-  if [ -z "$new_durations" ]; then
+# The Playwright arguments that select shard <i> of <n>.
+playwright_shard_arguments() {
+  local shard_number="$1"
+  local shard_count="$2"
+  echo "--shard=$shard_number/$shard_count"
+}
+
+# WPU_E2E_MOCK_SHARD ("<i>/<n>"), checked; prints "<i> <n>", or nothing when it isn't set.
+e2e_mock_shard() {
+  local shard="${WPU_E2E_MOCK_SHARD:-}"
+  local shard_number shard_count
+  if [ -z "$shard" ]; then
     return 0
   fi
-  mkdir -p "$(dirname "$durations_file")"
-  {
-    printf '%s\n' "$new_durations"
-    if [ -f "$durations_file" ]; then
-      cat "$durations_file"
-    fi
-  } | awk '!seen[$1]++' | LC_ALL=C sort > "$durations_file.new"
-  mv "$durations_file.new" "$durations_file"
-}
-
-# Prints "<stack> <spec>" for every spec: longest first, each to the stack with the least
-# recorded work so far (ties go to the lowest stack number).
-balance_spec_files() {
-  local stack_count="$1"
-  local durations_file="$2"
-  shift 2
-  printf '%s\n' "$@" \
-    | awk -v durations_file="$durations_file" '
-        BEGIN {
-          while ((getline line < durations_file) > 0) {
-            split(line, field, " ")
-            seconds[field[1]] = field[2]
-            known_total += field[2]
-            known_count++
-          }
-          average = known_count > 0 ? known_total / known_count : 30
-        }
-        NF > 0 {
-          duration = ($1 in seconds) ? seconds[$1] : average
-          printf "%.3f %s\n", duration, $1
-        }' \
-    | LC_ALL=C sort -k1,1gr -k2,2 \
-    | awk -v stack_count="$stack_count" '
-        {
-          lightest = 1
-          for (stack = 2; stack <= stack_count; stack++) {
-            if (work[stack] < work[lightest]) {
-              lightest = stack
-            }
-          }
-          work[lightest] += $1
-          print lightest, $2
-        }'
-}
-
-# The live spec files, relative to e2e/ (as Playwright's junit report names them).
-live_spec_files() {
-  local spec_path
-  for spec_path in "$REPO_ROOT"/e2e/live/*.spec.ts; do
-    if [ -f "$spec_path" ]; then
-      echo "live/$(basename "$spec_path")"
-    fi
-  done
-}
-
-# Sets SHARD_SPEC_ASSIGNMENT ("<stack> <spec>" lines) when durations are recorded, else
-# leaves it empty (Playwright's --shard then splits).
-plan_live_shards() {
-  local shard_count="$1"
-  SHARD_SPEC_ASSIGNMENT=""
-  if [ ! -s "$E2E_LIVE_DURATIONS_FILE" ]; then
-    log_info "No recorded spec durations yet: Playwright's --shard splits the files by test count."
-    return 0
+  shard_number="${shard%%/*}"
+  shard_count="${shard#*/}"
+  case "$shard_number/$shard_count" in
+    "$shard" )
+      ;;
+    *)
+      die "WPU_E2E_MOCK_SHARD must be <i>/<n>, like 2/3, not '$shard'."
+      ;;
+  esac
+  case "$shard_number$shard_count" in
+    "" | *[!0-9]*)
+      die "WPU_E2E_MOCK_SHARD must be <i>/<n>, like 2/3, not '$shard'."
+      ;;
+  esac
+  if [ "$shard_number" -lt 1 ] || [ "$shard_number" -gt "$shard_count" ]; then
+    die "WPU_E2E_MOCK_SHARD: there is no shard $shard_number of $shard_count."
   fi
-  # shellcheck disable=SC2046
-  SHARD_SPEC_ASSIGNMENT="$(balance_spec_files "$shard_count" "$E2E_LIVE_DURATIONS_FILE" $(live_spec_files))"
-  log_info "Spec files spread by their recorded durations (${E2E_LIVE_DURATIONS_FILE#"$REPO_ROOT"/}):"
-  local stack_index
-  for (( stack_index = 1; stack_index <= shard_count; stack_index++ )); do
-    log_info "  stack $stack_index: $(shard_spec_files "$stack_index" | tr '\n' ' ')"
-  done
-}
-
-shard_spec_files() {
-  local stack_index="$1"
-  printf '%s\n' "$SHARD_SPEC_ASSIGNMENT" | awk -v stack="$stack_index" '$1 == stack { print $2 }'
+  echo "$shard_number $shard_count"
 }
 
 stop_current_stack_if_running() {

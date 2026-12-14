@@ -183,6 +183,9 @@ test('search, sort, filter and select', async ({ page }) => {
   await expect.poll(() => param(page, 'q')).toBeNull()
   await expect.poll(() => param(page, 'type')).toBeNull()
   await expect.poll(() => param(page, 'size')).toBeNull()
+  // Until the unfiltered view loads, the grid shows the filtered rows: keys
+  // pressed then select neighbours there, which may end up far apart.
+  await expect(grid(page)).not.toHaveAttribute('aria-busy', 'true')
 
   // Into the grid: arrows focus, X and Shift+arrows select, Esc twice clears.
   await tabUntil(page, /^gridcell /)
