@@ -364,7 +364,7 @@ describe('Copy', () => {
 })
 
 describe('the actions row', () => {
-  it('shows Edit image with E, Download and Delete, disabled until implemented', () => {
+  it('shows Edit image with E, Download and Delete, each disabled while its command isn’t registered', () => {
     renderWithProviders(<ItemActions item={fixture(1009)} />)
     const edit = screen.getByRole('button', { name: 'Edit image' })
     expect(edit.querySelector('kbd')?.textContent).toBe('E')

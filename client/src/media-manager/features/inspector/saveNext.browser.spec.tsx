@@ -372,7 +372,7 @@ describe('the end of an alt-text pass (D56)', () => {
 })
 
 describe('`E` through the keymap', () => {
-  it('opens the Edit tab, and again collapses the inspector', async () => {
+  it('opens the Edit tab, again collapses the inspector, and a third time opens it', async () => {
     const user = userEvent.setup()
     await renderLibrary()
     const [first] = tileIds() as [number]
@@ -385,10 +385,21 @@ describe('`E` through the keymap', () => {
       }),
     ).toBeTruthy()
     expect(coreStore.getState().panels.inspectorTab).toBe('edit')
+    expect(
+      screen
+        .getByRole('button', { name: 'Edit image' })
+        .getAttribute('aria-pressed'),
+    ).toBe('true')
     await user.keyboard('e')
     await waitFor(() =>
       expect(screen.queryByTestId('inspector-panel')).toBeNull(),
     )
+    await user.keyboard('e')
+    expect(
+      await within(await openPanel()).findByRole('heading', {
+        name: 'Edit image',
+      }),
+    ).toBeTruthy()
     act(() => {
       coreStore.getState().setPanels({ inspectorTab: 'info' })
     })

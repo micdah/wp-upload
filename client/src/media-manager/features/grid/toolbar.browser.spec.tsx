@@ -38,7 +38,7 @@ function scroller(): HTMLElement {
 }
 
 describe('the selection bar', () => {
-  it('replaces the toolbar from 2 selected, with the actions not built yet disabled', async () => {
+  it('replaces the toolbar from 2 selected; an action whose command isn’t registered is disabled', async () => {
     const user = userEvent.setup()
     await renderLibrary()
     const [first, second] = tiles() as [HTMLElement, HTMLElement]

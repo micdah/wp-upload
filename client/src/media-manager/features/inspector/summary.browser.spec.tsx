@@ -13,7 +13,6 @@ import {
 import type { CollectionQuery } from '../../../../../shared/library-api'
 import { registerCoreCommands } from '../../app/runtime'
 import { useTrackCurrentCollection } from '../../core/collection/hooks'
-import { runCommand } from '../../core/commands/registry'
 import { coreStore } from '../../core/state'
 import { createUrlStore } from '../../core/url/history'
 import { createMemoryHistory } from '../../core/url/memoryHistory'
@@ -297,35 +296,6 @@ describe('the rail', () => {
       expect(edit.getAttribute('aria-label')).toBe('Edit image'),
     )
     expect(within(panel()).queryByText('Unsaved changes')).toBeNull()
-  })
-
-  it('`E` opens the Edit tab, and again collapses the inspector', async () => {
-    start()
-    renderInspector()
-    await screen.findByText('Nothing selected · 93 items in view')
-    act(() => {
-      expect(runCommand('inspector.edit-image')).toBe(true)
-    })
-    expect(
-      await within(panel()).findByRole('heading', { name: 'Edit image' }),
-    ).toBeTruthy()
-    expect(
-      screen
-        .getByRole('button', { name: 'Edit image' })
-        .getAttribute('aria-pressed'),
-    ).toBe('true')
-    act(() => {
-      runCommand('inspector.edit-image')
-    })
-    await waitFor(() =>
-      expect(screen.queryByTestId('inspector-panel')).toBeNull(),
-    )
-    act(() => {
-      runCommand('inspector.edit-image')
-    })
-    expect(
-      await within(panel()).findByRole('heading', { name: 'Edit image' }),
-    ).toBeTruthy()
   })
 })
 

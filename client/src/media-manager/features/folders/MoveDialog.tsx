@@ -53,7 +53,7 @@ import {
   ROOT_LABELS,
   stepActive,
 } from './moveOptions'
-import { readTargets, rereadTargets } from './moveTargets'
+import { readTargets, rereadTargets, type TargetRead } from './moveTargets'
 import { folderUiStore, type MoveRequest, requestRowFocus } from './store'
 
 // ---- Focus return -----------------------------------------------------------------
@@ -174,6 +174,15 @@ function infoOf(
 }
 
 /**
+ * Targets read while the dialog opens, one cache lookup each. More are read
+ * in one pass over the whole cache after the dialog's first paint: at 50k
+ * selected that pass and its garbage made the opening a long task.
+ */
+const EAGER_TARGETS = 100
+
+const NO_TARGETS: TargetRead = { items: [], followed: [], missing: [] }
+
+/**
  * The targets' cached items, kept up to date: a tile that hadn't loaded when
  * M was pressed gets its Current and From once it does, and a target that
  * changes meanwhile is read again. Follows the first FOLLOW_LIMIT targets
@@ -183,16 +192,32 @@ function useTargetItems(
   ids: readonly number[],
 ): readonly (MoveItemInfo | null)[] {
   const queryClient = useQueryClient()
-  const [initial] = useState(() => {
+  const [eager] = useState<TargetRead | null>(() =>
+    ids.length <= EAGER_TARGETS
+      ? readTargets(ids, (id) => infoOf(cachedItem(queryClient, id)))
+      : null,
+  )
+  // A transition renders in a task of its own, after the opening's paint.
+  const [readAll, setReadAll] = useState(false)
+  useEffect(() => {
+    if (eager === null) {
+      startTransition(() => setReadAll(true))
+    }
+  }, [eager])
+  const initial = useMemo(() => {
+    if (eager !== null || !readAll) {
+      return eager
+    }
     // One pass over the cache: cheaper than a lookup per target at 50k.
     const cached = cachedItemsById(queryClient)
     return readTargets(ids, (id) => infoOf(cached.get(id)))
-  })
-  const [items, setItems] = useState<readonly (MoveItemInfo | null)[]>(
-    initial.items,
-  )
+  }, [eager, readAll, ids, queryClient])
+  // The items as followed since the first read; null until one changes.
+  const [followedItems, setFollowedItems] = useState<
+    readonly (MoveItemInfo | null)[] | null
+  >(null)
   useEffect(() => {
-    if (initial.followed.length === 0) {
+    if (initial === null || initial.followed.length === 0) {
       return
     }
     // Query hash → the position of a followed target.
@@ -210,7 +235,9 @@ function useTargetItems(
       if (!live || changed.size === 0) return
       const positions = [...changed]
       changed.clear()
-      setItems((before) => rereadTargets(before, positions, ids, read))
+      setFollowedItems((before) =>
+        rereadTargets(before ?? initial.items, positions, ids, read),
+      )
     }
     const unsubscribe = queryClient.getQueryCache().subscribe((event) => {
       if (event.type !== 'updated') return
@@ -227,7 +254,7 @@ function useTargetItems(
       unsubscribe()
     }
   }, [queryClient, ids, initial])
-  return items
+  return followedItems ?? (initial ?? NO_TARGETS).items
 }
 
 function useDescription(
