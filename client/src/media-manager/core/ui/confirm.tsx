@@ -1,5 +1,4 @@
-// confirm(): one shared confirm dialog with rich content (system.md §9
-// request 6). The body is any ReactNode (thumbnails, where-used lists), and
+// confirm(): one shared confirm dialog with rich content. The body is any ReactNode (thumbnails, where-used lists), and
 // `typeToConfirm` makes the user type a word or number before the confirm
 // button enables (e.g. the item count when deleting 25 or more).
 //
@@ -8,7 +7,7 @@
 //
 // <ConfirmHost/> renders it; the app mounts it once. Requests made while one
 // is open wait their turn. When the last one closes, focus goes back to the
-// element that was focused when confirm() was called (spike C4: the host
+// element that was focused when confirm() was called (the host
 // unmounts the Modal at once, so Mantine's own returnFocus never runs). For
 // a chain of queued requests, that is the element focused when the first
 // one was asked.
@@ -17,7 +16,7 @@ import { lazy, type ReactNode, Suspense, useSyncExternalStore } from 'react'
 
 // The dialog (Mantine's Modal, which brings ScrollArea, focus trap and
 // scroll lock) is a lazy chunk: most sessions never confirm anything, and the
-// initial chunk has a budget (D31).
+// initial chunk has a size budget.
 const ConfirmDialog = lazy(() => import('./ConfirmDialog'))
 
 export interface ConfirmOptions {

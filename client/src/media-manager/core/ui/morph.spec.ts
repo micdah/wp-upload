@@ -103,7 +103,7 @@ describe('morph', () => {
     expect(nameOf(late)).toBe('')
   })
 
-  it('uses a 150 ms timeout (spike C2)', () => {
+  it('uses a 150 ms timeout', () => {
     expect(MORPH_TARGET_TIMEOUT_MS).toBe(150)
   })
 
