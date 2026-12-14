@@ -1,4 +1,4 @@
-// The Mod+K command palette (system.md §4, screens.md S16): a Spotlight-style
+// The Mod+K command palette: a Spotlight-style
 // field near the top over Actions, Go to folder and Media (sources.ts, ranked
 // by rank.ts). A combobox with aria-activedescendant over a listbox: ↑/↓ and
 // Tab move, Enter runs, Esc and Mod+K close. It closes before running
@@ -90,7 +90,7 @@ import {
   urlActions,
 } from './sources'
 
-/** Media search waits this long after the last keystroke (system.md §4). */
+/** Media search waits this long after the last keystroke. */
 const MEDIA_DEBOUNCE_MS = 150
 /** One character matches half the library; search from two. */
 const MEDIA_MIN_LENGTH = 2
@@ -104,7 +104,7 @@ const anyAvailability = commandAvailability as (
   name: CommandName,
   args?: unknown,
 ) => Availability
-// D93: plain Delete stays available where it can only explain itself (for
+// Plain Delete stays available where it can only explain itself (for
 // its key); the palette doesn't offer it there.
 const availability = (name: CommandName, args?: unknown): Availability =>
   name === 'items.delete'
@@ -117,7 +117,7 @@ function openFolder(folder: FolderRef, name: string): void {
   if (current.folder === folder && current.item === null) {
     return
   }
-  // A guard (unsaved edits, D86) may hold it: this follows once it applies.
+  // A guard (unsaved edits) may hold it: this follows once it applies.
   url.navigate(
     { folder, item: null },
     {

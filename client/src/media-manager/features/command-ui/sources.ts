@@ -1,11 +1,11 @@
-// The palette's sources (system.md §4): Actions, Go to folder and Media. The
+// The palette's sources: Actions, Go to folder and Media. The
 // builders are pure; Palette.tsx passes in the registry, the keymap, the URL
 // and the data.
 //
 // Actions are the command registry (commands are the palette's contract):
 // every implemented, available command, plus the palette-only actions that
 // write URL state (type and Missing alt filters, sort orders, Clear filters;
-// replace, D16).
+// replace).
 
 import {
   type Folder,
@@ -72,7 +72,7 @@ export interface ActionEnv {
   undoLabel?: string | null
 }
 
-/** Download and Delete only show with a target (system.md §4). */
+/** Download and Delete only show with a target. */
 const NEEDS_TARGET: ReadonlySet<string> = new Set([
   'items.download',
   'items.delete',
@@ -92,7 +92,7 @@ const KEYWORDS: Partial<Record<string, string>> = {
   'items.delete': 'delete remove bin',
 }
 
-/** Suggested with an empty query, in this order (system.md §4: "common actions"). */
+/** The common actions, suggested with an empty query, in this order. */
 export const COMMON_ACTIONS: readonly string[] = [
   'upload.pick',
   'items.download',
@@ -230,7 +230,7 @@ export const CLEAR_FILTERS = {
   month: null,
 } as const satisfies UrlPatch
 
-/** Palette-only actions that write URL state (replace, D16). None in the Trash. */
+/** Palette-only actions that write URL state (replace). None in the Trash. */
 export function urlActions(
   url: UrlState,
   navigate: (patch: UrlPatch) => void,
