@@ -12,7 +12,7 @@
 # What `dev/run test all` runs: everything except perf, perf-tier, version-bump and audit
 # (audit needs the npm registry).
 GATE_SUITES="lint typecheck unit plugin-static plugin-contract server-live e2e-mock e2e-live"
-ALL_SUITE_NAMES="$GATE_SUITES perf perf-tier version-bump audit changed all"
+ALL_SUITE_NAMES="$GATE_SUITES perf perf-tier first-tiles version-bump audit changed all"
 
 suite_results_dir() {
   local suite="$1"
@@ -582,7 +582,7 @@ CONTRACT_FIRST_EXTRA_STACK=2
 
 contract_runs_in_parallel() {
   local installs="$1"
-  if [ "${WPU_CONTRACT_PARALLEL:-true}" = "false" ]; then
+  if [ "${WPU_CONTRACT_PARALLEL:-${MEMORY_CONTRACT_PARALLEL:-true}}" = "false" ]; then
     return 1
   fi
   # shellcheck disable=SC2086
@@ -662,6 +662,7 @@ suite_plugin_contract() {
   fi
   local installs
   installs="$(contract_installs)"
+  plan_extra_stacks_by_memory plugin-contract
   ensure_plugin_built plugin-contract build
   prepare_live_stack
 
@@ -733,13 +734,32 @@ mock_build_script() {
 # of the test stack, so the stack must be up. No WordPress data is involved, so `test all`
 # runs it beside the WordPress suites. WPU_PERF=1 (the perf tier) reaches the runner through
 # compose.test.yml.
+#
+# WPU_E2E_MOCK_SHARD=<i>/<n> runs only shard i of n (Playwright's --shard, dev/lib/shards.sh),
+# so CI can split the suite over runners. Arguments after `--` (a targeted run, the perf tier's
+# a1-perf) win over it.
 suite_e2e_mock() {
+  local shard selection status
   require_e2e_workspace e2e-mock
   ensure_test_stack_running
+  shard="$(e2e_mock_shard)"
+  selection="$(quoted_extra_args)"
+  if [ -n "$shard" ] && [ "${#SUITE_EXTRA_ARGS[@]}" -gt 0 ]; then
+    log_info "WPU_E2E_MOCK_SHARD is ignored: the run names its own specs."
+    shard=""
+  fi
+  if [ -n "$shard" ]; then
+    selection="$(playwright_shard_arguments "${shard% *}" "${shard#* }")"
+    log_info "e2e-mock shard ${shard% *} of ${shard#* } ($selection)"
+  fi
+  set +e
   run_in_runner e2e-mock "
     ( $(mock_build_script) )
-    npx playwright test --config e2e/playwright.config.ts --project=mock $(quoted_extra_args)
+    npx playwright test --config e2e/playwright.config.ts --project=mock $selection
   "
+  status=$?
+  set -e
+  return "$status"
 }
 
 # The live project drives the production image under /wp-upload/ against the restored
@@ -755,9 +775,11 @@ E2E_LIVE_FIRST_STACK=1
 suite_e2e_live() {
   require_e2e_workspace e2e-live
   local shard_count
-  shard_count="$(live_shard_count)"
   if [ "${#SUITE_EXTRA_ARGS[@]}" -gt 0 ]; then
     shard_count=1
+  else
+    plan_extra_stacks_by_memory e2e-live
+    shard_count="$(live_shard_count)"
   fi
   if [ $(( E2E_LIVE_FIRST_STACK + shard_count - 1 )) -gt "$MAX_TEST_STACKS" ]; then
     die "e2e-live can't use stacks $E2E_LIVE_FIRST_STACK to $(( E2E_LIVE_FIRST_STACK + shard_count - 1 )): a worktree has $MAX_TEST_STACKS. Lower WPU_LIVE_SHARDS."
@@ -779,27 +801,21 @@ run_e2e_live_on_main_stack() {
   "
   status=$?
   set -e
-  # A targeted run may time only part of a file.
-  if [ "${#SUITE_EXTRA_ARGS[@]}" -eq 0 ]; then
-    record_spec_durations "$E2E_LIVE_DURATIONS_FILE" "$(suite_results_dir e2e-live)/junit.xml"
-  fi
   collect_stack_logs
   return "$status"
 }
 
-# One shard on the current stack, its results in test-results/e2e-live/shard-<n>/: the spec
-# files plan_live_shards gave shard n, or Playwright's --shard=n/N when it planned none (a
-# targeted run passes its own arguments instead).
+# One shard on the current stack, its results in test-results/e2e-live/shard-<n>/: Playwright's
+# --shard=n/N, test by test (a targeted run passes its own arguments instead). One worker, so
+# the tests sharing this stack's WordPress run one at a time.
 run_e2e_live_shard() {
   local shard_number="$1"
   local shard_count="$2"
   local shard_selection status
   if [ "${#SUITE_EXTRA_ARGS[@]}" -gt 0 ]; then
     shard_selection="$(quoted_extra_args)"
-  elif [ -n "$SHARD_SPEC_ASSIGNMENT" ]; then
-    shard_selection="$(shard_spec_files "$shard_number" | tr '\n' ' ')"
   else
-    shard_selection="--shard=$shard_number/$shard_count"
+    shard_selection="$(playwright_shard_arguments "$shard_number" "$shard_count")"
   fi
   set +e
   run_in_runner e2e-live "
@@ -854,9 +870,6 @@ run_e2e_live_sharded() {
     ensure_seeded_test_stack
   fi
   export_main_snapshot_for_extra_stacks
-  if [ "${#SUITE_EXTRA_ARGS[@]}" -eq 0 ]; then
-    plan_live_shards "$shard_count"
-  fi
   wait_for_background_jobs
 
   step_names=()
@@ -871,14 +884,6 @@ run_e2e_live_sharded() {
     fi
   done
   wait_for_background_jobs
-
-  if [ "${#SUITE_EXTRA_ARGS[@]}" -eq 0 ]; then
-    local junit_reports=()
-    for (( shard_number = 1; shard_number <= shard_count; shard_number++ )); do
-      junit_reports+=("$(suite_results_dir e2e-live)/shard-$shard_number/junit.xml")
-    done
-    record_spec_durations "$E2E_LIVE_DURATIONS_FILE" "${junit_reports[@]}"
-  fi
 
   # shellcheck disable=SC2046
   stop_extra_test_stacks $(seq "$first_stack" "$last_stack")
@@ -1025,6 +1030,7 @@ suite_all() {
 
   ensure_runner_dependencies
   ensure_plugin_built all build
+  plan_extra_stacks_by_memory all
 
   start_background_job run_static_lane
   start_timed_job plugin-static run_suite plugin-static
@@ -1047,24 +1053,27 @@ suite_all() {
   fi
 }
 
-# ---- perf-tier (D95: opt-in) -----------------------------------------------------------------
+# ---- perf-tier (opt-in) ----------------------------------------------------------------------
 #
-# Run when performance-relevant code changed, and in the final run before a milestone is
-# approved. Its steps run one after another on a quiet machine, because timing budgets only hold
-# when a check runs alone. The tier sets WPU_TIMING_BUDGETS=enforce for them, the only place that
-# does (D46, D95):
+# Run when performance-relevant code changed, and in the final run before a release. Its steps
+# run one after another on a quiet machine, because timing budgets only hold when a check runs
+# alone. The tier sets WPU_TIMING_BUDGETS=enforce for them, the only place that does:
 #   client-timing  the client's timing specs alone (--maxWorkers=1)
 #   a1-perf        e2e-mock's 50k flow alone (WPU_PERF=1 lets the @perf-tagged spec run)
 #   heavy-upload   one real 24 MP upload that outlasts PHP's time limit (server-live, WPU_PERF=1)
 #   perf           seed large (from the seed cache when it matches), then the `perf` suite
+#   first-tiles    the production image on the large seed: navigation to the first picture,
+#                  cold and warm cache (e2e live/first-tiles.perf.spec.ts)
 # Every step runs even after a failure. With WPU_PERF_REPORT_ONLY=true (the `[perf]` CI job,
-# D46) the whole tier is report-only: `perf` records its budget, and client-timing and a1-perf
-# run with WPU_TIMING_BUDGETS=report, where only a frozen UI fails. Either way their timing
-# lines are collected in test-results/perf-tier/timings.md.
+# GitHub's runners being slower than a developer's machine) the whole tier is report-only:
+# `perf` records its budget, and the timing specs run with WPU_TIMING_BUDGETS=report, where only
+# a frozen UI fails. Either way their timing lines are collected in
+# test-results/perf-tier/timings.md.
 
 PERF_TIER_CLIENT_TIMING_SPECS="src/media-manager/features/grid/perf.browser.spec.tsx"
 PERF_TIER_A1_PERF_SPEC="mock/a1-perf.spec.ts"
 PERF_TIER_HEAVY_UPLOAD_SPEC="src/routes/library/upload.heavy.live.spec.ts"
+PERF_TIER_FIRST_TILES_SPEC="live/first-tiles.perf.spec.ts"
 
 perf_tier_client_timing() {
   run_in_runner perf-tier \
@@ -1092,6 +1101,26 @@ perf_tier_perf() {
   suite_perf
 }
 
+# The large seed restored and the production image rebuilt, so it measures this worktree's
+# code on 50k items; one browser at a time. On its own (`dev/run test first-tiles`) it enforces
+# the budget like the tier does, unless WPU_PERF_REPORT_ONLY=true.
+perf_tier_first_tiles() {
+  export WPU_PERF=1
+  export WPU_TIMING_BUDGETS="${WPU_TIMING_BUDGETS:-$(perf_tier_timing_budgets)}"
+  ensure_plugin_built first-tiles build
+  ensure_test_stack_running
+  if ! seeded_snapshot_is_current large; then
+    seed_large_profile
+  fi
+  log_step "Restoring the 'large' snapshot"
+  restore_snapshot large
+  after_restore
+  start_test_app
+  run_in_runner perf-tier \
+    "npx playwright test --config e2e/playwright.config.ts --project=live --workers=1 $PERF_TIER_FIRST_TILES_SPEC" \
+    first-tiles
+}
+
 # `enforce` locally; `report` in the report-only `[perf]` CI job (D46).
 perf_tier_timing_budgets() {
   if [ "${WPU_PERF_REPORT_ONLY:-false}" = "true" ]; then
@@ -1101,17 +1130,18 @@ perf_tier_timing_budgets() {
   fi
 }
 
-# The timing lines of client-timing and a1-perf in one file, also printed, so a report-only run
-# shows its numbers (and any overrun) in the job log and in the uploaded test-results/.
+# The timing lines of client-timing, a1-perf and first-tiles in one file, also printed, so a
+# report-only run shows its numbers (and any overrun) in the job log and in test-results/.
 # shellcheck disable=SC2016
 report_perf_tier_timings() {
   local timings_file
   timings_file="$(suite_results_dir perf-tier)/timings.md"
   {
     printf '# perf-tier timings (budgets: %s)\n\n```text\n' "$WPU_TIMING_BUDGETS"
-    cat "$(parallel_log_file client-timing)" "$(parallel_log_file a1-perf)" 2>/dev/null \
+    cat "$(parallel_log_file client-timing)" "$(parallel_log_file a1-perf)" \
+      "$(parallel_log_file first-tiles)" 2>/dev/null \
       | sed 's/\x1b\[[0-9;]*m//g' \
-      | grep -E '\[(A1 perf|timing budgets)\]' \
+      | grep -E '\[(A1 perf|timing budgets|first tiles)\]' \
       || true
     printf '```\n'
   } > "$timings_file"
@@ -1120,7 +1150,7 @@ report_perf_tier_timings() {
 }
 
 suite_perf_tier() {
-  local tier_steps="client-timing a1-perf heavy-upload perf"
+  local tier_steps="client-timing a1-perf heavy-upload perf first-tiles"
   export WPU_TIMING_BUDGETS
   WPU_TIMING_BUDGETS="$(perf_tier_timing_budgets)"
   parallel_begin "$(suite_results_dir perf-tier)/steps"
@@ -1132,6 +1162,7 @@ suite_perf_tier() {
   run_timed_step a1-perf perf_tier_a1_perf
   run_timed_step heavy-upload perf_tier_heavy_upload
   run_timed_step perf perf_tier_perf
+  run_timed_step first-tiles perf_tier_first_tiles
   report_perf_tier_timings
 
   # shellcheck disable=SC2086
@@ -1175,6 +1206,9 @@ run_suite() {
       ;;
     perf-tier)
       suite_perf_tier
+      ;;
+    first-tiles)
+      perf_tier_first_tiles
       ;;
     version-bump)
       suite_version_bump "$@"

@@ -8,6 +8,67 @@ All timings are wall time on the reference machine (16 cores, 32 GB), one run ea
 load average under 2 at the start unless noted. "Test time" is the sum of the test durations a runner
 reports; it is CPU work spread over workers, not wall time.
 
+## Performance budgets at 50k (final measurement)
+
+Measured in the final perf tier (`dev/run test perf-tier`, budgets enforced, 274 s, all five steps passed)
+on the reference machine, load under 2, at the branch's last commit.
+
+| Plan §9 measure | Budget | Measured at 50k | |
+| --- | --- | --- | --- |
+| Plugin `/collection` (all) | p95 ≤ 300 ms | p95 94.7 ms (p50 85.1) | ok |
+| Plugin `/collection`, Uncategorized | p95 ≤ 300 ms | p95 49.9 ms | ok |
+| Plugin `/facets` (all; Uncategorized; four filters; Uncategorized + type + month) | p95 ≤ 300 ms | p95 168.1; 82.1; 172.1; 93.2 ms | ok |
+| Plugin search (`/collection?q=`, `/facets?q=&…`) | measured, not budgeted | p95 189.0 ms; 306.9 ms | — |
+| Collection payload, default sort (`date-desc`) | ≤ 250 kB gzip | 165.8 kB | ok |
+| Collection payload, any sort | ≤ 300 kB gzip | 146.2–204.1 kB (largest `title-asc`) | ok |
+| Justified layout of 50k (`grid/perf.browser.spec`, alone) | ≤ 50 ms | worst median 1.6 ms, worst run 3.7 ms | ok |
+| Long tasks while scrolling (a1-perf, app, best of 3 passes) | none over 50 ms | 0 (and 0 in the client scroll spec: frame p95 41 ms, max 47 ms) | ok; see §5 for the remaining 50–54 ms tasks some passes have |
+| Select all at 50k, inspector open and closed (median of 5) | no task over 50 ms | 0 of 10 runs over | ok |
+| Select all then M (median of 5) | no task over 50 ms | 0 of 5 runs over (0 of 50 in a1-perf alone ×10) | ok |
+| Initial media-manager chunk (D89) | ≤ 200 kB gzip | 169.47 kB, 47 files (45 JS, 2 CSS) | ok |
+| Entry chunk | ≤ 74.10 kB gzip | 69.89 kB | ok |
+| First tiles, cold cache (median / p95 of 7) | p95 ≤ 1.5 s | 292 / 689 ms | ok |
+| First tiles, warm cache | p95 ≤ 1.5 s | 185 / 206 ms | ok |
+| First tiles, cold, 50 ms added to every response (HTTP/1.1) | not budgeted | 1525 / 1537 ms | — |
+
+Unbudgeted baselines in the same run: core `/wp/v2/media` (100) p95 232.1 ms, core search p95 1980.7 ms,
+FileBird's folder tree p95 87.6 ms; FileBird's own queries in-process: Uncategorized p95 47.6 ms, per-folder
+counts p95 48.6 ms. Perf tier steps: client-timing 11 s, a1-perf 40 s, heavy-upload 52 s, perf 117 s
+(large seed from the cache), first-tiles 50 s.
+
+## Suite health
+
+Counts at the end of this work (the final gate): client 153 test files with 1856 tests (unit and
+browser projects; the browser project alone is 71 files, 740 tests), server 36 files with 796 tests,
+server-live 58, plugin-contract 240 on `plugin` and `oldest` and the install-sensitive subset on
+`mu-plugin`, e2e-mock 178 (plus the two `@perf` tests), e2e-live 36 (1 skipped) plus the `@perf` first
+tiles, and `dev/tests` and `dev/perf` checks.
+
+| Where | Wall time |
+| --- | --- |
+| `dev/run test all`, locally | 485 s with the stack running (522 s when it also brings the stack up) |
+| perf tier, locally | 274 s with the large seed cached |
+| GitHub, before the split | 11 min 9 s; `e2e-mock` 11 min 5 s |
+| GitHub, after | ≈ 6.5 min estimated by runner emulation (ci.md); the first push shows the real one |
+
+Flakes met in M5 and their causes, all fixed:
+
+| Test | Cause |
+| --- | --- |
+| client runner: a spec file never starts ("iframe … did not become ready") | IPv6 link-local addresses added to the private network namespace 1.5 s after it came up failed the browser's module requests (`ERR_NETWORK_CHANGED`) |
+| detail "stops at both ends" | read the nudge flag after its 260 ms animation had cleared it |
+| delete menu, first test | its lazy-chunk wait (now 4 s suite-wide; holds to load 85) |
+| batch "a later save retires the kept Undo" | checked the server instead of the app |
+| batch "partial Undo", two usage specs | undid once the fake had the change, before the app had registered the Undo |
+| keyboard-only upload flow | Tab left the page before the retried upload's tile joined the grid |
+| keyboard-only search, sort, filter and select | keys reached the grid while it still showed the filtered rows |
+| per-user live switch | counted any rev poll, the regular one included |
+| axe sweep "Trash on" (GitHub) | pressed Enter before the confirm's focus arrived |
+| a1-perf select all then M (perf tier) | a 25–32 ms garbage collection landing in a 30 ms opening |
+| a1-perf scrolling (perf tier) | a forced style recalculation in the grid's scroll listener; the frame's own recalculation can still reach 50–54 ms on a long jump (best of three holds) |
+
+Reproduce a runner-only race locally with `WPU_CPUSET=github` and `--repeat-each` (ci.md).
+
 ## 0. Phase 2: what was built, and the result
 
 ### The gate now
@@ -16,8 +77,8 @@ reports; it is CPU work spread over workers, not wall time.
 |---|---|---|
 | (a) while working | `dev/run test changed [--base <ref>] [--dry-run]` | lint and typecheck, then only the suites and spec files the diff maps to (one table in `dev/lib/changed.sh`): client and server `--changed`, contract on the `plugin` install, e2e specs by track prefix (with that feature's WebKit specs), e2e-live only for server or plugin areas, the perf tier only for performance paths; a path the table doesn't know runs the full gate's suites |
 | (b) once at the end | `npm ci`, `dev/run test all`, `npm run budget -w client` | every gate suite once, in parallel (below) |
-| perf tier (opt-in) | `dev/run test perf-tier` | the client timing specs alone, e2e a1-perf alone (`@perf`, `WPU_PERF=1`), one real 24 MP upload that outlasts PHP's limit, `seed large` + `perf` |
-| (c) CI | `.github/workflows/media-manager.yml` | parallel jobs: `static`; `e2e-mock` (no seed); `live` (seed from cache, server-live, e2e-live on 2 stacks); `contract` (seed from cache, three installs at once); with `[perf]`, `perf`: the perf tier, report-only (D46) |
+| perf tier (opt-in) | `dev/run test perf-tier` | the client timing specs alone, e2e a1-perf alone (`@perf`, `WPU_PERF=1`), one real 24 MP upload that outlasts PHP's limit, `seed large` + `perf` (with the collection payload in every sort), then `first-tiles` on the large seed |
+| (c) CI | `.github/workflows/media-manager.yml` | parallel jobs: `static`; `unit`; `e2e-mock` on three runners (no seed; `WPU_E2E_MOCK_SHARD`); `live` (seed from cache, server-live, e2e-live on 2 stacks); `contract` (seed from cache, three installs at once); with `[perf]`, `perf`: the perf tier, report-only |
 
 `dev/run test all` prepares once (runner image, `npm ci`, plugin build). It then runs lint, typecheck and
 unit one after another, beside plugin-static and `up` + seed. Then plugin-contract and server-live run on
@@ -128,8 +189,9 @@ miss under load), `seed large` 211 s → 15.2 s.
 9. **Extra test stacks:**
    - Named `<project>-<n>`, in the worktree's own port block (up to 10). They share the app image and
      `node_modules`, and restore from the main stack's `small` snapshot. `dev/run down` stops them all.
-   - e2e-live shards over `WPU_LIVE_SHARDS` stacks (default 3), spread by recorded per-file durations
-     (Playwright `--shard` before any are recorded). 3 stacks: 207 s against 383 s; 2 stacks: 253 s.
+   - e2e-live shards over `WPU_LIVE_SHARDS` stacks (default 3) with Playwright's `--shard`, test by
+     test (the live project is fully parallel; one worker per stack). 3 stacks: 207 s against 383 s;
+     2 stacks: 253 s (measured when shards were split by file).
    - `dev/run test e2e-live -- <files>` uses one stack.
    - About 1.5 GB each, so `test all`, sharded e2e-live and parallel plugin-contract stop their extra
      stacks at the end (volumes kept), unless `WPU_KEEP_EXTRA_STACKS=true`.
@@ -165,10 +227,21 @@ miss under load), `seed large` 211 s → 15.2 s.
 | client `trashView` :266; `detailTargets` :121, :131; `operations` :260 | `trash/inspector` :67; `detail` :153; `contextmenu` :91, :101 (the `data-menu-open` check moved there) | — |
 | 75 mock and 30 live dark-scheme copies | the same flow, once | `expectNoAxeViolationsInBothSchemes` at every checkpoint |
 
-### Still open
+### Lazy-chunk waits: the supported load
 
-- **Lazy-chunk waits:** the first test of a file can exceed its 4–5 s wait at load 44 and above. Not fixed:
-  an A/B with `server.warmup` showed no gain.
+Closed. Specs wait for a lazy chunk's UI with `findBy…`/`waitFor`, whose default the browser setup
+raises to 4 s for every spec (`asyncUtilTimeout` in `test/setup/browser.ts`); a few add their own 5 s.
+There is no earlier signal to wait on: the UI appearing is the chunk having loaded. Measured on the
+reference machine with busy loops beside the run:
+
+| Load average | Run | Result |
+| --- | --- | --- |
+| 46 | the whole browser project (71 files, 740 tests) | 739 passed; the one failure was an Undo race, not a chunk (fixed; suite health below) |
+| 85–87 | the whole browser project | 740 of 740 |
+| 84 | `grid/toolbar`, `inspector/editDetails` and `core/keymap/tooltips` alone, six times (a cold Vite each time) | 6 of 6; the slowest test, the first of `editDetails`, took 2.7 s of its 4 s wait |
+
+So lazy chunks load in time up to a load of about 85 on 16 cores. The earlier misses at load 44
+are likely what the IPv6 fix below also cured (module requests failed by a network change).
 
 ## 1. Measured gate (sequential, `a09a433`)
 

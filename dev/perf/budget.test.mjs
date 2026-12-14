@@ -2,10 +2,12 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
+  BUDGET_COLLECTION_ANY_SORT_GZIP_BYTES,
   BUDGET_COLLECTION_GZIP_BYTES,
   BUDGET_P95_MS,
   budgetFailures,
   exitCodeFor,
+  payloadFailures,
   reportOnlyFrom,
 } from './budget.mjs'
 
@@ -55,4 +57,22 @@ test('report-only is on only for WPU_PERF_REPORT_ONLY=true', () => {
   assert.equal(reportOnlyFrom({ WPU_PERF_REPORT_ONLY: 'false' }), false)
   assert.equal(reportOnlyFrom({ WPU_PERF_REPORT_ONLY: '1' }), false)
   assert.equal(reportOnlyFrom({}), false)
+})
+
+test('the default sort has the tighter payload budget, every other sort the wider one', () => {
+  assert.deepEqual(
+    payloadFailures([
+      { sort: 'date-desc', gzipBytes: BUDGET_COLLECTION_GZIP_BYTES },
+      { sort: 'size-desc', gzipBytes: BUDGET_COLLECTION_ANY_SORT_GZIP_BYTES },
+    ]),
+    [],
+  )
+  const failures = payloadFailures([
+    { sort: 'date-desc', gzipBytes: BUDGET_COLLECTION_GZIP_BYTES + 1 },
+    { sort: 'title-asc', gzipBytes: BUDGET_COLLECTION_GZIP_BYTES + 1 },
+    { sort: 'type-asc', gzipBytes: BUDGET_COLLECTION_ANY_SORT_GZIP_BYTES + 1 },
+  ])
+  assert.equal(failures.length, 2)
+  assert.match(failures[0], /sorted by date-desc/)
+  assert.match(failures[1], /sorted by type-asc/)
 })
