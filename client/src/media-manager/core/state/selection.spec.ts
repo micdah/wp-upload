@@ -86,7 +86,7 @@ describe('selection rules', () => {
     expect(ids(moveFocus(start, 13, 'extend', order))).toEqual([11, 12, 13])
   })
 
-  it('a plain click moves the focus only, and the next range starts there (D75)', () => {
+  it('a plain click moves the focus only, and the next range starts there', () => {
     const start = toggle(EMPTY_SELECTION, 10)
     const clicked = focusOnly(start, 13)
     expect(ids(clicked)).toEqual([10])
@@ -102,7 +102,7 @@ describe('selection rules', () => {
     expect(focusOnly(ranged, 15)).toMatchObject({ anchor: null, focus: 15 })
   })
 
-  it('Shift+click ranges from the focus before the press, as Shift+arrows do (D75)', () => {
+  it('Shift+click ranges from the focus before the press, as Shift+arrows do', () => {
     // Pressing a tile focuses it before the click arrives: the origin is
     // where the focus was.
     const pressed = { ...EMPTY_SELECTION, focus: 14 }
@@ -118,7 +118,7 @@ describe('selection rules', () => {
     expect(ids(moveFocus(first, 14, 'extend', order))).toEqual([11, 12, 13, 14])
   })
 
-  it('Cmd+click toggles only the clicked item, not the focused one (D75)', () => {
+  it('Cmd+click toggles only the clicked item, not the focused one', () => {
     const focused = focusOnly(EMPTY_SELECTION, 11)
     const toggled = toggle(focused, 13)
     expect(ids(toggled)).toEqual([13])
@@ -146,7 +146,7 @@ describe('selection rules', () => {
     expect(pruneSelection(pruned, new Set([42]))).toBe(pruned)
   })
 
-  it('detail mode moves the focus, never the selection (D68, D75)', () => {
+  it('detail mode moves the focus, never the selection', () => {
     // Nothing selected (a deep link): only the focus.
     const opened = followDetailItem(EMPTY_SELECTION, 12)
     expect(opened).toEqual({ selection: new Set(), anchor: null, focus: 12 })
@@ -167,7 +167,7 @@ describe('selection rules', () => {
     expect(ids(rangeTo(onRangeEnd, order, 14))).toEqual([12, 13, 14])
   })
 
-  it('Esc clears the selection first, then the focus (D68)', () => {
+  it('Esc clears the selection first, then the focus', () => {
     const several = rangeTo(selectOnly(EMPTY_SELECTION, 10), order, 12)
     const first = escapeStep(several)
     expect(first).toEqual({ selection: new Set(), anchor: null, focus: 12 })
@@ -177,7 +177,7 @@ describe('selection rules', () => {
     expect(clearAll(several)).toEqual(second)
   })
 
-  it('the inspector shows the item on stage in detail mode, else the targets (D52)', () => {
+  it('the inspector shows the item on stage in detail mode, else the targets', () => {
     const several = rangeTo(selectOnly(EMPTY_SELECTION, 10), order, 12)
     expect(inspectorTargetIds(several, order, null)).toEqual([10, 11, 12])
     expect(inspectorTargetIds(several, order, 14)).toEqual([14])

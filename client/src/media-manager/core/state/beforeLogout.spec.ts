@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { beforeLogout, runBeforeLogout } from './sessionReset'
 
-// The pre-logout hooks (B2's open question 2): logout waits for them while
+// The pre-logout hooks: logout waits for them while
 // the session still works, but never for long, and never fails on them.
 
 const unregister: Array<() => void> = []
