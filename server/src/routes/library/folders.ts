@@ -30,7 +30,7 @@ import {
 import { pluginClient } from '../../lib/library/pluginClient.ts'
 import { requireFeature } from './bootstrap.ts'
 
-// The folder routes (server-api.md §7.11): FileBird's tree through the
+// The folder routes: FileBird's tree through the
 // plugin. The plugin enforces FileBird's own rules (active, per-user mode,
 // cycles, Pro); the server validates shapes and limits first.
 

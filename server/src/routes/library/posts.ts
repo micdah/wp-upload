@@ -16,8 +16,8 @@ import {
 } from '../../lib/library/normalise/posts.ts'
 import { postTypes, wpGet } from '../../lib/library/pluginClient.ts'
 
-// GET posts (server-api.md §7.10): the post picker for Attach / Change…,
-// from core's `/wp/v2/search` (published posts of public types only, D21).
+// GET posts: the post picker for Attach / Change…,
+// from core's `/wp/v2/search` (published posts of public types only).
 
 export const postsRouter = Router()
 

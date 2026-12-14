@@ -48,7 +48,7 @@ import {
 import { filenameToSlug } from '../../lib/wpUpload.ts'
 import { jobsResponse } from './jobs.ts'
 
-// Uploads (server-api.md §7.15). The browser's request ends as soon as the
+// Uploads. The browser's request ends as soon as the
 // file is on the server's disk (202 + job id); a background job then streams
 // it to WordPress, files it into its folder through the companion plugin,
 // and reads the new item back.
@@ -72,8 +72,8 @@ export function parseFolderField(raw: unknown): number | null {
 }
 
 /**
- * Files a new item through the plugin's `POST /folders/assign` (spike X6:
- * not `?fbv=`, which files into folders that don't exist). Throws a
+ * Files a new item through the plugin's `POST /folders/assign` (not
+ * FileBird's `?fbv=`, which files into folders that don't exist). Throws a
  * `{status, code, message}` error that fileIntoFolder() reports.
  */
 const fileIntoViaPlugin: FileInto = async (mediaId, folderId) => {
@@ -96,7 +96,7 @@ const fileIntoViaPlugin: FileInto = async (mediaId, folderId) => {
 /**
  * Whether to file into `folderId` at all, from the last `/info`: without
  * active FileBird the field is ignored (null), and in per-user mode filing
- * is skipped and reported as not assigned (server-api.md §7.15).
+ * is skipped and reported as not assigned.
  */
 async function fileUpload(
   mediaId: number,
@@ -153,7 +153,7 @@ async function runUpload(
     })
   }
   // Core's answer carries no library rev: the next cached read (collection,
-  // facets, …) must poll `/rev` to see the new item (server-api.md §3.1).
+  // facets, …) must poll `/rev` to see the new item.
   expireRevPoll()
 
   // The item exists from here on: filing and reading back never fail the

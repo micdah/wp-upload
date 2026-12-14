@@ -19,10 +19,10 @@ import { pluginClient } from '../../lib/library/pluginClient.ts'
 import { libraryApp, resetLibrary } from '../../lib/library/specSupport.ts'
 import { maintenanceIdle } from './bootstrap.ts'
 
-// The S1 routes end to end against the live stack (dev/run test
+// The read routes end to end against the live stack (dev/run test
 // server-live), through libraryRouter. Routes that need the companion plugin
-// skip themselves until its `/info` answers and lists the feature (track P1
-// builds them in parallel); bootstrap runs either way.
+// skip themselves until its `/info` answers and lists the feature; bootstrap
+// runs either way.
 
 const live = process.env.WPU_LIVE === '1'
 
@@ -88,8 +88,8 @@ describe.skipIf(!live)('library routes, live', () => {
   it.skipIf(!has('collection'))(
     'collection answers valid rows and 304 for its ETag',
     async () => {
-      // The maintenance loop the first bootstrap started (server-api.md
-      // §9.2) can still be indexing, and a step that changes data moves the
+      // The maintenance loop the first bootstrap started can still be
+      // indexing, and a step that changes data moves the
       // rev, so the ETag (which carries the rev) legitimately changes
       // between two requests. A 200 is accepted only with a different ETag;
       // then the loop is given time to finish and the pair is repeated. A
@@ -179,7 +179,7 @@ describe.skipIf(!live)('library routes, live', () => {
       const body = ItemsTileResponseSchema.parse(res.body)
       expect(body.missing).toEqual([])
       expect(body.items.map((item) => item.id)).toEqual(ids)
-      // Rows and items agree on the dimensions (server-api.md §7.3).
+      // Rows and items agree on the dimensions.
       for (let i = 0; i < ids.length; i++) {
         const item = body.items[i]
         expect([item?.width, item?.height]).toEqual([
