@@ -235,4 +235,15 @@ describe('the command', () => {
     const result = runGuard(root)
     assert.equal(result.stdout, 'new.ts:1: process word: // a spike\n')
   })
+
+  it('skips the docs awaiting a rewrite only in a whole-repository run', (t) => {
+    const root = makeRepository({ 'docs/plugin-api.md': '## Routes (§5)\n' })
+    t.after(() => rmSync(root, { recursive: true, force: true }))
+    assert.equal(runGuard(root).status, 0)
+    const named = runGuard(root, [join(root, 'docs/plugin-api.md')])
+    assert.equal(
+      named.stdout,
+      'docs/plugin-api.md:1: paragraph sign: ## Routes (§5)\n',
+    )
+  })
 })

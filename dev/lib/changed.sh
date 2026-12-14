@@ -134,7 +134,9 @@ CHANGED_PATH_MAP=(
   "dev/fixtures/*                                           devtests contract:all server-live:all live:all"
   "dev/perf/*                                               devtests perf"
   "dev/*                                                    devtests mock:smoke live:smoke"
-  "package.json                                             client server"
+  # The process-reference guard: lint runs it, and its tests run with dev/run's own.
+  "scripts/check-process-references*                        devtests"
+  "package.json                                            client server"
   "package-lock.json                                        client server mock:all"
   # The production image: what e2e-live runs.
   "Dockerfile                                               server live:all"
@@ -537,7 +539,7 @@ changed_dev_tests() {
     for dev_test in dev/tests/*.sh; do
       bash "$dev_test"
     done
-    node --test "dev/perf/*.test.mjs"
+    node --test "dev/perf/*.test.mjs" "scripts/*.test.mjs"
   ' dev-tests
 }
 
