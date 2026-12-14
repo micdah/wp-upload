@@ -9,9 +9,9 @@ import { setExpanded } from './store'
 import { cleanupFolders } from './test/cleanup'
 import { frames, startDrag } from './test/dragDriver'
 
-// Drag and drop onto the folder tree (folders.md §6), through the real app
-// and the mock library, driven with synthetic native drag events (spike
-// C3's driver): media tiles onto folders (with the selection, the preview,
+// Drag and drop onto the folder tree, through the real app and the mock
+// library, driven with synthetic native drag events (test/dragDriver.ts):
+// media tiles onto folders (with the selection, the preview,
 // dimming and Undo), and folders nested, reordered, refused (cycle) and
 // moved to the top level, with auto-expand.
 

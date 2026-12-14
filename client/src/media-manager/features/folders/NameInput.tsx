@@ -1,10 +1,10 @@
-// The inline name input of a new or renamed folder (folders.md §4).
+// The inline name input of a new or renamed folder.
 //
 // - It takes focus with its text selected when it appears.
 // - Enter, or moving focus away, saves; an empty name or Esc cancels (Esc
 //   restores the old name of a rename).
 // - It is uncontrolled, so re-renders (a count changing, the tree moving)
-//   keep the half-typed name and the caret (folders.md §11).
+//   keep the half-typed name and the caret.
 // - Only one input exists at a time: actions read its text through the
 //   draft reader when another edit takes over.
 
