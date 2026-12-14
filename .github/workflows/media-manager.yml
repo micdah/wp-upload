@@ -397,7 +397,7 @@ jobs:
     env:
       WPU_MODE: test
       WPU_SEED_CACHE_DIR: ${{ github.workspace }}/dev/.cache/seed-snapshots
-      # D46: report-only. GitHub's runners are slower than the reference machine, so the job
+      # Report-only: GitHub's runners are slower than the reference machine, so the job
       # records and uploads the numbers and never fails on a budget (perf, the client timing
       # specs and grid-perf alike; only a frozen UI fails); local runs enforce them.
       WPU_PERF_REPORT_ONLY: 'true'
