@@ -129,7 +129,7 @@ describe('layout rule', () => {
     ).toThrow(/conflicts/)
   })
 
-  it('the ? sheet lists the folder keys only with FileBird (A3 CR-5)', () => {
+  it('the ? sheet lists the folder keys only with FileBird', () => {
     const folderKeys = (bindings: readonly RegisteredBinding[]) =>
       bindings
         .filter((binding) => binding.group === 'Folders')
@@ -198,7 +198,7 @@ describe('US and DK event matrix', () => {
     expect(ranCommand(decide(event))).toBe(command)
   })
 
-  it('passes the binding’s arguments (D93: only Shift+Delete is permanent)', () => {
+  it('passes the binding’s arguments (only Shift+Delete is permanent)', () => {
     const plain = decide(key({ key: 'Delete' }))
     expect(plain.kind === 'run' && plain.binding.args).toBeUndefined()
     const shifted = decide(key({ key: 'Delete', shiftKey: true }))
