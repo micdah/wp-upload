@@ -1,5 +1,5 @@
-// Counts for the filter bar, chips, months menu and inspector summary
-// (server-api.md §7.4), for the same query as the collection they belong to.
+// Counts for the filter bar, chips, months menu and inspector summary,
+// for the same query as the collection they belong to.
 
 import {
   queryOptions,

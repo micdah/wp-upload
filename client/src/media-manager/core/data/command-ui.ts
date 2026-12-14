@@ -1,4 +1,4 @@
-// The command palette's media search (track B5, system.md §4): `collection?q=`
+// The command palette's media search: `collection?q=`
 // over All files without filters, the first few hydrated with `items?ids=`.
 // It has its own query key, so the grid's collection query is untouched, and
 // passes TanStack's signal on, so a superseded search is cancelled once

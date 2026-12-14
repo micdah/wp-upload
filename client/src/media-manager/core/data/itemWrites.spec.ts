@@ -21,7 +21,7 @@ import {
 import { libraryKeys } from './keys'
 import { type DataTestContext, startDataTest } from './test-utils'
 
-// The M3 race (M3-integration.md): an item read the server answered from
+// The overlapping-read race: an item read the server answered from
 // its state *before* one of our writes, but whose response reached the
 // client *after* the write's own response, overwrote the saved values in the
 // cache ("Title saved", yet the old title and alt text showed again).
@@ -250,7 +250,7 @@ describe('item reads racing our own writes', () => {
   })
 })
 
-describe('ownWriteRecently (D64)', () => {
+describe('ownWriteRecently', () => {
   it('is true while our write runs and for a while after it ended', () => {
     const queryClient = new QueryClient()
     expect(ownWriteRecently(queryClient, 7)).toBe(false)

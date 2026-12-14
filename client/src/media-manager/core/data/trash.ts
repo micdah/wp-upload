@@ -1,10 +1,10 @@
-// The Trash and deleting media (track B3, system.md §2): the Trash summary,
-// and the three removals as optimistic, chunked runs (D24) over core's bulk
-// helpers: move to the Trash, delete permanently, restore.
+// The Trash and deleting media: the Trash summary, and the three removals as
+// optimistic, chunked runs over core's bulk helpers: move to the Trash,
+// delete permanently, restore.
 //
 // Each run removes the items from the views they leave at once, patches the
-// per-id cache so detail steps on by itself (trashed, restored or missing;
-// A2-handoff §5), records the write (D64), and puts back what didn't reach
+// per-id cache so detail steps on by itself (trashed, restored or missing),
+// records the write (itemWrites.ts), and puts back what didn't reach
 // the server. A partial run rolls everything back and re-applies what was
 // done; the rollback's refetch lets the server's state win.
 
@@ -94,8 +94,8 @@ async function cancelFor(
 }
 
 /**
- * Keeps the ids a run hasn't reached yet out of the collections they leave
- * (D24): each chunk's response refetches every collection, and the server
+ * Keeps the ids a run hasn't reached yet out of the collections they leave:
+ * each chunk's response refetches every collection, and the server
  * still lists the later chunks' items until their turn. Returns the release.
  */
 function holdRemoved(

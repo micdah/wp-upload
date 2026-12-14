@@ -86,7 +86,7 @@ export function setHttpDeps(next: Partial<HttpDeps>): () => void {
 }
 
 /**
- * `api/library/<path>?<query>`. Arrays become comma lists (server-api.md §1);
+ * `api/library/<path>?<query>`. Arrays become comma lists;
  * null, undefined and empty strings are left out (they mean "default").
  */
 export function libraryUrl(path: string, query?: Query): string {

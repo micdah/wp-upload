@@ -1,5 +1,5 @@
 // What the data layer knows about reaching WordPress, for the offline banner
-// (system.md "offline") and the "WordPress rejected the app password" state.
+// and the "WordPress rejected the app password" state.
 //
 // Every library request reports its outcome here (http.ts). A connectivity
 // error turns the state `offline` at once. Only a *probe* (rev, bootstrap) or
@@ -7,8 +7,8 @@
 // have been answered from the server's cache while WordPress is still down.
 // The rev poller backs off 15 → 30 → 60 s while offline (rev.ts).
 //
-// The core store (F1) may mirror this into its own `connectivity` slice;
-// this module stays the source the data layer itself reads.
+// The core store mirrors this into its own `connectivity` slice
+// (app/runtime.ts); this module stays the source the data layer itself reads.
 
 import { useSyncExternalStore } from 'react'
 import type { LibraryError } from './errors'
@@ -25,9 +25,9 @@ export interface ConnectivitySnapshot {
   nextRetryAt: number | null
 }
 
-/** Back-off of the rev poll while offline (system.md: 15 → 30 → 60 s). */
+/** Back-off of the rev poll while offline. */
 export const OFFLINE_BACKOFF_MS = [15_000, 30_000, 60_000] as const
-/** Rev poll interval while online (server-api.md §7.2). */
+/** Rev poll interval while online. */
 export const REV_POLL_MS = 15_000
 
 export function backoffDelay(failures: number): number {
