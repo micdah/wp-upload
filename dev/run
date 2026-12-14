@@ -20,6 +20,7 @@
 #   dev/run logs [compose args]    show logs; without arguments, save them to test-results/logs/
 #   dev/run down [--volumes]       stop every stack of this worktree (and delete their data)
 #   dev/run info                   print this worktree's project names, ports and URLs
+#   dev/run cpuset github          print the CPUs WPU_CPUSET=github picks (for taskset -c)
 #   dev/run wp <args>              run any wp-cli command against the stack
 #
 # seed, reset, variant and logs act on the mode of the last `up` (override with WPU_MODE=...).
@@ -41,7 +42,11 @@
 #   WPU_PERF=1                     reaches the runner: e2e a1-perf and the heavy upload spec run
 #   WPU_PERF_REPORT_ONLY=true      `perf` reports an over-budget run without failing (CI, D46)
 #   WPU_CPUSET=<cpus>              run the test stacks' containers on these CPUs only (e.g.
-#                                  0,1,8,9), to reproduce a CI runner (docs/media-manager/ci.md)
+#                                  0,1,8,9), to reproduce a CI runner (docs/media-manager/ci.md);
+#                                  `github` picks two cores and their hyperthreads, like
+#                                  GitHub's 4 vCPU runner (Vitest 3 workers, Playwright 2)
+#   WPU_E2E_MOCK_SHARD=<i>/<n>     e2e-mock runs only shard i of n (Playwright's --shard, test
+#                                  by test; CI splits the suite over runners this way)
 set -euo pipefail
 
 DEV_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
@@ -310,6 +315,21 @@ cmd_test() {
   fi
 }
 
+# ---- cpuset ----------------------------------------------------------------------------------
+
+# Prints the CPU list WPU_CPUSET=github resolves to, for `taskset -c` on the host (the client's
+# Vitest run outside dev/run).
+cmd_cpuset() {
+  case "${1:-}" in
+    github)
+      github_runner_cpuset
+      ;;
+    *)
+      die "Usage: dev/run cpuset github"
+      ;;
+  esac
+}
+
 # ---- logs / down / info --------------------------------------------------------------------
 
 cmd_logs() {
@@ -405,7 +425,10 @@ cmd_help() {
   echo "               e2e-mock at once. Logs: test-results/all/<suite>.log; the summary lists"
   echo "               each suite's wall time."
   echo "  perf-tier  = the client timing specs alone, e2e a1-perf alone, one real 24 MP upload,"
-  echo "               then seed large + perf (D95; opt-in, for performance-relevant changes)."
+  echo "               seed large + perf, then first-tiles (opt-in, for performance-relevant"
+  echo "               changes)."
+  echo "  first-tiles = the production image on the large seed: navigation to the first"
+  echo "               picture, cold and warm cache (one step of perf-tier, also on its own)."
   echo "  changed    = lint and typecheck, then only the unit, contract, live and e2e specs the"
   echo "               change maps to (the table in dev/lib/changed.sh); --dry-run prints the plan."
   echo "  version-bump takes --base <commit> (CI passes the push's 'before' commit)."
@@ -443,6 +466,10 @@ main() {
       cmd_seed_cache "$@"
       return 0
       ;;
+    cpuset)
+      cmd_cpuset "$@"
+      return 0
+      ;;
     test)
       # The plan of `test changed --dry-run` needs no Docker either.
       if [ "${1:-}" = "changed" ] && arguments_include --dry-run "$@"; then
@@ -453,6 +480,7 @@ main() {
   esac
 
   require_docker
+  resolve_cpuset
   case "$command" in
     up)
       cmd_up "$@"

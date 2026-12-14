@@ -235,6 +235,27 @@ describe('Move to… for media', () => {
     expect(subtitle().startsWith(`From ${name}.`)).toBe(true)
   })
 
+  it('reads a large selection’s folders after it opens: From and Current follow', async () => {
+    const library = await renderLibrary()
+    const id = tileIn(library, 12)
+    // Over a hundred targets are read in a second task, after the dialog has
+    // painted. The same cached item, many times, stands for such a selection.
+    act(() => openMoveRequest({ kind: 'items', ids: new Array(150).fill(id) }))
+    const dialog = await screen.findByRole('dialog', {
+      name: 'Move 150 items',
+    })
+    expect(document.activeElement).toBe(combobox())
+    await waitFor(() =>
+      expect(
+        within(dialog).getByRole('option', { name: /Current$/ }).textContent,
+      ).toMatch(/^Outdoor/),
+    )
+    const subtitle =
+      document.getElementById(dialog.getAttribute('aria-describedby') ?? '')
+        ?.textContent ?? ''
+    expect(subtitle.startsWith('From “Outdoor”.')).toBe(true)
+  })
+
   it('searches, moves with Enter and shows the toast with Undo', async () => {
     const user = userEvent.setup()
     const library = await renderLibrary()

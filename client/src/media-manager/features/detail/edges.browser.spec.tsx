@@ -241,7 +241,7 @@ describe('the More menu', () => {
     expect(link.getAttribute('target')).toBe('_blank')
   })
 
-  it('Move, Edit and Delete run commands; until they exist they are disabled', async () => {
+  it('Move, Edit and Delete run commands; one whose command isn’t registered is disabled', async () => {
     const { menu } = await openMenu()
     const disabled = (name: RegExp) => {
       const item = within(menu).getByRole('menuitem', { name })

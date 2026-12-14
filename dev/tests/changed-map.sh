@@ -39,6 +39,7 @@ make_scratch_e2e() {
   printf "import { x } from '../support/b2-upload.ts'\n" > "$SCRATCH_E2E/live/b2-upload.spec.ts"
   printf "import { x } from '../support/smoke.ts'\n" > "$SCRATCH_E2E/live/d.spec.ts"
   printf "import { x } from '../support/m4-breadcrumb.ts'\n" > "$SCRATCH_E2E/live/m4-breadcrumb.spec.ts"
+  printf "import { x } from '../support/fixtures.ts'\n" > "$SCRATCH_E2E/live/first-tiles.perf.spec.ts"
   printf "export const fixtures = 1\n" > "$SCRATCH_E2E/support/fixtures.ts"
   printf "import { x } from './fixtures.ts'\n" > "$SCRATCH_E2E/support/folders.ts"
   printf "export const upload = 1\n" > "$SCRATCH_E2E/support/b2-upload.ts"
@@ -187,6 +188,9 @@ test_e2e_helpers_map_to_their_importers() {
   plan_changed_paths e2e/mock/a1-perf.spec.ts
   expect_equal "a changed a1-perf runs the perf tier, not e2e-mock" \
     "true " "$CHANGED_RUN_PERF $CHANGED_MOCK_SPECS"
+  plan_changed_paths e2e/live/first-tiles.perf.spec.ts
+  expect_equal "a changed live perf spec runs the perf tier, not e2e-live" \
+    "true " "$CHANGED_RUN_PERF $CHANGED_LIVE_SPECS"
 }
 
 test_all_keeps_live_sharded() {
