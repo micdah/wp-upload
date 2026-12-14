@@ -99,7 +99,8 @@ these files when `feature/media-manager` is merged into `mm/h6` (add/add). Eithe
   keep its URL: warn, then proceed" doesn't match the code: `Engine::replace_image` always keeps the file
   name and every replace returns `urlChanged: false` (`plugin/wp-upload-companion/src/Images/Engine.php`
   around lines 743–858); only restoring a wp-admin-edited image returns `urlChanged: true` (around 377–389).
-  The reference now describes the code. If the warning case was meant to exist, that is a code question.
+  The reference now describes the code. **Settled by spike X3:** it superseded the plan's D20 row; the URL
+  can always be kept, and `urlChanged` stays in the contract only as an escape hatch.
 - The server's `POST usage` with `{ids}` (`server/src/routes/library/usage.ts:44`) isn't in server-api.md.
 - plugin-api's provider-model signatures (`prime`, `value`) differ from `src/Field/Provider.php` (`keys()`,
   `value(): array`).
@@ -153,7 +154,7 @@ and look at the screenshot.
    kept under "Unreleased".
 2. **Screenshot size:** 513 kB at 2× after quantising. A 1× copy would be about 150 kB but look soft on
    high-density screens; I kept 2× as briefed.
-3. **The replace / `-scaled` mismatch** (section 4).
+3. ~~The replace / `-scaled` mismatch~~: settled by spike X3 (section 4).
 4. **README's FileBird link** now points to wordpress.org (the plugin's page) instead of FileBird's GitBook.
 
 ## 9. Phase 2 (after H7 merges)
@@ -305,22 +306,34 @@ confirmed that `docs/adr/` is scanned: "D12" fails and "ADR 0007" passes.
 **Governing-docs coherence check: outcome.**
 - The ADRs agree with each other and with the README, architecture, behaviour, development, the API
   references and CLAUDE.md after the edits above.
-- Against the code: no new discrepancy beyond the open replace / `-scaled` question (section 4).
+- Against the code: no discrepancy (the replace / `-scaled` question is settled by spike X3, section 4).
 - Links: 234 relative links and anchors over the doc set, 0 broken.
 
-**For the owner (not decided here):**
+**Owner answers (2026-12-14):**
 
-1. **ADR authoring rules.** The owner's documentation rules ask to propose ADR authoring rules where a repo's
-   index lacks them:
-   - edit an ADR only when a decision or one of its rules changes;
-   - add one only for a new concept;
-   - prefer a few concept-level ADRs;
-   - never write a rule that forces edits on routine changes.
+1. **ADR authoring rules: added** to `docs/adr/README.md` (`51c1709`): edit an ADR only when a decision or
+   one of its rules changes; add one only for a new concept; prefer a few concept-level ADRs and merge ones
+   that describe one concept; never write a rule that forces ADR edits on routine changes. "Refine in place
+   when details sharpen" is gone; "edit in place, git keeps the history" goes with the first rule.
+2. **Replace and `-scaled`:** settled by spike X3 (section 4); no change.
+3. **WebP:** kept; the orchestrator checks that it renders once the PR is up.
 
-   `docs/adr/README.md` has numbering and status rules but not these. Its "refine in place when details
-   sharpen" also leans the other way.
-2. **The replace / `-scaled` mismatch** (section 4) is still open.
-3. **The WebP screenshot** depends on GitHub rendering it (above).
+**Re-read of the 22 ADRs against the authoring rules.** No ADR contains a rule that forces ADR edits on
+routine changes; the "every new hook / binding / feature / view / piece of state" lines in 0003, 0013, 0015,
+0018 and 0019 are rules for the code, not for the ADRs. No two ADRs describe one concept (0016 and 0018 share
+the `Backspace` alias by cross-reference; 0017 and 0019 share Undo's timing the same way). Flagged, not
+rewritten — enumerations that a routine change could make stale, so that keeping the ADR accurate would mean
+editing it although no decision changed:
+
+- **0014:** the list of lazy features (a new lazy feature would leave it incomplete); the rule itself is
+  "what the first grid doesn't need is lazy".
+- **0009:** the list of detected usage sources (blocks, shortcodes, site logo and icon); adding a parser for
+  another core block is arguably a scope decision, but the list reads as exhaustive.
+- **0019:** the list of drag alternatives (Move to…, Move up / Move down, width presets, X and Y fields); the
+  rule is "every drag has a single-pointer and keyboard alternative".
+- **0021:** the `ci.yml` step list in its Decision; a routine CI step change would leave it stale.
+
+Each could be turned into its rule plus "for example" wording, or the list moved to the doc that owns it.
 
 ## 12. Commits on `mm/h6`
 
@@ -342,4 +355,6 @@ confirmed that `docs/adr/` is scanned: "D12" fails and "ADR 0007" passes.
 - `a544bea` docs: the README screenshot as WebP (183 kB instead of 513 kB)
 - `9f2bc73` docs: the plugin changelog keeps only the 1.0.0 notes
 - `1c88403` docs: architecture.md links to the API references for limits and tuning values instead of repeating them
+- `7e02377` docs: H6 handoff covers the docs work after the performance merge
+- `51c1709` docs: ADR authoring rules in the ADR index
 - (this handoff update)
