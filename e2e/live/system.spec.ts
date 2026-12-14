@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test'
 import { expect, test } from '../support/fixtures.ts'
 import { logIn } from '../support/session.ts'
 
-// Track B4 (system states, wave B) against the production image under
+// The system states against the production image under
 // /wp-upload/ and the stack's WordPress: the bundled plugin zip downloads
 // with its name and type. (The Author banner is checked live where the app
 // user is switched to an Author: author-permissions.spec.ts.)

@@ -4,10 +4,10 @@ import { logIn } from '../support/session.ts'
 import { expectDone, pickFiles, png, trayRow } from '../support/upload.ts'
 import { wpJson } from '../support/wordpress.ts'
 
-// Track B2 (upload) against the production image under /wp-upload/ on the
+// Upload against the production image under /wp-upload/ on the
 // stack's WordPress (`small` seed): a picked file goes through the server's
 // upload job into a FileBird folder or into Uncategorized. Every file this
-// spec uploads has a unique `e2e-b2-` name and is deleted in afterEach,
+// spec uploads has a unique `e2e-upload-` name and is deleted in afterEach,
 // because other suites share the seed.
 
 const LIBRARY = './'
@@ -77,7 +77,7 @@ test.afterEach(async ({ page }) => {
 test('a picked file is uploaded into the open folder', async ({ page }) => {
   const products = await folderId(page, 'Products')
   await openLibrary(page, `&folder=${products}`)
-  const name = `e2e-b2-folder-${Date.now()}.png`
+  const name = `e2e-upload-folder-${Date.now()}.png`
   uploaded.push(name.replace(/\.png$/, ''))
   await pickFiles(page, [png(name, 80, 50)])
   await expect(trayRow(page, name)).toBeVisible()
@@ -103,7 +103,7 @@ test('a picked file in All files goes to Uncategorized, with https file and size
     if (/mixed content/i.test(message.text())) insecure.push(message.text())
   })
   await openLibrary(page)
-  const name = `e2e-b2-loose-${Date.now()}.png`
+  const name = `e2e-upload-loose-${Date.now()}.png`
   uploaded.push(name.replace(/\.png$/, ''))
   // Big enough for WordPress to make sub-sizes.
   await pickFiles(page, [png(name, 800, 600)])
