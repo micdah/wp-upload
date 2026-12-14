@@ -2,7 +2,7 @@ import { type HttpHandler, http } from 'msw'
 import { mockContext } from '../context'
 import { apiError } from '../respond'
 
-// MSW handlers for the `system` feature (track B4).
+// MSW handlers for the `system` feature.
 //
 // WordPress rejecting the app password *mid-session* (the offline banner's
 // own wording): the `wp-auth-failed` scenario makes bootstrap report it, so

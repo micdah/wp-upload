@@ -1,5 +1,5 @@
 // Metadata, delete and trash mutations: PATCH items/:id, items/batch,
-// items/delete, trash/restore, trash/empty. server-api.md §7.6–7.8, §7.14.
+// items/delete, trash/restore, trash/empty.
 
 import { z } from 'zod'
 import * as S from '../../../../../shared/library-api.schema'

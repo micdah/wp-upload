@@ -3,8 +3,8 @@
 // aspect ratios, alt coverage, folder membership and usage. Same seed, same
 // library, in Node and in every browser.
 //
-// Used by the `large` mock scenario and spike C5. Runs in plain Node (no
-// Vite), hence the `.ts` import extensions.
+// Used by the `large` mock scenario. Runs in plain Node (no Vite), hence the
+// `.ts` import extensions.
 
 import type { MediaKind } from '../../../../../shared/library-api.ts'
 import { createRandom, type Random } from './random.ts'

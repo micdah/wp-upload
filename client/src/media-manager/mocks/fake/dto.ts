@@ -1,4 +1,5 @@
-// Fake records → the contract's DTOs (server-api.md §8), for one viewer:
+// Fake records → the contract's DTOs (`docs/server-api.md`,
+// "DTO reference"), for one viewer:
 // renditions and their URLs, perms, trash state, attached-to and usage refs.
 //
 // Renditions point at the mock's own media route (`mock-media/<id>/<size>/…`,
@@ -72,7 +73,7 @@ function uploadDir(item: FakeItem): string {
   return new Date(item.uploadedAt).toISOString().slice(0, 7).replace('-', '/')
 }
 
-/** The stored file path (searchable, server-api.md §6). */
+/** The stored file path (searchable). */
 export function storedPath(item: FakeItem): string {
   const file = item.original
     ? `${baseName(item.filename)}-scaled.${extensionOf(item.filename)}`

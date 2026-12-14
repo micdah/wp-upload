@@ -1,6 +1,5 @@
 // Routes that start or read jobs: image operations (202 + jobId), regenerate,
 // jobs, upload, upload/jobs, cancelling an upload, and the duplicate check.
-// server-api.md §7.12, 7.13, 7.15.
 
 import { HttpResponse } from 'msw'
 import { LIMITS } from '../../../../../shared/library-api'
