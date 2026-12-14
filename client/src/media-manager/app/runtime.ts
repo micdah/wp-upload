@@ -56,7 +56,7 @@ function hasFileBird(): boolean {
   return Boolean(coreStore.getState().bootstrap?.site?.filebird?.active)
 }
 
-/** What F (and the other folder keys) say without FileBird (folders.md §9). */
+/** What F (and the other folder keys) say without FileBird. */
 export const NO_FILEBIRD_MESSAGE =
   'Folders need the FileBird plugin on your WordPress site.'
 
@@ -89,7 +89,7 @@ function announceSelection(): void {
 
 /**
  * Opens detail on `id` with the morph from its tile's picture. The grid
- * names it only while the tile is fully in view (spike C2); otherwise the
+ * names it only while the tile is fully in view; otherwise the
  * morph runs without a hero.
  */
 export function openDetail(id: number): Promise<void> {
@@ -110,7 +110,7 @@ export function openDetail(id: number): Promise<void> {
 
 /**
  * Leaves detail with the morph back into the tile. The tile may be far
- * from where detail was opened, so it is revealed first (spike C2), and
+ * from where detail was opened, so it is revealed first, and
  * then its picture is the morph's target.
  */
 export async function closeDetail(): Promise<void> {
@@ -121,14 +121,14 @@ export async function closeDetail(): Promise<void> {
   await morph(
     () => {
       // The item on stage when the view transition runs its update: a key
-      // pressed right after Esc may still have stepped (WebKit, mm/m2-keys).
+      // pressed right after Esc may still have stepped (WebKit).
       shown = urlStore().get().item ?? shown
       urlStore().closeItem()
     },
     {
       from: () => centerApi.stageElement(),
       // Only the hero the grid names (fully in view); otherwise no hero,
-      // never a half-hidden tile (spike C2).
+      // never a half-hidden tile.
       to: async () => {
         const id = shown as number
         await centerApi.revealItem(id)
@@ -147,7 +147,7 @@ export async function closeDetail(): Promise<void> {
  * Gives keyboard focus to the focused item's tile once detail has closed,
  * unless something else has focus by now. Without that check, the call
  * after the morph moved focus back to the tile detail closed on after an
- * arrow key had already moved on (WebKit, mm/m2-keys), so the focused tile
+ * arrow key had already moved on (WebKit), so the focused tile
  * and the selection disagreed.
  */
 function returnFocusToTile(): void {
@@ -164,7 +164,7 @@ function returnFocusToTile(): void {
 
 /**
  * The end of the collection in a direction, for the announcement when
- * detail stepping stops there (D34: no wrap-around).
+ * detail stepping stops there (no wrap-around).
  */
 function edgeMessage(direction: 1 | -1): string {
   return direction === 1 ? 'Last item in this view' : 'First item in this view'
@@ -201,7 +201,7 @@ export function registerCoreCommands(): void {
   const store = () => coreStore.getState()
   const url = () => urlStore()
 
-  // Esc in the grid (D68): the selection first, then the focused item, so
+  // Esc in the grid: the selection first, then the focused item, so
   // the inspector falls back to the folder summary.
   implementCommand('selection.clear', {
     run: () => {
@@ -260,7 +260,7 @@ export function registerCoreCommands(): void {
     available: inDetail,
     run: () => closeDetail(),
   })
-  // Stepping stops at both ends (D34). The command stays available there, so
+  // Stepping stops at both ends. The command stays available there, so
   // ←/→ at an end still reach it: it nudges the stage and announces the end
   // instead of doing nothing. The stage's own buttons disable themselves.
   //
@@ -327,7 +327,7 @@ export function registerCoreCommands(): void {
   })
 
   // Without FileBird there is no column; F explains why instead of doing
-  // nothing (folders.md §9, A3 CR-7).
+  // nothing.
   implementCommand('panels.toggle-folders', {
     run: () => {
       if (!hasFileBird()) {

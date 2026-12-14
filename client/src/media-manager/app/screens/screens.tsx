@@ -1,6 +1,4 @@
-// The screens shown instead of the shell. Plan §0 "gaps the design docs
-// leave open": built from the design system's components, no new design.
-// The login screen is a lazy chunk of its own (auth/LoginScreen.tsx).
+// The screens shown instead of the shell. The login screen is a lazy chunk of its own (auth/LoginScreen.tsx).
 
 import { Button, Text } from '@mantine/core'
 import { OfflineIcon, RetryIcon } from '../../core/ui/icons'

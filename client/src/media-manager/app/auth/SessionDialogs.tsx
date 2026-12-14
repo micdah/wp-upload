@@ -2,7 +2,7 @@
 // ran out, and "Logging out failed". A lazy chunk (AuthGate.tsx): Mantine's
 // Modal brings ScrollArea, a focus trap and scroll lock, and the login form
 // PasswordInput and Alert, none of which a working session needs up front
-// (the initial chunk's budget, D31).
+// (the initial chunk has a size budget).
 
 import { Modal, Text } from '@mantine/core'
 import type { Session } from '../../../lib/api'
