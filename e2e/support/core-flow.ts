@@ -2,9 +2,9 @@ import type { Locator, Page, TestInfo } from '@playwright/test'
 import { expectNoAxeViolationsInBothSchemes } from './axe.ts'
 import { clientFlow, expect, test } from './fixtures.ts'
 
-// The M2 vertical slice end to end (plan §7, M2 gate), shared by the mock
-// and live projects: boot → grid → detail → editing alt text, under the
-// project's sub-path, with axe in both colour schemes on every screen.
+// The core flow end to end, shared by the mock and live projects: boot →
+// grid → detail → editing alt text, under the project's sub-path, with axe
+// in both colour schemes on every screen.
 //
 // - mock: the VITE_MOCK build under /wp-upload-mock/ (the fake library).
 // - live: the production image under /wp-upload/ against the stack's
@@ -22,7 +22,7 @@ export type CoreFlowOptions = {
   // for the live app (the mock answers inside a service worker, which
   // Playwright's routes don't see).
   slowWrites: { query: string } | { route: true }
-  // Runs "stops at the last item too (D34)".
+  // Runs "stops at the last item too".
   lastItemStop?: boolean
   // The live project: leaves out the flows that exercise only the client.
   live?: boolean
@@ -110,12 +110,12 @@ async function axe(
 
 export function defineCoreFlowTests(options: CoreFlowOptions): void {
   const clientTest = clientFlow(options.live)
-  test.describe('slice', () => {
+  test.describe('core flow: boot, grid, detail and alt text', () => {
     test.beforeEach(async ({ page }) => {
       await options.prepare?.(page)
     })
 
-    test('boots into the grid under the sub-path; a click focuses, keys select (D75)', async ({
+    test('boots into the grid under the sub-path; a click focuses, keys select', async ({
       page,
       baseURL,
     }, testInfo) => {
@@ -129,13 +129,13 @@ export function defineCoreFlowTests(options: CoreFlowOptions): void {
       await axe(page, testInfo, options)
 
       const second = tiles(page).nth(1)
-      // A click moves the focus only (D75); X selects.
+      // A click moves the focus only; X selects.
       await second.click()
       await expect(second).toBeFocused()
       await expect(second).toHaveAttribute('aria-selected', 'false')
       await page.keyboard.press('x')
       await expect(second).toHaveAttribute('aria-selected', 'true')
-      // Arrows move the focus only; X selects (D68).
+      // Arrows move the focus only; X selects.
       await page.keyboard.press('ArrowRight')
       const third = tiles(page).nth(2)
       await expect(third).toBeFocused()
@@ -215,7 +215,7 @@ export function defineCoreFlowTests(options: CoreFlowOptions): void {
       const title = page.getByLabel('Title', { exact: true })
       const original = await alt.inputValue()
       const originalTitle = await title.inputValue()
-      const text = `Slice alt ${Date.now()}`
+      const text = `Core flow alt ${Date.now()}`
 
       await alt.fill(text)
       await expect(altField.getByText('Unsaved', { exact: true })).toBeVisible()
@@ -260,7 +260,7 @@ export function defineCoreFlowTests(options: CoreFlowOptions): void {
       test.use({ hasTouch: true })
 
       clientTest(
-        'the inspector follows the item in detail (D52, D75); fast taps on Next select no text',
+        'the inspector follows the item in detail; fast taps on Next select no text',
         async ({ page }) => {
           await openLibrary(page)
           const names: string[] = []
@@ -293,12 +293,12 @@ export function defineCoreFlowTests(options: CoreFlowOptions): void {
           expect(
             await page.evaluate(() => window.getSelection()?.toString() ?? ''),
           ).toBe('')
-          // The inspector shows the item on stage (D52); stepping moved the
-          // focus, not the selection (D68).
+          // The inspector shows the item on stage; stepping moved the focus,
+          // not the selection.
           await expect(fileName).toHaveAttribute('title', names[4] as string)
           await expect(page.getByLabel('Title', { exact: true })).toBeVisible()
 
-          // Leaving detail selects nothing (D75); the focused tile is the
+          // Leaving detail selects nothing; the focused tile is the
           // last item viewed, and the inspector shows it.
           await page.keyboard.press('Escape')
           await expect(detail).toBeHidden()
@@ -315,7 +315,7 @@ export function defineCoreFlowTests(options: CoreFlowOptions): void {
 
     // The mock has this in detail.browser.spec.tsx, on the same fake library.
     if (options.lastItemStop) {
-      test('stops at the last item too (D34)', async ({ page }) => {
+      test('stops at the last item too', async ({ page }) => {
         await openLibrary(page)
         await tiles(page).first().click()
         await page.keyboard.press('End')

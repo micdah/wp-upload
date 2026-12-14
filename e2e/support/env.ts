@@ -1,5 +1,4 @@
-// The env `dev/run` gives the runner in test mode (docs/media-manager/tracks/
-// D-handoff.md §5 and D-m1-handoff.md). Read it through here, so a spec run
+// The env `dev/run` gives the runner in test mode. Read it through here, so a spec run
 // outside dev/run fails with a message instead of a confusing timeout.
 
 export type StackEnv = {
@@ -12,7 +11,8 @@ export type StackEnv = {
   // The Editor app user (switchable with `dev/run variant role=...`).
   appUser: string
   appPassword: string
-  // The separate Author user (D26).
+  // The separate Author user, for per-item permissions on another user's
+  // media.
   authorUser: string
   authorPassword: string
   adminUser: string

@@ -2,7 +2,7 @@ import type { Locator, Page, TestInfo } from '@playwright/test'
 import { expectNoAxeViolationsInBothSchemes } from './axe.ts'
 import { clientFlow, expect, test } from './fixtures.ts'
 
-// The toolbar's folder breadcrumb (D91) end to end, shared by the mock and
+// The toolbar's folder breadcrumb end to end, shared by the mock and
 // live projects: a nested folder's path, its ancestors opening with a URL
 // replace, the "…" menu of a collapsed path, the special folders as one
 // segment, a one-row toolbar at 900, 1024 and 1280 px, the tablet's
@@ -114,7 +114,7 @@ export function defineBreadcrumbTests(options: BreadcrumbOptions): void {
   const clientTest = clientFlow(options.live)
   const [top, middle, leaf] = options.nested
 
-  test.describe('folder breadcrumb (D91)', () => {
+  test.describe('folder breadcrumb', () => {
     test.beforeEach(async ({ page }) => {
       await options.prepare?.(page)
     })
@@ -143,7 +143,7 @@ export function defineBreadcrumbTests(options: BreadcrumbOptions): void {
           nav(page).getByRole('button', { name: middle }),
         ).toBeFocused()
 
-        // An ancestor replaces ?folder= (D16) and becomes the current one.
+        // An ancestor replaces ?folder= and becomes the current one.
         const length = await historyLength(page)
         await nav(page).getByRole('button', { name: top }).click()
         await expect.poll(() => param(page, 'folder')).toBe(String(ids[0]))

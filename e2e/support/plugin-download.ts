@@ -3,7 +3,7 @@ import type { Download, Page } from '@playwright/test'
 import { expect, test } from './fixtures.ts'
 import { banner, openLibrary, scenarioUrl, screenTitle } from './system.ts'
 
-// Every place the UI downloads from works in the mock (M4 feel review): the
+// Every place the UI downloads from works in the mock: the
 // plugin zip on the onboarding screen and the update banner (`<a download>`,
 // which Chromium fetches past the service worker; mocks/downloads.ts),
 // detail's Download link, and the inspector's Download (a hidden frame).

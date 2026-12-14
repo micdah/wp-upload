@@ -2,7 +2,7 @@ import type { CDPSession, Locator, Page, TestInfo } from '@playwright/test'
 import { expectNoAxeViolationsInBothSchemes } from './axe.ts'
 import { clientFlow, expect, test } from './fixtures.ts'
 
-// Track A2 (detail mode) end to end, shared by the mock and live projects:
+// Detail mode end to end, shared by the mock and live projects:
 // the filmstrip, zoom and pan, the stage per media type with the player,
 // the More menu, and swipe to step on a touch screen, with axe in both
 // colour schemes on each screen.
@@ -96,7 +96,7 @@ export function defineDetailTests(options: DetailOptions): void {
     })
 
     clientTest(
-      'the filmstrip: current item centred, clicks match the grid (D75)',
+      'the filmstrip: current item centred, clicks match the grid',
       async ({ page }, testInfo) => {
         const detail = await openDetail(page, '', 2)
         const current = itemInUrl(page)
@@ -114,7 +114,7 @@ export function defineDetailTests(options: DetailOptions): void {
         await axe(page, testInfo, options)
 
         // A click steps there and replaces the history entry, selecting
-        // nothing (D75).
+        // nothing.
         const length = await page.evaluate(() => history.length)
         const target = cell.locator('xpath=following-sibling::*[1]')
         const targetId = await target.getAttribute('data-mm-film')
@@ -146,7 +146,7 @@ export function defineDetailTests(options: DetailOptions): void {
         expect(itemInUrl(page)).toBe(targetId)
 
         // Keyboard: ←/→ step and focus follows inside the strip; stepping
-        // leaves the selection alone (D68).
+        // leaves the selection alone.
         await target.focus()
         await page.keyboard.press('ArrowRight')
         await expect.poll(() => itemInUrl(page)).toBe(otherId)

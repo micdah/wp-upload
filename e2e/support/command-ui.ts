@@ -2,9 +2,9 @@ import type { Locator, Page, TestInfo } from '@playwright/test'
 import { expectNoAxeViolationsInBothSchemes } from './axe.ts'
 import { clientFlow, expect, test } from './fixtures.ts'
 
-// Track B5's shortcut sheet (`?`) and command palette (Mod+K) end to end
-// (system.md §4), shared by the mock and live projects, with axe in both
-// colour schemes on the open sheet and palette:
+// The shortcut sheet (`?`) and command palette (Mod+K) end to end, shared
+// by the mock and live projects, with axe in both colour schemes on the open
+// sheet and palette:
 //
 // - the sheet opens with `?`, lists the keymap, closes with Esc and gives
 //   focus back to the tile;
@@ -41,7 +41,7 @@ async function openLibrary(page: Page, query = ''): Promise<Locator> {
   await page.goto(`${LIBRARY}?${query.replace(/^&/, '')}`)
   const tile = tiles(page).first()
   await expect(tile).toBeVisible({ timeout: 20_000 })
-  // A click focuses the tile (D75), so the keys reach the keymap.
+  // A click focuses the tile, so the keys reach the keymap.
   await tile.click()
   await expect(tile).toBeFocused()
   return tile
