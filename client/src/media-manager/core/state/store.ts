@@ -23,7 +23,7 @@ import * as selection from './selection'
 
 export type Viewport = 'wide' | 'medium' | 'narrow' | 'phone'
 
-/** Breakpoints (interaction-spec §6): the lower bound of each viewport. */
+/** Breakpoints: the lower bound of each viewport. */
 export const VIEWPORT_MIN_WIDTH = {
   wide: 1200,
   medium: 900,
@@ -60,7 +60,7 @@ export interface OverlayRegistry {
 }
 export type OverlayName = keyof OverlayRegistry
 
-/** Detail zoom's keyboard steps: Fit, then 50 %, 100 %, 200 % (interaction-spec §5). */
+/** Detail zoom's keyboard steps: Fit, then 50 %, 100 %, 200 %. */
 export const ZOOM_STEPS = ['fit', 0.5, 1, 2] as const
 /** Fit, or a scale × the picture's own pixels (a pinch settles anywhere). */
 export type ZoomLevel = 'fit' | number
@@ -99,7 +99,7 @@ export interface PanelsState {
  * Asked before the inspector leaves the Edit tab (another tab, or
  * collapsing it): true lets it go now. False keeps it; the guard may run
  * `proceed` later (e.g. after "Discard your edits?"), which leaves without
- * asking again. The image editor (B1) sets it while it has a session.
+ * asking again. The image editor sets it while it has a session.
  */
 export type InspectorLeaveGuard = (proceed: () => void) => boolean
 
@@ -113,7 +113,7 @@ export interface Connectivity {
 
 export interface CoreState extends selection.SelectionState {
   /**
-   * The item the second Esc unfocused (D71): the next arrow resumes from
+   * The item the second Esc unfocused: the next arrow resumes from
    * it. Null once anything is focused again, or after a folder change.
    */
   focusBeforeEscape: number | null
@@ -138,7 +138,7 @@ export interface CoreState extends selection.SelectionState {
 
 export interface CoreActions {
   selectOnly(id: number): void
-  /** A plain click or tap (D75): the focus moves, the selection doesn't. */
+  /** A plain click or tap: the focus moves, the selection doesn't. */
   focusItem(id: number): void
   toggleSelected(id: number): void
   /**
@@ -153,7 +153,7 @@ export interface CoreActions {
   ): void
   selectAll(order: readonly number[]): void
   clearSelection(): void
-  /** Esc in the grid (D68): the selection first, then the focus. */
+  /** Esc in the grid: the selection first, then the focus. */
   escapeSelection(): void
   /** Clears the selection and the focus (a click on empty grid space). */
   clearAll(): void
@@ -164,7 +164,7 @@ export interface CoreActions {
     order?: readonly number[],
   ): void
   setFocus(id: number | null): void
-  /** Detail mode shows `id`: the focus moves to it, never the selection (D68). */
+  /** Detail mode shows `id`: the focus moves to it, never the selection. */
   followDetailItem(id: number): void
   resetSelection(): void
   pruneSelection(removed: Iterable<number>): void
