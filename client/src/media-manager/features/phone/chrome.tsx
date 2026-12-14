@@ -1,5 +1,5 @@
-// The phone chrome (< 600 px, system.md §5), a lazy chunk that loads only at
-// phone width (index.tsx):
+// The phone chrome (< 600 px), a lazy chunk that loads only at phone width
+// (index.tsx):
 //
 // - Breadcrumb: the brand mark and the current folder, where the wordmark
 //   and the toolbar's view controls were;
@@ -44,7 +44,7 @@ import {
 import { folderPath, SORT_LABELS } from './model'
 import classes from './Phone.module.css'
 
-/** The prototype's mark: a neon viewfinder frame (toolbar.js `brandMark`). */
+/** The brand mark: a neon viewfinder frame. */
 function BrandMark() {
   const gradient = useId()
   return (
@@ -207,7 +207,7 @@ function SortItems() {
               data-shown={sort === key || undefined}
             />
           }
-          // Replace, like every filter (D16).
+          // Replaces the history entry, like every filter.
           onClick={() => urlStore().navigate({ sort: key })}
         >
           {SORT_LABELS[key]}
@@ -219,8 +219,7 @@ function SortItems() {
 
 function MoreMenu() {
   const [opened, setOpened] = useState(false)
-  // Esc while focus is still on the button closes the menu, not what is
-  // under it (A2's deviation for Mantine menus).
+  // Esc while focus is still on the button closes only the menu.
   useKeyLayer('phone-more-menu', () => setOpened(false), opened)
   const inTrash = useUrlState((state) => state.folder === 'trash')
   const layout = useUrlState((state) => state.layout)
@@ -260,7 +259,7 @@ function MoreMenu() {
           </ActionIcon>
         </Menu.Target>
         <Menu.Dropdown className={classes.menu}>
-          {/* D94: the toolbar's update icon, on a phone. */}
+          {/* The toolbar's update icon, on a phone. */}
           {update && (
             <>
               <Menu.Item
@@ -273,7 +272,7 @@ function MoreMenu() {
               <Menu.Divider />
             </>
           )}
-          {/* The Trash has its own order (server-api.md §6). */}
+          {/* The Trash has its own order (newest trash first). */}
           {!inTrash && (
             <>
               <SortItems />
