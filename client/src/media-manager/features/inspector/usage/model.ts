@@ -1,4 +1,4 @@
-// Pure helpers of the Usage panel (inspector.md §5): human labels for usage
+// Pure helpers of the Usage panel: human labels for usage
 // contexts and post statuses, the lines the panel says ("Used in 2 places",
 // the featured-image warning), and the aggregation of several items' usage
 // into one list of posts with "N selected items" counts.

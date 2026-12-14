@@ -1,4 +1,4 @@
-// The Info panel for one item (inspector.md §2 "One item"): preview (grid
+// The Info panel for one item: preview (grid
 // mode only), name and meta line, the read-only notice, the autosaving
 // fields (Title, Alt text for image-like items, Caption, Description), the
 // alt pass's strip, then the File / Camera / Sizes sections and the
@@ -101,7 +101,7 @@ function ItemDetails({
 }) {
   const verdict = useCan('edit-meta', item)
   const { head, tail } = splitFileName(item.filename)
-  // D79: a trashed item is read-only until it is restored.
+  // A trashed item is read-only until it is restored.
   const trashed = item.trash !== null
   const lockReason = trashed
     ? trashNotice(item.trash?.daysLeft ?? null)
@@ -173,7 +173,7 @@ function ItemDetails({
   )
 }
 
-/** D79: "In the Trash · N days left. Restore it to edit it." */
+/** "In the Trash · N days left. Restore it to edit it." */
 function trashNotice(daysLeft: number | null): string {
   const left =
     daysLeft === null
@@ -234,7 +234,7 @@ function Preview({ item }: { item: AnyItem }) {
         <PlayIcon size={28} aria-hidden className={classes.previewPlay} />
       )}
       {edited && <span className={classes.editedBadge}>Edited</span>}
-      {/* Detail mode is the library's; a trashed item stays in the Trash (D79). */}
+      {/* Detail mode is the library's; a trashed item stays in the Trash. */}
       {item.trash === null && (
         <UnstyledButton
           className={classes.previewOpen}

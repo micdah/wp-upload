@@ -10,9 +10,9 @@ import {
   renderLibrary,
 } from '../../test/renderLibrary'
 
-// D52: in detail mode the inspector follows the item on stage. With 0 or 1
-// selected, stepping moves the single selection along with the focus; with
-// 2 or more the selection is kept, but the inspector shows the current item.
+// In detail mode the inspector follows the item on stage. Stepping moves the
+// focus, never the selection; with 2 or more selected the inspector still
+// shows the current item.
 // The whole app over the mock library (93 items), at 1280 px, where the
 // inspector is open beside the grid.
 
@@ -83,8 +83,8 @@ async function expectInspectorShows(
   })
 }
 
-describe('the inspector in detail mode (D52, D68)', () => {
-  it('follows ←/→ with one item selected; leaving keeps the selection (D68, D75)', async () => {
+describe('the inspector in detail mode', () => {
+  it('follows ←/→ with one item selected; leaving keeps the selection', async () => {
     const user = userEvent.setup()
     const library = await renderLibrary()
     const ids = tileIds()
@@ -98,7 +98,7 @@ describe('the inspector in detail mode (D52, D68)', () => {
     await user.keyboard('{ArrowRight}')
     expect(library.search()).toContain(`item=${fourth}`)
     await expectInspectorShows(library, fourth)
-    // D68: the focus moved, the selection didn't.
+    // The focus moved, the selection didn't.
     expect(selectedIds()).toEqual([second])
     expect(coreStore.getState().focus).toBe(fourth)
 
@@ -107,7 +107,7 @@ describe('the inspector in detail mode (D52, D68)', () => {
     await waitFor(() =>
       expect(screen.queryByRole('region', { name: 'Detail' })).toBeNull(),
     )
-    // D75: leaving changes nothing; the grid's inspector shows the
+    // Leaving changes nothing; the grid's inspector shows the
     // selection again, and the focus is on the last item viewed.
     expect(selectedIds()).toEqual([second])
     expect(coreStore.getState().focus).toBe(fourth)
@@ -144,7 +144,7 @@ describe('the inspector in detail mode (D52, D68)', () => {
     expect(selectedIds()).toEqual([])
     expect(coreStore.getState().focus).toBe(fourth)
 
-    // Leaving selects nothing (D75): the inspector stays on the focused
+    // Leaving selects nothing: the inspector stays on the focused
     // item, the last one viewed; in the grid the next Esc clears the focus,
     // and the folder summary shows.
     await user.keyboard('{Escape}')
@@ -239,7 +239,7 @@ describe('the inspector in detail mode (D52, D68)', () => {
   })
 })
 
-describe('the focused item with nothing selected (D68, D72)', () => {
+describe('the focused item with nothing selected', () => {
   it('Cmd-clicking the last selected tile off leaves the inspector on it, with a quiet ring', async () => {
     const user = userEvent.setup()
     const library = await renderLibrary()
@@ -263,7 +263,7 @@ describe('the focused item with nothing selected (D68, D72)', () => {
   })
 })
 
-describe('the inspector after a click (D75)', () => {
+describe('the inspector after a click', () => {
   it('never makes the page itself scrollable (its hidden labels stay inside the shell)', async () => {
     const user = userEvent.setup()
     const library = await renderLibrary()
