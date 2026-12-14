@@ -1,6 +1,5 @@
-/* The toolbar's folder breadcrumb (D91, prototype components.css
-   `.breadcrumb`). It takes only the room the toolbar's other controls leave
-   (Shell.module.css keeps the centre from shrinking). */
+/* The toolbar's folder breadcrumb. It takes only the room the toolbar's
+   other controls leave (Shell.module.css keeps the centre from shrinking). */
 
 .nav {
   display: flex;

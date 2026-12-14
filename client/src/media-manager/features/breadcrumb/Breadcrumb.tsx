@@ -1,6 +1,6 @@
-// The toolbar's folder breadcrumb (D91, interaction-spec §6) at 600 px and
+// The toolbar's folder breadcrumb at 600 px and
 // wider; the phone has its own (features/phone). Ancestors open their folder
-// as the tree does (replace, D16, through the URL guards); the current folder
+// as the tree does (replace, through the URL guards); the current folder
 // is the last segment. When the path doesn't fit, the top ancestors after
 // "All files" collapse into a "…" menu, then the first and last segments
 // shrink with an ellipsis, so the toolbar never wraps.
@@ -81,7 +81,7 @@ function HiddenMenu({
   onOpen: (crumb: Crumb) => void
 }) {
   const [opened, setOpened] = useState(false)
-  // Esc closes the menu, not what is under it (A2's deviation for Mantine).
+  // Esc closes the menu, not what is under it, even with focus on the trigger.
   useKeyLayer('breadcrumb-menu', () => setOpened(false), opened)
   return (
     <Menu
@@ -213,7 +213,7 @@ function Trail({ trail }: { trail: Crumb[] }) {
   })
 
   const open = (crumb: Crumb) => {
-    // A guard (unsaved edits, D86) may hold it: this follows once it applies.
+    // A guard (unsaved edits) may hold it: this follows once it applies.
     urlStore().navigate(
       { folder: crumb.ref, item: null },
       {
