@@ -20,13 +20,13 @@ import type {
   FakeUser,
 } from './types.ts'
 
-interface PrototypePostRef {
+interface SamplePostRef {
   id: number
   type: string
   title: string
 }
 
-interface PrototypeMedia {
+interface SampleMedia {
   id: number
   kind: string
   mime: string
@@ -46,8 +46,8 @@ interface PrototypeMedia {
   modified: string
   author: string
   folder?: number | null
-  attachedTo: PrototypePostRef | null
-  usedIn?: PrototypePostRef[]
+  attachedTo: SamplePostRef | null
+  usedIn?: SamplePostRef[]
   exif?: {
     camera?: string
     lens?: string
@@ -62,7 +62,7 @@ interface PrototypeMedia {
   pages?: number
 }
 
-interface PrototypeFolder {
+interface SampleFolder {
   id: number
   name: string
   parent: number
@@ -131,7 +131,7 @@ function contextFor(
   return POST_CONTEXTS[index] ?? 'image-block'
 }
 
-function toExif(entry: PrototypeMedia): ExifInfo | null {
+function toExif(entry: SampleMedia): ExifInfo | null {
   if (!entry.exif) {
     return null
   }
@@ -151,7 +151,7 @@ function toExif(entry: PrototypeMedia): ExifInfo | null {
   }
 }
 
-function toItem(entry: PrototypeMedia): FakeItem {
+function toItem(entry: SampleMedia): FakeItem {
   const kind = (
     MEDIA_KIND_SET.has(entry.kind) ? entry.kind : 'other'
   ) as MediaKind
@@ -239,7 +239,7 @@ function applyFixtureStates(items: FakeItem[], withTrash: boolean): void {
   }
 }
 
-function collectPosts(entries: PrototypeMedia[]): FakePost[] {
+function collectPosts(entries: SampleMedia[]): FakePost[] {
   const posts = new Map<number, FakePost>()
   for (const entry of entries) {
     for (const ref of [entry.attachedTo, ...(entry.usedIn ?? [])]) {
@@ -277,7 +277,7 @@ function collectPosts(entries: PrototypeMedia[]): FakePost[] {
   return [...posts.values()].sort((a, b) => a.id - b.id)
 }
 
-function toFolder(entry: PrototypeFolder): FakeFolder {
+function toFolder(entry: SampleFolder): FakeFolder {
   return {
     id: entry.id,
     name: entry.name,
@@ -288,13 +288,13 @@ function toFolder(entry: PrototypeFolder): FakeFolder {
 }
 
 /** The sample library (93 items, 16 folders, 10 posts). */
-export function prototypeDataset(options: { withTrash: boolean }): FakeDataset {
-  const entries = JSON.parse(mediaText) as PrototypeMedia[]
+export function sampleDataset(options: { withTrash: boolean }): FakeDataset {
+  const entries = JSON.parse(mediaText) as SampleMedia[]
   const items = entries.map(toItem)
   applyFixtureStates(items, options.withTrash)
   return {
     items,
-    folders: (JSON.parse(foldersText) as PrototypeFolder[]).map(toFolder),
+    folders: (JSON.parse(foldersText) as SampleFolder[]).map(toFolder),
     posts: collectPosts(entries),
     users: FAKE_USERS,
   }

@@ -22,7 +22,7 @@ export interface MockSettings {
   user: 'editor' | 'author'
   filebird: 'lite' | 'pro' | 'per-user' | 'none' | 'inactive'
   trash: boolean
-  library: 'prototype' | 'empty' | 'large'
+  library: 'sample' | 'empty' | 'large'
   /** items in a generated library */
   largeCount: number
   indexing: boolean
@@ -42,7 +42,7 @@ export const DEFAULT_SETTINGS: MockSettings = {
   user: 'editor',
   filebird: 'lite',
   trash: false,
-  library: 'prototype',
+  library: 'sample',
   largeCount: 50_000,
   indexing: false,
   facetsControls: true,
