@@ -49,7 +49,7 @@ export const typographyTokens = {
     "'Geist Variable', Geist, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif",
   '--font-display': monoStack,
   '--font-mono': monoStack,
-  // The wordmark only. Not self-hosted yet (see the F3 handoff note).
+  // The wordmark only (fonts.ts).
   '--font-brand': 'Orbitron, var(--font-ui)',
   '--fs-11': '11px',
   '--fs-12': '12px',
