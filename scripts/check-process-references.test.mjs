@@ -131,6 +131,7 @@ describe('the allowlist', () => {
       'client/src/media-manager/mocks/fake/data/media.json',
       '      "lens": "XF 23mm F1.4 R LM WR",',
     ],
+    ['shared/fixtures/items.ts', "      lens: 'FE 24-70mm F2.8 GM II',"],
     [
       '.claude/skills/issue/SKILL.md',
       'gh issue view <N> --json number,title,milestone,url',
