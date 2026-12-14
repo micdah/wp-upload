@@ -137,9 +137,7 @@ jobs:
   # turns the seed into a restore. The cache is saved right after seeding (not at the end of the
   # job), so a test failure doesn't cost the next run its seed.
 
-  # Three runners, each with its third of the spec files: dev/run spreads them by the durations
-  # in dev/lib/spec-durations/e2e-mock.txt (refresh it from a run's junit.xml with
-  # `dev/run spec-durations e2e-mock`).
+  # Three runners, each with a third of the tests (Playwright's --shard, test by test).
   e2e-mock:
     name: e2e-mock ${{ matrix.shard }}/3 (test mode, no seed)
     runs-on: ubuntu-latest

@@ -21,9 +21,11 @@ import { defineConfig, devices } from '@playwright/test'
 //
 // Mock tests share no state (each loads its own page, and the fake library
 // starts fresh on every load), so the mock project runs them fully parallel.
-// Live specs share one WordPress and its stack-wide variants: their tests
-// run in order, one file at a time (`dev/run test e2e-live` passes
-// --workers=1).
+// Live specs share one WordPress and its stack-wide variants: on one stack
+// their tests run one at a time (`dev/run test e2e-live` passes
+// --workers=1). Each test sets up and restores what it changes, so the live
+// project is fully parallel too, and `--shard` spreads its tests, not its
+// files, over the stacks.
 //
 // Tests tagged @perf belong to the perf tier and are left out unless
 // WPU_PERF=1: the 50k flow (mock/a1-perf.spec.ts) and the first tiles on the
@@ -82,6 +84,7 @@ export default defineConfig({
     {
       name: 'live',
       testDir: './live',
+      fullyParallel: true,
       grepInvert: perfTier ? undefined : /@perf/,
       use: { ...devices['Desktop Chrome'], baseURL: liveUrl },
     },
