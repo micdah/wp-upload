@@ -268,7 +268,7 @@ export function defineResponsiveTests(options: ResponsiveOptions): void {
         await page.waitForTimeout(1000)
         await page.evaluate(() => {
           const durations: number[] = []
-          Reflect.set(window, '__b6LongTasks', durations)
+          Reflect.set(window, '__responsiveLongTasks', durations)
           new PerformanceObserver((list) => {
             for (const entry of list.getEntries()) {
               durations.push(Math.round(entry.duration))
@@ -286,7 +286,7 @@ export function defineResponsiveTests(options: ResponsiveOptions): void {
           expect(await focusedTileInView(page)).toBe(true)
         }
         const longTasks = await page.evaluate(
-          () => Reflect.get(window, '__b6LongTasks') as number[],
+          () => Reflect.get(window, '__responsiveLongTasks') as number[],
         )
         // Reported, not enforced: the shared runner's load decides it (as
         // grid.perf.spec.ts, D46). Idle, rotation makes none at 50k items.

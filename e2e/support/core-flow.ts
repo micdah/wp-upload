@@ -10,7 +10,7 @@ import { clientFlow, expect, test } from './fixtures.ts'
 // - live: the production image under /wp-upload/ against the stack's
 //   WordPress with the `small` seed; saved text is checked after a reload.
 
-export type SliceOptions = {
+export type CoreFlowOptions = {
   // Runs before each test, e.g. logging in for the live project.
   prepare?: (page: Page) => Promise<void>
   // The backend keeps saved text across a reload (live, not the mock).
@@ -101,14 +101,14 @@ async function firstImageTile(page: Page): Promise<Locator> {
 async function axe(
   page: Page,
   testInfo: TestInfo,
-  options: SliceOptions,
+  options: CoreFlowOptions,
 ): Promise<void> {
   await expectNoAxeViolationsInBothSchemes(page, testInfo, {
     exclude: options.axeExclude,
   })
 }
 
-export function defineSliceTests(options: SliceOptions): void {
+export function defineCoreFlowTests(options: CoreFlowOptions): void {
   const clientTest = clientFlow(options.live)
   test.describe('slice', () => {
     test.beforeEach(async ({ page }) => {

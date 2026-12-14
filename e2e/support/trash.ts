@@ -13,7 +13,7 @@ import { expect } from './fixtures.ts'
 // The flows take an item id whose tile shows in the grid, so each project
 // picks its own items.
 
-export type B3Options = {
+export type TrashOptions = {
   // Elements axe should skip (the mock's dev scenario switcher).
   axeExclude?: string[]
 }
@@ -116,7 +116,7 @@ export async function openTrash(page: Page, query = ''): Promise<void> {
 export async function axe(
   page: Page,
   testInfo: TestInfo,
-  options: B3Options,
+  options: TrashOptions,
 ): Promise<void> {
   await expectNoAxeViolationsInBothSchemes(page, testInfo, {
     exclude: options.axeExclude,
@@ -172,7 +172,7 @@ export async function expectReadOnlyTrashInspector(page: Page): Promise<void> {
 
 // ---- Flows both projects run ------------------------------------------------------------
 
-export type FlowOptions = B3Options & {
+export type FlowOptions = TrashOptions & {
   /** The item to delete; its tile shows in the library grid. */
   id: number
 }

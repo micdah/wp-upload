@@ -15,7 +15,7 @@ import { clientFlow, expect, test } from './fixtures.ts'
 // This module isn't a spec itself (no tests at the top level), so both
 // projects can import it.
 
-export type A1Options = {
+export type GridOptions = {
   // Runs before each test, e.g. logging in for the live project.
   prepare?: (page: Page) => Promise<void>
   // Elements axe should skip (the mock's dev scenario switcher).
@@ -74,14 +74,14 @@ function typeSegment(page: Page, name: RegExp): Locator {
 async function axe(
   page: Page,
   testInfo: TestInfo,
-  options: A1Options,
+  options: GridOptions,
 ): Promise<void> {
   await expectNoAxeViolationsInBothSchemes(page, testInfo, {
     exclude: options.axeExclude,
   })
 }
 
-export function defineA1Tests(options: A1Options): void {
+export function defineGridTests(options: GridOptions): void {
   const clientTest = clientFlow(options.live)
   test.describe('A1 grid, filters and peek', () => {
     test.beforeEach(async ({ page }) => {
