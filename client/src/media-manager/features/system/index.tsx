@@ -1,9 +1,9 @@
-// The `system` feature (track B4): onboarding, the plugin-state screens, the
-// banners row (offline, plugin update, Author, loading hairline) and the
-// toolbar's plugin update icon (D94).
+// The `system` feature: onboarding, the plugin-state screens, the banners
+// row (offline, plugin update, Author, loading hairline) and the toolbar's
+// plugin update icon.
 // Boot and the shell import these exports directly: keep their names.
 //
-// Everything visible is a lazy chunk (plan §9's initial-chunk budget, D82):
+// Everything visible is a lazy chunk (the initial chunk has a size budget):
 // SystemBanners only decides whether anything is due, then loads the
 // banners; the screens load only in their plugin states.
 
@@ -57,7 +57,7 @@ export function SystemBanners() {
   ) : null
 }
 
-/** The toolbar's update icon (D94), while there is an update; not on a phone. */
+/** The toolbar's update icon, while there is an update; not on a phone. */
 export function PluginUpdateButton({ className }: { className?: string }) {
   return usePluginUpdate() ? <UpdateButton className={className} /> : null
 }
