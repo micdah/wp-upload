@@ -1,5 +1,3 @@
-/* The selection bar (prototype components.css `.selection-bar`). */
-
 /* The selection bar covers the whole toolbar (its positioned ancestor) and
    hides what is underneath: visibility also takes those controls out of the
    tab order and the accessibility tree. */
@@ -76,7 +74,7 @@ header:has(.selectionBar) > :not(:has(.selectionBar)),
   flex: 1;
 }
 
-/* Phone (system.md §5): the actions are icon buttons; their text stays
+/* Phone: the actions are icon buttons; their text stays
    their accessible name. */
 @media (width < 600px) {
   .selectionBar {

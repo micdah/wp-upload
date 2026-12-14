@@ -16,9 +16,8 @@ import {
 } from '../../test/renderLibrary'
 import { flashTiles, resetFlashes } from './flash'
 
-// Tiles in wave A (A1 brief §1–2, interaction-spec §2, system.md §1), in
-// Chromium over the mock library (93 items: JPEGs, 7 PNGs, an SVG, 2 PDFs
-// with page counts, 2 videos, an MP3 and a ZIP; 19 images without alt).
+// Tiles in Chromium over the mock library (93 items: JPEGs, 7 PNGs, an SVG,
+// 2 PDFs with page counts, 2 videos, an MP3 and a ZIP; 19 images without alt).
 
 failOnReactWarnings()
 afterEach(() => {
@@ -134,8 +133,8 @@ describe('tile badges', () => {
 describe('the click target', () => {
   // A tile's picture is swapped when it hydrates (placeholder → picture). A
   // press on the placeholder followed by a release on the picture was no
-  // click for Chromium, so a click on a "Loading" tile selected nothing
-  // (M3 integration). The tile itself must be what the pointer hits.
+  // click for Chromium, so a click on a "Loading" tile selected nothing.
+  // The tile itself must be what the pointer hits.
   it('is the tile itself, over its picture or card', async () => {
     await renderLibrary()
     await hydrated()
@@ -175,7 +174,7 @@ describe('the check circle', () => {
   })
 })
 
-describe('the check circle on a touch screen (D75)', () => {
+describe('the check circle on a touch screen', () => {
   /**
    * A finger tap as WebKit sends it: a touch pointerdown where the finger
    * is, the press focusing the tile (before the click, as a real press
@@ -458,7 +457,7 @@ describe('the upload state on tiles', () => {
     setUpload(id, { phase: 'error', error: 'Timed out' })
     expect(badgesOf(tile)[0]).toBe('Failed')
     const retry = screen.getByRole('button', { name: 'Retry upload' })
-    // upload.retry (B2) only retries an upload its queue holds.
+    // upload.retry only retries an upload its queue holds.
     expect(retry.getAttribute('aria-disabled')).toBe('true')
     expect(retry.title).toContain('Nothing to retry')
     // Retry doesn't select the tile.

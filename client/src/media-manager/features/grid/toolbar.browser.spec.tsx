@@ -6,10 +6,9 @@ import { urlStore } from '../../core/url/useUrlState'
 import { failOnReactWarnings } from '../../test/consoleErrors'
 import { cleanupLibrary, renderLibrary } from '../../test/renderLibrary'
 
-// The grid's toolbar parts (A1 brief §2 and §4): the selection bar at 2 or
-// more selected, with D33's hidden count, and the layout and density
-// controls, which keep the focused tile anchored (spike C1). Also the empty
-// states (§5).
+// The grid's toolbar parts: the selection bar at 2 or more selected, with
+// its count of items the filters hide, and the layout and density controls,
+// which keep the focused tile anchored. Also the empty states.
 
 failOnReactWarnings()
 afterEach(cleanupLibrary)
@@ -42,7 +41,7 @@ describe('the selection bar', () => {
     const user = userEvent.setup()
     await renderLibrary()
     const [first, second] = tiles() as [HTMLElement, HTMLElement]
-    // A click focuses; X selects (D75).
+    // A click focuses; X selects.
     await user.click(first)
     await user.keyboard('x')
     expect(selectionBar()).toBeNull()
@@ -58,7 +57,8 @@ describe('the selection bar', () => {
     expect(screen.queryByRole('searchbox', { name: 'Search media' })).toBeNull()
     expect(screen.queryByRole('button', { name: /^Sort/ })).toBeNull()
 
-    // Move to folder is A3's (folders.move-to), Download and Delete B3's.
+    // Move to folder is the folders feature's (folders.move-to), Download and
+    // Delete the trash feature's.
     // Edit details is the inspector's, mocked out in this file.
     for (const name of ['Move to folder', 'Download', 'Delete']) {
       const button = within(bar).getByRole('button', { name })
@@ -71,7 +71,7 @@ describe('the selection bar', () => {
     ).toBe('true')
   })
 
-  it('says how many selected items the filters hide (D33)', async () => {
+  it('says how many selected items the filters hide', async () => {
     const user = userEvent.setup()
     await renderLibrary()
     await user.click(tiles()[0] as HTMLElement)
@@ -84,7 +84,7 @@ describe('the selection bar', () => {
         within(selectionBar() as HTMLElement).getByText(/3 hidden by filters/),
       ).toBeTruthy(),
     )
-    // Filters keep the selection (interaction-spec §1).
+    // Filters keep the selection.
     expect(coreStore.getState().selection.size).toBe(3)
   })
 
@@ -214,7 +214,7 @@ describe('empty states', () => {
       }),
     ).toBeTruthy()
     const upload = screen.getByRole('button', { name: 'Upload files' })
-    // B2 implements upload.pick: available on a library that takes uploads.
+    // upload.pick is available on a library that takes uploads.
     expect(upload.getAttribute('aria-disabled')).toBeNull()
     expect(document.querySelector('[data-drop]')).not.toBeNull()
   })
@@ -229,7 +229,7 @@ describe('empty states', () => {
     expect(
       await screen.findByRole('heading', { name: 'This folder is empty' }),
     ).toBeTruthy()
-    // The empty state's Upload, besides the toolbar's (B2).
+    // The empty state's Upload, besides the toolbar's.
     expect(screen.getAllByRole('button', { name: 'Upload' })).toHaveLength(2)
   })
 
