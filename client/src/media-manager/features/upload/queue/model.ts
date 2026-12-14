@@ -1,7 +1,7 @@
-// The upload queue's data and its pure rules, ported from the old upload
-// page (D84: client/src/hooks/useUploadQueue.ts, lib/uploadClient.ts and
-// lib/uploadStats.ts) and adapted to the media manager's job states (D85),
-// rejections from bootstrap limits and held duplicates (D77).
+// The upload queue's data and its pure rules, carried over from the earlier
+// upload page (whose pipeline was proven in production) and adapted to the
+// media manager's job states, rejections from bootstrap limits and held
+// duplicates.
 
 import type {
   DuplicateMatch,
