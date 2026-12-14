@@ -744,8 +744,8 @@ export function currentNormaliseContext(): NormaliseContext {
     now: Date.now(),
     wpUrl: env.wpUrl,
     sizeOrder: info?.imageSizes.map((size) => size.name) ?? DEFAULT_SIZE_ORDER,
-    // Only set if a plugin build reports it: without it the view link
-    // stays off, since new sites have no attachment pages.
+    // The plugin doesn't report it, so the view link stays off: new sites
+    // have no attachment pages.
     attachmentPages:
       (info as { attachmentPages?: unknown } | undefined)?.attachmentPages ===
       true,

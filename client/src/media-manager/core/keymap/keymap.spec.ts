@@ -60,7 +60,7 @@ afterEach(() => {
 })
 
 describe('layout rule', () => {
-  it('the default keymap is the spec’s 42 bindings, all layout-safe and conflict-free', () => {
+  it('the default keymap has 42 bindings, all layout-safe and conflict-free', () => {
     expect(DEFAULT_BINDINGS).toHaveLength(42)
     for (const binding of DEFAULT_BINDINGS) {
       expect(layoutProblem(binding), binding.command).toBeNull()

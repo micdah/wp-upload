@@ -182,7 +182,7 @@ describe.skipIf(!live)('WordPress core, live', () => {
     times.sort((a, b) => a - b)
     const median = times[Math.floor(times.length / 2)] ?? 0
     console.log(
-      `X5: include= of 100 tiles, median ${median.toFixed(0)} ms, max ${times.at(-1)?.toFixed(0)} ms`,
+      `[hydration] include= of 100 tiles, median ${median.toFixed(0)} ms, max ${times.at(-1)?.toFixed(0)} ms`,
     )
     expect(median).toBeLessThan(500)
   })
