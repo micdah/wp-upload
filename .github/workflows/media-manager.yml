@@ -166,9 +166,25 @@ jobs:
 
       - uses: crazy-max/ghaction-github-runtime@04d248b84655b509d8c44dc1d6f990c879747487 # v4.0.0
 
+      # wordpress.org's plugin zips and their checksums, as a successful `up` verified them (the
+      # cache is saved only after one). Every install still verifies them.
+      - name: Restore the plugin downloads
+        id: plugin-downloads
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: dev/.cache/downloads
+          key: wp-plugins-${{ hashFiles('dev/lib/common.sh') }}
+
       - name: Start the test stack
         id: up
         run: dev/run up test
+
+      - name: Save the plugin downloads
+        if: ${{ !cancelled() && steps.up.outcome == 'success' && steps.plugin-downloads.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: dev/.cache/downloads
+          key: wp-plugins-${{ hashFiles('dev/lib/common.sh') }}
 
       # The mock project needs only the stack's proxy, never WordPress.
       - name: e2e-mock
@@ -227,9 +243,25 @@ jobs:
 
       - uses: crazy-max/ghaction-github-runtime@04d248b84655b509d8c44dc1d6f990c879747487 # v4.0.0
 
+      # wordpress.org's plugin zips and their checksums, as a successful `up` verified them (the
+      # cache is saved only after one). Every install still verifies them.
+      - name: Restore the plugin downloads
+        id: plugin-downloads
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: dev/.cache/downloads
+          key: wp-plugins-${{ hashFiles('dev/lib/common.sh') }}
+
       - name: Start the test stack
         id: up
         run: dev/run up test
+
+      - name: Save the plugin downloads
+        if: ${{ !cancelled() && steps.up.outcome == 'success' && steps.plugin-downloads.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: dev/.cache/downloads
+          key: wp-plugins-${{ hashFiles('dev/lib/common.sh') }}
 
       - name: Seed the small profile (a restore on a cache hit)
         id: seed
@@ -302,9 +334,25 @@ jobs:
 
       - uses: crazy-max/ghaction-github-runtime@04d248b84655b509d8c44dc1d6f990c879747487 # v4.0.0
 
+      # wordpress.org's plugin zips and their checksums, as a successful `up` verified them (the
+      # cache is saved only after one). Every install still verifies them.
+      - name: Restore the plugin downloads
+        id: plugin-downloads
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: dev/.cache/downloads
+          key: wp-plugins-${{ hashFiles('dev/lib/common.sh') }}
+
       - name: Start the test stack
         id: up
         run: dev/run up test
+
+      - name: Save the plugin downloads
+        if: ${{ !cancelled() && steps.up.outcome == 'success' && steps.plugin-downloads.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: dev/.cache/downloads
+          key: wp-plugins-${{ hashFiles('dev/lib/common.sh') }}
 
       - name: Seed the small profile (a restore on a cache hit)
         id: seed
@@ -390,9 +438,25 @@ jobs:
 
       - uses: crazy-max/ghaction-github-runtime@04d248b84655b509d8c44dc1d6f990c879747487 # v4.0.0
 
+      # wordpress.org's plugin zips and their checksums, as a successful `up` verified them (the
+      # cache is saved only after one). Every install still verifies them.
+      - name: Restore the plugin downloads
+        id: plugin-downloads
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: dev/.cache/downloads
+          key: wp-plugins-${{ hashFiles('dev/lib/common.sh') }}
+
       - name: Start the test stack
         id: up
         run: dev/run up test
+
+      - name: Save the plugin downloads
+        if: ${{ !cancelled() && steps.up.outcome == 'success' && steps.plugin-downloads.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: dev/.cache/downloads
+          key: wp-plugins-${{ hashFiles('dev/lib/common.sh') }}
 
       - name: Seed the small and large profiles (restores on cache hits)
         id: seed
