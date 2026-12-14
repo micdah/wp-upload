@@ -21,6 +21,8 @@ Track [H5](H5.md) of M5 ([M5.md](M5.md)), on `mm/h5`, branched from `feature/med
   - extra test stacks are capped by free memory on Linux (§8);
   - the lazy-chunk waits hold up to a load of about 85 (§9).
 - **Flakes:** every one met in this track is root-caused and fixed (§7).
+- **Owner decisions D112–D114** (§5, §4, §13): the scroll frame is accepted, the chunking stays, and the
+  client's hashed assets are now served immutable (a missing one answers 404).
 
 ## 2. Plan §9 budgets at 50k
 
@@ -108,8 +110,8 @@ media manager 61.6 kB, 16.6 kB more in all than today, and it breaks the entry b
 **Decision: keep today's chunking.** On the dev stack (the budget's own setting) the file count costs
 nothing measurable: the boot files load in about 80 ms. It matters only over a slow HTTP/1.1 link, where
 halving the files saved about 340 ms of 1.5 s, and HTTP/2 saves more (750 ms) without touching the build.
-For the owner: if a deployment serves the app over HTTP/1.1 at a distance, enable HTTP/2 at its reverse
-proxy first (most TLS proxies have it on); fewer chunks would be a follow-up with its own budget question.
+**Owner decision D113 (2026-12-14):** today's chunking stays; the README recommends HTTP/2 at the reverse
+proxy (H6 writes that sentence).
 
 ## 5. Select all then M, and scrolling, at 50k
 
@@ -134,8 +136,9 @@ virtualizer already read. Largest task in a three-pass trace: 60 → 47 ms; a1-p
 style recalculation of the new rows (25–30 ms) still shares a task with the scroll listeners (about
 11 ms), so a long jump can still reach 50–54 ms; the best-of-three rule absorbed it in 20 of 20 runs after
 the fix. Making it cheaper needs fewer elements or style work per tile, or the virtualizer rendering
-outside the scroll event (`useFlushSync: false`, at the cost of a blank frame on fast scrolls): both are
-feel trade-offs for the owner's iPad review, not done here.
+outside the scroll event (`useFlushSync: false`, at the cost of a blank frame on fast scrolls).
+**Owner decision D112 (2026-12-14):** the occasional 50–54 ms frame is accepted for 1.0; tiles and the
+flush behaviour stay as they are.
 
 ## 6. CI time
 
@@ -302,11 +305,27 @@ lazy wrapper is gone, the Move dialog's change is in its lazy chunk.
 **Outside the list, handed to this track:** `client/scripts/isolated-network.mjs` (the browser runner's
 start-up failures were assigned to H5).
 
+**Owner decision D114 (2026-12-14), implemented (`3edffef`):** `server/src/app.ts` serves the built client's
+`assets/` (every file there is named `name-<hash>.ext`) with `Cache-Control: public, max-age=31536000,
+immutable`, set only for names with a content hash (`isContentHashed`). `index.html`, the favicons and the
+SPA fallback keep `express.static`'s `public, max-age=0`. A missing `assets/` path answers a plain-text 404
+instead of falling through to the page. Paths are relative to the mount, so it holds at `/` and behind a
+prefix-stripping proxy. Tests (`server/src/app.spec.ts`, "caching"): a hashed asset is immutable; `/` and
+`/index.html` revalidate; a missing `assets/` file (also nested) is a 404, not HTML, not immutable (fails
+without the 404 handler); a nested app path gets the page without immutable; which names count as hashed.
+Checked: `npm run check`, `typecheck -w server`, `build` then `test -w server` (801 tests), and the `ci.yml`
+Docker steps on a local build (`/healthz` 200, `/` 200, `/api/status` 401 without `WWW-Authenticate`, login
+200, then 200), with `curl -I`:
+
+```text
+/assets/index-lLfHgugT.js       200  Cache-Control: public, max-age=31536000, immutable
+/                               200  Cache-Control: public, max-age=0
+/assets/missing-AAAAAAAA.js     404  text/plain
+/some/nested/path               200  Cache-Control: public, max-age=0, text/html
+```
+
 **Change requests:** none needed. Suggestions, not requests:
 
-- `server/src/app.ts` serves `client/dist` with `express.static` defaults (`max-age=0`), so a warm load
-  revalidates every hashed asset (one 304 each). `immutable` and a long `max-age` for `assets/` would
-  remove about 100 requests from every warm load; it matters over a slow HTTP/1.1 link only.
 - The session check, then bootstrap, then the collection run one after another; over a 50 ms link that is
   most of the 640 ms between the first API call and the first picture.
 - `e2e/support/axe.ts` waits 400 ms per scheme at every checkpoint (§10 #11).
@@ -363,16 +382,21 @@ Not acted on, with reasons:
 - `dev/run spec-durations <suite> <junit.xml>…` to refresh the shard balance;
 - the memory cap and its one-line message;
 - the supported load for the browser specs (§9);
-- `isolated-network.mjs` now also pins the namespace's addresses (why: §7).
+- `isolated-network.mjs` now also pins the namespace's addresses (why: §7);
+- for the README's HTTP/2 recommendation (D113): first tiles at 50k, cold, with 50 ms added to every
+  response: **HTTP/1.1 ≈ 1.5 s (1508 ms median) against HTTP/2 ≈ 0.76 s (762 ms)**; on the dev stack the
+  number of files costs nothing measurable (§4);
+- the server's caching (D114): hashed `assets/` are immutable for a year, `index.html` revalidates, a
+  missing asset is a 404.
 
 **Not changed, as the brief says:** `media-manager.yml`'s triggers still list only `feature/media-manager`;
 they gain `master` once the owner decides on the merge (M5 Q3).
 
 **Proposed changelog lines (app):** "The library shows its first pictures about 0.3 s sooner on every load."
-"Move to… opens without a hitch with tens of thousands of items selected." No plugin change.
+"Move to… opens without a hitch with tens of thousands of items selected." "The app's scripts and styles
+are cached for good after the first visit, so later visits skip a request per file." No plugin change.
 
-**Open questions:** whether to trade a blank frame on fast scrolls for the last scroll overruns (§5); HTTP/2
-or fewer chunks for HTTP/1.1 deployments (§4).
+**Open questions:** none; the owner settled scrolling (D112), chunking (D113) and asset caching (D114).
 
 ## 17. Branch and commits
 
@@ -393,4 +417,6 @@ or fewer chunks for HTTP/1.1 deployments (§4).
 - 6e7d6e8 test(dev): fake CPU groups as an array
 - 335274e docs: perf budgets at 50k, suite health, CI split and runner emulation (H5)
 - 16a49b3 fix: final review of the perf and test-health work
-- (this handoff)
+- 5d6a4fc docs: H5 handoff
+- 3edffef perf(server): serve the client's hashed assets as immutable, and 404 a missing one
+- (D112–D114 in plan §0 and HANDOFF, and this handoff's update)
