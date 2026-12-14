@@ -69,17 +69,17 @@ test('"Upload files" from the palette opens the file picker, by Enter and by tap
   await expect(combobox(page)).toBeFocused()
   await combobox(page).fill('upload files')
   await expect(uploadFiles).toHaveAttribute('aria-selected', 'true')
-  await pickFiles(page, [png('b5-palette-enter.png')], () =>
+  await pickFiles(page, [png('palette-enter.png')], () =>
     page.keyboard.press('Enter'),
   )
-  await expect(trayRow(page, 'b5-palette-enter.png')).toBeVisible()
+  await expect(trayRow(page, 'palette-enter.png')).toBeVisible()
   await expectDone(page, 1)
 
   await page.keyboard.press('Meta+k')
   await expect(combobox(page)).toBeFocused()
   await combobox(page).fill('upload files')
-  await pickFiles(page, [png('b5-palette-tap.png')], () => uploadFiles.tap())
-  await expect(trayRow(page, 'b5-palette-tap.png')).toBeVisible()
+  await pickFiles(page, [png('palette-tap.png')], () => uploadFiles.tap())
+  await expect(trayRow(page, 'palette-tap.png')).toBeVisible()
   await expectDone(page, 2)
 })
 

@@ -10,14 +10,14 @@ import {
 import { expect, test } from '../support/fixtures.ts'
 import { expectDone, pickFiles } from '../support/upload.ts'
 
-// Editing an uploaded image in the mock (M4 feel review): the fake draws the
+// Editing an uploaded image in the mock: the fake draws the
 // edit into the uploaded file's bytes (mocks/fake/render.ts), so the tile
 // and the peek show it after a save, and Undo and Restore original bring the
-// earlier bytes back. The tile's `?v=<modifiedAt>` (D19) makes the browser
-// load each new version.
+// earlier bytes back. An edit keeps the file's URL, so the tile's
+// `?v=<modifiedAt>` makes the browser load each new version.
 
 const SAVED = /^Saved — \d+ sizes? regenerated/
-const NAME = 'm4-feel-edit.png'
+const NAME = 'edited-upload.png'
 
 /** A 60 × 40 PNG, red on the left half and blue on the right. */
 async function redBlue(page: Page): Promise<Buffer> {
@@ -92,7 +92,7 @@ test('an uploaded image shows its edit; Undo and Restore original bring it back'
   // The peek shows the edited file too.
   await tile(page, id).focus()
   await page.keyboard.press('Space')
-  const peek = page.getByRole('figure', { name: /^Quick peek: m4-feel-edit/ })
+  const peek = page.getByRole('figure', { name: /^Quick peek: edited-upload/ })
   await expect
     .poll(() => shown(peek.locator('img').first()), { timeout: 15_000 })
     .toBe('40x60 rr')

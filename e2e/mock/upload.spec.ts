@@ -13,16 +13,15 @@ import {
   trayRow,
 } from '../support/upload.ts'
 
-// Track B2 (upload) against the mock build under /wp-upload-mock/: drop and
+// Upload against the mock build under /wp-upload-mock/: drop and
 // the picker, pending tiles, the tray (Retry, cancel, the parallel-uploads
-// setting), processing, rejections and duplicates (system.md §1, D63, D76,
-// D77, D84, D85), with axe in both colour schemes. Retry by keyboard is in
+// setting), processing, rejections and duplicates, with axe in both colour schemes. Retry by keyboard is in
 // features/upload/upload.browser.spec.tsx; its axe check (a failed upload)
 // is in axe-sweep.spec.ts. The mock's upload handlers fail or slow a file
 // by a marker in its name (mocks/handlers/upload.ts).
 
 const LIBRARY = './'
-/** Spring campaign: a FileBird folder of the prototype's tree. */
+/** Spring campaign: a FileBird folder of the sample data's tree. */
 const SPRING = 7
 
 async function openLibrary(page: Page, query = ''): Promise<void> {
@@ -43,7 +42,10 @@ test.describe('upload', () => {
     page,
   }, testInfo) => {
     await openLibrary(page, `&folder=${SPRING}`)
-    const files = [png('b2-wide.png', 120, 40), png('b2-tall.png', 30, 90)]
+    const files = [
+      png('upload-wide.png', 120, 40),
+      png('upload-tall.png', 30, 90),
+    ]
     await dragFilesOver(page, files)
     const overlay = page.locator('[data-mm-drop-overlay]')
     await expect(overlay).toContainText('Drop to upload to “Spring campaign”')
@@ -54,18 +56,18 @@ test.describe('upload', () => {
     const before = await page.getByRole('gridcell').count()
     await dropFiles(page, files)
     await expect(tray(page)).toBeVisible()
-    await expect(trayRow(page, 'b2-wide.png')).toBeVisible()
+    await expect(trayRow(page, 'upload-wide.png')).toBeVisible()
     await expect(tray(page)).toContainText('to “Spring campaign”')
     await axe(page, testInfo)
     await expectDone(page, 2)
     await expect(page.getByRole('gridcell')).toHaveCount(before + 2)
     // A done row's name reveals and focuses its tile.
-    await trayRow(page, 'b2-tall.png')
-      .getByRole('button', { name: 'b2-tall.png' })
+    await trayRow(page, 'upload-tall.png')
+      .getByRole('button', { name: 'upload-tall.png' })
       .click()
     await expect(page.locator('[data-mm-tile]:focus')).toHaveAttribute(
       'aria-label',
-      'b2-tall.png',
+      'upload-tall.png',
     )
     // Everything succeeded: the tray hides after 4 s.
     await page.mouse.move(5, 5)
@@ -76,15 +78,17 @@ test.describe('upload', () => {
     page,
   }) => {
     await openLibrary(page)
-    await pickFiles(page, [png('b2-picked.png')])
-    await expect(trayRow(page, 'b2-picked.png')).toBeVisible()
+    await pickFiles(page, [png('upload-picked.png')])
+    await expect(trayRow(page, 'upload-picked.png')).toBeVisible()
     await expect(page.locator('input[data-mm-upload-picker]')).toHaveAttribute(
       'accept',
       /\.jpg/,
     )
     await expectDone(page, 1)
     await page.getByRole('gridcell').first().click()
-    await pickFiles(page, [png('b2-keyed.png')], () => page.keyboard.press('u'))
+    await pickFiles(page, [png('upload-keyed.png')], () =>
+      page.keyboard.press('u'),
+    )
     await expectDone(page, 2)
   })
 
@@ -94,9 +98,9 @@ test.describe('upload', () => {
     )
     await openLibrary(page, '&mock-job-speed=2')
     await dropFiles(page, [
-      png('b2-one.png'),
-      png('b2-two.png'),
-      png('b2-three.png'),
+      png('upload-one.png'),
+      png('upload-two.png'),
+      png('upload-three.png'),
     ])
     await expect(tray(page)).toBeVisible()
     const busy = tray(page).locator(
@@ -124,15 +128,17 @@ test.describe('upload', () => {
     page,
   }) => {
     await openLibrary(page)
-    await dropFiles(page, [png('b2-mock-slow.png')])
-    const row = trayRow(page, 'b2-mock-slow.png')
+    await dropFiles(page, [png('upload-mock-slow.png')])
+    const row = trayRow(page, 'upload-mock-slow.png')
     await expect(row).toContainText('Processing · generating thumbnail sizes')
     await expect(pendingTiles(page)).toHaveCount(1)
     await expect(row).toContainText(
       'Still processing — busy sites can take a few minutes',
       { timeout: 12_000 },
     )
-    await row.getByRole('button', { name: 'Cancel b2-mock-slow.png' }).click()
+    await row
+      .getByRole('button', { name: 'Cancel upload-mock-slow.png' })
+      .click()
     await expect(row).toHaveCount(0)
     await expect(pendingTiles(page)).toHaveCount(0)
   })
@@ -143,7 +149,7 @@ test.describe('upload', () => {
     await openLibrary(page)
     await dropFiles(page, [
       file('setup.exe', 'application/x-msdownload'),
-      png('b2-fine.png'),
+      png('upload-fine.png'),
     ])
     const row = trayRow(page, 'setup.exe')
     await expect(row).toContainText('.exe files aren’t allowed on this site')
@@ -164,14 +170,14 @@ test.describe('upload', () => {
     await dropFiles(page, [
       png('portrait-cornelia-bu-chse-337.jpg'),
       png('landscape-erik-heddema-522.jpg'),
-      png('b2-new.png'),
+      png('upload-new.png'),
     ])
     const first = trayRow(page, 'portrait-cornelia-bu-chse-337.jpg')
     await expect(first).toContainText('is already in the library')
     await expect(tray(page)).toContainText('Apply to all remaining duplicates')
     // The new file uploads meanwhile.
     await expect(
-      trayRow(page, 'b2-new.png').locator('[title="Uploaded"]'),
+      trayRow(page, 'upload-new.png').locator('[title="Uploaded"]'),
     ).toBeVisible({ timeout: 20_000 })
     await axe(page, testInfo)
     await first.getByRole('button', { name: 'Upload anyway' }).focus()
@@ -199,7 +205,7 @@ test.describe('upload', () => {
     await dropFiles(page, [
       png('portrait-cornelia-bu-chse-337.jpg'),
       png('landscape-erik-heddema-522.jpg'),
-      png('b2-other.png'),
+      png('upload-other.png'),
     ])
     const skipAll = tray(page)
       .getByText('Apply to all remaining duplicates')

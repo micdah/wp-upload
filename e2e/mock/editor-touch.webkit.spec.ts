@@ -42,7 +42,7 @@ async function openByTouch(page: Page): Promise<void> {
     'aria-label',
     'Loading',
   )
-  // A tap only focuses (D75); the rail's Edit image opens the canvas.
+  // A tap only focuses; the rail's Edit image opens the canvas.
   await tile(page, PORTRAIT).tap()
   await expect(tile(page, PORTRAIT)).toBeFocused()
   await rail(page).getByRole('button', { name: 'Edit image' }).tap()

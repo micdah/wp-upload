@@ -3,7 +3,7 @@ import { expect, test } from '../support/fixtures.ts'
 
 // A trackpad pinch in Chromium (also Edge, and Chrome on a Mac): the browser
 // sends wheel events with ctrlKey, here as real input. The stage cancels
-// them and zooms continuously around the pointer (M3 feel review). And the
+// them and zooms continuously around the pointer. And the
 // mock's `?mock-gesturelog` diagnostic shows what arrived.
 
 const IMAGES = './?type=image'
@@ -53,7 +53,8 @@ test('ctrl+wheel zooms the stage continuously around the pointer, not the page',
     x: (box?.x ?? 0) + fitWidth * 0.7,
     y: (box?.y ?? 0) + (box?.height ?? 0) / 2,
   }
-  // 30 px of pinch: e^0.3 ≈ 1.35×, a pinch that used to settle back on Fit.
+  // 30 px of pinch: e^0.3 ≈ 1.35×; a pinch this small must not settle back
+  // on Fit.
   await pinch(page, at, -10, 3)
   await expect(zoomButton(page)).not.toContainText('Fit')
   // Within 5 % (a pinch that ends near 50, 100 or 200 % snaps to it).

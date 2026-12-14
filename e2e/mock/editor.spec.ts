@@ -21,7 +21,7 @@ import {
 } from '../support/editor.ts'
 import { expect, test } from '../support/fixtures.ts'
 
-// Track B1 (image editor) against the mock build under /wp-upload-mock/ (the
+// The image editor against the mock build under /wp-upload-mock/ (the
 // fake library): crop, rotate, flip, scale, save with Undo, Regenerate
 // several, Replace, the discard guard and a failed save, with axe in both
 // colour schemes on the open canvas and other states. Restore original,

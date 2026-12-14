@@ -1,8 +1,8 @@
 import type { Locator, Page } from '@playwright/test'
 import { expect, test } from '../support/fixtures.ts'
 
-// Panning a zoomed picture with a two-finger scroll (M3 feel review, iPad:
-// "janky, worse now"). A burst of real wheel input over the stage at 100 %:
+// Panning a zoomed picture with a two-finger scroll, which must stay smooth
+// on an iPad. A burst of real wheel input over the stage at 100 %:
 // the browser scrolls the stage itself, so no main-thread work per event.
 // The numbers (frames, gaps, long tasks, DOM writes) are kept as a test
 // annotation so runs can be compared.

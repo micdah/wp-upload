@@ -2,7 +2,7 @@ import { expectNoAxeViolations } from '../support/axe.ts'
 import { expect, test } from '../support/fixtures.ts'
 import { scenarioUrl, tiles } from '../support/system.ts'
 
-// Track B4 (system states, wave B) against the mock build under
+// The system states against the mock build under
 // /wp-upload-mock/: the loading hairline, which only a real browser shows
 // under reduced motion. The screens and banners are in
 // features/system/*.browser.spec.tsx and app/boot/Boot.browser.spec.tsx;

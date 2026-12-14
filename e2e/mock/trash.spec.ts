@@ -16,13 +16,13 @@ import {
   usageNotice,
 } from '../support/trash.ts'
 
-// Track B3 (delete, Trash and download; system.md §2) against the mock build
+// Delete, Trash and download against the mock build
 // under /wp-upload-mock/: what only a real browser does (Ctrl/Cmd+Z after
 // Remove from, the Trash flow both projects share, several real downloads).
 // The menus, confirms, Trash view and Author rules are in
 // features/trash/*.browser.spec.tsx; their axe checks are in
 // axe-sweep.spec.ts. The fake library starts fresh on every page load: the
-// prototype's 93 items, newest first, with FileBird folders ("Press kit",
+// sample data's 93 items, newest first, with FileBird folders ("Press kit",
 // id 15, holds 6 items). `?mock-scenario=trash` turns MEDIA_TRASH on.
 
 const options = {
@@ -47,7 +47,7 @@ test.describe('delete', () => {
     await ctrlClick([mediaTiles(page).nth(0), mediaTiles(page).nth(1)])
     await bar.getByRole('button', { name: 'Delete' }).click()
     await expect(menu).toBeVisible()
-    // D93: the Trash is off, so Delete permanently… (Shift+Del); Remove
+    // The Trash is off, so Delete permanently… (Shift+Del); Remove
     // from has no key.
     await expect(menu.getByRole('menuitem')).toHaveText([
       /^Delete permanently…(Shift\+Del|⇧⌫)$/,

@@ -1,6 +1,6 @@
 import { defineBreadcrumbTests } from '../support/breadcrumb.ts'
 
-// The folder breadcrumb (D91) against the mock build under /wp-upload-mock/.
+// The folder breadcrumb against the mock build under /wp-upload-mock/.
 defineBreadcrumbTests({
   // The mock's own dev scenario switcher isn't part of the app.
   axeExclude: ['[data-mock-devtools]'],

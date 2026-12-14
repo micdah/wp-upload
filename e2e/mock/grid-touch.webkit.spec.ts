@@ -1,7 +1,7 @@
 import { devices, type Locator, type Page } from '@playwright/test'
 import { expect, test } from '../support/fixtures.ts'
 
-// Selecting without a keyboard (D75) on an iPad profile in WebKit, against
+// Selecting without a keyboard on an iPad profile in WebKit, against
 // the mock build like keyboard.webkit.spec.ts (and for the same reasons it
 // accepts the proxy's certificate). A tap only focuses; the check circle
 // shows on the focused tile (the stage cell in the filmstrip) and on all of

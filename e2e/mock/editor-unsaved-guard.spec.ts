@@ -12,7 +12,8 @@ import {
 } from '../support/editor.ts'
 import { expect, test } from '../support/fixtures.ts'
 
-// M4 fixes D86 and D87 against the mock build: with unsaved edits, another
+// The editor's unsaved-edits guard against the mock build: with unsaved
+// edits, another
 // folder (the palette's Go to folder; the tree is inert under the canvas)
 // and the browser's Back ask "Discard your edits?" first. Keep editing
 // stays put, Discard goes. The canvas covers the filter bar.
@@ -48,7 +49,7 @@ test.describe('editor and URL changes', () => {
     await openLibrary(page)
     await openEditorOn(page, PORTRAIT)
 
-    // D87: the canvas covers the filter bar; the folder tree is inert.
+    // The canvas covers the filter bar; the folder tree is inert.
     const filters = await boxOf(page.getByRole('group', { name: 'Filters' }))
     const editor = await boxOf(canvas(page))
     expect(editor.y).toBeLessThanOrEqual(filters.y + 1)
