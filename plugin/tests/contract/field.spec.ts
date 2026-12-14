@@ -1,4 +1,4 @@
-// The `wpu` field on /wp/v2/media (plugin-api.md §7).
+// The `wpu` field on /wp/v2/media.
 import { afterAll, describe, expect, it } from 'vitest'
 import { WpuFieldSchema } from '../../../shared/library-api.schema.ts'
 import { MEDIA_KINDS } from '../../../shared/library-api.ts'
@@ -111,7 +111,7 @@ describe('the wpu field', () => {
       JSON.stringify(reply.body).slice(0, 200),
     ).toBeGreaterThan(0)
     // Not every item with an original was scaled: an EXIF-rotated upload
-    // (`-rotated`, no scaling) or a replaced file can be smaller (CR-P2-5).
+    // (`-rotated`, no scaling) or a replaced file can be smaller.
     for (const item of scaled) {
       const original = item.wpu.original
       expect(original?.filename).not.toMatch(/-scaled\./)
@@ -144,7 +144,7 @@ describe('the wpu field', () => {
     expect(Object.keys(without.body)).toEqual(['id'])
   })
 
-  it('stubs the P2 keys until P2 lands', async () => {
+  it('gives the edit and usage keys default values when those features are missing', async () => {
     const { features } = await info()
     const reply = await editor.get('/wp/v2/media', {
       per_page: 5,

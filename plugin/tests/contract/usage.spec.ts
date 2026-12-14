@@ -1,8 +1,8 @@
-// Contract tests for GET|POST /usage and the usage index (plugin-api.md §5.10, §8.2), track P2.
+// Contract tests for GET|POST /usage and the usage index.
 //
 // The index is kept current by hooks, so most checks don't need a backfill. `complete`
-// and the Visual Portfolio re-scan need P1's POST /maintenance/step; those parts are
-// skipped while it answers 501.
+// and the Visual Portfolio re-scan need POST /maintenance/step; those parts are
+// skipped while it answers an error.
 
 import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { UsageResponseSchema } from '../../../shared/library-api.schema.ts'
@@ -26,7 +26,7 @@ vi.setConfig({ testTimeout: 120_000, hookTimeout: 120_000 })
 
 const ready = wpUrl !== '' && editor.user !== ''
 
-/** Runs P1's maintenance step until nothing is left; false while the route isn't built. */
+/** Runs the maintenance step until nothing is left; false while the route answers an error. */
 async function driveMaintenance(): Promise<boolean> {
   for (let step = 0; step < 200; step++) {
     const reply = await plugin('POST', '/maintenance/step', {
@@ -201,7 +201,7 @@ describe.skipIf(!ready)('GET|POST /usage', () => {
     expect(reply.json.code).toBe('wpu_invalid_param')
   })
 
-  it('reads ids like every other route: integers only, duplicates answered once (§1.2, P-10)', async () => {
+  it('reads ids like every other route: integers only, duplicates answered once', async () => {
     const item = await upload('p2-usage-ids.png', makePng(20, 20), 'image/png')
     const get = await plugin('GET', `/usage?ids=${item.id},${item.id}`)
     expect(get.status).toBe(200)
@@ -237,7 +237,7 @@ describe.skipIf(!ready)('GET|POST /usage', () => {
   })
 
   it('reports complete once the maintenance step has scanned everything', async () => {
-    if (!(await driveMaintenance())) return // P1's /maintenance/step isn't built yet.
+    if (!(await driveMaintenance())) return // /maintenance/step answers an error.
     const reply = await plugin('GET', `/usage?ids=${media[0].id}`)
     expect(reply.json.complete).toBe(true)
   })
@@ -270,7 +270,7 @@ describe.skipIf(!ready)('GET|POST /usage', () => {
   })
 })
 
-describe.skipIf(!ready)('Visual Portfolio usage (D22)', () => {
+describe.skipIf(!ready)('Visual Portfolio usage', () => {
   let active = false
   const media: Json[] = []
   let post: number
@@ -333,7 +333,7 @@ describe.skipIf(!ready)('Visual Portfolio usage (D22)', () => {
       'GET',
       '/wp/v2/posts?search=saved%20layouts&_fields=id,title',
     )
-    if (layoutImages.size === 0 || embeds.json.length === 0) return // No seeded saved layouts (track D's seed).
+    if (layoutImages.size === 0 || embeds.json.length === 0) return // No seeded saved layouts.
     for (const embed of embeds.json) {
       expect([...(byPost.get(embed.id) ?? [])].sort()).toEqual(
         [...layoutImages].sort(),
@@ -353,7 +353,7 @@ describe.skipIf(!ready)('Visual Portfolio usage (D22)', () => {
         toggleVisualPortfolio(true)
       }
       if (!(await driveMaintenance())) {
-        // Without P1's maintenance step, a save rescans the post.
+        // Without a working maintenance step, a save rescans the post.
         await rest('POST', `/wp/v2/posts/${post}`, {
           body: { title: 'P2 VP post (rescanned)' },
         })
@@ -366,7 +366,7 @@ describe.skipIf(!ready)('Visual Portfolio usage (D22)', () => {
   )
 })
 
-describe.skipIf(!ready)('[gallery] without ids (D40)', () => {
+describe.skipIf(!ready)('[gallery] without ids', () => {
   let post: number
   let other: number
   const images: Json[] = []
@@ -577,7 +577,7 @@ describe.skipIf(!ready || !wpEvalAvailable)(
 )
 
 describe.skipIf(!ready || !wpEvalAvailable)(
-  'Visual Portfolio’s placeholder image (D44)',
+  'Visual Portfolio’s placeholder image',
   () => {
     let placeholder = 0
 
@@ -641,7 +641,7 @@ describe.skipIf(!ready || !wpEvalAvailable)(
   },
 )
 
-/** Track D's `vp=` variant (hides Visual Portfolio without deactivating it). */
+/** The dev stack's `vp=` variant (hides Visual Portfolio without deactivating it). */
 function toggleVisualPortfolio(on: boolean): void {
   variant(`vp=${on ? 'on' : 'off'}`)
 }

@@ -1,5 +1,5 @@
 // Contract tests for POST /media/trash, /media/delete, GET /trash, POST /trash/restore and
-// /trash/empty (plugin-api.md §5.5–5.9), track P2.
+// /trash/empty.
 //
 // MEDIA_TRASH can only be switched from the host (`dev/run variant trash=on`), so the
 // "trash on" tests run where the helpers can reach dev/run, and are skipped in the runner.
@@ -81,7 +81,7 @@ describe.skipIf(!ready)('Trash and delete', () => {
     expect(reply.json.code).toBe('wpu_invalid_param')
   })
 
-  it('reads ids as JSON integers only, and answers once per distinct id (§1.2, P-10)', async () => {
+  it('reads ids as JSON integers only, and answers once per distinct id', async () => {
     for (const route of ['/media/trash', '/media/delete', '/trash/restore']) {
       for (const raw of ['{"ids":[1.0]}', '{"ids":[1.5]}', '{"ids":["1"]}']) {
         const reply = await editorClient.raw('POST', `${PLUGIN}${route}`, raw)
@@ -201,10 +201,10 @@ describe.skipIf(!switchable)('Trash with MEDIA_TRASH on (trash=on)', () => {
     })
   })
 
-  it('restores a filed item into its FileBird folder (needs P1’s wpu.folder)', async () => {
+  it('restores a filed item into its FileBird folder (needs wpu.folder)', async () => {
     const list = await rest('GET', '/wp/v2/media?per_page=100&_fields=id,wpu')
     const filed = list.json.find((item: Json) => (item.wpu?.folder ?? 0) > 0)
-    if (!filed) return // No wpu field on this branch yet, or nothing is filed.
+    if (!filed) return // Nothing is filed, or the plugin has no wpu field.
     await plugin('POST', '/media/trash', { body: { ids: [filed.id] } })
     const restored = await plugin('POST', '/trash/restore', {
       body: { ids: [filed.id] },
@@ -234,7 +234,7 @@ describe.skipIf(!switchable)('Trash with MEDIA_TRASH on (trash=on)', () => {
   })
 
   describe.skipIf(author === null)('as the Author', () => {
-    it('GET /trash counts only the items the Author sees in the Trash (§5.7, P-4)', async () => {
+    it('GET /trash counts only the items the Author sees in the Trash', async () => {
       const others = await freshItem('p2-trash-count-others')
       const own = await freshItem('p2-trash-count-own', author as Credentials)
       await plugin('POST', '/media/trash', { body: { ids: [others, own] } })
