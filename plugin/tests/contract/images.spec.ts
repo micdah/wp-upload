@@ -131,7 +131,7 @@ describe.skipIf(!ready)('Image operations', () => {
   let originalSize: { width: number; height: number }
 
   beforeAll(async () => {
-    item = await jpegCopy('p2-edit.jpg')
+    item = await jpegCopy('test-edit.jpg')
     originalBytes = await download(item.source_url)
     originalSize = dimensions(originalBytes)
   })
@@ -472,9 +472,9 @@ describe.skipIf(!ready)('Image operations', () => {
 
   describe('replace', () => {
     it('swaps the file under the same URL and rebuilds the sizes', async () => {
-      const target = await jpegCopy('p2-replace.jpg')
+      const target = await jpegCopy('test-replace.jpg')
       const replacement = await download(
-        (await jpegCopy('p2-replace-source.jpg', 400)).media_details.sizes
+        (await jpegCopy('test-replace-source.jpg', 400)).media_details.sizes
           .medium.source_url,
       )
       const reply = await replaceWith(
@@ -499,7 +499,7 @@ describe.skipIf(!ready)('Image operations', () => {
     })
 
     it('keeps old sub-size files whose dimensions no longer exist, until the item is deleted', async () => {
-      const target = await jpegCopy('p2-replace-aspect.jpg')
+      const target = await jpegCopy('test-replace-aspect.jpg')
       const ratio = target.media_details.width / target.media_details.height
       const list = await rest(
         'GET',
@@ -572,7 +572,7 @@ describe.skipIf(!ready)('Image operations', () => {
     })
 
     it('also keeps the sub-sizes from before an edit when an edited item is replaced', async () => {
-      const target = await jpegCopy('p2-replace-edited.jpg')
+      const target = await jpegCopy('test-replace-edited.jpg')
       const folder = target.source_url.slice(
         0,
         target.source_url.lastIndexOf('/') + 1,
@@ -629,10 +629,10 @@ describe.skipIf(!ready)('Image operations', () => {
     it('keeps a -scaled URL when the new image is under the threshold', async () => {
       const big = await bigJpeg()
       if (!big) return
-      const target = await upload('p2-replace-scaled.jpg', big, 'image/jpeg')
+      const target = await upload('test-replace-scaled.jpg', big, 'image/jpeg')
       expect(target.source_url).toMatch(/-scaled\.jpg$/)
       const small = await download(
-        (await jpegCopy('p2-replace-small.jpg')).source_url,
+        (await jpegCopy('test-replace-small.jpg')).source_url,
       )
       const reply = await replaceWith(
         target.id,
@@ -657,7 +657,7 @@ describe.skipIf(!ready)('Image operations', () => {
     it('scales an oversized replacement and keeps the URL of an unscaled item', async () => {
       const big = await bigJpeg()
       if (!big) return
-      const target = await jpegCopy('p2-replace-grow.jpg')
+      const target = await jpegCopy('test-replace-grow.jpg')
       const reply = await replaceWith(target.id, 'big.jpg', big, 'image/jpeg')
       expect(reply.status).toBe(200)
       expect(Math.max(reply.json.width, reply.json.height)).toBe(2560)
@@ -709,7 +709,7 @@ describe.skipIf(!ready)('Image operations', () => {
       expect(others.status).toBe(403)
       expect(others.json.code).toBe('wpu_forbidden')
       const own = await upload(
-        'p2-author-edit.png',
+        'test-author-edit.png',
         makePng(120, 80),
         'image/png',
         author as Credentials,
@@ -750,7 +750,7 @@ describe.skipIf(!ready)('Image operations', () => {
     // (Core never scales PNGs, so a generated image can't stand in for the seed's JPEG.)
     const big = await bigJpeg()
     if (!big) return
-    const target = await upload('p2-edit-scaled.jpg', big, 'image/jpeg')
+    const target = await upload('test-edit-scaled.jpg', big, 'image/jpeg')
     expect(target.media_details.original_image).toBeTruthy()
     const { width, height } = target.media_details
     const factor = 2000 / Math.max(width, height)

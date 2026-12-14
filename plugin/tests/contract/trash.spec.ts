@@ -48,7 +48,7 @@ describe.skipIf(!ready)('Trash and delete', () => {
   })
 
   it('POST /media/delete deletes permanently, with its files', async () => {
-    const item = await upload('p2-delete.png', makePng(40, 30), 'image/png')
+    const item = await upload('test-delete.png', makePng(40, 30), 'image/png')
     const reply = await plugin('POST', '/media/delete', {
       body: { ids: [item.id, 999999] },
     })
@@ -100,7 +100,7 @@ describe.skipIf(!ready)('Trash and delete', () => {
     expect(batch.status).toBe(400)
     expect(batch.body.data.param).toBe('items[0].id')
 
-    const item = await freshItem('p2-delete-duplicates')
+    const item = await freshItem('test-delete-duplicates')
     const reply = await plugin('POST', '/media/delete', {
       body: { ids: [item, 999999, item, 999999] },
     })
@@ -132,8 +132,8 @@ describe.skipIf(!ready)('Trash and delete', () => {
 
   describe.skipIf(author === null)('as the Author', () => {
     it('can’t delete other users’ items, item by item', async () => {
-      const others = await freshItem('p2-delete-others')
-      const own = await freshItem('p2-delete-own', author as Credentials)
+      const others = await freshItem('test-delete-others')
+      const own = await freshItem('test-delete-own', author as Credentials)
       const reply = await plugin('POST', '/media/delete', {
         as: author,
         body: { ids: [others, own] },
@@ -163,7 +163,7 @@ describe.skipIf(!switchable)('Trash with MEDIA_TRASH on (trash=on)', () => {
   afterAll(() => variant('trash=off'))
 
   it('trashes, reports the trash state, and restores into the same folder', async () => {
-    const id = await freshItem('p2-trash')
+    const id = await freshItem('test-trash')
     const trashed = await plugin('POST', '/media/trash', {
       body: { ids: [id] },
     })
@@ -217,7 +217,10 @@ describe.skipIf(!switchable)('Trash with MEDIA_TRASH on (trash=on)', () => {
   })
 
   it('empties the Trash oldest first, within the budget', async () => {
-    const ids = [await freshItem('p2-empty-1'), await freshItem('p2-empty-2')]
+    const ids = [
+      await freshItem('test-empty-1'),
+      await freshItem('test-empty-2'),
+    ]
     await plugin('POST', '/media/trash', { body: { ids } })
     const reply = await plugin('POST', '/trash/empty', {
       body: { budgetMs: 20000 },
@@ -235,8 +238,8 @@ describe.skipIf(!switchable)('Trash with MEDIA_TRASH on (trash=on)', () => {
 
   describe.skipIf(author === null)('as the Author', () => {
     it('GET /trash counts only the items the Author sees in the Trash', async () => {
-      const others = await freshItem('p2-trash-count-others')
-      const own = await freshItem('p2-trash-count-own', author as Credentials)
+      const others = await freshItem('test-trash-count-others')
+      const own = await freshItem('test-trash-count-own', author as Credentials)
       await plugin('POST', '/media/trash', { body: { ids: [others, own] } })
       try {
         const asAuthor = await plugin('GET', '/trash', { as: author })
@@ -260,8 +263,8 @@ describe.skipIf(!switchable)('Trash with MEDIA_TRASH on (trash=on)', () => {
     })
 
     it('trashes own items only, and empty skips other users’ items', async () => {
-      const others = await freshItem('p2-trash-others')
-      const own = await freshItem('p2-trash-own', author as Credentials)
+      const others = await freshItem('test-trash-others')
+      const own = await freshItem('test-trash-own', author as Credentials)
       const reply = await plugin('POST', '/media/trash', {
         as: author,
         body: { ids: [others, own] },

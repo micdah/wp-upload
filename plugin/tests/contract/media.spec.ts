@@ -31,9 +31,10 @@ describe.skipIf(!ready)('POST /media/batch', () => {
   let parentPost: number
 
   beforeAll(async () => {
-    mine = (await upload('p2-batch-mine.png', makePng(64, 48), 'image/png')).id
+    mine = (await upload('test-batch-mine.png', makePng(64, 48), 'image/png'))
+      .id
     const post = await rest('POST', '/wp/v2/posts', {
-      body: { title: 'P2 batch parent', status: 'draft' },
+      body: { title: 'Test batch parent', status: 'draft' },
     })
     parentPost = post.json.id
   })
@@ -60,7 +61,7 @@ describe.skipIf(!ready)('POST /media/batch', () => {
     const [result] = reply.json.results
     expect(result.ok).toBe(true)
     expect(result.previous).toEqual({
-      title: 'p2-batch-mine',
+      title: 'test-batch-mine',
       alt: '',
       caption: '',
       description: '',
@@ -201,7 +202,7 @@ describe.skipIf(!ready)('POST /media/batch', () => {
     it('edits own items and reports wpu_forbidden for other users’ items', async () => {
       const own = (
         await upload(
-          'p2-batch-author.png',
+          'test-batch-author.png',
           makePng(32, 32),
           'image/png',
           author as Credentials,
@@ -238,7 +239,7 @@ describe.skipIf(!ready)('POST /media/batch', () => {
     it('can’t attach to a post the Author may not edit', async () => {
       const own = (
         await upload(
-          'p2-batch-author2.png',
+          'test-batch-author2.png',
           makePng(32, 32),
           'image/png',
           author as Credentials,
