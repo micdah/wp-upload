@@ -112,16 +112,12 @@ describe('GET /facets', () => {
     expect(body.view.total).toBe((await collection({ folder: 'trash' })).total)
   })
 
-  it('reports usage as incomplete and every item unused without the usage feature', async () => {
-    const { features } = await info()
+  it('reports both indexes complete, with some items used', async () => {
+    await drainMaintenance()
     const body = await facets()
     expect(body.indexComplete).toBe(true)
-    if (!features.includes('usage')) {
-      expect(body.usageComplete).toBe(false)
-      expect(body.view.unused).toBe(body.view.total)
-    } else {
-      expect(body.view.unused).toBeLessThanOrEqual(body.view.total)
-    }
+    expect(body.usageComplete).toBe(true)
+    expect(body.view.unused).toBeLessThan(body.view.total)
   })
 
   it('accepts and ignores sort; validates like /collection', async () => {

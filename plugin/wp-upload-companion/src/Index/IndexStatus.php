@@ -17,11 +17,11 @@ final class IndexStatus {
 	public static function get( bool $check = false ): array {
 		if ( $check ) {
 			MediaIndex::check_consistency( true );
-			UsageBridge::check_consistency( true );
+			UsageIndex::check_consistency( true );
 		}
 		return array(
 			'media' => MediaIndex::status(),
-			'usage' => UsageBridge::status(),
+			'usage' => UsageIndex::status(),
 		);
 	}
 }

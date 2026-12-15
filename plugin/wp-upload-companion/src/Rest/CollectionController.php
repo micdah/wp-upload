@@ -10,7 +10,7 @@
 namespace WpUpload\Companion\Rest;
 
 use WpUpload\Companion\Index\IndexStatus;
-use WpUpload\Companion\Index\UsageBridge;
+use WpUpload\Companion\Index\UsageIndex;
 use WpUpload\Companion\Plugin;
 use WpUpload\Companion\Query\CollectionQuery;
 use WpUpload\Companion\Rev;
@@ -84,7 +84,7 @@ final class CollectionController {
 			'months'        => $facets['months'],
 			'controls'      => $facets['controls'],
 			'indexComplete' => $query->index_complete(),
-			'usageComplete' => UsageBridge::is_ready(),
+			'usageComplete' => UsageIndex::complete(),
 		);
 	}
 }

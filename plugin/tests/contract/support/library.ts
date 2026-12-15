@@ -154,11 +154,9 @@ export async function ensureMediaIndexReady(
 }
 
 /**
- * Runs maintenance steps until the plugin has nothing left to do: `more` is
- * false, or (for a build without a usage index, which keeps `more` true) the
- * media index is ready and a step did no work. The `oldest` and `mu-plugin`
- * runs start without the plugin's tables, so this keeps every test independent
- * of how far the backfill got.
+ * Runs maintenance steps until the plugin has nothing left to do (`more` is
+ * false). The `oldest` and `mu-plugin` runs start without the plugin's tables,
+ * so this keeps every test independent of how far the backfill got.
  */
 export async function drainMaintenance(user: Client = editor): Promise<void> {
   for (let attempt = 0; attempt < 500; attempt++) {
@@ -167,12 +165,7 @@ export async function drainMaintenance(user: Client = editor): Promise<void> {
     })
     expect(reply.status, JSON.stringify(reply.body)).toBe(200)
     const step = parse(PluginMaintenanceResponseSchema, reply.body)
-    if (step.locked) {
-      continue
-    }
-    const didNothing =
-      step.did.media === 0 && step.did.usage === 0 && step.did.folders === 0
-    if (!step.more || (step.index.media.state === 'ready' && didNothing)) {
+    if (!step.locked && !step.more) {
       return
     }
   }

@@ -1,8 +1,7 @@
 // Contract tests for GET|POST /usage and the usage index.
 //
 // The index is kept current by hooks, so most checks don't need a backfill. `complete`
-// and the Visual Portfolio re-scan need POST /maintenance/step; those parts are
-// skipped while it answers an error.
+// and the Visual Portfolio re-scan need POST /maintenance/step.
 
 import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { UsageResponseSchema } from '../../../shared/library-api.schema.ts'
@@ -26,16 +25,16 @@ vi.setConfig({ testTimeout: 120_000, hookTimeout: 120_000 })
 
 const ready = wpUrl !== '' && editor.user !== ''
 
-/** Runs the maintenance step until nothing is left; false while the route answers an error. */
-async function driveMaintenance(): Promise<boolean> {
+/** Runs the maintenance step until nothing is left. */
+async function driveMaintenance(): Promise<void> {
   for (let step = 0; step < 200; step++) {
     const reply = await plugin('POST', '/maintenance/step', {
       body: { budgetMs: 5000 },
     })
-    if (reply.status !== 200) return false
-    if (!reply.json.more && !reply.json.locked) return true
+    expect(reply.status, JSON.stringify(reply.json)).toBe(200)
+    if (!reply.json.more && !reply.json.locked) return
   }
-  return false
+  throw new Error('Maintenance did not finish')
 }
 
 async function usageOf(
@@ -241,7 +240,7 @@ describe.skipIf(!ready)('GET|POST /usage', () => {
   })
 
   it('reports complete once the maintenance step has scanned everything', async () => {
-    if (!(await driveMaintenance())) return // /maintenance/step answers an error.
+    await driveMaintenance()
     const reply = await plugin('GET', `/usage?ids=${media[0].id}`)
     expect(reply.json.complete).toBe(true)
   })
@@ -356,12 +355,7 @@ describe.skipIf(!ready)('Visual Portfolio usage', () => {
       } finally {
         toggleVisualPortfolio(true)
       }
-      if (!(await driveMaintenance())) {
-        // Without a working maintenance step, a save rescans the post.
-        await rest('POST', `/wp/v2/posts/${post}`, {
-          body: { title: 'Test VP post (rescanned)' },
-        })
-      }
+      await driveMaintenance()
       const on = await usageOf([media[0].id])
       expect(contextsIn(on.get(media[0].id), post)).toEqual([
         'visual-portfolio',
@@ -545,7 +539,7 @@ describe.skipIf(!ready || !wpEvalAvailable)(
       )
 
     it('is incomplete after an update with a new parser, until every post is rescanned', async () => {
-      expect(await driveMaintenance()).toBe(true)
+      await driveMaintenance()
       expect(await complete()).toBe(true)
       // What an index built by the previous release (parser 2) looks like.
       wpEvalJson(`
@@ -558,13 +552,13 @@ describe.skipIf(!ready || !wpEvalAvailable)(
       `)
       expect(await complete()).toBe(false)
       expect(outdatedRows()).toBeGreaterThan(0)
-      expect(await driveMaintenance()).toBe(true)
+      await driveMaintenance()
       expect(await complete()).toBe(true)
       expect(outdatedRows()).toBe(0)
     })
 
     it('is incomplete while posts left for the maintenance step wait', async () => {
-      expect(await driveMaintenance()).toBe(true)
+      await driveMaintenance()
       // A rescan that deferred a post (row_version 0), then the /info consistency check.
       wpEvalJson(`
         global $wpdb;
@@ -573,7 +567,7 @@ describe.skipIf(!ready || !wpEvalAvailable)(
         echo 'true';
       `)
       expect(await complete()).toBe(false)
-      expect(await driveMaintenance()).toBe(true)
+      await driveMaintenance()
       expect(await complete()).toBe(true)
       expect(outdatedRows()).toBe(0)
     })
@@ -639,7 +633,7 @@ describe.skipIf(!ready || !wpEvalAvailable)(
       } finally {
         toggleVisualPortfolio(true)
       }
-      expect(await driveMaintenance()).toBe(true)
+      await driveMaintenance()
       expect((await usageOf([placeholder])).get(placeholder).count).toBe(1)
     })
   },

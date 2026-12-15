@@ -24,7 +24,7 @@ namespace WpUpload\Companion\Query;
 use WpUpload\Companion\FileBird\Adapter;
 use WpUpload\Companion\Index\MediaIndex;
 use WpUpload\Companion\Index\MediaKinds;
-use WpUpload\Companion\Index\UsageBridge;
+use WpUpload\Companion\Index\UsageIndex;
 use WpUpload\Companion\Support\Errors;
 use WpUpload\Companion\Support\Params;
 
@@ -317,7 +317,7 @@ final class CollectionQuery {
 	private function facet_rows(): array {
 		global $wpdb;
 		$c       = $this->columns();
-		$unused  = UsageBridge::unused_condition( $c['id'] );
+		$unused  = '(' . UsageIndex::unused_condition( $c['id'] ) . ')';
 		$matched = array() === $this->terms ? '1' : implode( ' AND ', $this->search_conditions() );
 		$own     = $this->visibility->can_edit_others() ? '1' : "{$c['author']} = " . (int) $this->visibility->user();
 		// Buckets are 1-based positions (cheaper to group than strings); 0 is none.

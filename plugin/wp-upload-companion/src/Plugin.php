@@ -13,7 +13,7 @@
 namespace WpUpload\Companion;
 
 use WpUpload\Companion\Index\MediaIndex;
-use WpUpload\Companion\Index\UsageBridge;
+use WpUpload\Companion\Index\UsageIndex;
 
 final class Plugin {
 
@@ -144,7 +144,7 @@ final class Plugin {
 	 */
 	public static function deactivate(): void {
 		MediaIndex::mark_stale();
-		UsageBridge::mark_stale();
+		UsageIndex::mark_stale();
 		Rev::bump();
 	}
 
