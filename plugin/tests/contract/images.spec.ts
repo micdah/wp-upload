@@ -729,11 +729,10 @@ describe.skipIf(!ready)('Image operations', () => {
     })
   })
 
-  it('fills the edit keys of the wpu field, when the plugin has the field', async () => {
+  it('fills the edit keys of the wpu field', async () => {
     await operation(item.id, 'edit', { ops: [{ op: 'flipV' }], applyTo: 'all' })
     const reply = await rest('GET', `/wp/v2/media/${item.id}?_fields=id,wpu`)
     const field = reply.json.wpu
-    if (field === undefined) return // The plugin has no wpu field.
     expect(field).toMatchObject({
       edited: true,
       undoable: true,
@@ -770,7 +769,6 @@ describe.skipIf(!ready)('Image operations', () => {
 
     const reply = await rest('GET', `/wp/v2/media/${target.id}?_fields=id,wpu`)
     const field = reply.json.wpu
-    if (field === undefined) return // The plugin has no wpu field.
     expect(field).toMatchObject({
       edited: true,
       undoable: true,

@@ -504,10 +504,7 @@ describe('GET /facets editable and unused with filters', () => {
     },
   )
 
-  it('counts unused items like /usage, in the view and the folder', async (context) => {
-    if (!(await info()).features.includes('usage')) {
-      context.skip()
-    }
+  it('counts unused items like /usage, in the view and the folder', async () => {
     await drainMaintenance()
     const queries: Query[] = [
       { type: 'image' },
@@ -534,10 +531,7 @@ describe('GET /facets editable and unused with filters', () => {
 
   it.skipIf(!authorAvailable)(
     'counts unused items an Author may see',
-    async (context) => {
-      if (!(await info()).features.includes('usage')) {
-        context.skip()
-      }
+    async () => {
       await drainMaintenance()
       await asAuthor(async (author) => {
         const query: Query = { type: 'image', alt: 'missing' }

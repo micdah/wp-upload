@@ -201,10 +201,10 @@ describe.skipIf(!switchable)('Trash with MEDIA_TRASH on (trash=on)', () => {
     })
   })
 
-  it('restores a filed item into its FileBird folder (needs wpu.folder)', async () => {
+  it('restores a filed item into its FileBird folder', async () => {
     const list = await rest('GET', '/wp/v2/media?per_page=100&_fields=id,wpu')
-    const filed = list.json.find((item: Json) => (item.wpu?.folder ?? 0) > 0)
-    if (!filed) return // Nothing is filed, or the plugin has no wpu field.
+    const filed = list.json.find((item: Json) => item.wpu.folder > 0)
+    expect(filed, 'the seed files items in FileBird folders').toBeDefined()
     await plugin('POST', '/media/trash', { body: { ids: [filed.id] } })
     const restored = await plugin('POST', '/trash/restore', {
       body: { ids: [filed.id] },
