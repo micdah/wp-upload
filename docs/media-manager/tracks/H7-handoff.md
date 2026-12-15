@@ -91,7 +91,9 @@ project's spec file only passes its options. Specs are named `<area>[-<what>][.w
 | mock editor fault job ids `b1-fault-…` | `fault-…` |
 | `WPU_FIELD_PROVIDERS` values `'P1'`/`'P2'` (`shared/plugin-api.ts`; only the keys are read) | `'core'`, `'editState'`, `'usageCount'` |
 | contract and live test data `p2-*`, `P2 *`, `s2-live-*`, `e2e-b2-*`, `m4-feel-edit.png`, `b2-*.png` | `test-*`, `Test *`, `live-*`, `e2e-upload-*`, `edited-upload.png`, `upload-*.png` |
-| dev/run: "not available yet: …" for a suite whose files are missing | "not available: …" (still fails the gate) |
+| dev/run's "not available yet" status for a suite whose files are missing | removed: a missing file fails like any other error |
+| `Onboarding` and its alias `PluginStateScreen` (`features/system`) | `PluginScreen` |
+| plugin `Field\StubProvider`, `Index\UsageBridge` | removed (`UsageIndex` is called directly) |
 | `npm run check` = `biome ci .` | `biome ci . && node scripts/check-process-references.mjs` |
 
 No npm script and no env var was renamed. `dev/run test perf-tier`, `WPU_PERF`, `WPU_TIMING_BUDGETS`,
@@ -155,24 +157,52 @@ the client because they share its menu, while the server keeps one route file pe
 
 ## History-only structures
 
-Removed or renamed (behaviour unchanged): the empty per-feature mock handler files; `Mutation\Rev` (a
-forwarder); the state screens' CSS token fallbacks "until the theme lands" (the theme provider wraps
-every screen); the "keep their names" notes in feature indexes; the `prototype` naming in the mock; the
-`P1`/`P2` provider values; the design folder's Biome exclusion; the spike script.
+Removed or renamed, with behaviour unchanged:
+- the empty per-feature mock handler files;
+- `Mutation\Rev`, a forwarder;
+- the state screens' CSS token fallbacks "until the theme lands" (the theme provider wraps every screen);
+- the "keep their names" notes in the feature indexes;
+- the `prototype` naming in the mock;
+- the `P1`/`P2` provider values;
+- the design folder's Biome exclusion;
+- the spike script.
 
-Left, with a proposal each (design changes, not made here):
+The owner then approved removing these too:
 
-| Where | What | Proposal |
-|---|---|---|
-| `plugin/.../Field/StubProvider.php` | Default values for the edit and usage keys "until" the real providers take over; the real ones always register after it | Delete it and its registration, make `field.spec.ts` check that the keys are always provided, drop the API doc's "Scaffold" bullet |
-| `plugin/.../Index/UsageBridge.php` | A `class_exists`/`method_exists` shim in front of `UsageIndex`, which always exists | Call `UsageIndex` directly; then simplify the contract tests' "no usage index" fallbacks |
-| `plugin/.../Mutation/Api.php` | Duplicates `Support\Errors`, `Permissions`, `Routes`, `Params`, `Format`; `can_upload()` has a different 403 message from `Permissions::upload_files()` | Move the four controllers onto `Support\*` after choosing one message (the message is API output) |
-| `client/.../core/commands/registry.ts:109` | "Not available yet" for a declared but unregistered command; no command is unregistered at runtime once the app has mounted | Reword to a neutral reason, or make the inspector specs register the commands; user-visible, so the owner decides |
-| `client/.../features/inspector/bridge.ts` | The Edit tab's body registry (`registerEditPanel`), empty only in specs that don't register the editor | Keep: it keeps `inspector/` from importing `editor/` |
-| `client/.../features/system/index.tsx` | `PluginStateScreen = Onboarding` alias, and an empty `register()` | Boot uses one export; drop the empty `register()` or keep it for uniformity |
-| `client/.../core/data/{command-ui,editor,folders,inspector,system,trash}.ts` | Feature-named data modules from the per-track layout | Leave, or move each into its feature |
-| `dev/lib/{common,suites,parallel}.sh` | The "not available" exit status for suites whose files are missing, and the presence checks for `plugin/scripts/build.mjs` and the e2e workspace | Every such file exists now: the checks and `EXIT_NOT_AVAILABLE` can go |
-| `dev/run`, `dev/lib/changed.sh` | `dev/run test changed` defaults its base to `feature/media-manager` | Default to `master` (or the upstream branch) once the branch has merged |
+| What | Done |
+|---|---|
+| `Field/StubProvider.php` | Deleted with its registration. `EditStateProvider` and `UsageCountProvider` always register, in every install mode, and the field's key order comes from its fixed key list. `field.spec.ts` now asserts that the real providers fill the keys. |
+| `Index/UsageBridge.php` | Deleted; its callers use `UsageIndex` directly. The bridge's `max(0, …)` clamp on `done` and `total` moved into `UsageIndex::status()`, and `CollectionQuery` adds the parentheses the bridge added around the unused-item SQL, so output and SQL are unchanged. The contract tests' "no usage index" fallbacks are now hard assertions. |
+| `Mutation\Api.php` | **Not removed: two helpers give different API output.** Details are below the table. |
+| "Not available yet" | Now "Not available" (`core/commands/registry.ts`). It shows only before a command's component mounts, or in a spec. |
+| `features/system/index.tsx` | One export, `PluginScreen`, replaces `Onboarding` and its alias `PluginStateScreen`. Boot renders it in one branch for every blocking plugin state, and the empty `register()` and its call are gone. |
+| `dev/lib/{common,suites,parallel}.sh` | `EXIT_NOT_AVAILABLE`, `not_available` and the "not available" summary state are gone. So are the presence checks for the plugin sources and build script, the PHPStan config (now always `phpstan.neon.dist`), the contract, server-live and version-bump files, the e2e workspace and the client's test script. A missing file now fails like any other error. |
+| `dev/run test changed` base | `feature/media-manager` while it exists, then `master`, `origin/master` or the remote's default branch. |
+
+**Why `Mutation\Api.php` stays.** Every pair of helpers was compared side by side with its `Support\*`
+counterpart. These are identical: `can_upload`, `error`, `invalid`, `iso_from_unix`, `plain_text` and
+`not_found`. These differ:
+- **`guarded()` against `Routes::run()` / `Errors::internal()`.** Both answer 500 with code `wpu_internal`,
+  but the messages differ: "The plugin hit an unexpected error. Details are in the PHP error log." against
+  "Internal error in the wp-upload companion plugin." The PHP log line differs too.
+- **`json_body()` against `Params::body()`.** Three differences:
+  1. The unknown-key message: `Unknown field "x".` against `Unknown field: x.`
+  2. A JSON body sent without a JSON content type is refused (400) by `Api` and accepted by `Params`.
+  3. An empty body is always `{}` in `Api`; in `Params` it depends on the `$optional` flag.
+- **`iso_from_gmt()`.** Malformed dates are copied by `Api` and normalised (or nulled) by `Format`.
+- **`positive_int()`.** It returns a different shape and words its message differently from
+  `Params::int()`.
+- **No `Support` counterpart:** `unknown_key`, `is_object`, `item_error`, `item_error_from`,
+  `without_paths` and `attachment`.
+
+`guarded()` wraps every route of the four controllers, and `Images/Engine.php` uses `Api` in about 25
+places. Removing it needs a decision on which `wpu_internal` and unknown-field messages are canonical,
+and what `json_body` does with content types and empty bodies. That is an API output change, so nothing
+was switched, not even the identical pairs.
+
+Kept on purpose:
+- `inspector/bridge.ts`, which keeps `inspector/` from importing `editor/`;
+- the `core/data/<feature>.ts` modules.
 
 ## Tests
 
@@ -217,6 +247,41 @@ restored and the plugin rebuilt), first-tiles 66 s (cold p95 641 ms, warm p95 18
 
 
 
+#### After the history-only cleanup
+
+`npm ci`, then `dev/run test all`; every suite passed. Compared with the gate above:
+
+| Suite | Gate above | Now | Why |
+|---|---|---|---|
+| node tests | 66 | 69 | The 3 guard tests added by the review fixes (64 guard tests + 5 perf) |
+| server unit | 801 | 801 | — |
+| client | 1853 | 1853 | — (titles and assertions changed, no test added or removed) |
+| server-live | 58 | 58 | — |
+| plugin-contract `plugin` / `oldest` / `mu-plugin` | 259 + 2 / 259 + 2 / 157 + 2 | the same | Tests replaced one for one, or an early return removed |
+| e2e-mock | 178 | 178 | — |
+| e2e-live | 36 + 1 skipped | 36 + 1 skipped | — |
+
+| Step | Time |
+|---|---|
+| stack (already up) | 3 s |
+| lint | 2 s |
+| typecheck | 3 s |
+| unit | 88 s |
+| plugin-static | 18 s |
+| plugin-contract | 326 s |
+| server-live | 36 s |
+| e2e-mock | 181 s |
+| e2e-live | 235 s |
+| **wall** | **462 s** |
+
+- The run before this one failed once in the client suite: "stops at the last item too", a race whose
+  root cause is fixed (below), followed by this full rerun.
+- The client log has no "mock backend is not started" or MSW exception lines (35, then about 40 under
+  load, before the fixes).
+- Bundle (gzip): entry 69.89 kB; initial media manager 169.45 kB (169.54 before, after Boot lost a
+  branch).
+- The perf tier wasn't rerun: nothing performance-relevant changed.
+
 ### Intentional consolidation
 
 `client/src/media-manager/theme/tokens.spec.ts`, 10 → 7 tests. The five tests that compared the theme
@@ -237,21 +302,51 @@ unchanged.
   "Remove from this folder" is correct while the name is unknown.
 - **Server test leaking `server/undefined/`**: the upload size test restored an unset `TMPDIR` as the
   string "undefined".
+- **Flaky detail test "stops at the last item too"**, which failed once in a full gate. The stage's
+  nudge flag clears when its 260 ms animation ends, and the test read it after waiting for the
+  announcement. Three siblings raced the same way: "stops at both ends", the swipe at the first item,
+  and Save & next at either end, whose flag clears after 320 ms. They now record every value the
+  attribute takes with a MutationObserver (`test/attributeLog.ts`), started before the key or gesture.
+  With the nudge animation cut to 1 ms the old test fails and the new one passes.
 
-### Not fixed: test-health noise
+### Test-health noise
 
-The client run logs "The mock backend is not started (setMockContext)" and MSW "unhandled exception"
-lines from requests that arrive after a spec's mock was reset (for example `updateIcon.browser.spec.tsx`
-asking `GET items?ids=…`, `sheetLayout.browser.spec.tsx` asking `GET folders`). They fail nothing. A
-single fix would cancel the React Query client's queries in `cleanupLibrary()` before the fake stops,
-but not every noisy spec renders through `renderLibrary`, so it is listed rather than fixed.
+The client run logged "The mock backend is not started (setMockContext)" and MSW "unhandled
+exception" lines: 35 in the full gate, from requests still in flight when a spec ended. Every noisy spec
+renders through `renderLibrary`. Two changes fix it:
+- `cleanupLibrary()` cancels and clears the rendered query client before it unmounts and stops the fake.
+  That alone left about 40 errors under the full gate's load: requests already sent, and pictures.
+- `stopFakeLibrary()` puts handlers in front that fail late `api/`, `session` and `mock-media/` requests
+  like an unreachable network, so a late request can't throw, whatever the timing.
+
+The final gate's client run logs none.
+
+### Contract tests that passed silently
+
+They are hard assertions now:
+- `field.spec.ts`: the real providers fill the edit and usage keys;
+- `facets.spec.ts`: both indexes are complete and some items are used; the unused-count tests no longer
+  skip without the usage feature;
+- `usage.spec.ts`: `driveMaintenance()` fails on an error and after 200 steps;
+- `support/library.ts`: `drainMaintenance()` waits for `more: false`;
+- `images.spec.ts`: the `wpu` field guards are gone;
+- `trash.spec.ts`: the filed-item guard is gone.
+
+Counts are unchanged: those tests were replaced one for one or lost an early return.
+
+Kept:
+- the labelled variant, user and environment skips (Author, variants, `wp eval`, configuration);
+- the forward-compatibility skips for an older `oldest` build (`controlsAvailable`, `hasUploadToken`,
+  the tolerant `features` subset), which can't fire before a `plugin-v*` tag exists;
+- early returns that depend on the seed or on Visual Portfolio content (PDF, video, scaled JPEG, site
+  logo, saved layouts). They always pass on the seeded stack and can be hardened later.
 
 ## Bundle
 
 | Measure (gzip) | Before | After |
 |---|---|---|
 | Entry chunk | 69.90 kB | 69.89 kB |
-| Initial media manager | 169.53 kB | 169.54 kB |
+| Initial media manager | 169.53 kB | 169.54 kB (169.45 kB after the follow-up) |
 
 
 ## Process-reference counts
@@ -281,16 +376,16 @@ The guard itself (stricter: also lower-case track names, spike ids, `C<n>`) went
   check wants the usual `WPU_VERSION` bump at integration.
 - No dependency added, no plugin version touched, FileBird untouched.
 
-## User-visible strings left
+## User-visible strings
 
-- "Not available yet" (`client/src/media-manager/core/commands/registry.ts:109`), above. No other
-  user-visible string carried a process reference.
+- Changed, with the owner's approval: "Not available yet" is now "Not available"
+  (`core/commands/registry.ts`). No other user-visible string changed.
 
 ## What to check on the iPad
 
 Nothing should look or feel different. A quick smoke check on the LAN HTTPS mock: the grid loads, a
 tile opens detail and steps, the inspector's Edit tab shows the image editor, an upload runs, and the
-Delete menu inside a folder names the folder.
+Delete menu inside a folder names the folder. The plugin screens (`?mock-scenario=` onboarding and an outdated plugin) look as before.
 
 ## Notes
 
@@ -300,6 +395,15 @@ Delete menu inside a folder names the folder.
   that helper reviewed and committed them itself.
 - `docs/plugin-api.md` headings still carry process text ("7.2 The provider model (implementation plan
   §2.5)", "8.1 … (P1, `MediaIndex`)"), so code points only at headings without it.
+- For H6's docs:
+  - `docs/plugin-api.md`'s provider-model section has a "Scaffold" bullet saying the edit and usage keys
+    come from a stub and `unused` reads every item as unused. Both are gone: `StubProvider` and
+    `UsageBridge` were removed.
+  - Its error table describes `wpu_not_implemented` as "Scaffold stub: the route exists but isn't built
+    yet". The code uses it only when the installed FileBird lacks a function.
+  - Plugin code now calls `UsageIndex` directly, and the plugin screen export is `PluginScreen`.
+  - `Mutation\Api` is still in place (see "History-only structures").
+  - The unregistered-command reason reads "Not available".
 - Biome now checks `docs/media-manager/design/` too: 4 warnings and 1 info there, no errors; they go
   with the folder.
 
