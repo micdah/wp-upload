@@ -47,10 +47,6 @@ LOGIN_USER="dev"
 LOGIN_PASSWORD="dev-password"
 SESSION_SECRET="wp-upload-dev-stack-session-secret-not-for-production"
 
-# Exit status for "this suite or command can't work: a file it needs is missing". `dev/run test all` tells it apart
-# from a failure in its summary; both make the run fail.
-EXIT_NOT_AVAILABLE=3
-
 # ---- Output ------------------------------------------------------------------------------
 
 log_step() {
@@ -68,12 +64,6 @@ log_warn() {
 die() {
   printf 'error: %s\n' "$*" >&2
   exit 1
-}
-
-# Why: a suite whose files are missing must say so clearly and fail, never pass silently.
-not_available() {
-  printf 'not available: %s\n' "$*" >&2
-  exit "$EXIT_NOT_AVAILABLE"
 }
 
 require_docker() {

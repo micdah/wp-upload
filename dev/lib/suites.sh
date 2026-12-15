@@ -36,13 +36,10 @@ build_runner_image() {
   compose build runner
 }
 
-# Why: the browsers in the runner image must match @playwright/test exactly.
-# Checked on every run once the e2e workspace exists.
+# Why: the browsers in the runner image must match @playwright/test exactly. Checked on every
+# run.
 check_playwright_pin() {
   local e2e_manifest="$REPO_ROOT/e2e/package.json"
-  if [ ! -f "$e2e_manifest" ]; then
-    return 0
-  fi
   local pinned_version
   pinned_version="$(sed -n 's/.*"@playwright\/test": *"\([^"]*\)".*/\1/p' "$e2e_manifest" | head -n 1)"
   if [ -z "$pinned_version" ]; then
@@ -109,9 +106,6 @@ ensure_plugin_built() {
   if [ "$PLUGIN_BUILT" = "true" ]; then
     return 0
   fi
-  if [ ! -f "$PLUGIN_BUILD_SCRIPT" ]; then
-    return 0
-  fi
   build_plugin "$suite" "$results_subdirectory"
   PLUGIN_BUILT=true
 }
@@ -153,9 +147,6 @@ plugin_build_is_current() {
 ensure_plugin_build_current() {
   local suite="$1"
   if [ "$PLUGIN_BUILT" = "true" ]; then
-    return 0
-  fi
-  if [ ! -f "$PLUGIN_BUILD_SCRIPT" ]; then
     return 0
   fi
   if plugin_build_is_current; then
@@ -257,9 +248,7 @@ suite_unit() {
     node --test "dev/perf/*.test.mjs" "scripts/*.test.mjs"
     npm run build
     npm run test -w server
-    if node -e "process.exit(require(\"./client/package.json\").scripts?.test ? 0 : 1)"; then
-      npm run test -w client
-    fi
+    npm run test -w client
   '
 }
 
@@ -313,75 +302,42 @@ lint_shipped_plugin_php74() {
   compose_run php74 sh -c "$lint_script" 2>&1 | tee "$results_dir/php74-lint.log"
 }
 
-# PHPStan config files PHPStan itself picks up from plugin/.
-plugin_phpstan_config() {
-  local config_name
-  for config_name in phpstan.neon phpstan.neon.dist phpstan.dist.neon; do
-    if [ -f "$REPO_ROOT/plugin/$config_name" ]; then
-      printf '%s' "$config_name"
-      return 0
-    fi
-  done
-  return 1
-}
-
 # PHPStan with WordPress stubs: composer installs plugin/composer.lock from the pinned
 # composer image into the plugin_vendor volume, then PHPStan runs on PHP 8.4.
 run_plugin_phpstan() {
   local results_dir="$1"
-  local config_name="$2"
   # The named volume starts out root-owned; composer runs as the host user.
   compose_run --user 0 --entrypoint chown composer "$WPU_UID:$WPU_GID" "$REPO_ROOT/plugin/vendor" >/dev/null
 
   log_step "plugin-static: composer install (plugin/composer.lock)"
   compose_run composer install --no-progress --prefer-dist 2>&1 | tee "$results_dir/composer.log"
 
-  log_step "plugin-static: PHPStan ($config_name) on php84"
+  log_step "plugin-static: PHPStan on php84"
   compose_run \
     --workdir "$REPO_ROOT/plugin" \
     php84 php -d memory_limit=1G vendor/bin/phpstan analyse \
-    --configuration="$config_name" \
+    --configuration=phpstan.neon.dist \
     --no-progress \
     --no-interaction \
     2>&1 | tee "$results_dir/phpstan.log"
 }
 
-# The single-file build and zip, `php -l` on PHP 8.1 and 8.4 (including the built
-# file; the shipped files also on 7.4), and PHPStan. Everything that can run does; then a missing piece reports "not
-# available", so the gate never passes without it.
+# The single-file build and zip, `php -l` on PHP 8.1 and 8.4 (including the built file; the
+# shipped files also on 7.4), and PHPStan.
 suite_plugin_static() {
-  if [ ! -d "$PLUGIN_SOURCE_DIR" ]; then
-    not_available "plugin-static: plugin/wp-upload-companion/ doesn't exist."
-  fi
   local results_dir
   results_dir="$(suite_results_dir plugin-static)"
   mkdir -p "$results_dir"
-  local missing=""
 
-  if [ -f "$PLUGIN_BUILD_SCRIPT" ]; then
-    ensure_plugin_built plugin-static
-    lint_shipped_plugin_php74 "$results_dir"
-  else
-    missing="$missing plugin/scripts/build.mjs;"
-  fi
+  ensure_plugin_built plugin-static
+  lint_shipped_plugin_php74 "$results_dir"
 
   local php_service
   for php_service in php81 php84; do
     lint_plugin_php "$php_service" "$results_dir"
   done
 
-  local config_name=""
-  if [ ! -f "$REPO_ROOT/plugin/composer.lock" ]; then
-    missing="$missing plugin/composer.json + composer.lock for PHPStan;"
-  elif ! config_name="$(plugin_phpstan_config)"; then
-    missing="$missing plugin/phpstan.neon(.dist) for PHPStan;"
-  else
-    run_plugin_phpstan "$results_dir" "$config_name"
-  fi
-
-  if [ -n "$missing" ]; then
-    not_available "plugin-static: missing${missing%;}."
-  fi
+  run_plugin_phpstan "$results_dir"
 }
 
 # ---- plugin-contract -------------------------------------------------------------------------
@@ -654,12 +610,6 @@ run_contract_installs_in_parallel() {
 }
 
 suite_plugin_contract() {
-  if [ ! -f "$REPO_ROOT/plugin/vitest.config.ts" ]; then
-    not_available "plugin-contract: plugin/vitest.config.ts and plugin/tests/contract/ don't exist."
-  fi
-  if [ ! -f "$PLUGIN_BUILD_SCRIPT" ]; then
-    not_available "plugin-contract: plugin/scripts/build.mjs doesn't exist."
-  fi
   local installs
   installs="$(contract_installs)"
   plan_extra_stacks_by_memory plugin-contract
@@ -697,19 +647,9 @@ suite_plugin_contract() {
 # Vitest (e.g. one spec file, relative to server/). The heavy upload spec
 # (*.heavy.live.spec.ts) only runs with WPU_PERF=1, which the perf tier sets.
 suite_server_live() {
-  if [ ! -f "$REPO_ROOT/server/vitest.live.config.ts" ]; then
-    not_available "server-live: server/vitest.live.config.ts doesn't exist."
-  fi
   prepare_live_stack
   run_in_runner server-live "cd server && npx vitest run --config vitest.live.config.ts $(quoted_extra_args)"
   collect_stack_logs
-}
-
-require_e2e_workspace() {
-  local suite="$1"
-  if [ ! -f "$REPO_ROOT/e2e/package.json" ] || [ ! -f "$REPO_ROOT/e2e/playwright.config.ts" ]; then
-    not_available "$suite: the e2e/ workspace or e2e/playwright.config.ts doesn't exist."
-  fi
 }
 
 # Arguments after `--` on the dev/run command line, shell-quoted for a runner script.
@@ -739,7 +679,6 @@ mock_build_script() {
 # grid-perf) win over it.
 suite_e2e_mock() {
   local shard selection status
-  require_e2e_workspace e2e-mock
   ensure_test_stack_running
   shard="$(e2e_mock_shard)"
   selection="$(quoted_extra_args)"
@@ -772,7 +711,6 @@ suite_e2e_mock() {
 E2E_LIVE_FIRST_STACK=1
 
 suite_e2e_live() {
-  require_e2e_workspace e2e-live
   local shard_count
   if [ "${#SUITE_EXTRA_ARGS[@]}" -gt 0 ]; then
     shard_count=1
@@ -933,14 +871,11 @@ suite_perf() {
   collect_stack_logs
 }
 
-# Compares shipped plugin source against a base commit, so every shipped change bumps the version. The base comes from
-# --base <sha> (CI passes github.event.before). An empty or all-zero base (a branch's first
+# Compares shipped plugin source against a base commit, so every shipped change bumps the
+# version. The base comes from --base <sha> (CI passes github.event.before). An empty or all-zero base (a branch's first
 # push) falls back to the merge base with origin/master.
 suite_version_bump() {
   local base_commit="${1:-}"
-  if [ ! -f "$REPO_ROOT/plugin/scripts/check-version-bump.mjs" ]; then
-    not_available "version-bump: plugin/scripts/check-version-bump.mjs doesn't exist."
-  fi
   if [ -z "$base_commit" ] || [ -z "${base_commit//0/}" ]; then
     base_commit="$(git -C "$REPO_ROOT" merge-base HEAD origin/master)"
     log_info "No base commit given; using the merge base with origin/master ($base_commit)."
@@ -973,7 +908,7 @@ suite_audit() {
 #    browser specs failed at load 40 with plugin-contract's image work beside them).
 # Shared things are prepared before anything runs in parallel: the runner image and volumes,
 # `npm ci`, and the plugin build. Every suite runs even after a failure; the run fails when any
-# suite (or the stack step) failed or isn't available.
+# suite (or the stack step) failed.
 
 run_static_lane() {
   run_timed_step lint run_suite lint
@@ -1045,7 +980,7 @@ suite_all() {
   print_all_summary "$all_steps"
   # shellcheck disable=SC2086
   print_failed_step_tails $all_steps
-  # A step that failed, didn't run, or isn't available fails the gate.
+  # A step that failed or didn't run fails the gate.
   # shellcheck disable=SC2086
   if ! all_steps_passed $all_steps; then
     return 1
