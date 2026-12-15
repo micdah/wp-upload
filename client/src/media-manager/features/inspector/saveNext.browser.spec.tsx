@@ -4,6 +4,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { coreStore } from '../../core/state'
 import { subscribeAnnouncements } from '../../core/ui/announce'
 import { setToastBackendForTesting } from '../../core/ui/toast'
+import { recordAttribute } from '../../test/attributeLog'
 import { failOnReactWarnings } from '../../test/consoleErrors'
 import {
   cleanupLibrary,
@@ -160,8 +161,10 @@ describe('Save & next in grid mode', () => {
     )) as HTMLInputElement
     await waitFor(() => expect(title.value).toBe(titleOf(library, 1004)))
     await user.click(title)
+    const titleNudges = recordAttribute(title, 'data-nudge')
     await user.keyboard('{Enter}')
-    expect(title.hasAttribute('data-nudge')).toBe(true)
+    expect(titleNudges.values).toEqual(['true'])
+    titleNudges.stop()
     expect(spoken).toContain('Last item in this view')
     expect(selectedIds()).toEqual([1004])
     expect(document.activeElement).toBe(title)
@@ -178,8 +181,10 @@ describe('Save & next in grid mode', () => {
       expect(first.value).toBe(library.mock.library.item(1083)?.alt),
     )
     await user.click(first)
+    const altNudges = recordAttribute(first, 'data-nudge')
     await user.keyboard('{Shift>}{Enter}{/Shift}')
-    expect(first.hasAttribute('data-nudge')).toBe(true)
+    expect(altNudges.values).toEqual(['true'])
+    altNudges.stop()
     expect(spoken).toContain('First image in this view')
     expect(selectedIds()).toEqual([1083])
   })

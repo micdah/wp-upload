@@ -13,6 +13,7 @@ import {
 import { userEvent as browserUserEvent } from 'vitest/browser'
 import { commandAvailability } from '../../core/commands/registry'
 import { coreStore } from '../../core/state'
+import { recordAttribute } from '../../test/attributeLog'
 import { failOnReactWarnings } from '../../test/consoleErrors'
 import { cleanupLibrary, renderLibrary } from '../../test/renderLibrary'
 import { settleZoom } from './gestures'
@@ -895,16 +896,15 @@ describe('swipe to step on touch', () => {
     })
     const detail = await detailRegion()
     const media = await findStageMedia()
+    const nudges = recordAttribute(detail, 'data-nudge')
     pointer(media, 'pointerdown', { x: 400, y: 400 })
     pointer(media, 'pointermove', { x: 500, y: 400 })
     // A third of the way only: there is nothing before the first item.
     expect(media.parentElement?.style.transform).toBe('translateX(35px)')
     pointer(media, 'pointerup', { x: 500, y: 400 })
     expect(search()).toContain(`item=${first.id}`)
-    // The nudge clears when its animation ends: check it first.
-    await waitFor(() =>
-      expect(detail.querySelector('[data-nudge]')).not.toBeNull(),
-    )
+    await waitFor(() => expect(nudges.values).toEqual(['-1']))
+    nudges.stop()
     await waitFor(() => expect(liveRegion()).toBe('First item in this view'))
   })
 

@@ -15,6 +15,7 @@ import { getCurrentCollection } from '../../core/collection/hooks'
 import { coreStore, isInspectorOpen } from '../../core/state'
 import { subscribeAnnouncements } from '../../core/ui/announce'
 import { urlStore } from '../../core/url/useUrlState'
+import { recordAttribute } from '../../test/attributeLog'
 import { failOnReactWarnings } from '../../test/consoleErrors'
 import {
   cleanupLibrary,
@@ -295,14 +296,10 @@ describe('detail mode', () => {
     const first = tiles()[0] as HTMLElement
     await user.dblClick(first)
     const detail = await stage()
+    const nudges = recordAttribute(detail, 'data-nudge')
     await user.keyboard('{ArrowLeft}')
-    // The nudge clears when its 260 ms animation ends: check it before
-    // waiting for anything else.
-    await waitFor(() =>
-      expect(
-        detail.querySelector('[data-nudge]')?.getAttribute('data-nudge'),
-      ).toBe('-1'),
-    )
+    await waitFor(() => expect(nudges.values).toEqual(['-1']))
+    nudges.stop()
     expect(search()).toContain(`item=${idOf(first)}`)
     await waitFor(() => expect(liveRegion()).toBe('First item in this view'))
     // The stage's own Previous button is hidden at the start.
@@ -512,12 +509,12 @@ describe('detail mode at the edges of the view', () => {
     const last = coreStore.getState().focus as number
     await user.keyboard('{Enter}')
     const detail = await stage()
+    const nudges = recordAttribute(detail, 'data-nudge')
     await user.keyboard('{ArrowRight}')
     expect(search()).toContain(`item=${last}`)
     await waitFor(() => expect(liveRegion()).toBe('Last item in this view'))
-    expect(
-      detail.querySelector('[data-nudge]')?.getAttribute('data-nudge'),
-    ).toBe('1')
+    await waitFor(() => expect(nudges.values).toEqual(['1']))
+    nudges.stop()
     expect(
       detail
         .querySelector('[aria-label="Next item"]')
