@@ -7,7 +7,6 @@ import { register as registerGrid } from '../features/grid'
 import { register as registerInspector } from '../features/inspector'
 import { register as registerPeek } from '../features/peek'
 import { register as registerPhone } from '../features/phone'
-import { register as registerSystem } from '../features/system'
 import { register as registerTrash } from '../features/trash'
 import { register as registerUpload } from '../features/upload'
 
@@ -25,7 +24,6 @@ export function registerFeatures(): void {
   registerEditor()
   registerUpload()
   registerTrash()
-  registerSystem()
   registerCommandUi()
   registerPhone()
 }

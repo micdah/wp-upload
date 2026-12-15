@@ -33,12 +33,9 @@ const LazyUpdateDialog = lazy(() =>
  * `too-new` and `forbidden` screens. Boot's Suspense shows its hairline
  * while the chunk loads.
  */
-export function Onboarding(props: PluginScreenProps) {
+export function PluginScreen(props: PluginScreenProps) {
   return <LazyScreen {...props} />
 }
-
-/** The same component: it picks the screen by `plugin.state`. */
-export const PluginStateScreen = Onboarding
 
 /** Something for the banners row besides the hairline (dismissals aside). */
 const bannerDue = (state: CoreState) =>
@@ -69,5 +66,3 @@ export function PluginUpdateDialog({ onClose }: { onClose: () => void }) {
     </Suspense>
   )
 }
-
-export function register(): void {}
