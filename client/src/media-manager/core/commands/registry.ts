@@ -11,8 +11,8 @@
 // - The owning feature implements a command with implementCommand(), usually
 //   in its register(). Everything else runs it by name (keymap, palette,
 //   menus, buttons) through runCommand() or useCommand().
-// - A declared command nobody implements yet is "Not available yet": it
-//   renders disabled and never runs.
+// - A declared command with no implementation (before its component mounts,
+//   or in a spec) is "Not available": it renders disabled and never runs.
 
 import type { InspectorTab } from '../state/store'
 import type { TileKey } from '../uploads/tileState'
@@ -106,7 +106,7 @@ export const AVAILABLE: Availability = Object.freeze({ ok: true })
 export const NOT_IMPLEMENTED: Availability = Object.freeze({
   ok: false,
   code: 'not-implemented',
-  reason: 'Not available yet',
+  reason: 'Not available',
 })
 
 export interface CommandImpl<K extends CommandName> {
