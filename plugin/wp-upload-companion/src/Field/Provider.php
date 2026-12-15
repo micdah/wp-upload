@@ -11,8 +11,7 @@
  *     WpuField::add_provider( new MyProvider() );
  *
  * A provider registered later takes over the keys it declares from earlier
- * ones (the edit and usage providers replace `StubProvider`). Keys must be
- * listed in `WPU_FIELD_PROVIDERS` (shared/plugin-api.ts).
+ * ones. Keys must be listed in `WPU_FIELD_PROVIDERS` (shared/plugin-api.ts).
  *
  * @package WpUpload\Companion
  */

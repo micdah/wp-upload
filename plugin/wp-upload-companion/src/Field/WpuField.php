@@ -54,7 +54,6 @@ final class WpuField {
 
 	public static function register(): void {
 		self::add_provider( new CoreProvider() );
-		self::add_provider( new StubProvider() );
 		add_action( 'rest_api_init', array( self::class, 'register_field' ) );
 		add_filter( 'the_posts', array( self::class, 'collect_ids' ), 10, 1 );
 	}
