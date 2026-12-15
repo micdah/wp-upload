@@ -116,10 +116,12 @@ final class UsageIndex {
 	 */
 	public static function status(): array {
 		$state = self::state();
+		// Never negative, even from a hand-edited option.
+		$total = max( 0, $state['total'] );
 		return array(
 			'state' => $state['state'],
-			'done'  => 'ready' === $state['state'] ? $state['total'] : min( $state['done'], $state['total'] ),
-			'total' => $state['total'],
+			'done'  => 'ready' === $state['state'] ? $total : max( 0, min( $state['done'], $state['total'] ) ),
+			'total' => $total,
 		);
 	}
 
