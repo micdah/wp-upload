@@ -8,7 +8,7 @@ import {
   type PluginState,
 } from '../../../../../shared/library-api'
 import { coreStore, useCore } from '../../core/state'
-import { Onboarding, PluginStateScreen } from '../../features/system'
+import { PluginScreen } from '../../features/system'
 import { Shell } from '../../shell/Shell'
 import { LoadingHairline } from '../screens/StateScreen'
 import { ServerUnreachableScreen } from '../screens/screens'
@@ -83,11 +83,8 @@ function BootState() {
   if (!plugin) {
     return <ServerUnreachableScreen onRetry={retry} />
   }
-  if (plugin.state === 'missing') {
-    return <Onboarding plugin={plugin} onCheck={checkPlugin} />
-  }
   if (!isUsablePluginState(plugin.state)) {
-    return <PluginStateScreen plugin={plugin} onCheck={checkPlugin} />
+    return <PluginScreen plugin={plugin} onCheck={checkPlugin} />
   }
   if (!bootstrap.site) {
     // A usable plugin always comes with `site` (`docs/server-api.md`, "GET `bootstrap`").
