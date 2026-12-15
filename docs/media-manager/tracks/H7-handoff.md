@@ -173,32 +173,24 @@ The owner then approved removing these too:
 |---|---|
 | `Field/StubProvider.php` | Deleted with its registration. `EditStateProvider` and `UsageCountProvider` always register, in every install mode, and the field's key order comes from its fixed key list. `field.spec.ts` now asserts that the real providers fill the keys. |
 | `Index/UsageBridge.php` | Deleted; its callers use `UsageIndex` directly. The bridge's `max(0, …)` clamp on `done` and `total` moved into `UsageIndex::status()`, and `CollectionQuery` adds the parentheses the bridge added around the unused-item SQL, so output and SQL are unchanged. The contract tests' "no usage index" fallbacks are now hard assertions. |
-| `Mutation\Api.php` | **Not removed: two helpers give different API output.** Details are below the table. |
+| `Mutation\Api.php` | Removed, with the owner's decision on the helpers whose output differed (below). |
 | "Not available yet" | Now "Not available" (`core/commands/registry.ts`). It shows only before a command's component mounts, or in a spec. |
 | `features/system/index.tsx` | One export, `PluginScreen`, replaces `Onboarding` and its alias `PluginStateScreen`. Boot renders it in one branch for every blocking plugin state, and the empty `register()` and its call are gone. |
 | `dev/lib/{common,suites,parallel}.sh` | `EXIT_NOT_AVAILABLE`, `not_available` and the "not available" summary state are gone. So are the presence checks for the plugin sources and build script, the PHPStan config (now always `phpstan.neon.dist`), the contract, server-live and version-bump files, the e2e workspace and the client's test script. A missing file now fails like any other error. |
 | `dev/run test changed` base | `feature/media-manager` while it exists, then `master`, `origin/master` or the remote's default branch. |
 
-**Why `Mutation\Api.php` stays.** Every pair of helpers was compared side by side with its `Support\*`
-counterpart. These are identical: `can_upload`, `error`, `invalid`, `iso_from_unix`, `plain_text` and
-`not_found`. These differ:
-- **`guarded()` against `Routes::run()` / `Errors::internal()`.** Both answer 500 with code `wpu_internal`,
-  but the messages differ: "The plugin hit an unexpected error. Details are in the PHP error log." against
-  "Internal error in the wp-upload companion plugin." The PHP log line differs too.
-- **`json_body()` against `Params::body()`.** Three differences:
-  1. The unknown-key message: `Unknown field "x".` against `Unknown field: x.`
-  2. A JSON body sent without a JSON content type is refused (400) by `Api` and accepted by `Params`.
-  3. An empty body is always `{}` in `Api`; in `Params` it depends on the `$optional` flag.
-- **`iso_from_gmt()`.** Malformed dates are copied by `Api` and normalised (or nulled) by `Format`.
-- **`positive_int()`.** It returns a different shape and words its message differently from
-  `Params::int()`.
-- **No `Support` counterpart:** `unknown_key`, `is_object`, `item_error`, `item_error_from`,
-  `without_paths` and `attachment`.
+**`Mutation\Api.php` is removed.** The image, media, trash and usage controllers and
+`Images/Engine.php` now use `Support\*` like every other route. The helpers came across in three steps:
+1. The helpers with identical output switched first: `can_upload`, `error`, `invalid`, `iso_from_unix`,
+   `plain_text` and the not-found message.
+2. The helpers with no counterpart moved, with identical output: `item_error`/`item_error_from` became
+   `Errors::item_failure`/`item_failure_from`; `without_paths` went to `Errors`; `unknown_key` and
+   `is_object` went to `Params`; `attachment` became private to `MediaController`.
+3. Where the output differed, the owner chose the `Support` behaviour, except for the 500 message. The
+   API-visible changes are listed under "Notes" for H6.
 
-`guarded()` wraps every route of the four controllers, and `Images/Engine.php` uses `Api` in about 25
-places. Removing it needs a decision on which `wpu_internal` and unknown-field messages are canonical,
-and what `json_body` does with content types and empty bodies. That is an API output change, so nothing
-was switched, not even the identical pairs.
+The PHP log line kept is `Errors::internal()`'s: it names the exception class as well as the message,
+file and line.
 
 Kept on purpose:
 - `inspector/bridge.ts`, which keeps `inspector/` from importing `editor/`;
@@ -281,6 +273,19 @@ restored and the plugin rebuilt), first-tiles 66 s (cold p95 641 ms, warm p95 18
 - Bundle (gzip): entry 69.89 kB; initial media manager 169.45 kB (169.54 before, after Boot lost a
   branch).
 - The perf tier wasn't rerun: nothing performance-relevant changed.
+
+#### After the `Mutation\Api` merge
+
+`npm ci`, then `dev/run test all`; every suite passed in 438 s. Compared with the gate above, only
+plugin-contract changed: 260 / 260 / 158 tests, plus 2 skipped each (was 259 / 259 / 157). The one new
+test, in `usage.spec.ts`, checks that a JSON body sent as `text/plain` is read like one sent as
+`application/json`. Everything else is unchanged:
+- node tests: 69;
+- server unit: 801;
+- client: 1853, and its log has no mock noise;
+- server-live: 58;
+- e2e-mock: 178;
+- e2e-live: 36, plus 1 skipped.
 
 ### Intentional consolidation
 
@@ -402,7 +407,22 @@ Delete menu inside a folder names the folder. The plugin screens (`?mock-scenari
   - Its error table describes `wpu_not_implemented` as "Scaffold stub: the route exists but isn't built
     yet". The code uses it only when the installed FileBird lacks a function.
   - Plugin code now calls `UsageIndex` directly, and the plugin screen export is `PluginScreen`.
-  - `Mutation\Api` is still in place (see "History-only structures").
+  - `Mutation\Api` is gone. API-visible changes on the image, media (batch and delete), trash and
+    usage routes:
+    - a caught error answers 500 `wpu_internal` with "The plugin hit an unexpected error. Details are in
+      the PHP error log." on every route. The other routes said "Internal error in the wp-upload
+      companion plugin.";
+    - an unknown field is reported as `Unknown field: x.` (it was `Unknown field "x".`);
+    - a JSON object body is read whatever its content type. A non-JSON content type used to get 400;
+      a contract test now pins the accepted behaviour. An empty body still counts as `{}` on these
+      routes;
+    - `items[i].id`, `items[i].set.post` and `budgetMs` errors use `Params::int`'s wording ("<param>
+      must be an integer from <min> to <max>.");
+    - `scale.width` and `scale.height` errors name that parameter (`param`) instead of `scale`;
+    - `modifiedAt` is normalised through `Format::iso_from_gmt` (a malformed stored date becomes a
+      valid date or null instead of being copied).
+  - `docs/plugin-api.md`'s request-body rule should say that a JSON body is read whatever its content
+    type. The two error messages above and these changes belong in the plugin changelog.
   - The unregistered-command reason reads "Not available".
 - Biome now checks `docs/media-manager/design/` too: 4 warnings and 1 info there, no errors; they go
   with the folder.
