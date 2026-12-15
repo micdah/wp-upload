@@ -15,6 +15,9 @@ use WpUpload\Companion\Images\Lock;
 use WpUpload\Companion\Mutation\Api;
 use WpUpload\Companion\Rev;
 use WpUpload\Companion\Plugin;
+use WpUpload\Companion\Support\Errors;
+use WpUpload\Companion\Support\Params;
+use WpUpload\Companion\Support\Permissions;
 
 final class ImagesController {
 
@@ -46,7 +49,7 @@ final class ImagesController {
 				array(
 					'methods'             => 'POST',
 					'callback'            => Api::guarded( array( self::class, $method ) ),
-					'permission_callback' => array( Api::class, 'can_upload' ),
+					'permission_callback' => array( Permissions::class, 'upload_files' ),
 				)
 			);
 		}
@@ -114,7 +117,7 @@ final class ImagesController {
 		$mime = (string) get_post_mime_type( $id );
 		if ( 'application/pdf' === $mime && ! wp_image_editor_supports( array( 'mime_type' => $mime ) ) ) {
 			// The previews are rebuilt only when the site can render PDFs (Imagick with Ghostscript).
-			return Api::error( 'wpu_unsupported_type', 'This site can’t render PDF previews.', 415, array( 'mime' => $mime ) );
+			return Errors::make( 'wpu_unsupported_type', 'This site can’t render PDF previews.', 415, array( 'mime' => $mime ) );
 		}
 		if ( 'application/pdf' !== $mime ) {
 			$type = self::check_editable( $id );
@@ -137,11 +140,11 @@ final class ImagesController {
 		$files = $request->get_file_params();
 		$file  = $files['file'] ?? null;
 		if ( ! is_array( $file ) || ! isset( $file['tmp_name'], $file['name'] ) || UPLOAD_ERR_NO_FILE === (int) ( $file['error'] ?? 0 ) ) {
-			return Api::invalid( 'file', 'Send the new file as the multipart field "file".' );
+			return Errors::invalid_param( 'file', 'Send the new file as the multipart field "file".' );
 		}
-		$unknown = Api::unknown_key( (array) $request->get_body_params(), array( 'expectedModified' ) );
+		$unknown = Params::unknown_key( (array) $request->get_body_params(), array( 'expectedModified' ) );
 		if ( null !== $unknown ) {
-			return Api::invalid( $unknown, sprintf( 'Unknown field "%s".', $unknown ) );
+			return Errors::invalid_param( $unknown, sprintf( 'Unknown field "%s".', $unknown ) );
 		}
 		$expected = self::expected_modified( $request->get_param( 'expectedModified' ) );
 		if ( is_wp_error( $expected ) ) {
@@ -167,11 +170,11 @@ final class ImagesController {
 	 * @return true|\WP_Error
 	 */
 	private static function check_item( int $id ) {
-		if ( null === Api::attachment( $id ) ) {
-			return Api::error( 'wpu_not_found', Api::not_found_message( $id ), 404 );
+		if ( null === MediaController::attachment( $id ) ) {
+			return Errors::not_found( $id );
 		}
 		if ( ! current_user_can( 'edit_post', $id ) ) {
-			return Api::error( 'wpu_forbidden', 'You are not allowed to edit this media item.', 403 );
+			return Errors::make( 'wpu_forbidden', 'You are not allowed to edit this media item.', 403 );
 		}
 		return true;
 	}
@@ -184,7 +187,7 @@ final class ImagesController {
 	private static function check_editable( int $id ) {
 		$mime = (string) get_post_mime_type( $id );
 		if ( ! Engine::supports( $mime ) ) {
-			return Api::error( 'wpu_unsupported_type', sprintf( 'Images of type %s can’t be edited on this site.', $mime ), 415, array( 'mime' => $mime ) );
+			return Errors::make( 'wpu_unsupported_type', sprintf( 'Images of type %s can’t be edited on this site.', $mime ), 415, array( 'mime' => $mime ) );
 		}
 		return true;
 	}
@@ -226,7 +229,7 @@ final class ImagesController {
 			return $stale;
 		}
 		if ( ! Lock::acquire( $id ) ) {
-			return Api::error( 'wpu_locked', 'Another image operation on this item is still running.', 409 );
+			return Errors::make( 'wpu_locked', 'Another image operation on this item is still running.', 409 );
 		}
 		try {
 			// Checked again under the lock: an operation may have finished in between.
@@ -242,7 +245,7 @@ final class ImagesController {
 		clean_post_cache( $id );
 		$post = get_post( $id );
 		if ( ! $post instanceof \WP_Post ) {
-			return Api::error( 'wpu_not_found', 'The item no longer exists.', 404 );
+			return Errors::make( 'wpu_not_found', 'The item no longer exists.', 404 );
 		}
 		$meta  = wp_get_attachment_metadata( $id );
 		$state = Engine::state( $id );
@@ -273,11 +276,11 @@ final class ImagesController {
 		clean_post_cache( $id );
 		$post = get_post( $id );
 		if ( ! $post instanceof \WP_Post ) {
-			return Api::error( 'wpu_not_found', 'The item no longer exists.', 404 );
+			return Errors::make( 'wpu_not_found', 'The item no longer exists.', 404 );
 		}
 		$current = Api::iso_from_gmt( $post->post_modified_gmt );
 		if ( $current !== $expected ) {
-			return Api::error( 'wpu_stale', 'The item changed since you started; reload it and try again.', 409, array( 'modifiedAt' => $current ) );
+			return Errors::make( 'wpu_stale', 'The item changed since you started; reload it and try again.', 409, array( 'modifiedAt' => $current ) );
 		}
 		return true;
 	}
@@ -287,7 +290,7 @@ final class ImagesController {
 	 */
 	private static function expected_modified( mixed $value ) {
 		if ( ! is_string( $value ) || ! preg_match( self::ISO_PATTERN, $value ) ) {
-			return Api::invalid( 'expectedModified', '"expectedModified" must be the item\'s modifiedAt (YYYY-MM-DDTHH:MM:SSZ).' );
+			return Errors::invalid_param( 'expectedModified', '"expectedModified" must be the item\'s modifiedAt (YYYY-MM-DDTHH:MM:SSZ).' );
 		}
 		return $value;
 	}
@@ -302,10 +305,10 @@ final class ImagesController {
 	private static function parse_recipe( array $body ) {
 		$ops = $body['ops'] ?? null;
 		if ( ! is_array( $ops ) || ( array() !== $ops && ! array_is_list( $ops ) ) ) {
-			return Api::invalid( 'ops', '"ops" must be a list.' );
+			return Errors::invalid_param( 'ops', '"ops" must be a list.' );
 		}
 		if ( count( $ops ) > self::MAX_OPS ) {
-			return Api::error(
+			return Errors::make(
 				'wpu_too_many_items',
 				sprintf( 'At most %d operations per edit.', self::MAX_OPS ),
 				400,
@@ -326,13 +329,13 @@ final class ImagesController {
 
 		$scale = null;
 		if ( array_key_exists( 'scale', $body ) && null !== $body['scale'] ) {
-			if ( ! Api::is_object( $body['scale'] ) || null !== Api::unknown_key( $body['scale'], array( 'width', 'height' ) ) ) {
-				return Api::invalid( 'scale', '"scale" must be {width, height}.' );
+			if ( ! Params::is_object( $body['scale'] ) || null !== Params::unknown_key( $body['scale'], array( 'width', 'height' ) ) ) {
+				return Errors::invalid_param( 'scale', '"scale" must be {width, height}.' );
 			}
 			$width  = Api::positive_int( $body['scale']['width'] ?? null );
 			$height = Api::positive_int( $body['scale']['height'] ?? null );
 			if ( null === $width || null === $height ) {
-				return Api::invalid( 'scale', 'The scale needs positive integer width and height.' );
+				return Errors::invalid_param( 'scale', 'The scale needs positive integer width and height.' );
 			}
 			$scale = array(
 				'width'  => $width,
@@ -342,7 +345,7 @@ final class ImagesController {
 
 		$apply_to = $body['applyTo'] ?? null;
 		if ( ! in_array( $apply_to, array( 'all', 'thumbnail', 'nothumb' ), true ) ) {
-			return Api::invalid( 'applyTo', '"applyTo" must be all, thumbnail or nothumb.' );
+			return Errors::invalid_param( 'applyTo', '"applyTo" must be all, thumbnail or nothumb.' );
 		}
 		$expected = self::expected_modified( $body['expectedModified'] ?? null );
 		if ( is_wp_error( $expected ) ) {
@@ -360,8 +363,8 @@ final class ImagesController {
 	 * @return array<string, mixed>|\WP_Error
 	 */
 	private static function parse_op( mixed $op, string $param ) {
-		if ( ! Api::is_object( $op ) ) {
-			return Api::invalid( $param, 'Each operation must be an object.' );
+		if ( ! Params::is_object( $op ) ) {
+			return Errors::invalid_param( $param, 'Each operation must be an object.' );
 		}
 		$name   = $op['op'] ?? null;
 		$fields = array(
@@ -371,15 +374,15 @@ final class ImagesController {
 			'crop'   => array( 'op', 'x', 'y', 'width', 'height' ),
 		);
 		if ( ! is_string( $name ) || ! isset( $fields[ $name ] ) ) {
-			return Api::invalid( "{$param}.op", '"op" must be rotate, flipH, flipV or crop.' );
+			return Errors::invalid_param( "{$param}.op", '"op" must be rotate, flipH, flipV or crop.' );
 		}
-		$unknown = Api::unknown_key( $op, $fields[ $name ] );
+		$unknown = Params::unknown_key( $op, $fields[ $name ] );
 		if ( null !== $unknown ) {
-			return Api::invalid( "{$param}.{$unknown}", sprintf( 'Unknown field "%s".', $unknown ) );
+			return Errors::invalid_param( "{$param}.{$unknown}", sprintf( 'Unknown field "%s".', $unknown ) );
 		}
 		if ( 'rotate' === $name ) {
 			if ( ! in_array( $op['angle'] ?? null, array( 90, 180, 270 ), true ) ) {
-				return Api::invalid( "{$param}.angle", '"angle" must be 90, 180 or 270.' );
+				return Errors::invalid_param( "{$param}.angle", '"angle" must be 90, 180 or 270.' );
 			}
 			return array(
 				'op'    => 'rotate',
@@ -392,7 +395,7 @@ final class ImagesController {
 				$value = $op[ $key ] ?? null;
 				// JSON integers only, as every number the API reads.
 				if ( ! is_int( $value ) ) {
-					return Api::invalid( "{$param}.{$key}", sprintf( '"%s" must be an integer number of pixels.', $key ) );
+					return Errors::invalid_param( "{$param}.{$key}", sprintf( '"%s" must be an integer number of pixels.', $key ) );
 				}
 				$crop[ $key ] = $value;
 			}
@@ -416,18 +419,18 @@ final class ImagesController {
 		$too_big  = in_array( $error, array( UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE ), true ) || (int) ( $file['size'] ?? 0 ) > $max;
 		$expected = (string) get_post_mime_type( $id );
 		if ( $too_big ) {
-			return Api::error( 'wpu_file_too_large', 'The new file is larger than this site allows.', 413, array( 'maxBytes' => $max ) );
+			return Errors::make( 'wpu_file_too_large', 'The new file is larger than this site allows.', 413, array( 'maxBytes' => $max ) );
 		}
 		if ( UPLOAD_ERR_OK !== $error ) {
-			return Api::invalid( 'file', 'The upload failed (PHP upload error ' . $error . ').' );
+			return Errors::invalid_param( 'file', 'The upload failed (PHP upload error ' . $error . ').' );
 		}
 		$mimes = get_allowed_mime_types();
 		$check = wp_check_filetype_and_ext( (string) $file['tmp_name'], (string) $file['name'], $mimes );
 		if ( empty( $check['type'] ) ) {
-			return Api::error( 'wpu_unsupported_type', 'This type of file isn’t allowed for your account.', 415, array( 'mime' => '' ) );
+			return Errors::make( 'wpu_unsupported_type', 'This type of file isn’t allowed for your account.', 415, array( 'mime' => '' ) );
 		}
 		if ( $check['type'] !== $expected ) {
-			return Api::error(
+			return Errors::make(
 				'wpu_mime_mismatch',
 				sprintf( 'The new file is %s; this item needs %s.', $check['type'], $expected ),
 				415,
@@ -445,7 +448,7 @@ final class ImagesController {
 			)
 		);
 		if ( ! empty( $moved['error'] ) || empty( $moved['file'] ) ) {
-			return Api::error( 'wpu_io_error', 'Could not store the new file.', 500 );
+			return Errors::make( 'wpu_io_error', 'Could not store the new file.', 500 );
 		}
 		return (string) $moved['file'];
 	}

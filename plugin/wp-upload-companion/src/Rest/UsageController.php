@@ -11,7 +11,10 @@ use WpUpload\Companion\Index\UsageIndex;
 use WpUpload\Companion\Mutation\Api;
 use WpUpload\Companion\Rev;
 use WpUpload\Companion\Plugin;
+use WpUpload\Companion\Support\Errors;
+use WpUpload\Companion\Support\Format;
 use WpUpload\Companion\Support\Params;
+use WpUpload\Companion\Support\Permissions;
 
 final class UsageController {
 
@@ -32,12 +35,12 @@ final class UsageController {
 				array(
 					'methods'             => 'GET',
 					'callback'            => Api::guarded( array( self::class, 'get_usage' ) ),
-					'permission_callback' => array( Api::class, 'can_upload' ),
+					'permission_callback' => array( Permissions::class, 'upload_files' ),
 				),
 				array(
 					'methods'             => 'POST',
 					'callback'            => Api::guarded( array( self::class, 'post_usage' ) ),
-					'permission_callback' => array( Api::class, 'can_upload' ),
+					'permission_callback' => array( Permissions::class, 'upload_files' ),
 				),
 			)
 		);
@@ -49,7 +52,7 @@ final class UsageController {
 	public static function get_usage( \WP_REST_Request $request ) {
 		$raw = $request->get_param( 'ids' );
 		if ( ! is_string( $raw ) || '' === trim( $raw ) ) {
-			return Api::invalid( 'ids', '"ids" must be a comma-separated list of ids.' );
+			return Errors::invalid_param( 'ids', '"ids" must be a comma-separated list of ids.' );
 		}
 		$values = array();
 		foreach ( explode( ',', $raw ) as $part ) {
@@ -145,7 +148,7 @@ final class UsageController {
 			'postId'        => $post->ID,
 			'postType'      => $post->post_type,
 			'postTypeLabel' => $type ? (string) $type->labels->singular_name : $post->post_type,
-			'title'         => Api::plain_text( $post->post_title ),
+			'title'         => Format::plain_text( $post->post_title ),
 			'status'        => $post->post_status,
 			'editUrl'       => current_user_can( 'edit_post', $post->ID ) ? ( get_edit_post_link( $post->ID, 'raw' ) ?: null ) : null,
 			'viewUrl'       => is_post_publicly_viewable( $post ) ? ( get_permalink( $post ) ?: null ) : null,

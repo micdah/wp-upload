@@ -11,7 +11,10 @@ use WpUpload\Companion\Mutation\Api;
 use WpUpload\Companion\Mutation\Budget;
 use WpUpload\Companion\Rev;
 use WpUpload\Companion\Plugin;
+use WpUpload\Companion\Support\Errors;
+use WpUpload\Companion\Support\Format;
 use WpUpload\Companion\Support\Params;
+use WpUpload\Companion\Support\Permissions;
 
 final class MediaController {
 
@@ -62,7 +65,7 @@ final class MediaController {
 				array(
 					'methods'             => 'POST',
 					'callback'            => Api::guarded( array( self::class, $method ) ),
-					'permission_callback' => array( Api::class, 'can_upload' ),
+					'permission_callback' => array( Permissions::class, 'upload_files' ),
 				)
 			);
 		}
@@ -116,10 +119,10 @@ final class MediaController {
 	 */
 	private static function validate_batch_items( mixed $items ) {
 		if ( ! is_array( $items ) || ! array_is_list( $items ) || array() === $items ) {
-			return Api::invalid( 'items', '"items" must be a non-empty list.' );
+			return Errors::invalid_param( 'items', '"items" must be a non-empty list.' );
 		}
 		if ( count( $items ) > self::MAX_ITEMS ) {
-			return Api::error(
+			return Errors::make(
 				'wpu_too_many_items',
 				sprintf( 'At most %d items per request.', self::MAX_ITEMS ),
 				400,
@@ -144,40 +147,40 @@ final class MediaController {
 	 * @return array{id: int, set: array<string, mixed>, appendDescription: ?string}|\WP_Error
 	 */
 	private static function validate_batch_item( mixed $item, string $param ) {
-		if ( ! Api::is_object( $item ) ) {
-			return Api::invalid( $param, 'Each item must be an object.' );
+		if ( ! Params::is_object( $item ) ) {
+			return Errors::invalid_param( $param, 'Each item must be an object.' );
 		}
-		$unknown = Api::unknown_key( $item, array( 'id', 'set', 'appendDescription' ) );
+		$unknown = Params::unknown_key( $item, array( 'id', 'set', 'appendDescription' ) );
 		if ( null !== $unknown ) {
-			return Api::invalid( "{$param}.{$unknown}", sprintf( 'Unknown field "%s".', $unknown ) );
+			return Errors::invalid_param( "{$param}.{$unknown}", sprintf( 'Unknown field "%s".', $unknown ) );
 		}
 		$id = Api::positive_int( $item['id'] ?? null );
 		if ( null === $id ) {
-			return Api::invalid( "{$param}.id", 'The id must be a positive integer.' );
+			return Errors::invalid_param( "{$param}.id", 'The id must be a positive integer.' );
 		}
 		$set = $item['set'] ?? null;
-		if ( ! Api::is_object( $set ) ) {
-			return Api::invalid( "{$param}.set", '"set" must be an object.' );
+		if ( ! Params::is_object( $set ) ) {
+			return Errors::invalid_param( "{$param}.set", '"set" must be an object.' );
 		}
-		$unknown = Api::unknown_key( $set, array( 'title', 'alt', 'caption', 'description', 'post' ) );
+		$unknown = Params::unknown_key( $set, array( 'title', 'alt', 'caption', 'description', 'post' ) );
 		if ( null !== $unknown ) {
-			return Api::invalid( "{$param}.set.{$unknown}", sprintf( 'Unknown field "%s".', $unknown ) );
+			return Errors::invalid_param( "{$param}.set.{$unknown}", sprintf( 'Unknown field "%s".', $unknown ) );
 		}
 		foreach ( self::LIMITS as $key => $max ) {
 			if ( ! array_key_exists( $key, $set ) ) {
 				continue;
 			}
 			if ( ! is_string( $set[ $key ] ) ) {
-				return Api::invalid( "{$param}.set.{$key}", sprintf( '"%s" must be a string.', $key ) );
+				return Errors::invalid_param( "{$param}.set.{$key}", sprintf( '"%s" must be a string.', $key ) );
 			}
 			if ( mb_strlen( $set[ $key ], 'UTF-8' ) > $max ) {
-				return Api::invalid( "{$param}.set.{$key}", sprintf( '"%s" is longer than %d characters.', $key, $max ) );
+				return Errors::invalid_param( "{$param}.set.{$key}", sprintf( '"%s" is longer than %d characters.', $key, $max ) );
 			}
 		}
 		if ( array_key_exists( 'post', $set ) && null !== $set['post'] ) {
 			$post = Api::positive_int( $set['post'] );
 			if ( null === $post ) {
-				return Api::invalid( "{$param}.set.post", '"post" must be a post id (1 or more) or null.' );
+				return Errors::invalid_param( "{$param}.set.post", '"post" must be a post id (1 or more) or null.' );
 			}
 			$set['post'] = $post;
 		}
@@ -186,17 +189,17 @@ final class MediaController {
 		if ( array_key_exists( 'appendDescription', $item ) ) {
 			$append = $item['appendDescription'];
 			if ( ! is_string( $append ) || '' === $append ) {
-				return Api::invalid( "{$param}.appendDescription", '"appendDescription" must be a non-empty string.' );
+				return Errors::invalid_param( "{$param}.appendDescription", '"appendDescription" must be a non-empty string.' );
 			}
 			if ( mb_strlen( $append, 'UTF-8' ) > self::LIMITS['description'] ) {
-				return Api::invalid( "{$param}.appendDescription", sprintf( '"appendDescription" is longer than %d characters.', self::LIMITS['description'] ) );
+				return Errors::invalid_param( "{$param}.appendDescription", sprintf( '"appendDescription" is longer than %d characters.', self::LIMITS['description'] ) );
 			}
 			if ( array_key_exists( 'description', $set ) ) {
-				return Api::invalid( "{$param}.appendDescription", 'Send either set.description or appendDescription, not both.' );
+				return Errors::invalid_param( "{$param}.appendDescription", 'Send either set.description or appendDescription, not both.' );
 			}
 		}
 		if ( array() === $set && null === $append ) {
-			return Api::invalid( "{$param}.set", 'Nothing to change: "set" is empty.' );
+			return Errors::invalid_param( "{$param}.set", 'Nothing to change: "set" is empty.' );
 		}
 		return array(
 			'id'                => $id,
@@ -214,17 +217,17 @@ final class MediaController {
 	private static function apply_change( array $item ): array {
 		$id         = $item['id'];
 		$set        = $item['set'];
-		$attachment = Api::attachment( $id );
+		$attachment = self::attachment( $id );
 		if ( null === $attachment ) {
-			return Api::item_error( $id, 'wpu_not_found', Api::not_found_message( $id ) );
+			return Errors::item_failure_from( $id, Errors::not_found( $id ) );
 		}
 		if ( ! current_user_can( 'edit_post', $id ) ) {
-			return Api::item_error( $id, 'wpu_forbidden', 'You are not allowed to edit this media item.' );
+			return Errors::item_failure( $id, 'wpu_forbidden', 'You are not allowed to edit this media item.' );
 		}
 		if ( array_key_exists( 'post', $set ) && null !== $set['post'] ) {
 			$parent_error = self::check_parent( (int) $set['post'] );
 			if ( null !== $parent_error ) {
-				return Api::item_error( $id, $parent_error[0], $parent_error[1] );
+				return Errors::item_failure( $id, $parent_error[0], $parent_error[1] );
 			}
 		}
 
@@ -243,7 +246,7 @@ final class MediaController {
 			$post_fields['ID'] = $id;
 			$updated           = wp_update_post( wp_slash( $post_fields ), true );
 			if ( is_wp_error( $updated ) ) {
-				return Api::item_error( $id, 'wpu_internal', Api::without_paths( $updated->get_error_message() ) );
+				return Errors::item_failure( $id, 'wpu_internal', Errors::without_paths( $updated->get_error_message() ) );
 			}
 		}
 		if ( array_key_exists( 'alt', $set ) && $set['alt'] !== $before['alt'] ) {
@@ -253,7 +256,7 @@ final class MediaController {
 		clean_post_cache( $id );
 		$stored = get_post( $id );
 		if ( ! $stored instanceof \WP_Post ) {
-			return Api::item_error( $id, 'wpu_not_found', 'The item no longer exists.' );
+			return Errors::item_failure( $id, 'wpu_not_found', 'The item no longer exists.' );
 		}
 		$after = self::snapshot( $stored );
 		return array(
@@ -329,7 +332,7 @@ final class MediaController {
 	private static function snapshot( \WP_Post $post ): array {
 		$parent = (int) $post->post_parent;
 		return array(
-			'title'       => Api::plain_text( $post->post_title ),
+			'title'       => Format::plain_text( $post->post_title ),
 			'alt'         => (string) get_post_meta( $post->ID, '_wp_attachment_image_alt', true ),
 			'caption'     => $post->post_excerpt,
 			'description' => $post->post_content,
@@ -353,22 +356,22 @@ final class MediaController {
 			return $ids;
 		}
 		if ( ! TrashController::enabled() ) {
-			return Api::error( 'wpu_trash_disabled', 'The media Trash is disabled on this site (MEDIA_TRASH).', 409 );
+			return Errors::make( 'wpu_trash_disabled', 'The media Trash is disabled on this site (MEDIA_TRASH).', 409 );
 		}
 		return self::each(
 			$ids,
 			static function ( int $id ): array {
-				$attachment = Api::attachment( $id );
+				$attachment = self::attachment( $id );
 				if ( null === $attachment ) {
-					return Api::item_error( $id, 'wpu_not_found', Api::not_found_message( $id ) );
+					return Errors::item_failure_from( $id, Errors::not_found( $id ) );
 				}
 				if ( ! current_user_can( 'delete_post', $id ) ) {
-					return Api::item_error( $id, 'wpu_forbidden', 'You are not allowed to delete this media item.' );
+					return Errors::item_failure( $id, 'wpu_forbidden', 'You are not allowed to delete this media item.' );
 				}
 				$changed = false;
 				if ( 'trash' !== $attachment->post_status ) {
 					if ( ! wp_trash_post( $id ) ) {
-						return Api::item_error( $id, 'wpu_io_error', 'WordPress could not move the item to the Trash.' );
+						return Errors::item_failure( $id, 'wpu_io_error', 'WordPress could not move the item to the Trash.' );
 					}
 					$changed = true;
 				}
@@ -395,14 +398,14 @@ final class MediaController {
 		return self::each(
 			$ids,
 			static function ( int $id ): array {
-				if ( null === Api::attachment( $id ) ) {
-					return Api::item_error( $id, 'wpu_not_found', Api::not_found_message( $id ) );
+				if ( null === self::attachment( $id ) ) {
+					return Errors::item_failure_from( $id, Errors::not_found( $id ) );
 				}
 				if ( ! current_user_can( 'delete_post', $id ) ) {
-					return Api::item_error( $id, 'wpu_forbidden', 'You are not allowed to delete this media item.' );
+					return Errors::item_failure( $id, 'wpu_forbidden', 'You are not allowed to delete this media item.' );
 				}
 				if ( ! wp_delete_attachment( $id, true ) ) {
-					return Api::item_error( $id, 'wpu_io_error', 'WordPress could not delete the item.' );
+					return Errors::item_failure( $id, 'wpu_io_error', 'WordPress could not delete the item.' );
 				}
 				return array(
 					'id'      => $id,
@@ -455,5 +458,16 @@ final class MediaController {
 			'results'   => $results,
 			'remaining' => $remaining,
 		);
+	}
+
+	/**
+	 * The attachment with this id, or null (any status, never auto-draft).
+	 */
+	public static function attachment( int $id ): ?\WP_Post {
+		$post = get_post( $id );
+		if ( ! $post instanceof \WP_Post || 'attachment' !== $post->post_type || 'auto-draft' === $post->post_status ) {
+			return null;
+		}
+		return $post;
 	}
 }

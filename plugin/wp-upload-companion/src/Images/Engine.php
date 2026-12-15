@@ -13,7 +13,8 @@
 namespace WpUpload\Companion\Images;
 
 use WpUpload\Companion\Index\MediaIndex;
-use WpUpload\Companion\Mutation\Api;
+use WpUpload\Companion\Support\Errors;
+use WpUpload\Companion\Support\Format;
 
 final class Engine {
 
@@ -278,7 +279,7 @@ final class Engine {
 			}
 			$copy = Files::tagged( $name, self::ORIG_TAG . $token );
 			if ( ! Files::preserve( $dir, $name, $copy, isset( $replaced[ $name ] ) ) ) {
-				return Api::error( 'wpu_io_error', 'Could not keep a copy of the original image.', 500 );
+				return Errors::make( 'wpu_io_error', 'Could not keep a copy of the original image.', 500 );
 			}
 			$entry['origFiles'][ $key ] = $copy;
 			$entry['orig'][ $key ]      = $backup_sizes[ $key ] ?? null;
@@ -325,11 +326,11 @@ final class Engine {
 		[ , $dir, , $meta ] = $item;
 		$stack              = EditStack::get( $id );
 		if ( ! EditStack::is_current( $id, $stack, $meta ) ) {
-			return Api::error( 'wpu_nothing_to_undo', 'There is no edit to undo.', 409 );
+			return Errors::make( 'wpu_nothing_to_undo', 'There is no edit to undo.', 409 );
 		}
 		$entry = array_pop( $stack );
 		if ( null === $entry ) {
-			return Api::error( 'wpu_nothing_to_undo', 'There is no edit to undo.', 409 );
+			return Errors::make( 'wpu_nothing_to_undo', 'There is no edit to undo.', 409 );
 		}
 		$meta = self::revert( $id, $dir, $meta, $entry, $stack );
 		if ( is_wp_error( $meta ) ) {
@@ -356,7 +357,7 @@ final class Engine {
 		$stack                        = EditStack::get( $id );
 		$ours                         = EditStack::is_current( $id, $stack, $meta );
 		if ( ! $ours && ! self::has_admin_original( $id, $main ) ) {
-			return Api::error( 'wpu_not_edited', 'There is no original image to restore.', 409 );
+			return Errors::make( 'wpu_not_edited', 'There is no original image to restore.', 409 );
 		}
 		if ( $ours ) {
 			while ( array() !== $stack ) {
@@ -374,7 +375,7 @@ final class Engine {
 		if ( self::has_admin_original( $id, $main ) ) {
 			$message = wp_restore_image( $id );
 			if ( ! empty( $message->error ) ) {
-				return Api::error( 'wpu_image_error', 'WordPress could not restore the original image.', 500, array( 'reason' => Api::without_paths( (string) $message->error ) ) );
+				return Errors::make( 'wpu_image_error', 'WordPress could not restore the original image.', 500, array( 'reason' => Errors::without_paths( (string) $message->error ) ) );
 			}
 			$url_changed = get_attached_file( $id ) !== $file;
 			self::touch_modified( $id );
@@ -402,12 +403,12 @@ final class Engine {
 	private static function revert( int $id, string $dir, array $meta, array $entry, array $stack ) {
 		foreach ( $entry['saved'] as $backup ) {
 			if ( ! Files::exists( $dir, (string) $backup ) ) {
-				return Api::error( 'wpu_io_error', 'A backup of this edit is missing on the server; it can’t be undone.', 500 );
+				return Errors::make( 'wpu_io_error', 'A backup of this edit is missing on the server; it can’t be undone.', 500 );
 			}
 		}
 		foreach ( $entry['saved'] as $name => $backup ) {
 			if ( ! Files::replace( $dir, (string) $backup, (string) $name ) ) {
-				return Api::error( 'wpu_io_error', 'Could not put a backed-up file back.', 500 );
+				return Errors::make( 'wpu_io_error', 'Could not put a backed-up file back.', 500 );
 			}
 		}
 		$backup_sizes = self::backup_sizes( $id );
@@ -542,7 +543,7 @@ final class Engine {
 			}
 			$backup = Files::tagged( $target, self::BACKUP_TAG . $stack[ $top ]['token'] . 'r' );
 			if ( ! Files::preserve( $dir, $target, $backup ) ) {
-				return Api::error( 'wpu_io_error', 'Could not back up a file before overwriting it.', 500 );
+				return Errors::make( 'wpu_io_error', 'Could not back up a file before overwriting it.', 500 );
 			}
 			$stack[ $top ]['saved'][ $target ] = $backup;
 		}
@@ -596,7 +597,7 @@ final class Engine {
 		foreach ( $renames as $temp => $target ) {
 			if ( ! Files::replace( $dir, (string) $temp, $target ) ) {
 				self::discard( $dir, array_map( 'strval', array_keys( $renames ) ) );
-				return Api::error( 'wpu_io_error', 'Could not write a file into place.', 500 );
+				return Errors::make( 'wpu_io_error', 'Could not write a file into place.', 500 );
 			}
 		}
 		return true;
@@ -612,7 +613,7 @@ final class Engine {
 	 */
 	private static function regenerate_pdf( int $id, string $file, string $dir, array $meta ) {
 		if ( ! wp_image_editor_supports( array( 'mime_type' => 'application/pdf' ) ) ) {
-			return Api::error( 'wpu_unsupported_type', 'This site can’t render PDF previews.', 415, array( 'mime' => 'application/pdf' ) );
+			return Errors::make( 'wpu_unsupported_type', 'This site can’t render PDF previews.', 415, array( 'mime' => 'application/pdf' ) );
 		}
 		$editor = self::editor( $file, false );
 		if ( is_wp_error( $editor ) ) {
@@ -770,7 +771,7 @@ final class Engine {
 		$imagesize = wp_getimagesize( $upload );
 		if ( empty( $imagesize ) ) {
 			wp_delete_file( $upload );
-			return Api::error( 'wpu_image_error', 'The new file is not a readable image.', 500, array( 'reason' => 'wp_getimagesize failed' ) );
+			return Errors::make( 'wpu_image_error', 'The new file is not a readable image.', 500, array( 'reason' => 'wp_getimagesize failed' ) );
 		}
 		$exif      = wp_read_image_metadata( $upload );
 		$threshold = (int) apply_filters( 'big_image_size_threshold', 2560, $imagesize, $file, $id );
@@ -789,7 +790,7 @@ final class Engine {
 		$upload_temp = Files::tagged( $main, self::NEW_TAG . $token . 'u' );
 		if ( ! Files::move( $upload, Files::path( $dir, $upload_temp ) ) ) {
 			wp_delete_file( $upload );
-			return Api::error( 'wpu_io_error', 'Could not move the new file into place.', 500 );
+			return Errors::make( 'wpu_io_error', 'Could not move the new file into place.', 500 );
 		}
 		$main_temp = Files::tagged( $main, self::NEW_TAG . $token );
 		$new_main  = $upload_temp;
@@ -940,7 +941,7 @@ final class Engine {
 		if ( ! Files::move( $upload, Files::path( $dir, $temp ) ) || ! Files::replace( $dir, $temp, wp_basename( $file ) ) ) {
 			wp_delete_file( $upload );
 			self::discard( $dir, array( $temp ) );
-			return Api::error( 'wpu_io_error', 'Could not write the new file.', 500 );
+			return Errors::make( 'wpu_io_error', 'Could not write the new file.', 500 );
 		}
 		if ( 'application/pdf' === $mime && wp_image_editor_supports( array( 'mime_type' => 'application/pdf' ) ) ) {
 			return self::regenerate_pdf( $id, $file, $dir, $meta );
@@ -1007,10 +1008,10 @@ final class Engine {
 
 		$edited_at = null;
 		if ( $ours ) {
-			$edited_at = Api::iso_from_unix( (int) $stack[ count( $stack ) - 1 ]['at'] );
+			$edited_at = Format::iso_from_unix( (int) $stack[ count( $stack ) - 1 ]['at'] );
 		} elseif ( $admin && preg_match( '/-e(\d{10})\d{3}(?:\.|-)/', $main . '.', $match ) ) {
 			// wp-admin names edits `-e<time><3 random digits>`.
-			$edited_at = Api::iso_from_unix( (int) $match[1] );
+			$edited_at = Format::iso_from_unix( (int) $match[1] );
 		}
 		return array(
 			'edited'     => $ours || $admin,
@@ -1074,10 +1075,10 @@ final class Engine {
 		self::prepare();
 		$file = get_attached_file( $id, true );
 		if ( ! $file || ! is_file( $file ) ) {
-			return Api::error( 'wpu_io_error', 'The item’s file is missing on the server.', 500 );
+			return Errors::make( 'wpu_io_error', 'The item’s file is missing on the server.', 500 );
 		}
 		if ( ! Files::in_uploads( $file ) ) {
-			return Api::error( 'wpu_io_error', 'The item’s file is outside the uploads folder.', 500 );
+			return Errors::make( 'wpu_io_error', 'The item’s file is outside the uploads folder.', 500 );
 		}
 		$meta = wp_get_attachment_metadata( $id, true );
 		return array( $file, dirname( $file ), wp_basename( $file ), is_array( $meta ) ? $meta : array() );
@@ -1119,7 +1120,7 @@ final class Engine {
 		if ( wp_basename( (string) $saved['path'] ) !== $name ) {
 			// A filter changed the name or format: never let that change the URL.
 			Files::delete( $dir, wp_basename( (string) $saved['path'] ) );
-			return Api::error( 'wpu_image_error', 'The image editor saved the image under another name or format.', 500, array( 'reason' => 'unexpected output file' ) );
+			return Errors::make( 'wpu_image_error', 'The image editor saved the image under another name or format.', 500, array( 'reason' => 'unexpected output file' ) );
 		}
 		return array(
 			'width'    => (int) $saved['width'],
@@ -1179,7 +1180,7 @@ final class Engine {
 		$dir  = dirname( $source );
 		$work = Files::tagged( wp_basename( $source ), self::NEW_TAG . Files::token() . 's' );
 		if ( ! Files::preserve( $dir, wp_basename( $source ), $work ) ) {
-			return Api::error( 'wpu_io_error', 'Could not prepare the image for its sub-sizes.', 500 );
+			return Errors::make( 'wpu_io_error', 'Could not prepare the image for its sub-sizes.', 500 );
 		}
 		$editor = self::editor( Files::path( $dir, $work ), $exif_rotate );
 		if ( is_wp_error( $editor ) ) {
@@ -1214,7 +1215,7 @@ final class Engine {
 			$temp = Files::tagged( $target, self::NEW_TAG . Files::token() );
 			if ( ! Files::replace( $dir, (string) $result['file'], $temp ) ) {
 				Files::delete( $dir, (string) $result['file'] );
-				$failure = Api::error( 'wpu_io_error', 'Could not write a sub-size file.', 500 );
+				$failure = Errors::make( 'wpu_io_error', 'Could not write a sub-size file.', 500 );
 				break;
 			}
 			$targets[ $target ] = $temp;
@@ -1246,7 +1247,7 @@ final class Engine {
 				$backup = Files::tagged( $target, self::BACKUP_TAG . $token );
 				if ( ! Files::preserve( $dir, $target, $backup ) ) {
 					self::discard( $dir, array_merge( array_keys( $staged ), array_values( $saved ) ) );
-					return Api::error( 'wpu_io_error', 'Could not back up a file before overwriting it.', 500 );
+					return Errors::make( 'wpu_io_error', 'Could not back up a file before overwriting it.', 500 );
 				}
 				$saved[ $target ] = $backup;
 			}
@@ -1260,7 +1261,7 @@ final class Engine {
 					}
 				}
 				self::discard( $dir, array_merge( array_keys( $staged ), array_values( $saved ) ) );
-				return Api::error( 'wpu_io_error', 'Could not write the edited image.', 500 );
+				return Errors::make( 'wpu_io_error', 'Could not write the edited image.', 500 );
 			}
 			$done[] = $target;
 		}
@@ -1352,10 +1353,10 @@ final class Engine {
 	}
 
 	private static function invalid_edit( string $reason ): \WP_Error {
-		return Api::error( 'wpu_invalid_edit', $reason, 400, array( 'reason' => $reason ) );
+		return Errors::make( 'wpu_invalid_edit', $reason, 400, array( 'reason' => $reason ) );
 	}
 
 	private static function image_error( \WP_Error $error ): \WP_Error {
-		return Api::error( 'wpu_image_error', 'The image editor failed.', 500, array( 'reason' => Api::without_paths( $error->get_error_message() ) ) );
+		return Errors::make( 'wpu_image_error', 'The image editor failed.', 500, array( 'reason' => Errors::without_paths( $error->get_error_message() ) ) );
 	}
 }
