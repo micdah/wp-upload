@@ -39,6 +39,32 @@ final class Params {
 	}
 
 	/**
+	 * The first key of an object that isn't allowed, or null.
+	 *
+	 * @param array<mixed> $value
+	 * @param list<string> $allowed_keys
+	 */
+	public static function unknown_key( array $value, array $allowed_keys ): ?string {
+		foreach ( array_keys( $value ) as $key ) {
+			if ( ! in_array( (string) $key, $allowed_keys, true ) ) {
+				return (string) $key;
+			}
+		}
+		return null;
+	}
+
+	/**
+	 * True for a JSON object decoded as an array (`{}` decodes to an empty
+	 * array, which is accepted too).
+	 *
+	 * @param mixed $value
+	 * @phpstan-assert-if-true array<mixed> $value
+	 */
+	public static function is_object( $value ): bool {
+		return is_array( $value ) && ( array() === $value || ! self::is_list( $value ) );
+	}
+
+	/**
 	 * A JSON integer within bounds (floats like 1.0 and numeric strings are rejected).
 	 *
 	 * @param mixed $value

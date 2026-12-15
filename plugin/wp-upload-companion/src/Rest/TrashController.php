@@ -14,6 +14,9 @@ use WpUpload\Companion\Mutation\Budget;
 use WpUpload\Companion\Rev;
 use WpUpload\Companion\Plugin;
 use WpUpload\Companion\Query\Visibility;
+use WpUpload\Companion\Support\Errors;
+use WpUpload\Companion\Support\Format;
+use WpUpload\Companion\Support\Permissions;
 
 final class TrashController {
 
@@ -33,7 +36,7 @@ final class TrashController {
 			array(
 				'methods'             => 'GET',
 				'callback'            => Api::guarded( array( self::class, 'summary' ) ),
-				'permission_callback' => array( Api::class, 'can_upload' ),
+				'permission_callback' => array( Permissions::class, 'upload_files' ),
 			)
 		);
 		register_rest_route(
@@ -42,7 +45,7 @@ final class TrashController {
 			array(
 				'methods'             => 'POST',
 				'callback'            => Api::guarded( array( self::class, 'restore' ) ),
-				'permission_callback' => array( Api::class, 'can_upload' ),
+				'permission_callback' => array( Permissions::class, 'upload_files' ),
 			)
 		);
 		register_rest_route(
@@ -51,7 +54,7 @@ final class TrashController {
 			array(
 				'methods'             => 'POST',
 				'callback'            => Api::guarded( array( self::class, 'empty_trash' ) ),
-				'permission_callback' => array( Api::class, 'can_upload' ),
+				'permission_callback' => array( Permissions::class, 'upload_files' ),
 			)
 		);
 	}
@@ -80,7 +83,7 @@ final class TrashController {
 			return null;
 		}
 		$time       = (int) get_post_meta( $id, '_wp_trash_meta_time', true );
-		$trashed_at = $time > 0 ? Api::iso_from_unix( $time ) : null;
+		$trashed_at = $time > 0 ? Format::iso_from_unix( $time ) : null;
 		$days       = self::days();
 		$days_left  = null;
 		if ( $days > 0 ) {
@@ -149,18 +152,18 @@ final class TrashController {
 		$response = MediaController::each(
 			$ids,
 			static function ( int $id ): array {
-				$attachment = Api::attachment( $id );
+				$attachment = MediaController::attachment( $id );
 				if ( null === $attachment ) {
-					return Api::item_error( $id, 'wpu_not_found', Api::not_found_message( $id ) );
+					return Errors::item_failure_from( $id, Errors::not_found( $id ) );
 				}
 				if ( ! current_user_can( 'delete_post', $id ) ) {
-					return Api::item_error( $id, 'wpu_forbidden', 'You are not allowed to restore this media item.' );
+					return Errors::item_failure( $id, 'wpu_forbidden', 'You are not allowed to restore this media item.' );
 				}
 				if ( 'trash' !== $attachment->post_status ) {
-					return Api::item_error( $id, 'wpu_not_trashed', sprintf( 'Media item %d is not in the Trash.', $id ) );
+					return Errors::item_failure( $id, 'wpu_not_trashed', sprintf( 'Media item %d is not in the Trash.', $id ) );
 				}
 				if ( ! wp_untrash_post( $id ) ) {
-					return Api::item_error( $id, 'wpu_io_error', 'WordPress could not restore the item.' );
+					return Errors::item_failure( $id, 'wpu_io_error', 'WordPress could not restore the item.' );
 				}
 				return array(
 					'id'      => $id,
@@ -201,7 +204,7 @@ final class TrashController {
 		if ( array_key_exists( 'budgetMs', $body ) ) {
 			$budget_ms = Api::positive_int( $body['budgetMs'] );
 			if ( null === $budget_ms || $budget_ms < self::EMPTY_BUDGET_MIN || $budget_ms > self::EMPTY_BUDGET_MAX ) {
-				return Api::invalid( 'budgetMs', sprintf( '"budgetMs" must be an integer from %d to %d.', self::EMPTY_BUDGET_MIN, self::EMPTY_BUDGET_MAX ) );
+				return Errors::invalid_param( 'budgetMs', sprintf( '"budgetMs" must be an integer from %d to %d.', self::EMPTY_BUDGET_MIN, self::EMPTY_BUDGET_MAX ) );
 			}
 		}
 		$budget    = Budget::start( $budget_ms );

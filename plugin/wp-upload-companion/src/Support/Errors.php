@@ -107,4 +107,44 @@ final class Errors {
 			'message' => $error->get_error_message(),
 		);
 	}
+
+	/**
+	 * One failed entry of a per-item result list.
+	 *
+	 * @return array{id: int, ok: false, error: array{code: string, message: string}}
+	 */
+	public static function item_failure( int $id, string $code, string $message ): array {
+		return array(
+			'id'    => $id,
+			'ok'    => false,
+			'error' => array(
+				'code'    => $code,
+				'message' => $message,
+			),
+		);
+	}
+
+	/**
+	 * The per-item failure for a WP_Error raised while processing one item.
+	 *
+	 * @return array{id: int, ok: false, error: array{code: string, message: string}}
+	 */
+	public static function item_failure_from( int $id, \WP_Error $error ): array {
+		return self::item_failure( $id, (string) $error->get_error_code(), $error->get_error_message() );
+	}
+
+	/**
+	 * A message from WordPress or an image library without server paths: the
+	 * site's own folders first (they may hold spaces), then the folders of any
+	 * other absolute path; the file name stays (Imagick names the file it
+	 * failed on). URLs are left alone.
+	 */
+	public static function without_paths( string $message ): string {
+		$roots = array( wp_get_upload_dir()['basedir'], WP_CONTENT_DIR, ABSPATH );
+		foreach ( $roots as $root ) {
+			$root    = untrailingslashit( (string) $root );
+			$message = str_replace( array( $root . '/', wp_normalize_path( $root ) . '/' ), '', $message );
+		}
+		return (string) preg_replace( '#(?<![\w.:/])/(?:[^\s\'"`/]+/)+#', '', $message );
+	}
 }
