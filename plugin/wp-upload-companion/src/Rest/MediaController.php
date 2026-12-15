@@ -7,14 +7,13 @@
 
 namespace WpUpload\Companion\Rest;
 
-use WpUpload\Companion\Mutation\Api;
 use WpUpload\Companion\Mutation\Budget;
 use WpUpload\Companion\Rev;
 use WpUpload\Companion\Plugin;
 use WpUpload\Companion\Support\Errors;
 use WpUpload\Companion\Support\Format;
 use WpUpload\Companion\Support\Params;
-use WpUpload\Companion\Support\Permissions;
+use WpUpload\Companion\Support\Routes;
 
 final class MediaController {
 
@@ -59,15 +58,7 @@ final class MediaController {
 			'/media/delete' => 'delete',
 		);
 		foreach ( $routes as $route => $method ) {
-			register_rest_route(
-				Plugin::REST_NAMESPACE,
-				$route,
-				array(
-					'methods'             => 'POST',
-					'callback'            => Api::guarded( array( self::class, $method ) ),
-					'permission_callback' => array( Permissions::class, 'upload_files' ),
-				)
-			);
+			Routes::add( $route, 'POST', array( self::class, $method ) );
 		}
 	}
 
@@ -81,7 +72,7 @@ final class MediaController {
 	 * @return array<string, mixed>|\WP_Error
 	 */
 	public static function batch( \WP_REST_Request $request ) {
-		$body = Api::json_body( $request, array( 'items' ) );
+		$body = Params::body( $request, array( 'items' ), true );
 		if ( is_wp_error( $body ) ) {
 			return $body;
 		}
@@ -152,11 +143,11 @@ final class MediaController {
 		}
 		$unknown = Params::unknown_key( $item, array( 'id', 'set', 'appendDescription' ) );
 		if ( null !== $unknown ) {
-			return Errors::invalid_param( "{$param}.{$unknown}", sprintf( 'Unknown field "%s".', $unknown ) );
+			return Errors::invalid_param( "{$param}.{$unknown}", sprintf( 'Unknown field: %s.', $unknown ) );
 		}
-		$id = Api::positive_int( $item['id'] ?? null );
-		if ( null === $id ) {
-			return Errors::invalid_param( "{$param}.id", 'The id must be a positive integer.' );
+		$id = Params::int( $item['id'] ?? null, "{$param}.id", 1 );
+		if ( is_wp_error( $id ) ) {
+			return $id;
 		}
 		$set = $item['set'] ?? null;
 		if ( ! Params::is_object( $set ) ) {
@@ -164,7 +155,7 @@ final class MediaController {
 		}
 		$unknown = Params::unknown_key( $set, array( 'title', 'alt', 'caption', 'description', 'post' ) );
 		if ( null !== $unknown ) {
-			return Errors::invalid_param( "{$param}.set.{$unknown}", sprintf( 'Unknown field "%s".', $unknown ) );
+			return Errors::invalid_param( "{$param}.set.{$unknown}", sprintf( 'Unknown field: %s.', $unknown ) );
 		}
 		foreach ( self::LIMITS as $key => $max ) {
 			if ( ! array_key_exists( $key, $set ) ) {
@@ -178,9 +169,9 @@ final class MediaController {
 			}
 		}
 		if ( array_key_exists( 'post', $set ) && null !== $set['post'] ) {
-			$post = Api::positive_int( $set['post'] );
-			if ( null === $post ) {
-				return Errors::invalid_param( "{$param}.set.post", '"post" must be a post id (1 or more) or null.' );
+			$post = Params::int( $set['post'], "{$param}.set.post", 1 );
+			if ( is_wp_error( $post ) ) {
+				return $post;
 			}
 			$set['post'] = $post;
 		}
@@ -337,7 +328,7 @@ final class MediaController {
 			'caption'     => $post->post_excerpt,
 			'description' => $post->post_content,
 			'post'        => $parent > 0 ? $parent : null,
-			'modifiedAt'  => Api::iso_from_gmt( $post->post_modified_gmt ),
+			'modifiedAt'  => Format::iso_from_gmt( $post->post_modified_gmt ),
 		);
 	}
 
@@ -423,7 +414,7 @@ final class MediaController {
 	 * @return list<int>|\WP_Error
 	 */
 	public static function ids_from( \WP_REST_Request $request ) {
-		$body = Api::json_body( $request, array( 'ids' ) );
+		$body = Params::body( $request, array( 'ids' ), true );
 		if ( is_wp_error( $body ) ) {
 			return $body;
 		}

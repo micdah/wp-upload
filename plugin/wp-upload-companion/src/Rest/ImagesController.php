@@ -12,12 +12,12 @@ use WpUpload\Companion\Field\WpuField;
 use WpUpload\Companion\Images\EditStateProvider;
 use WpUpload\Companion\Images\Engine;
 use WpUpload\Companion\Images\Lock;
-use WpUpload\Companion\Mutation\Api;
 use WpUpload\Companion\Rev;
 use WpUpload\Companion\Plugin;
 use WpUpload\Companion\Support\Errors;
+use WpUpload\Companion\Support\Format;
 use WpUpload\Companion\Support\Params;
-use WpUpload\Companion\Support\Permissions;
+use WpUpload\Companion\Support\Routes;
 
 final class ImagesController {
 
@@ -43,15 +43,7 @@ final class ImagesController {
 			'/media/(?P<id>\d+)/replace'    => 'replace',
 		);
 		foreach ( $routes as $route => $method ) {
-			register_rest_route(
-				Plugin::REST_NAMESPACE,
-				$route,
-				array(
-					'methods'             => 'POST',
-					'callback'            => Api::guarded( array( self::class, $method ) ),
-					'permission_callback' => array( Permissions::class, 'upload_files' ),
-				)
-			);
+			Routes::add( $route, 'POST', array( self::class, $method ) );
 		}
 	}
 
@@ -68,7 +60,7 @@ final class ImagesController {
 		if ( is_wp_error( $checked ) ) {
 			return $checked;
 		}
-		$body = Api::json_body( $request, array( 'ops', 'scale', 'applyTo', 'expectedModified' ) );
+		$body = Params::body( $request, array( 'ops', 'scale', 'applyTo', 'expectedModified' ), true );
 		if ( is_wp_error( $body ) ) {
 			return $body;
 		}
@@ -110,7 +102,7 @@ final class ImagesController {
 		if ( is_wp_error( $checked ) ) {
 			return $checked;
 		}
-		$body = Api::json_body( $request, array() );
+		$body = Params::body( $request, array(), true );
 		if ( is_wp_error( $body ) ) {
 			return $body;
 		}
@@ -144,7 +136,7 @@ final class ImagesController {
 		}
 		$unknown = Params::unknown_key( (array) $request->get_body_params(), array( 'expectedModified' ) );
 		if ( null !== $unknown ) {
-			return Errors::invalid_param( $unknown, sprintf( 'Unknown field "%s".', $unknown ) );
+			return Errors::invalid_param( $unknown, sprintf( 'Unknown field: %s.', $unknown ) );
 		}
 		$expected = self::expected_modified( $request->get_param( 'expectedModified' ) );
 		if ( is_wp_error( $expected ) ) {
@@ -204,7 +196,7 @@ final class ImagesController {
 		if ( is_wp_error( $checked ) ) {
 			return $checked;
 		}
-		$body = Api::json_body( $request, array( 'expectedModified' ) );
+		$body = Params::body( $request, array( 'expectedModified' ), true );
 		if ( is_wp_error( $body ) ) {
 			return $body;
 		}
@@ -252,7 +244,7 @@ final class ImagesController {
 		return array(
 			'rev'              => $rev,
 			'id'               => $id,
-			'modifiedAt'       => Api::iso_from_gmt( $post->post_modified_gmt ),
+			'modifiedAt'       => Format::iso_from_gmt( $post->post_modified_gmt ),
 			'width'            => (int) ( is_array( $meta ) ? ( $meta['width'] ?? 0 ) : 0 ),
 			'height'           => (int) ( is_array( $meta ) ? ( $meta['height'] ?? 0 ) : 0 ),
 			'mime'             => (string) $post->post_mime_type,
@@ -278,7 +270,7 @@ final class ImagesController {
 		if ( ! $post instanceof \WP_Post ) {
 			return Errors::make( 'wpu_not_found', 'The item no longer exists.', 404 );
 		}
-		$current = Api::iso_from_gmt( $post->post_modified_gmt );
+		$current = Format::iso_from_gmt( $post->post_modified_gmt );
 		if ( $current !== $expected ) {
 			return Errors::make( 'wpu_stale', 'The item changed since you started; reload it and try again.', 409, array( 'modifiedAt' => $current ) );
 		}
@@ -332,10 +324,13 @@ final class ImagesController {
 			if ( ! Params::is_object( $body['scale'] ) || null !== Params::unknown_key( $body['scale'], array( 'width', 'height' ) ) ) {
 				return Errors::invalid_param( 'scale', '"scale" must be {width, height}.' );
 			}
-			$width  = Api::positive_int( $body['scale']['width'] ?? null );
-			$height = Api::positive_int( $body['scale']['height'] ?? null );
-			if ( null === $width || null === $height ) {
-				return Errors::invalid_param( 'scale', 'The scale needs positive integer width and height.' );
+			$width = Params::int( $body['scale']['width'] ?? null, 'scale.width', 1 );
+			if ( is_wp_error( $width ) ) {
+				return $width;
+			}
+			$height = Params::int( $body['scale']['height'] ?? null, 'scale.height', 1 );
+			if ( is_wp_error( $height ) ) {
+				return $height;
 			}
 			$scale = array(
 				'width'  => $width,
@@ -378,7 +373,7 @@ final class ImagesController {
 		}
 		$unknown = Params::unknown_key( $op, $fields[ $name ] );
 		if ( null !== $unknown ) {
-			return Errors::invalid_param( "{$param}.{$unknown}", sprintf( 'Unknown field "%s".', $unknown ) );
+			return Errors::invalid_param( "{$param}.{$unknown}", sprintf( 'Unknown field: %s.', $unknown ) );
 		}
 		if ( 'rotate' === $name ) {
 			if ( ! in_array( $op['angle'] ?? null, array( 90, 180, 270 ), true ) ) {

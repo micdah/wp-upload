@@ -93,7 +93,7 @@ final class Errors {
 				$error->getLine()
 			)
 		);
-		return self::make( 'wpu_internal', 'Internal error in the wp-upload companion plugin.', 500 );
+		return self::make( 'wpu_internal', 'The plugin hit an unexpected error. Details are in the PHP error log.', 500 );
 	}
 
 	/**
