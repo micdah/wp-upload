@@ -16,7 +16,8 @@
 #                                  `--` go to its test runner (Playwright or Vitest)
 #   dev/run test changed [--base <ref>] [--dry-run]
 #                                  only what the change since the merge base with <ref>
-#                                  (default feature/media-manager) can affect; prints the plan
+#                                  (default feature/media-manager, then master) can affect;
+#                                  prints the plan
 #   dev/run logs [compose args]    show logs; without arguments, save them to test-results/logs/
 #   dev/run down [--volumes]       stop every stack of this worktree (and delete their data)
 #   dev/run info                   print this worktree's project names, ports and URLs

@@ -7,8 +7,9 @@
 # which specs matter is error-prone. One table, CHANGED_PATH_MAP, holds the mapping.
 #
 # The change is `git diff <base>` (commits since the base plus uncommitted edits) and untracked
-# files. The base is the merge base of HEAD with --base <ref>, by default with
-# feature/media-manager (or origin/feature/media-manager).
+# files. The base is the merge base of HEAD with --base <ref>, by default with the first of
+# these that exists: feature/media-manager, master, or the remote's default branch (each also
+# as origin/<name>).
 
 # Each row: "<path pattern> <tokens>". A path takes the FIRST row whose pattern matches (a bash
 # `case` pattern, where `*` also matches `/`), so specific rows come before general ones.
@@ -422,6 +423,20 @@ collapse_to_all() {
 
 # ---- Running the plan ------------------------------------------------------------------------
 
+# The refs a default base can come from, in order. Why: the feature branch is the base while it
+# exists; once it has merged, master (or whatever the remote calls its default branch) is.
+default_base_candidates() {
+  local remote_default
+  echo feature/media-manager
+  echo origin/feature/media-manager
+  echo master
+  echo origin/master
+  remote_default="$(git -C "$REPO_ROOT" symbolic-ref --quiet --short refs/remotes/origin/HEAD 2>/dev/null || true)"
+  if [ -n "$remote_default" ]; then
+    echo "$remote_default"
+  fi
+}
+
 changed_base_commit() {
   local base_ref="$1"
   local candidate
@@ -430,13 +445,13 @@ changed_base_commit() {
       || die "No merge base between HEAD and '$base_ref'."
     return 0
   fi
-  for candidate in feature/media-manager origin/feature/media-manager; do
+  for candidate in $(default_base_candidates); do
     if git -C "$REPO_ROOT" rev-parse --verify --quiet "$candidate^{commit}" >/dev/null; then
       git -C "$REPO_ROOT" merge-base HEAD "$candidate"
       return 0
     fi
   done
-  die "Neither feature/media-manager nor origin/feature/media-manager exists; pass --base <ref>."
+  die "None of feature/media-manager, master or the remote's default branch exists; pass --base <ref>."
 }
 
 changed_paths_since() {
