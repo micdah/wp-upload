@@ -1,3 +1,4 @@
+import { HttpResponse, http } from 'msw'
 import {
   createMockContext,
   type MockContext,
@@ -37,6 +38,15 @@ export function startFakeLibrary(
   return context
 }
 
+// A request still in flight when a spec ends (a picture, a query the unmount didn't cancel)
+// meets a stopped fake: it fails like an unreachable network instead of throwing in the handler.
+const stoppedFakeHandlers = [
+  http.all('*/api/*', () => HttpResponse.error()),
+  http.all('*/session', () => HttpResponse.error()),
+  http.get('*/mock-media/*', () => HttpResponse.error()),
+]
+
 export function stopFakeLibrary(): void {
   setMockContext(null)
+  mockNetwork.use(...stoppedFakeHandlers)
 }
