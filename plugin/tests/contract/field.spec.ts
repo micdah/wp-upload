@@ -6,6 +6,7 @@ import { WPU_FIELD_PROVIDERS } from '../../../shared/plugin-api.ts'
 import { anonymous, editor } from './support/http.ts'
 import {
   collection,
+  drainMaintenance,
   folderTree,
   hydrate,
   info,
@@ -144,27 +145,35 @@ describe('the wpu field', () => {
     expect(Object.keys(without.body)).toEqual(['id'])
   })
 
-  it('gives the edit and usage keys default values when those features are missing', async () => {
+  it('fills the edit and usage keys from their providers', async () => {
+    // The usage count is null until the usage index is complete.
+    await drainMaintenance()
     const { features } = await info()
+    expect(features).toEqual(expect.arrayContaining(['usage', 'image-edit']))
     const reply = await editor.get('/wp/v2/media', {
       per_page: 5,
       _fields: 'id,wpu',
     })
-    if (!features.includes('usage')) {
-      for (const item of reply.body) {
-        expect(item.wpu.usageCount).toBeNull()
-      }
-    }
-    if (!features.includes('image-edit')) {
-      for (const item of reply.body) {
-        expect([
-          item.wpu.edited,
-          item.wpu.editedAt,
-          item.wpu.undoable,
-          item.wpu.restorable,
-        ]).toEqual([false, null, false, false])
-      }
-    }
+    expect(reply.status).toBe(200)
+    expect(reply.body.length).toBeGreaterThan(0)
+    const types = (item: { id: number; wpu: Record<string, unknown> }) => [
+      item.id,
+      typeof item.wpu.usageCount,
+      typeof item.wpu.edited,
+      typeof item.wpu.undoable,
+      typeof item.wpu.restorable,
+      typeof item.wpu.sizesPending,
+    ]
+    expect(reply.body.map(types)).toEqual(
+      reply.body.map((item: { id: number }) => [
+        item.id,
+        'number',
+        'boolean',
+        'boolean',
+        'boolean',
+        'boolean',
+      ]),
+    )
   })
 
   it('is null for users without upload_files', async () => {
