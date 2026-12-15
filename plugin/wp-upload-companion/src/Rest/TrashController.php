@@ -9,14 +9,13 @@
 namespace WpUpload\Companion\Rest;
 
 use WpUpload\Companion\FileBird\Adapter;
-use WpUpload\Companion\Mutation\Api;
 use WpUpload\Companion\Mutation\Budget;
 use WpUpload\Companion\Rev;
-use WpUpload\Companion\Plugin;
 use WpUpload\Companion\Query\Visibility;
 use WpUpload\Companion\Support\Errors;
 use WpUpload\Companion\Support\Format;
-use WpUpload\Companion\Support\Permissions;
+use WpUpload\Companion\Support\Params;
+use WpUpload\Companion\Support\Routes;
 
 final class TrashController {
 
@@ -30,33 +29,9 @@ final class TrashController {
 	}
 
 	public static function register_routes(): void {
-		register_rest_route(
-			Plugin::REST_NAMESPACE,
-			'/trash',
-			array(
-				'methods'             => 'GET',
-				'callback'            => Api::guarded( array( self::class, 'summary' ) ),
-				'permission_callback' => array( Permissions::class, 'upload_files' ),
-			)
-		);
-		register_rest_route(
-			Plugin::REST_NAMESPACE,
-			'/trash/restore',
-			array(
-				'methods'             => 'POST',
-				'callback'            => Api::guarded( array( self::class, 'restore' ) ),
-				'permission_callback' => array( Permissions::class, 'upload_files' ),
-			)
-		);
-		register_rest_route(
-			Plugin::REST_NAMESPACE,
-			'/trash/empty',
-			array(
-				'methods'             => 'POST',
-				'callback'            => Api::guarded( array( self::class, 'empty_trash' ) ),
-				'permission_callback' => array( Permissions::class, 'upload_files' ),
-			)
-		);
+		Routes::add( '/trash', 'GET', array( self::class, 'summary' ) );
+		Routes::add( '/trash/restore', 'POST', array( self::class, 'restore' ) );
+		Routes::add( '/trash/empty', 'POST', array( self::class, 'empty_trash' ) );
 	}
 
 	/**
@@ -196,15 +171,15 @@ final class TrashController {
 	 * @return array<string, mixed>|\WP_Error
 	 */
 	public static function empty_trash( \WP_REST_Request $request ) {
-		$body = Api::json_body( $request, array( 'budgetMs' ) );
+		$body = Params::body( $request, array( 'budgetMs' ), true );
 		if ( is_wp_error( $body ) ) {
 			return $body;
 		}
 		$budget_ms = self::EMPTY_BUDGET_DEFAULT;
 		if ( array_key_exists( 'budgetMs', $body ) ) {
-			$budget_ms = Api::positive_int( $body['budgetMs'] );
-			if ( null === $budget_ms || $budget_ms < self::EMPTY_BUDGET_MIN || $budget_ms > self::EMPTY_BUDGET_MAX ) {
-				return Errors::invalid_param( 'budgetMs', sprintf( '"budgetMs" must be an integer from %d to %d.', self::EMPTY_BUDGET_MIN, self::EMPTY_BUDGET_MAX ) );
+			$budget_ms = Params::int( $body['budgetMs'], 'budgetMs', self::EMPTY_BUDGET_MIN, self::EMPTY_BUDGET_MAX );
+			if ( is_wp_error( $budget_ms ) ) {
+				return $budget_ms;
 			}
 		}
 		$budget    = Budget::start( $budget_ms );

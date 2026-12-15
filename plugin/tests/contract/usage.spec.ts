@@ -128,6 +128,22 @@ describe.skipIf(!ready)('GET|POST /usage', () => {
     expect(post.json.items.map((item: Json) => item.id)).toEqual(ids)
   })
 
+  it('reads a JSON object body whatever its content type', async () => {
+    const ids = [media[3].id, media[0].id]
+    const json = await plugin('POST', '/usage', { body: { ids } })
+    const plain = await fetch(`${wpUrl}/wp-json/wp-upload/v1/usage`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Basic ${Buffer.from(`${editor.user}:${editor.password}`).toString('base64')}`,
+        'Content-Type': 'text/plain',
+      },
+      body: JSON.stringify({ ids }),
+    })
+    expect(json.status).toBe(200)
+    expect(plain.status).toBe(200)
+    expect(await plain.json()).toEqual(json.json)
+  })
+
   it('follows post edits, and moves rev only when usage changed', async () => {
     const [a, b] = media
     const before = await plugin('GET', `/usage?ids=${a.id}`)

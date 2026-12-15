@@ -8,13 +8,11 @@
 namespace WpUpload\Companion\Rest;
 
 use WpUpload\Companion\Index\UsageIndex;
-use WpUpload\Companion\Mutation\Api;
 use WpUpload\Companion\Rev;
-use WpUpload\Companion\Plugin;
 use WpUpload\Companion\Support\Errors;
 use WpUpload\Companion\Support\Format;
 use WpUpload\Companion\Support\Params;
-use WpUpload\Companion\Support\Permissions;
+use WpUpload\Companion\Support\Routes;
 
 final class UsageController {
 
@@ -28,22 +26,8 @@ final class UsageController {
 	}
 
 	public static function register_routes(): void {
-		register_rest_route(
-			Plugin::REST_NAMESPACE,
-			'/usage',
-			array(
-				array(
-					'methods'             => 'GET',
-					'callback'            => Api::guarded( array( self::class, 'get_usage' ) ),
-					'permission_callback' => array( Permissions::class, 'upload_files' ),
-				),
-				array(
-					'methods'             => 'POST',
-					'callback'            => Api::guarded( array( self::class, 'post_usage' ) ),
-					'permission_callback' => array( Permissions::class, 'upload_files' ),
-				),
-			)
-		);
+		Routes::add( '/usage', 'GET', array( self::class, 'get_usage' ) );
+		Routes::add( '/usage', 'POST', array( self::class, 'post_usage' ) );
 	}
 
 	/**
@@ -67,7 +51,7 @@ final class UsageController {
 	 * @return array<string, mixed>|\WP_Error
 	 */
 	public static function post_usage( \WP_REST_Request $request ) {
-		$body = Api::json_body( $request, array( 'ids' ) );
+		$body = Params::body( $request, array( 'ids' ), true );
 		if ( is_wp_error( $body ) ) {
 			return $body;
 		}
