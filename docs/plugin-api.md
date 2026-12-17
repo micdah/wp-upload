@@ -36,8 +36,8 @@ complete contract between the two.
 - Base: `<WP_URL>/wp-json/wp-upload/v1` (`PLUGIN_NAMESPACE`). Every path below is relative to it.
 - Authentication is WordPress's own: the server sends its Application Password as HTTP Basic auth, as it
   does for core REST. The plugin adds no nonce, key or other credential of its own.
-- Request bodies are JSON (`Content-Type: application/json`), except `POST /media/{id}/replace`
-  (multipart).
+- Request bodies are JSON objects, except `POST /media/{id}/replace` (multipart). A JSON body is read
+  whatever its `Content-Type`; an empty body counts as `{}`.
 - `PATCH` and `DELETE` routes are registered with `WP_REST_Server::EDITABLE` / `DELETABLE`, so WordPress
   also accepts them as `POST` with `X-HTTP-Method-Override` (for hosts that block those methods).
 - Responses are JSON. Errors are `WP_Error`s as WordPress serialises them:
@@ -47,11 +47,13 @@ complete contract between the two.
 
 - JSON keys are camelCase (unlike core REST).
 - Times are ISO 8601 UTC with whole seconds and a `Z`: `"2026-11-22T10:15:00Z"`, built from the `*_gmt`
-  columns.
+  columns (`modifiedAt` included). A stored date that can't be read becomes null; it is never copied as is.
 - Ids are integers. Folder `0` means Uncategorized; there is no folder `-1` in this API (All files is
   `folder=all`).
 - Every number in a body (ids, `budgetMs`, `folder`, scale sizes) must be a JSON integer: `1.5`, `1.0`
-  and `"1"` are rejected with 400 `wpu_invalid_param`. Every id list (`ids` in bodies, `ids=` in query
+  and `"1"` are rejected with 400 `wpu_invalid_param`, whose message reads "<param> must be an integer from
+  <min> to <max>." (for example for `items[0].id`, `items[0].set.post` or `budgetMs`). `param` names the
+  exact field, such as `scale.width` or `scale.height`. Every id list (`ids` in bodies, `ids=` in query
   strings) is read the same way: positive integers, at most the route's maximum entries (counted
   before duplicates are removed), duplicates dropped with the first one kept, so a batch answers once
   per distinct id.
@@ -60,7 +62,7 @@ complete contract between the two.
   the raw stored values.
 - `rev` is a string of decimal digits ([The library revision (`wpu_rev`)](#the-library-revision-wpu_rev)).
 - Lists in query strings are comma-separated (`ids=1,2,3`).
-- Unknown body fields are rejected (400 `wpu_invalid_param`), so typos surface. Unknown query parameters
+- Unknown body fields are rejected (400 `wpu_invalid_param`, "Unknown field: x."), so typos surface. Unknown query parameters
   are ignored (WordPress adds its own, e.g. `_locale`).
 
 ### Capabilities
@@ -313,7 +315,7 @@ keys are listed per code; the server passes them on as `details`.
 | `wpu_io_error` | 500 | A file couldn't be written, moved or deleted | — |
 | `wpu_time_budget` | 503 | Reserved: a single item couldn't start within the budget (not used in 1.0) | — |
 | `wpu_not_implemented` | 501 | The installed FileBird lacks the method an operation needs ([Which FileBird code each mutation uses](#which-filebird-code-each-mutation-uses)) | — |
-| `wpu_internal` | 500 | Any other failure (a caught `Throwable`); details only in the PHP error log | — |
+| `wpu_internal` | 500 | Any other failure (a caught `Throwable`), with the message "The plugin hit an unexpected error. Details are in the PHP error log." | — |
 
 WordPress core may still answer with its own codes before the plugin runs: 401 (`incorrect_password`,
 `invalid_username`, …) for a rejected Application Password, and 404 `rest_no_route` when the namespace or
@@ -1110,9 +1112,6 @@ Example (item 1009; fixture `wpuFieldEdited`):
 - The field primes every provider once per REST response, for all attachment ids of that response (it
   collects them from the query results, e.g. through `the_posts` during a REST request), so a 100-item
   page costs a fixed number of queries, not 100 × N.
-- **Defaults:** `StubProvider` registers `edited`, `editedAt`, `undoable`, `restorable`, `sizesPending`
-  and `usageCount` first, returning `false`, `null`, `false`, `false`, `false`, `null`;
-  `EditStateProvider` and `UsageCountProvider` replace it when the image and usage components register.
 - Keys are never removed ([Additive-only policy](#additive-only-policy)); new keys get a provider and may be
   added in a minor version.
 
@@ -1346,8 +1345,8 @@ without checking that the folder exists.
   keep one request from monopolising the site.
 - **Output:** plain text and URLs only; no HTML is rendered by the plugin. Raw post content (`wpu.raw`) is
   only returned to users with `upload_files`, who can read it in wp-admin anyway.
-- **Errors:** caught `Throwable`s become 500 `wpu_internal` with a generic message; the detail goes to the
-  PHP error log only.
+- **Errors:** caught `Throwable`s become 500 `wpu_internal` with a generic message; the detail (the exception
+  class, message, file and line) goes to the PHP error log only.
 - **No front-end footprint:** no public routes, no shortcodes, no assets, nothing on the site's pages.
 
 ## Route summary
