@@ -43,16 +43,6 @@ const SKIPPED_PATHS = [
   /(?:^|\/)package-lock\.json$/,
   /(?:^|\/)composer\.lock$/,
   /\.(?:png|jpe?g|gif|webp|avif|heic|ico|zip|pdf|mp3|mp4|woff2?|ttf)$/i,
-  /^docs\/media-manager\//, // Temporary process docs: remove this line when the folder is deleted.
-]
-
-// Docs that still cite the temporary process docs, skipped only when no paths are given, so a
-// run on them still reports what is left. Remove this list once they are rewritten.
-const PENDING_REWRITE = [
-  'CLAUDE.md',
-  'docs/plugin-api.md',
-  'docs/server-api.md',
-  'plugin/CHANGELOG.md',
 ]
 
 // Matches that are not process references. Each entry applies to the files its `path` matches,
@@ -193,20 +183,7 @@ export function checkRepository(repoRoot, args = []) {
     if (text === null) {
       continue
     }
-    const found = findProcessReferences(path, text)
-    if (args.length === 0 && PENDING_REWRITE.includes(path)) {
-      // Fails once the doc is clean, so the list can't outlive its purpose.
-      if (found.length === 0) {
-        findings.push({
-          path,
-          line: 0,
-          pattern: 'pending rewrite done',
-          text: 'remove it from PENDING_REWRITE',
-        })
-      }
-      continue
-    }
-    findings.push(...found)
+    findings.push(...findProcessReferences(path, text))
   }
   return findings
 }
