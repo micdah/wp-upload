@@ -232,7 +232,7 @@ final class MediaController {
 			$set['description']      = self::appended( $before['description'], $item['appendDescription'] );
 		}
 
-		$post_fields = self::post_fields_to_write( $set, $attachment );
+		$post_fields = self::post_fields_to_write( $set, $before, $attachment );
 		if ( array() !== $post_fields ) {
 			$post_fields['ID'] = $id;
 			$updated           = wp_update_post( wp_slash( $post_fields ), true );
@@ -263,10 +263,16 @@ final class MediaController {
 	 * The wp_posts fields that differ from what is stored. When nothing
 	 * differs, wp_update_post() is skipped so `post_modified` stays put.
 	 *
+	 * A value is unchanged when it equals what the API shows (snapshot(): a
+	 * title is entity-decoded) or what WordPress would store for it: kses
+	 * stores `Tom & Jerry` as `Tom &amp; Jerry` for users without
+	 * `unfiltered_html`.
+	 *
 	 * @param array<string, mixed> $set
+	 * @param array<string, mixed> $before snapshot() of the stored item
 	 * @return array<string, mixed>
 	 */
-	private static function post_fields_to_write( array $set, \WP_Post $attachment ): array {
+	private static function post_fields_to_write( array $set, array $before, \WP_Post $attachment ): array {
 		$columns = array(
 			'title'       => 'post_title',
 			'caption'     => 'post_excerpt',
@@ -274,8 +280,14 @@ final class MediaController {
 		);
 		$fields  = array();
 		foreach ( $columns as $key => $column ) {
-			if ( array_key_exists( $key, $set ) && $set[ $key ] !== $attachment->$column ) {
-				$fields[ $column ] = $set[ $key ];
+			if ( ! array_key_exists( $key, $set ) ) {
+				continue;
+			}
+			$value     = $set[ $key ];
+			$unchanged = $value === $before[ $key ]
+				|| self::as_stored( $column, $value, $attachment->ID ) === $attachment->$column;
+			if ( ! $unchanged ) {
+				$fields[ $column ] = $value;
 			}
 		}
 		if ( array_key_exists( 'post', $set ) ) {
@@ -285,6 +297,14 @@ final class MediaController {
 			}
 		}
 		return $fields;
+	}
+
+	/**
+	 * What wp_update_post() would store in a wp_posts column: the value after
+	 * the save filters, as wp_insert_post() runs them.
+	 */
+	private static function as_stored( string $column, string $value, int $id ): string {
+		return (string) wp_unslash( sanitize_post_field( $column, wp_slash( $value ), $id, 'db' ) );
 	}
 
 	/**
