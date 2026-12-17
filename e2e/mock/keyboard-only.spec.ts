@@ -1,4 +1,5 @@
 import type { Locator, Page } from '@playwright/test'
+import { animationsFinished } from '../support/animations.ts'
 import { expect, test } from '../support/fixtures.ts'
 import {
   expectFocusOn,
@@ -639,7 +640,7 @@ test('upload: U, a duplicate skipped, a failure retried, a slow one cancelled, t
     await page.keyboard.press('Tab')
     if ((await focusedStop(page)) === 'body') break
   }
-  await page.waitForTimeout(100)
+  await animationsFinished(page)
   expect(await focusedStop(page)).toBe('body')
 })
 
