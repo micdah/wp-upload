@@ -66,6 +66,16 @@ The script prints the command that starts the HTTPS mock dev server and the CA f
 device (on an iPad: open the file, install the profile in Settings, then turn on full trust under General →
 About → Certificate Trust Settings).
 
+### README screenshots
+
+```sh
+npm run screenshots -w e2e
+```
+
+Renders the README's screenshots and animated demo from the mock build with picsum photos, in both colour
+schemes, into `docs/screenshots/`. The images are committed, so run it again when the UI they show changes.
+It needs internet access (picsum.photos) and Playwright's Chromium on the host.
+
 ## The dev and test stack: `dev/run`
 
 `dev/run` is the single entry point for people and CI alike, so a local run and a CI run are the same
