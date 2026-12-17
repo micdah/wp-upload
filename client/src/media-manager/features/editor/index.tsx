@@ -1,9 +1,10 @@
-// The `editor` feature (track B1): in-place image editing (inspector.md §6).
+// The `editor` feature: in-place image editing.
 // The shell mounts EditorOverlay; the app calls register() at start-up.
 //
-// This entry is in the initial chunk, so it is only wiring (D31). The
-// rest is one lazy chunk (lazy.tsx), fetched when the shell mounts the
-// overlay: the Edit tab's body, the canvas, and the palette commands.
+// This entry is in the initial chunk, which has a size budget, so it is only
+// wiring. The rest is one lazy chunk (lazy.tsx), fetched when the shell
+// mounts the overlay: the Edit tab's body, the canvas, and the palette
+// commands.
 
 import { lazy, Suspense } from 'react'
 // Not from the inspector's index: many specs mock that wholesale.

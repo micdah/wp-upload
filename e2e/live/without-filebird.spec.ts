@@ -1,7 +1,5 @@
 import type { APIRequestContext } from '@playwright/test'
 import { expectNoAxeViolationsInBothSchemes } from '../support/axe.ts'
-import { expectDone, pickFiles, png } from '../support/b2-upload.ts'
-import { mediaTiles, tileById, toast } from '../support/b3.ts'
 import { expect, test } from '../support/fixtures.ts'
 import {
   breadcrumbSegments,
@@ -9,6 +7,8 @@ import {
   openLibraryAt,
   typeCount,
 } from '../support/library.ts'
+import { mediaTiles, tileById, toast } from '../support/trash.ts'
+import { expectDone, pickFiles, png } from '../support/upload.ts'
 import { useVariant } from '../support/variants.ts'
 import {
   deleteMediaNamed,

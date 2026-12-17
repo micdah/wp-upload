@@ -1,6 +1,6 @@
-/* The full-window drop overlay (prototype components.css `.drop-overlay`).
-   No pointer events: drags keep reaching what is under it, so local drop
-   zones (B1's Replace) still see them. */
+/* The full-window drop overlay. No pointer events: drags keep reaching
+   what is under it, so local drop zones (the editor's Replace) still see
+   them. */
 
 .overlay {
   position: fixed;

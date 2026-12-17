@@ -143,7 +143,7 @@ const EMPTY_TRASH_STEP = 20
 const MAX_NAME_SUFFIX = 1000
 const DEFAULT_REV = '1795867200000'
 
-/** §5: the kind of a MIME type. */
+/** The kind of a MIME type (`docs/server-api.md`, "Media kinds"). */
 export function kindOfMime(mime: string): MediaKind {
   if (mime === 'image/svg+xml') {
     return 'svg'
@@ -1164,7 +1164,7 @@ export class FakeLibrary {
           checked.editedAt = this.now()
           checked.undoable = true
           checked.restorable = true
-          // Only the thumbnail changes with applyTo: 'thumbnail' (§5.11).
+          // Only the thumbnail changes with applyTo: 'thumbnail'.
           if (request.applyTo === 'thumbnail') {
             checked.blobBeforeEdit = undefined
             this.finishImageChange(checked, checked.width, checked.height)
@@ -1514,7 +1514,7 @@ export class FakeLibrary {
   }
 }
 
-/** A failed job outcome; its error is what the server maps (§2.3). */
+/** A failed job outcome; its error is what the server maps. */
 function failed(
   code: string,
   message: string,

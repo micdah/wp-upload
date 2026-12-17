@@ -1,5 +1,5 @@
-// The Info panel's lower half for one item (inspector.md §2 "One item",
-// items 5–6) and the batch actions row. InfoPanel.tsx wires these in.
+// The Info panel's lower half for one item (sections and actions) and the
+// batch actions row. InfoPanel.tsx wires these in.
 
 export { CopyButton, type CopyButtonProps } from './CopyButton'
 export {

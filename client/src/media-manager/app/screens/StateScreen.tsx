@@ -58,7 +58,7 @@ export function StateScreen({
   )
 }
 
-/** A thin indeterminate bar at the top: loading without a spinner (spec §2). */
+/** A thin indeterminate bar at the top: loading without a spinner. */
 export function LoadingHairline({ label }: { label: string }) {
   return (
     <div

@@ -1,14 +1,15 @@
 # shellcheck shell=bash
-# `dev/run test changed [--base <ref>] [--dry-run]`: tier (a) of the test strategy (D95,
-# test-speed.md §6a). It maps the paths a change touches to the suites and specs that can catch
-# a regression in them, prints that plan, and runs it.
+# `dev/run test changed [--base <ref>] [--dry-run]`: the targeted tier of the test strategy.
+# It maps the paths a change touches to the suites and specs that can catch a regression in
+# them, prints that plan, and runs it.
 #
-# Why: while a track works, the full gate is too slow to run after every step, and guessing
+# Why: while working on a change, the full gate is too slow to run after every step, and guessing
 # which specs matter is error-prone. One table, CHANGED_PATH_MAP, holds the mapping.
 #
 # The change is `git diff <base>` (commits since the base plus uncommitted edits) and untracked
-# files. The base is the merge base of HEAD with --base <ref>, by default with
-# feature/media-manager (or origin/feature/media-manager).
+# files. The base is the merge base of HEAD with --base <ref>, by default with the first of
+# these that exists: feature/media-manager, master, or the remote's default branch (each also
+# as origin/<name>).
 
 # Each row: "<path pattern> <tokens>". A path takes the FIRST row whose pattern matches (a bash
 # `case` pattern, where `*` also matches `/`), so specific rows come before general ones.
@@ -25,40 +26,41 @@
 #   live:<p>,...         e2e-live, the same for e2e/live/ (`all`). Only server and plugin rows
 #                        name live specs: a client-only change is covered by the mock specs.
 #   webkit               with `mock:all`, include every *.webkit.spec.ts (touch and Safari code);
-#                        a named prefix always includes its own WebKit specs (a1 -> a1-touch)
+#                        a named prefix always includes its own WebKit specs (grid -> grid-touch)
 #   perf                 the perf tier (performance-relevant code)
-# Spec prefixes are the tracks' (a1 grid, filters, peek; a2 detail; a3 folders; a4 inspector;
-# b1 editor; b2 upload; b3 trash, delete, download; b4 system; b5 palette and command UI;
-# b6 responsive and shell; d the stack's smoke test; slice the M2 slice; m4-* the M4 fixes;
-# axe-sweep the axe checks of screens no flow spec reaches; keyboard the WebKit keyboard flow).
+# Spec prefixes are the feature areas (grid, also filters and peek; detail; folders;
+# breadcrumb; inspector; editor; upload; trash, also delete and download; system; command-ui,
+# the palette and shortcut sheet; responsive, the shell's layouts); plus smoke, the app under
+# its sub-path; core-flow, boot to editing alt text; axe-sweep, the axe checks of screens no
+# flow spec reaches; keyboard, the WebKit keyboard flow; mock-worker, the mock's service worker.
 # dev/tests/changed-map.sh checks that every prefix names at least one existing spec.
 # Changed spec files and e2e helpers are added on top of the table (changed_e2e_spec_files).
 CHANGED_PATH_MAP=(
-  # Client: the media manager's features, by track.
-  "client/src/media-manager/features/grid/*[Tt]ouch*        client mock:a1 perf"
-  "client/src/media-manager/features/grid/*                 client mock:a1,slice perf"
-  "client/src/media-manager/features/filters/*              client mock:a1"
-  "client/src/media-manager/features/peek/*                 client mock:a1"
-  "client/src/media-manager/features/detail/*[Gg]esture*    client mock:a2"
-  "client/src/media-manager/features/detail/*               client mock:a2,slice"
-  "client/src/media-manager/features/folders/*              client mock:a3,m4-breadcrumb,axe-sweep perf"
-  "client/src/media-manager/features/breadcrumb/*           client mock:m4-breadcrumb"
-  "client/src/media-manager/features/inspector/*            client mock:a4,slice,m4-editor-guard,axe-sweep"
-  "client/src/media-manager/features/editor/*               client mock:b1,m4-editor-guard,m4-feel-edit-upload,axe-sweep"
-  "client/src/media-manager/features/upload/*               client mock:b2,m4-feel-edit-upload,axe-sweep"
-  "client/src/media-manager/features/trash/*                client mock:b3,m4-feel-downloads,axe-sweep"
-  "client/src/media-manager/features/system/*               client mock:b4,m4-feel-update-icon,m4-feel-downloads,axe-sweep"
-  "client/src/media-manager/features/command-ui/*           client mock:b5,axe-sweep,keyboard"
-  "client/src/media-manager/features/phone/*                client mock:b6"
-  "client/src/media-manager/shell/*                         client mock:b6,d,slice,keyboard"
+  # Client: the media manager's features, by area.
+  "client/src/media-manager/features/grid/*[Tt]ouch*        client mock:grid perf"
+  "client/src/media-manager/features/grid/*                 client mock:grid,core-flow perf"
+  "client/src/media-manager/features/filters/*              client mock:grid"
+  "client/src/media-manager/features/peek/*                 client mock:grid"
+  "client/src/media-manager/features/detail/*[Gg]esture*    client mock:detail"
+  "client/src/media-manager/features/detail/*               client mock:detail,core-flow"
+  "client/src/media-manager/features/folders/*              client mock:folders,breadcrumb,axe-sweep perf"
+  "client/src/media-manager/features/breadcrumb/*           client mock:breadcrumb"
+  "client/src/media-manager/features/inspector/*            client mock:inspector,core-flow,editor-unsaved-guard,axe-sweep"
+  "client/src/media-manager/features/editor/*               client mock:editor,axe-sweep"
+  "client/src/media-manager/features/upload/*               client mock:upload,editor-uploaded-image,axe-sweep"
+  "client/src/media-manager/features/trash/*                client mock:trash,system-plugin-download,axe-sweep"
+  "client/src/media-manager/features/system/*               client mock:system,axe-sweep"
+  "client/src/media-manager/features/command-ui/*           client mock:command-ui,axe-sweep,keyboard"
+  "client/src/media-manager/features/phone/*                client mock:responsive"
+  "client/src/media-manager/shell/*                         client mock:responsive,smoke,core-flow,keyboard"
   # Client: shared code. Selection and the collection run at 50k items, hence perf.
   "client/src/media-manager/core/collection/*               client mock:all perf"
   "client/src/media-manager/core/state/selection*           client mock:all perf"
   "client/src/media-manager/core/dnd/*                      client mock:all webkit"
   "client/src/media-manager/core/ui/*[Tt]a[pr]*             client mock:all webkit"
   "client/src/media-manager/core/ui/pointer*                client mock:all webkit"
-  "client/src/media-manager/core/uploads/*                  client mock:b2,b3,m4-feel-edit-upload"
-  "client/src/media-manager/mocks/*multipart*               client mock:b2,mock-worker"
+  "client/src/media-manager/core/uploads/*                  client mock:upload,trash,editor-uploaded-image"
+  "client/src/media-manager/mocks/*multipart*               client mock:upload,mock-worker"
   "client/src/media-manager/mocks/browser.ts                client mock:all webkit"
   "client/src/media-manager/*                               client mock:all"
   "client/src/main.tsx                                      client mock:all live:all perf"
@@ -68,62 +70,62 @@ CHANGED_PATH_MAP=(
   # tier's. Then library routes by area, then the rest. The library talks to WordPress.
   "server/src/*.heavy.live.spec.ts                          perf"
   "server/src/*.live.spec.ts                                "
-  "server/src/routes/library/folders*                     server server-live:all live:a3,m4-breadcrumb"
-  "server/src/lib/library/normalise/folders*                server server-live:all live:a3,m4-breadcrumb"
-  "server/src/routes/library/images*                        server server-live:all live:b1"
-  "server/src/routes/library/upload*                        server server-live:all live:b2"
-  "server/src/lib/library/normalise/upload*                 server server-live:all live:b2"
-  "server/src/routes/library/delete*                        server server-live:all live:b3"
-  "server/src/routes/library/trash*                         server server-live:all live:b3"
-  "server/src/routes/library/download*                      server server-live:all live:b3"
-  "server/src/lib/library/normalise/download*               server server-live:all live:b3"
-  "server/src/routes/library/bootstrap*                     server server-live:all live:b4,d"
-  "server/src/routes/library/pluginDownload*                server server-live:all live:b4"
-  "server/src/routes/library/rev*                           server server-live:all live:b4"
-  "server/src/routes/library/collection*                    server server-live:all live:a1"
-  "server/src/routes/library/facets*                        server server-live:all live:a1"
-  "server/src/routes/library/batch*                         server server-live:all live:a4,slice"
-  "server/src/routes/library/items*                         server server-live:all live:a2,a4,slice"
-  "server/src/routes/library/posts*                         server server-live:all live:a4"
-  "server/src/routes/library/usage*                         server server-live:all live:a4"
-  "server/src/lib/library/normalise/*                       server server-live:all live:a2,a4,slice"
+  "server/src/routes/library/folders*                     server server-live:all live:folders,breadcrumb"
+  "server/src/lib/library/normalise/folders*                server server-live:all live:folders,breadcrumb"
+  "server/src/routes/library/images*                        server server-live:all live:editor"
+  "server/src/routes/library/upload*                        server server-live:all live:upload"
+  "server/src/lib/library/normalise/upload*                 server server-live:all live:upload"
+  "server/src/routes/library/delete*                        server server-live:all live:trash"
+  "server/src/routes/library/trash*                         server server-live:all live:trash"
+  "server/src/routes/library/download*                      server server-live:all live:trash"
+  "server/src/lib/library/normalise/download*               server server-live:all live:trash"
+  "server/src/routes/library/bootstrap*                     server server-live:all live:system,smoke"
+  "server/src/routes/library/pluginDownload*                server server-live:all live:system"
+  "server/src/routes/library/rev*                           server server-live:all live:system"
+  "server/src/routes/library/collection*                    server server-live:all live:grid"
+  "server/src/routes/library/facets*                        server server-live:all live:grid"
+  "server/src/routes/library/batch*                         server server-live:all live:inspector,core-flow"
+  "server/src/routes/library/items*                         server server-live:all live:detail,inspector,core-flow"
+  "server/src/routes/library/posts*                         server server-live:all live:inspector"
+  "server/src/routes/library/usage*                         server server-live:all live:inspector"
+  "server/src/lib/library/normalise/*                       server server-live:all live:detail,inspector,core-flow"
   "server/src/routes/library/*                              server server-live:all live:all"
   "server/src/lib/library/*                                 server server-live:all live:all"
-  "server/src/lib/upload*                                   server server-live:routes/library/upload.live.spec.ts live:b2"
-  "server/src/lib/wpUpload*                                 server server-live:routes/library/upload.live.spec.ts live:b2"
+  "server/src/lib/upload*                                   server server-live:routes/library/upload.live.spec.ts live:upload"
+  "server/src/lib/wpUpload*                                 server server-live:routes/library/upload.live.spec.ts live:upload"
   "server/src/app.ts                                        server live:all"
-  "server/src/*                                             server live:d"
-  "server/*                                                 server server-live:all live:d"
+  "server/src/*                                             server live:smoke"
+  "server/*                                                 server server-live:all live:smoke"
   # The companion plugin, by area: contract specs and the live flows on top of them.
-  "plugin/wp-upload-companion/src/Query/*                   plugin contract:collection,facets live:a1 perf"
-  "plugin/wp-upload-companion/src/Rest/CollectionController* plugin contract:collection,facets live:a1 perf"
-  "plugin/wp-upload-companion/src/Index/Usage*              plugin contract:usage,usage-internals live:a4"
-  "plugin/wp-upload-companion/src/Index/*                   plugin contract:maintenance,collection,facets live:a1,b4 perf"
-  "plugin/wp-upload-companion/src/Rest/MaintenanceController* plugin contract:maintenance,collection live:b4"
-  "plugin/wp-upload-companion/src/FileBird/*                plugin contract:folders,facets live:a3,m4-breadcrumb"
-  "plugin/wp-upload-companion/src/Rest/FoldersController*   plugin contract:folders live:a3,m4-breadcrumb"
-  "plugin/wp-upload-companion/src/Images/*                  plugin contract:images,images-internals live:b1"
-  "plugin/wp-upload-companion/src/Rest/ImagesController*    plugin contract:images,images-internals live:b1"
-  "plugin/wp-upload-companion/src/Rest/UploadTokenController* plugin contract:upload-token live:b2"
-  "plugin/wp-upload-companion/src/Rest/TrashController*     plugin contract:trash live:b3"
-  "plugin/wp-upload-companion/src/Rest/MediaController*     plugin contract:media live:a4,b3"
-  "plugin/wp-upload-companion/src/Mutation/*                plugin contract:media,folders,trash live:a4,b3"
-  "plugin/wp-upload-companion/src/Usage/*                   plugin contract:usage,usage-internals live:a4"
-  "plugin/wp-upload-companion/src/Rest/UsageController*     plugin contract:usage live:a4"
-  "plugin/wp-upload-companion/src/Field/*                   plugin contract:field live:a2,a4"
-  "plugin/wp-upload-companion/src/Rest/InfoController*      plugin contract:info live:b4,d"
-  "plugin/wp-upload-companion/src/Rev.php                   plugin contract:rev live:b4"
-  "plugin/wp-upload-companion/src/Plugin.php                plugin contract:info,lifecycle,rev live:b4,d"
-  "plugin/wp-upload-companion/wp-upload-companion.php       plugin contract:info,lifecycle live:b4,d"
+  "plugin/wp-upload-companion/src/Query/*                   plugin contract:collection,facets live:grid perf"
+  "plugin/wp-upload-companion/src/Rest/CollectionController* plugin contract:collection,facets live:grid perf"
+  "plugin/wp-upload-companion/src/Index/Usage*              plugin contract:usage,usage-internals live:inspector"
+  "plugin/wp-upload-companion/src/Index/*                   plugin contract:maintenance,collection,facets live:grid,system perf"
+  "plugin/wp-upload-companion/src/Rest/MaintenanceController* plugin contract:maintenance,collection live:system"
+  "plugin/wp-upload-companion/src/FileBird/*                plugin contract:folders,facets live:folders,breadcrumb"
+  "plugin/wp-upload-companion/src/Rest/FoldersController*   plugin contract:folders live:folders,breadcrumb"
+  "plugin/wp-upload-companion/src/Images/*                  plugin contract:images,images-internals live:editor"
+  "plugin/wp-upload-companion/src/Rest/ImagesController*    plugin contract:images,images-internals live:editor"
+  "plugin/wp-upload-companion/src/Rest/UploadTokenController* plugin contract:upload-token live:upload"
+  "plugin/wp-upload-companion/src/Rest/TrashController*     plugin contract:trash live:trash"
+  "plugin/wp-upload-companion/src/Rest/MediaController*     plugin contract:media live:inspector,trash"
+  "plugin/wp-upload-companion/src/Mutation/*                plugin contract:media,folders,trash live:inspector,trash"
+  "plugin/wp-upload-companion/src/Usage/*                   plugin contract:usage,usage-internals live:inspector"
+  "plugin/wp-upload-companion/src/Rest/UsageController*     plugin contract:usage live:inspector"
+  "plugin/wp-upload-companion/src/Field/*                   plugin contract:field live:detail,inspector"
+  "plugin/wp-upload-companion/src/Rest/InfoController*      plugin contract:info live:system,smoke"
+  "plugin/wp-upload-companion/src/Rev.php                   plugin contract:rev live:system"
+  "plugin/wp-upload-companion/src/Plugin.php                plugin contract:info,lifecycle,rev live:system,smoke"
+  "plugin/wp-upload-companion/wp-upload-companion.php       plugin contract:info,lifecycle live:system,smoke"
   "plugin/wp-upload-companion/*                             plugin contract:all live:all"
   "plugin/tests/contract/*.spec.ts                          "
   "plugin/tests/contract/support/*                          plugin contract:all"
   "plugin/tests/*                                           plugin"
-  "plugin/*                                                 plugin contract:all live:b4"
+  "plugin/*                                                 plugin contract:all live:system"
   # Contract types and schemas shared by every side.
   "shared/*                                                 client server plugin contract:all mock:all live:all"
   # e2e: config and shared helpers; changed spec files and imported helpers are added below.
-  "e2e/mock/a1-perf.spec.ts                                 perf"
+  "e2e/mock/grid.perf.spec.ts                                 perf"
   "e2e/live/*.perf.spec.ts                                  perf"
   "e2e/playwright.config.ts                                 mock:all live:all"
   "e2e/package.json                                         mock:all live:all"
@@ -132,8 +134,10 @@ CHANGED_PATH_MAP=(
   "dev/wordpress/*                                          devtests contract:all server-live:all live:all"
   "dev/fixtures/*                                           devtests contract:all server-live:all live:all"
   "dev/perf/*                                               devtests perf"
-  "dev/*                                                    devtests mock:d live:d"
-  "package.json                                             client server"
+  "dev/*                                                    devtests mock:smoke live:smoke"
+  # The process-reference guard: lint runs it, and its tests run with dev/run's own.
+  "scripts/check-process-references*                        devtests"
+  "package.json                                            client server"
   "package-lock.json                                        client server mock:all"
   # The production image: what e2e-live runs.
   "Dockerfile                                               server live:all"
@@ -202,7 +206,7 @@ CHANGED_E2E_DIR="${CHANGED_E2E_DIR:-$REPO_ROOT/e2e}"
 
 # The spec files of the given prefixes in e2e/<project>/, relative to e2e/ (`all` for every
 # spec). A named prefix includes its WebKit specs (the feature's touch code); `all` only with
-# include_webkit=true. Never a1-perf or a live *.perf.spec.ts (they belong to the perf tier).
+# include_webkit=true. Never the grid perf spec or a live *.perf.spec.ts (they belong to the perf tier).
 e2e_spec_files_for_prefixes() {
   local project="$1"
   local include_webkit="$2"
@@ -224,7 +228,7 @@ e2e_spec_files_for_prefixes() {
         esac
       fi
       case "$spec_name" in
-        a1-perf.spec.ts | *.perf.spec.ts)
+        grid.perf.spec.ts | *.perf.spec.ts)
           continue
           ;;
         *.webkit.spec.ts)
@@ -255,7 +259,7 @@ e2e_importers_of() {
 
 # The spec files (relative to e2e/) a changed e2e file stands for: itself when it is a spec,
 # else the specs that import it, directly or through one more helper (e.g. support/folders.ts
-# -> mock/a3-folders.spec.ts; support/axe.ts -> mock/a1-flows.ts -> mock/a1.spec.ts).
+# -> mock/folders.spec.ts; support/axe.ts -> support/grid.ts -> mock/grid.spec.ts).
 changed_e2e_spec_files() {
   local changed_path="$1"
   local e2e_path="${changed_path#e2e/}"
@@ -371,8 +375,8 @@ $(changed_e2e_spec_files "$changed_path")"
     CHANGED_MOCK_SPECS="$(
       {
         e2e_spec_files_for_prefixes mock "$CHANGED_WEBKIT" $mock_prefixes
-        # a1-perf belongs to the perf tier (its own row above).
-        printf '%s\n' "$e2e_files" | grep '^mock/' | grep -v '/a1-perf\.spec\.ts$' || true
+        # The grid perf spec belongs to the perf tier (its own row above).
+        printf '%s\n' "$e2e_files" | grep '^mock/' | grep -v '/grid\.perf\.spec\.ts$' || true
       } | sed '/^$/d' | LC_ALL=C sort -u
     )"
   fi
@@ -419,6 +423,20 @@ collapse_to_all() {
 
 # ---- Running the plan ------------------------------------------------------------------------
 
+# The refs a default base can come from, in order. Why: the feature branch is the base while it
+# exists; once it has merged, master (or whatever the remote calls its default branch) is.
+default_base_candidates() {
+  local remote_default
+  echo feature/media-manager
+  echo origin/feature/media-manager
+  echo master
+  echo origin/master
+  remote_default="$(git -C "$REPO_ROOT" symbolic-ref --quiet --short refs/remotes/origin/HEAD 2>/dev/null || true)"
+  if [ -n "$remote_default" ]; then
+    echo "$remote_default"
+  fi
+}
+
 changed_base_commit() {
   local base_ref="$1"
   local candidate
@@ -427,13 +445,13 @@ changed_base_commit() {
       || die "No merge base between HEAD and '$base_ref'."
     return 0
   fi
-  for candidate in feature/media-manager origin/feature/media-manager; do
+  for candidate in $(default_base_candidates); do
     if git -C "$REPO_ROOT" rev-parse --verify --quiet "$candidate^{commit}" >/dev/null; then
       git -C "$REPO_ROOT" merge-base HEAD "$candidate"
       return 0
     fi
   done
-  die "Neither feature/media-manager nor origin/feature/media-manager exists; pass --base <ref>."
+  die "None of feature/media-manager, master or the remote's default branch exists; pass --base <ref>."
 }
 
 changed_paths_since() {
@@ -536,7 +554,7 @@ changed_dev_tests() {
     for dev_test in dev/tests/*.sh; do
       bash "$dev_test"
     done
-    node --test "dev/perf/*.test.mjs"
+    node --test "dev/perf/*.test.mjs" "scripts/*.test.mjs"
   ' dev-tests
 }
 

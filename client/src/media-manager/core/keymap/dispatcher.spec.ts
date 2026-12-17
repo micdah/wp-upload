@@ -1,6 +1,5 @@
-// The dispatcher fixes from spike C4 (tracks/spikes/C4.md): Enter/Space on
-// a focused control, the Esc layer snapshotted at capture time, and which
-// expanded triggers count as popups.
+// Dispatcher edge cases: Enter/Space on a focused control, the Esc layer
+// snapshotted at capture time, and which expanded triggers count as popups.
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { implementCommand, resetCommandsForTesting } from '../commands/registry'

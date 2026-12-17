@@ -1,7 +1,6 @@
-// Detail's top bar (interaction-spec §5, prototype detail.js `renderShell`):
-// Back, the title, the index (`12 / 93`, mono), then Zoom, Download and More.
-// Below 900 px an Info button opens the inspector sheet (system.md §5); on a
-// phone the Zoom button goes (Detail.module.css).
+// Detail's top bar: Back, the title, the index (`12 / 93`, mono), then Zoom,
+// Download and More. Below 900 px an Info button opens the inspector sheet;
+// on a phone the Zoom button goes (Detail.module.css).
 
 import {
   ActionIcon,
@@ -244,8 +243,8 @@ function CommandItem({
 
 /**
  * Move, Remove from folder, Edit image and Delete act on the item on stage
- * only (D54). Delete is Move to Trash, or Delete permanently… with the Trash
- * off or on a trashed item (D93).
+ * only, never on a selection that detail doesn't show. Delete is Move to
+ * Trash, or Delete permanently… with the Trash off or on a trashed item.
  */
 function MoreMenu({
   id,
@@ -284,7 +283,7 @@ function MoreMenu({
   const keys = deleteKeyHints(isMacPlatform())
   const editUrl = full?.links.edit ?? null
   // Esc while focus is still on the trigger (before Mantine moves it into
-  // the menu) closes the menu, not detail (spike C4: a layer while open).
+  // the menu) closes the menu, not detail: a key layer while it is open.
   const [opened, setOpened] = useState(false)
   useKeyLayer('detail-more-menu', () => setOpened(false), opened)
   return (

@@ -5,7 +5,7 @@
 // - field entries (drafts and autosave states);
 // - which field keys are on screen now (a failed save of a field that isn't
 //   gets a toast instead);
-// - the progress of batch commits (several items, inspector.md §2).
+// - the progress of batch commits (several items).
 //
 // Field keys: `<item id>:<field>` for one item, `batch:<ids key>:<field>`
 // for several (batch.ts).
@@ -22,7 +22,7 @@ export function fieldKey(id: number, field: FieldName): string {
   return `${id}:${field}`
 }
 
-/** A batch commit's progress (client-chunked, D24). */
+/** A batch commit's progress (client-chunked). */
 export interface BatchProgress {
   done: number
   total: number

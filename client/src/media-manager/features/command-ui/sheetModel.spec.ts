@@ -88,7 +88,7 @@ describe('buildSheet', () => {
     ])
   })
 
-  it('lists D81’s Backspace aliases with Delete (hidden or not)', () => {
+  it('lists the Backspace aliases with Delete (hidden or not)', () => {
     registerBindings('trash', [
       { key: 'Backspace', mode: 'any', command: 'items.delete', hidden: true },
       {
@@ -140,7 +140,7 @@ describe('buildSheet', () => {
 })
 
 describe('mouseRows', () => {
-  it('describes D75: clicks focus, modifiers select, double-click opens', () => {
+  it('describes the click model: clicks focus, modifiers select, double-click opens', () => {
     expect(mouseRows(false, true)).toEqual([
       { label: 'Focus an item', gesture: 'Click or tap' },
       { label: 'Add to or remove from the selection', gesture: 'Ctrl-click' },

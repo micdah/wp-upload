@@ -146,8 +146,8 @@ function smallTargets(page: Page): Promise<string[]> {
       '[role="option"]',
       '[role="slider"]',
       // Not the folder column's 7 px resizer: widening it over the grid's
-      // gutter took that strip's scrolling away, so it stays as it is for
-      // now (arrow keys and a double-click are its alternatives).
+      // gutter took that strip's scrolling away, so it stays as it is (arrow
+      // keys and a double-click are its alternatives).
       '[data-mm-check]',
     ].join(', ')
     type Box = { name: string; rect: DOMRect }

@@ -1,8 +1,7 @@
 /*
- * The folder column (folders.md §2, §6, §9): tokens only, matching the
- * prototype's .folders / .tree__row / folders.css rules.
+ * The folder column, tokens only.
  *
- * iPad rule (M3-wave-A): nothing clickable or focusable here is
+ * iPad rule: nothing clickable or focusable here is
  * `user-select: none`. The column is a `data-mm-no-select` region instead
  * (core/ui/noSelect), and only decorative icons opt out of selection.
  */
@@ -201,7 +200,7 @@
 }
 
 /* "Inside" drop target: the tint and a ring in the selection-ring colour,
-   which is ≥ 3:1 in both themes (folders.md §12 request 5). */
+   which is ≥ 3:1 in both themes. */
 .row[data-drop="combine"] {
   background: var(--accent-subtle);
   color: var(--text-1);
@@ -539,8 +538,8 @@
 }
 
 /* Browsers' UA sheets make `draggable="true"` elements `user-select: none`.
-   On iPadOS that stops a trackpad click from handing the page the keyboard
-   (M3-wave-A iPad lessons), so the tiles this feature makes draggable, and
+   On iPadOS that stops a trackpad click from handing the page the keyboard,
+   so the tiles this feature makes draggable, and
    the folder rows, stay selectable as far as CSS goes; the selection guard
    (data-mm-no-select) keeps text selections out of them. The grid's tiles
    do the same in Grid.module.css. */

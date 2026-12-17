@@ -1,8 +1,7 @@
 // The stage's touch gestures as pure functions (tested in Node):
 //
-// - swipe to step (system.md §5): the picture follows the finger, with
-//   resistance where there is nothing further, and commits past 64 px or
-//   on a fast flick;
+// - swipe to step: the picture follows the finger, with resistance where
+//   there is nothing further, and commits past 64 px or on a fast flick;
 // - pinch to zoom: the pinch scales the picture live and settles at the
 //   scale it reached (continuous zoom), between Fit and ZOOM_MAX, snapping
 //   to Fit, 50, 100 and 200 % when close. Touch pointers, Safari's gesture
@@ -15,7 +14,7 @@ import type { ZoomLevel } from '../../core/state/store'
 
 /** Movement before a press becomes a drag (a tap stays a tap). */
 export const SLOP_PX = 8
-/** A released swipe this far commits (system.md §5). */
+/** A released swipe this far commits. */
 export const COMMIT_PX = 64
 /** A release this fast commits too (a flick), if it moved at least FLICK_MIN_PX. */
 export const FLICK_PX_PER_MS = 0.5
@@ -75,7 +74,7 @@ export function velocityOf(samples: readonly PointerSample[]): number {
 /**
  * What a released swipe asks for: the direction to step (1 = next, the
  * finger moved left), or null to snap back. Whether there is an item that
- * way is the caller's question; at an end the step nudges (D34).
+ * way is the caller's question; at an end the step nudges.
  */
 export function swipeDirection(dx: number, velocity: number): 1 | -1 | null {
   const far = Math.abs(dx) >= COMMIT_PX

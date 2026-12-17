@@ -1,4 +1,4 @@
-// What the toolbar's update popover and the phone's update dialog show (D94):
+// What the toolbar's update popover and the phone's update dialog show:
 // the banner's content, which can't be dismissed here. Part of the system
 // feature's lazy `ui` chunk.
 

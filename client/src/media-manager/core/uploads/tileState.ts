@@ -1,6 +1,5 @@
-// The tile upload state (interaction-spec §13.1, system.md §9 request 1):
-// tiles, the detail stage and the inspector render an upload in progress
-// natively from this, instead of the prototype's DOM patching.
+// The tile upload state: tiles, the detail stage and the inspector render an
+// upload in progress from this.
 //
 // Keys are item ids once WordPress has created the item, or the upload
 // feature's own temporary keys (strings) before that. The upload feature

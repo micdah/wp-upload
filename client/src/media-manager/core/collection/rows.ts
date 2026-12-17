@@ -1,5 +1,5 @@
-// The compact collection, as views read it. The data layer (core/data, spike
-// C5) holds the rows once, as a `Uint32Array` with stride 4
+// The compact collection, as views read it. The data layer (core/data) holds
+// the rows once, as a `Uint32Array` with stride 4
 // (`[id, width, height, kindCode] × total`); this is a thin view over that
 // snapshot, not a second decode. Index lookups use the snapshot's lazily
 // built id → index map, and the `ids` array (what the selection rules take)
@@ -116,7 +116,7 @@ export function queryKeyOf(query: unknown): string {
 }
 
 /**
- * Where detail stepping goes from `id` (D34: no wrap-around):
+ * Where detail stepping goes from `id` (no wrap-around):
  * - `{ next }`: the neighbour's id;
  * - `{ edge: true }`: at an end of the collection;
  * - `null`: nowhere, the item isn't in this collection and wasn't seen in it.

@@ -10,7 +10,7 @@ import { renderWithProviders } from '../../test/renderWithProviders'
 import { AuthGate, BEFORE_LOGOUT_TIMEOUT_MS } from './AuthGate'
 
 // The login screen and the session dialogs are lazy chunks (the initial
-// chunk's budget, D31): they still show when needed.
+// chunk's size budget): they still show when needed.
 
 afterEach(() => {
   sessionGate.restore()

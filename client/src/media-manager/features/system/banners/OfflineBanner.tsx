@@ -1,8 +1,7 @@
-// The offline banner (system.md §3 `offline`): WordPress can't be reached,
-// or (mid-session) rejected the app password. The rev poll owns the
-// back-off (15 → 30 → 60 s, core/data/rev.ts); this only counts down to its
-// next try (`nextRetryAt`) and offers a probe now. Disabling mutations is
-// can()'s job.
+// The offline banner: WordPress can't be reached, or (mid-session) rejected
+// the app password. The rev poll owns the back-off (15 → 30 → 60 s,
+// core/data/rev.ts); this only counts down to its next try (`nextRetryAt`)
+// and offers a probe now. Disabling mutations is can()'s job.
 
 import { Button } from '@mantine/core'
 import { useQueryClient } from '@tanstack/react-query'

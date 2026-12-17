@@ -1,6 +1,6 @@
-// Rev polling (server-api.md §7.2): every 15 s while the page is visible, on
-// focus and on reconnect; 15 → 30 → 60 s while WordPress is unreachable
-// (system.md "offline"). A rev different from the known one invalidates per
+// Rev polling: every 15 s while the page is visible, on
+// focus and on reconnect; 15 → 30 → 60 s while WordPress is unreachable.
+// A rev different from the known one invalidates per
 // the central map (invalidate.ts, `external`).
 
 import {

@@ -1,5 +1,4 @@
-// The folder column's resizer (interaction-spec §6): drag between 220 and
-// 480 px, arrow keys (Shift for bigger steps), Home/End, and a double-click
+// The folder column's resizer: drag between 220 and 480 px, arrow keys (Shift for bigger steps), Home/End, and a double-click
 // collapses the column. The width is remembered (core store, persisted).
 
 import { type KeyboardEvent, type PointerEvent, useRef } from 'react'

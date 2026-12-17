@@ -22,7 +22,7 @@ afterEach(() => {
 })
 
 describe('command registry', () => {
-  it('a declared but unimplemented command is "Not available yet" and never runs', () => {
+  it('a declared but unimplemented command is "Not available" and never runs', () => {
     expect(isImplemented('folders.create')).toBe(false)
     expect(commandAvailability('folders.create')).toEqual(NOT_IMPLEMENTED)
     expect(runCommand('folders.create')).toBe(false)

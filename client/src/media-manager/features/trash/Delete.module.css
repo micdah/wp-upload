@@ -1,5 +1,4 @@
-/* The permanent-delete confirm's body and the Delete menu
-   (prototype system.css `.mm-confirm`, `.mm-thumbs`, `.mm-usage`). */
+/* The permanent-delete confirm's body and the Delete menu. */
 
 .body {
   display: flex;

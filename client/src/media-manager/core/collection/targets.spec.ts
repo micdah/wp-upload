@@ -6,8 +6,8 @@ import { setUrlStoreForTesting } from '../url/useUrlState'
 import { currentItemTargets, currentItemTargetsUnordered } from './hooks'
 
 // currentItemTargetsUnordered() is what `available()` checks read on every
-// store change (M4 select-all): the same items as currentItemTargets(), in
-// O(1).
+// store change, also with everything selected: the same items as
+// currentItemTargets(), in O(1).
 
 function at(search: string): void {
   setUrlStoreForTesting(
@@ -40,7 +40,7 @@ describe('currentItemTargetsUnordered', () => {
     expectSameTargets()
     expect(currentItemTargetsUnordered().size).toBe(3)
 
-    // Detail mode: the item on stage, never the selection (D73).
+    // Detail mode: the item on stage, never the selection.
     at('?item=9')
     expectSameTargets()
     expect([...currentItemTargetsUnordered()]).toEqual([9])

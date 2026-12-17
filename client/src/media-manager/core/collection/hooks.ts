@@ -1,6 +1,6 @@
 // useCollection(), useItem(), useTargets(): the collection every view walks
-// (interaction-spec §1: grid, filmstrip, ←/→ in detail, peek and Save & next
-// all use the same ordered list).
+// (grid, filmstrip, ←/→ in detail, peek and Save & next all use the same
+// ordered list).
 
 import { useEffect, useMemo } from 'react'
 import type {
@@ -77,7 +77,7 @@ export function useCollection(): CollectionView {
  * A stable string key for the URL's collection query (selector-safe). The
  * data layer's normaliser makes it, so it matches the query cache key: in
  * the Trash the URL may keep its filters (Back restores them), but they
- * don't change the request (server-api.md §6).
+ * don't change the request (`docs/server-api.md`, "The collection query").
  */
 function collectionQueryKey(
   state: Parameters<typeof collectionQueryOf>[0],
@@ -138,7 +138,7 @@ export interface Targets {
 /**
  * What "current item" commands act on (M, Delete, A, E, the More menu),
  * outside React: in grid mode the selection, else the focused item; in
- * detail mode always the item on stage (D73), never a selection you can't
+ * detail mode always the item on stage, never a selection you can't
  * see. Bulk actions (the selection bar) are grid-mode only.
  */
 export function currentItemTargets(): number[] {
@@ -152,7 +152,7 @@ export function currentItemTargets(): number[] {
 /**
  * currentItemTargets() without the collection order, in O(1): for checks
  * that run on every store change (`available()`), which must not walk a
- * 50k selection in order (M4 select-all).
+ * 50k selection in order.
  */
 export function currentItemTargetsUnordered(): ReadonlySet<number> {
   const detailItem = urlStore().get().item
@@ -166,7 +166,7 @@ export function currentItemTargetsUnordered(): ReadonlySet<number> {
   return new Set([focus])
 }
 
-/** What actions and the inspector apply to (interaction-spec §1 "Targets"). */
+/** What actions and the inspector apply to. */
 export function useTargets(): Targets {
   const { ids: order } = useCollection()
   const selection = useCore((state) => state.selection)
@@ -184,7 +184,7 @@ let lastTargets: {
 /**
  * useTargets()'s value, shared by every component that asks: each walk is
  * O(N) in the selection, and with 50k selected several subscribers each
- * walking it on select-all made long tasks (M4).
+ * walking it on select-all made long tasks.
  */
 function targetsOf(
   selection: ReadonlySet<number>,
@@ -215,7 +215,7 @@ function targetsOf(
 }
 
 /**
- * What the inspector shows (D52, D68). In grid mode the same as useTargets(); in
+ * What the inspector shows. In grid mode the same as useTargets(); in
  * detail mode always the item on stage, also with several selected (batch
  * editing stays a grid-mode feature), so the panel follows ←/→.
  */
@@ -226,7 +226,7 @@ export function useInspectorTargets(): Targets {
     if (detailItem === null) {
       return targets
     }
-    // The item on stage is the focus (core sync, D68); it is the selection
+    // The item on stage is the focus (core sync); it is the selection
     // only when the user selected exactly it.
     const selected = targets.source === 'selection' && targets.ids.length === 1
     return {

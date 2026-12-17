@@ -13,12 +13,12 @@ import {
   renderLibrary,
 } from '../../test/renderLibrary'
 
-// The grid of the M2 slice in Chromium, over the mock library (93 items,
+// The grid in Chromium, over the mock library (93 items,
 // newest first): justified tiles as an ARIA grid, pointer and keyboard
 // selection through the real keymap, URL-driven layout and density.
 
 // Following focus scrolls the grid; it must not flush React synchronously
-// from inside a lifecycle (iPad feel review).
+// from inside a lifecycle.
 // Registered first, so it checks after the cleanup below has run.
 failOnReactWarnings()
 afterEach(cleanupLibrary)
@@ -69,7 +69,7 @@ describe('the grid', () => {
     )
   })
 
-  it('a click focuses; Ctrl/Cmd+click toggles; Shift+click ranges from the focus (D75)', async () => {
+  it('a click focuses; Ctrl/Cmd+click toggles; Shift+click ranges from the focus', async () => {
     const user = userEvent.setup()
     await renderLibrary()
     const [first, second, third, fourth] = tiles() as [
@@ -121,7 +121,7 @@ describe('the grid', () => {
     )
   })
 
-  it('Shift+click after arrows ranges from the focused tile, like Shift+arrows (D75)', async () => {
+  it('Shift+click after arrows ranges from the focused tile, like Shift+arrows', async () => {
     const user = userEvent.setup()
     await renderLibrary()
     const [first, second, third, fourth] = tiles() as [
@@ -154,7 +154,7 @@ describe('the grid', () => {
     )
   })
 
-  it('arrows move only the focus, keeping DOM focus on the tile (D68)', async () => {
+  it('arrows move only the focus, keeping DOM focus on the tile', async () => {
     const user = userEvent.setup()
     await renderLibrary()
     const first = tiles()[0] as HTMLElement
@@ -170,7 +170,7 @@ describe('the grid', () => {
     expect(document.activeElement).toBe(second)
 
     // ↓ picks the nearest tile in the next row; Shift+↑ selects from the
-    // focused tile (D75: a focus-only move takes the anchor with it).
+    // focused tile (a focus-only move takes the anchor with it).
     await user.keyboard('{ArrowDown}')
     const below = coreStore.getState().focus as number
     expect(below).not.toBe(idOf(second))
@@ -207,7 +207,7 @@ describe('the grid', () => {
     expect(coreStore.getState().selection.size).toBe(1)
   })
 
-  it('Esc clears the selection, then the focused item (D68)', async () => {
+  it('Esc clears the selection, then the focused item', async () => {
     const user = userEvent.setup()
     await renderLibrary()
     const first = tiles()[0] as HTMLElement
@@ -226,13 +226,13 @@ describe('the grid', () => {
         true,
       ),
     )
-    // D71: the next arrow resumes from the item Esc unfocused.
+    // The next arrow resumes from the item Esc unfocused.
     await user.keyboard('{ArrowRight}')
     expect(coreStore.getState().focus).toBe(idOf(tiles()[1] as HTMLElement))
     expect(coreStore.getState().selection.size).toBe(0)
   })
 
-  it('a click on empty grid space clears the selection and the focus (D68)', async () => {
+  it('a click on empty grid space clears the selection and the focus', async () => {
     const user = userEvent.setup()
     await renderLibrary()
     await user.keyboard('{Control>}')
@@ -300,7 +300,7 @@ describe('the grid', () => {
       coreStore.getState().selectOnly(idOf(tiles()[0] as HTMLElement))
     })
     act(() => urlStore().navigate({ folder }, { replace: true }))
-    // Changing folder clears the selection (interaction-spec §1).
+    // Changing folder clears the selection.
     expect(coreStore.getState().selection.size).toBe(0)
     await waitFor(() => expect(scroller.scrollTop).toBe(0))
   })
@@ -333,7 +333,7 @@ function intersectsView(element: Element): boolean {
   return box.bottom > view.top && box.top < view.bottom
 }
 
-describe('the grid keeps its place (spike C1 rules)', () => {
+describe('the grid keeps its place', () => {
   it('keeps the scroll position when the same query refetches for a new rev', async () => {
     let collectionRequests = 0
     const { mock } = await renderLibrary({

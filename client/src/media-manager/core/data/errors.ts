@@ -1,12 +1,12 @@
 // The one error type every `api/library/*` call throws, and how the client
-// classifies it. server-api.md §2: the client decides by `code`, never by
-// HTTP status alone.
+// classifies it. The client decides by `code`, never by HTTP status alone.
 
 import type { ApiError } from '../../../../../shared/library-api'
 
 /**
  * Codes the client itself produces when there is no usable `ApiError` body.
- * They never collide with the server's codes (server-api.md §2.2).
+ * They never collide with the server's codes (`docs/server-api.md`,
+ * "Codes the server produces").
  */
 export const CLIENT_ERROR_CODES = {
   /** fetch() itself failed: the app server is down or the browser is offline */

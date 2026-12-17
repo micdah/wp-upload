@@ -1,4 +1,4 @@
-import { focusManager } from '@tanstack/react-query'
+import { focusManager, type QueryClient } from '@tanstack/react-query'
 import { act, cleanup, render, screen } from '@testing-library/react'
 import type { RequestHandler } from 'msw'
 import MediaManagerApp from '../app/MediaManagerApp'
@@ -50,6 +50,9 @@ export interface RenderedLibrary {
   search(): string
 }
 
+// The rendered app's query client, so cleanupLibrary() can cancel what is in flight.
+let renderedQueryClient: QueryClient | null = null
+
 export async function renderLibrary({
   scenario = 'normal',
   settings = {},
@@ -63,7 +66,8 @@ export async function renderLibrary({
   }
   const history = createMemoryHistory(`https://example.com/wp-upload/${search}`)
   setUrlStoreForTesting(createUrlStore(history))
-  render(<MediaManagerApp queryClient={createLibraryQueryClient(CLIENT)} />)
+  renderedQueryClient = createLibraryQueryClient(CLIENT)
+  render(<MediaManagerApp queryClient={renderedQueryClient} />)
   if (waitForGrid) {
     await screen.findAllByRole('gridcell', {}, { timeout: 5000 })
   }
@@ -90,7 +94,11 @@ export function pollRevNow(): void {
 
 /** Drops the fake, the URL store and the app state a test left behind. */
 export function cleanupLibrary(): void {
-  // Unmount first, so nothing asks the fake for anything once it's gone.
+  // Cancel the queries in flight and unmount first, so nothing asks the fake for anything once
+  // it's gone.
+  void renderedQueryClient?.cancelQueries()
+  renderedQueryClient?.clear()
+  renderedQueryClient = null
   cleanup()
   stopFakeLibrary()
   setUrlStoreForTesting(null)

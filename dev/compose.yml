@@ -1,9 +1,8 @@
-# The dev/test stack (implementation plan §5). Always start it through `dev/run`, which sets
+# The dev/test stack. Always start it through `dev/run`, which sets
 # COMPOSE_PROJECT_NAME, the ports and the WPU_* variables below, and adds the mode's override
 # files (compose.dev.yml or compose.test.yml, plus the plugin and CI overrides).
 #
-# Every image is pinned by digest. The handoff note (docs/media-manager/tracks/D-handoff.md)
-# records the tags and how to bump them.
+# Every image is pinned by digest, so local runs and CI use exactly the same software.
 
 x-wordpress-env: &wordpress-env
   WORDPRESS_DB_HOST: db
@@ -46,7 +45,7 @@ services:
     command: ["apache2-foreground"]
     environment:
       <<: *wordpress-env
-      # PHP's own conf.d plus dev/wordpress/php/ (64 MB uploads, CR-P2-7).
+      # PHP's own conf.d plus dev/wordpress/php/ (64 MB uploads, for the image editor's replace).
       PHP_INI_SCAN_DIR: /usr/local/etc/php/conf.d:/opt/wpu/php
     volumes:
       - wp_html:/var/www/html
@@ -99,7 +98,7 @@ services:
       - ./lib/make-dev-ca.sh:/opt/make-dev-ca.sh:ro
       - ${WPU_STATE_DIR:?run this stack through dev/run}/ca:/ca
 
-  # Runs every test command (§5.2). It mounts the repo at its host path, so git works in
+  # Runs every test command. It mounts the repo at its host path, so git works in
   # worktrees too, and keeps node_modules in a named volume so host binaries never leak in.
   runner:
     profiles: [runner]
@@ -142,7 +141,7 @@ services:
       - ${WPU_REPO_ROOT}:${WPU_REPO_ROOT}:ro
 
   # The shipped plugin must still parse on PHP 7.4, so the entry file's minimum check can
-  # run and log on old sites (P1 handoff §2, CR-4). Only the shipped files are linted here.
+  # run and log on old sites. Only the shipped files are linted here.
   php74:
     profiles: [php]
     image: php:7.4.33-cli@sha256:620a6b9f4d4feef2210026172570465e9d0c1de79766418d3affd09190a7fda5
@@ -162,7 +161,7 @@ services:
       - plugin_vendor:${WPU_REPO_ROOT}/plugin/vendor
 
   # One-off: installs plugin/composer.lock (PHPStan and the WordPress stubs, dev-only) for
-  # `plugin-static` (D30). The vendor directory is a named volume, like the runner's
+  # `plugin-static`. The vendor directory is a named volume, like the runner's
   # node_modules, so nothing lands in the repo; the repo itself stays read-only.
   composer:
     profiles: [php]

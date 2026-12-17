@@ -12,7 +12,7 @@ import { folderUiStore } from '../folders/store'
 import { editorStore } from './store'
 
 // URL changes that take the canvas off its image (another folder, Back and
-// Forward) ask "Discard your edits?" while the session has edits (D86).
+// Forward) ask "Discard your edits?" while the session has edits.
 
 failOnReactWarnings()
 

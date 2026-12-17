@@ -1,15 +1,13 @@
 <?php
 /**
- * The FileBird folder routes (plugin-api.md §5.16-5.20): the tree with
+ * The FileBird folder routes: the tree with
  * counts, create, rename/move/reorder/recolour, delete, and assign.
  *
  * - Without active FileBird every route answers 409 `wpu_filebird_inactive`.
- * - In per-user mode (D10, D25) reads serve the current user's own tree and
+ * - In per-user mode reads serve the current user's own tree and
  *   every mutation answers 409 `wpu_filebird_per_user`.
  * - Mutations go through `FileBird\Adapter` (FileBird's own functions only);
  *   the routes then write the index's `folder_id` themselves and bump the rev.
- *
- * Owned by track P1.
  *
  * @package WpUpload\Companion
  */
@@ -104,7 +102,7 @@ final class FoldersController {
 	/**
 	 * Non-trashed attachments per folder (directly in it), in total, and in no
 	 * folder of the tree, counting only the items the current user sees in the
-	 * collection (§5.2's visibility rule, D41): for an Author a count matches
+	 * collection (`Query\Visibility`): for an Author a count matches
 	 * what that folder shows. For Editors and Administrators that is every
 	 * non-trashed attachment (FileBird's own count). From the index's folder
 	 * column in shared mode once the index is ready, else from FileBird's

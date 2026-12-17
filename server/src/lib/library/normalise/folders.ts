@@ -5,11 +5,11 @@ import type {
   FolderTree,
 } from '../../../../../shared/library-api.ts'
 
-// The plugin's folder answers → DTOs (server-api.md §7.11). The plugin already
+// The plugin's folder answers → DTOs. The plugin already
 // answers in the contract's shape; this keeps the invariants the client relies
 // on even if a plugin build gets one wrong: the sort order, and colours that
-// are lowercase `#rrggbb` and only ever shown when FileBird Pro is detected
-// (D23).
+// are lowercase `#rrggbb` and only ever shown when FileBird Pro is detected,
+// the only edition that supports them.
 
 const COLOR = /^#[0-9a-f]{6}$/i
 

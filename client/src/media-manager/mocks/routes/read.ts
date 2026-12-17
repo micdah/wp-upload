@@ -1,5 +1,5 @@
 // Read routes: bootstrap, rev, collection, facets, items, usage, posts,
-// folders (GET) and trash (GET). server-api.md §7.1–7.5, 7.9–7.11, 7.14.
+// folders (GET) and trash (GET).
 
 import { LIMITS } from '../../../../../shared/library-api'
 import * as S from '../../../../../shared/library-api.schema'

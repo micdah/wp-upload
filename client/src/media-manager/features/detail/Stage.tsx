@@ -1,5 +1,5 @@
-// The stage (interaction-spec §5): the item fitted with 40 px side and 16 px
-// vertical padding, Prev/Next on hover (always on touch screens), and:
+// The stage: the item fitted with 40 px side and 16 px vertical padding,
+// Prev/Next on hover (always on touch screens), and:
 //
 // - zoom (images and SVG): the zoomed picture scrolls inside the stage,
 //   keeping the point at the centre as the level changes (a pinch keeps the
@@ -9,7 +9,8 @@
 //   leave (core sync);
 // - touch: swipe to step and pinch to zoom, and a trackpad pinch zooms too
 //   (useStageGestures), continuously;
-// - the end-of-collection nudge (D34), and a short slide-in after a swipe.
+// - the nudge where stepping stops at either end, and a short slide-in
+//   after a swipe.
 //
 // Structure: a frame (holds the step buttons, never scrolls) around the
 // scroller (scrolls when zoomed) around the slot (moves with a swipe, keyed
@@ -68,8 +69,8 @@ export interface StageProps {
 
 /**
  * The stage's inner box, kept current by a ResizeObserver. Its padding
- * (Detail.module.css) is the interaction spec's 40 px at the sides and 16 px
- * top and bottom, less on a phone.
+ * (Detail.module.css) is 40 px at the sides and 16 px top and bottom, less on
+ * a phone.
  */
 function useStageBox(ref: RefObject<HTMLElement | null>) {
   const [box, setBox] = useState({ width: 0, height: 0 })

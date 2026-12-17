@@ -83,7 +83,7 @@ function displayed(grid: Grid, session: Session): Grid {
   return result
 }
 
-/** What WordPress makes of a request (plugin-api.md §5.11), before scaling. */
+/** What WordPress makes of a request, before scaling. */
 function applied(grid: Grid, request: EditRequest): Grid {
   let result = grid
   for (const op of request.ops) {

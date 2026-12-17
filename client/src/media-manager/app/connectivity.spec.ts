@@ -4,7 +4,7 @@ import { LibraryError } from '../core/data/errors'
 import { createCoreStore } from '../core/state/store'
 import { type BrowserNetwork, installConnectivityMirror } from './runtime'
 
-// M2 glue 3: one connectivity source. The data layer's store decides; the
+// One connectivity source. The data layer's store decides; the
 // core store (what can() and the banners read) mirrors it, plus the
 // browser's own online flag.
 

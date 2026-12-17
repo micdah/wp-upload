@@ -1,4 +1,4 @@
-// Client-side chunking of bulk operations, with progress (D24).
+// Client-side chunking of bulk operations, with progress.
 //
 // The server never splits large selections: the client sends 100 ids per
 // request for batch, delete and restore, 5000 for folder assign and 1000 for
@@ -281,7 +281,7 @@ export async function bulkAssign(
   return { ...outcome, previous, skipped, moved }
 }
 
-/** Undo of an assign: one request per previous folder (server-api.md §7.11). */
+/** Undo of an assign: one request per previous folder. */
 export function groupByPreviousFolder(
   previous: FolderAssignResponse['previous'],
 ): Map<number, number[]> {

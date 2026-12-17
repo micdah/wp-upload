@@ -1,4 +1,4 @@
-// The `perf` suite (implementation plan §9, spike X4). Run by `dev/run test perf` inside the
+// The `perf` suite. Run by `dev/run test perf` inside the
 // runner, against the test stack restored to the `large` seed (50k attachments, 300 folders,
 // 5k posts). Never shipped.
 //
@@ -6,7 +6,7 @@
 // - with the companion plugin (wp-upload/v1 with the `collection` feature): /collection,
 //   /facets and the Uncategorized query (folder=0), checked against the budget
 //   (p95 <= 300 ms at 50k); a run over budget fails, except in report-only mode
-//   (WPU_PERF_REPORT_ONLY=true, the `[perf]` CI job, D46), which records it and exits 0;
+//   (WPU_PERF_REPORT_ONLY=true, the `[perf]` CI job), which records it and exits 0;
 // - always, as a baseline: core REST /wp/v2/media (a page of 100, and a search) and FileBird's
 //   folder tree with its own count queries (filebird/v1/get-folders). The baseline never
 //   fails the suite.
@@ -78,7 +78,7 @@ async function getJson(route) {
   return { status: 200, data: JSON.parse(response.body) }
 }
 
-// Plan §9: the plugin's search requests are measured but unbudgeted until a search index exists.
+// The plugin's search requests are measured but unbudgeted until a search index exists.
 function isPluginSearch(route) {
   return route.startsWith('/wp-upload/') && /[?&]q=/.test(route)
 }
@@ -152,7 +152,7 @@ async function measurePayloads() {
   return payloads
 }
 
-// The plugin's index must be complete, or /collection measures a backfill (contract §5.21).
+// The plugin's index must be complete, or /collection measures a backfill.
 async function finishCompanionMaintenance() {
   const deadline = Date.now() + MAINTENANCE_TIMEOUT_MS
   let steps = 0
@@ -216,7 +216,7 @@ function markdownReport(
     '',
     `${RUNS} timed runs per request after ${WARMUP_RUNS} warm-up runs, sequential, through the test proxy (TLS).`,
     REPORT_ONLY
-      ? 'Report-only run (D46): the budget is recorded, not enforced.'
+      ? 'Report-only run: the budget is recorded, not enforced.'
       : 'The budget is enforced: a run over it fails.',
     `Companion plugin: ${plugin ? `version ${plugin.version}, api ${plugin.api}` : 'not available (baseline only)'}. Folder used: ${folderId ?? 'none'}.`,
     '',
@@ -229,7 +229,7 @@ function markdownReport(
         ? `ok (p95 <= ${BUDGET_P95_MS})`
         : `**over** (p95 > ${BUDGET_P95_MS})`
       : isPluginSearch(result.route)
-        ? 'baseline, unbudgeted (plan §9)'
+        ? 'baseline, unbudgeted'
         : 'baseline'
     lines.push(
       `| ${result.name} | \`${result.route}\` | ${result.p50} | ${result.p95} | ${result.max} | ${result.gzipBytes} | ${result.total ?? ''} | ${budget} |`,
@@ -324,7 +324,7 @@ async function main() {
       )
     }
     if (plugin.features.includes('facets-controls')) {
-      // D67: every dimension's controls carry the other filters, so filtered facets cost more.
+      // Every dimension's controls carry the other filters, so filtered facets cost more.
       const plain = await getJson('/wp-upload/v1/facets')
       const month = plain.data?.months?.[0]?.month
       results.push(

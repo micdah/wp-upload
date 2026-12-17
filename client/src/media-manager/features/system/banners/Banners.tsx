@@ -1,6 +1,6 @@
-// The banners row's content (system.md §3), a lazy chunk SystemBanners loads
-// only when something is due: the loading hairline on top, then offline
-// above update-available above Author.
+// The banners row's content, a lazy chunk SystemBanners loads only when
+// something is due: the loading hairline on top, then offline above
+// update-available above Author.
 
 import { Button } from '@mantine/core'
 import { useState } from 'react'

@@ -1,10 +1,9 @@
-// The toolbar: brand, the folder breadcrumb (D91), the feature slots
-// (search, sort, layout, density, Upload — interaction-spec §6), the panel
-// and theme toggles, and the account menu with Log out. On a phone
-// (system.md §5) the brand mark and the phone's breadcrumb replace the
-// wordmark and the toolbar's breadcrumb, and a More menu takes the inspector
-// and theme toggles, the account menu, the plugin update (D94) and (by CSS)
-// sort and layout.
+// The toolbar: brand, the folder breadcrumb, the feature slots (search,
+// sort, layout, density, Upload), the panel and theme toggles, and the
+// account menu with Log out. On a phone the brand mark and the phone's
+// breadcrumb replace the wordmark and the toolbar's breadcrumb, and a More
+// menu takes the inspector and theme toggles, the account menu, the plugin
+// update and (by CSS) sort and layout.
 
 import {
   ActionIcon,
@@ -106,7 +105,7 @@ export function Toolbar({ inert }: { inert: boolean }) {
       </div>
       <Slot slot='end' />
       <Group gap={2} wrap='nowrap'>
-        {/* Without FileBird there is no folder UI at all (folders.md §12.2). */}
+        {/* Without FileBird there is no folder UI at all. */}
         {hasFolders && (
           <CommandIconButton
             command='panels.toggle-folders'

@@ -1,4 +1,4 @@
-// The perf budget (implementation plan §9) and what a run over it does (D46). Kept apart from
+// The perf budget and what a run over it does. Kept apart from
 // measure.mjs so `node --test 'dev/perf/*.test.mjs'` can check it without a stack. Never shipped.
 
 export const BUDGET_P95_MS = 300
@@ -57,7 +57,7 @@ export function payloadFailures(payloads) {
 }
 
 /**
- * D46: local runs enforce the budget (this machine is the reference), so a run over it fails.
+ * Local runs enforce the budget (this machine is the reference), so a run over it fails.
  * The `[perf]` CI job is report-only (`WPU_PERF_REPORT_ONLY=true`): GitHub's runners are
  * slower, so it records and uploads the numbers and never fails on the budget.
  */

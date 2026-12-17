@@ -40,7 +40,7 @@ export function expectError(reply: Reply, status: number, code: string): void {
   expect(reply.body.data?.status).toBe(status)
 }
 
-/** `api >= wanted` (contract tests never assert equality, §2.4). */
+/** `api >= wanted` (contract tests never assert equality, so newer plugins pass). */
 export function apiAtLeast(api: string, wanted: string): boolean {
   const [major = 0, minor = 0] = api.split('.').map(Number)
   const [wantedMajor = 0, wantedMinor = 0] = wanted.split('.').map(Number)
@@ -110,7 +110,7 @@ export interface Hydrated {
 
 /**
  * Items through core's `/wp/v2/media?include=` with the `wpu` field (as the
- * server hydrates them, server-api.md §7.5), by id. Ids core doesn't return
+ * server hydrates them), by id. Ids core doesn't return
  * are missing from the map.
  */
 export async function hydrate(
@@ -154,11 +154,9 @@ export async function ensureMediaIndexReady(
 }
 
 /**
- * Runs maintenance steps until the plugin has nothing left to do: `more` is
- * false, or (for a build whose usage index is still the stub, which keeps
- * `more` true) the media index is ready and a step did no work. The `oldest`
- * and `mu-plugin` runs start without the plugin's tables, so this keeps every
- * test independent of how far the backfill got (track D's M1 handoff §9).
+ * Runs maintenance steps until the plugin has nothing left to do (`more` is
+ * false). The `oldest` and `mu-plugin` runs start without the plugin's tables,
+ * so this keeps every test independent of how far the backfill got.
  */
 export async function drainMaintenance(user: Client = editor): Promise<void> {
   for (let attempt = 0; attempt < 500; attempt++) {
@@ -167,12 +165,7 @@ export async function drainMaintenance(user: Client = editor): Promise<void> {
     })
     expect(reply.status, JSON.stringify(reply.body)).toBe(200)
     const step = parse(PluginMaintenanceResponseSchema, reply.body)
-    if (step.locked) {
-      continue
-    }
-    const didNothing =
-      step.did.media === 0 && step.did.usage === 0 && step.did.folders === 0
-    if (!step.more || (step.index.media.state === 'ready' && didNothing)) {
+    if (!step.locked && !step.more) {
       return
     }
   }

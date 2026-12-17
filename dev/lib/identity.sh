@@ -1,5 +1,5 @@
 # shellcheck shell=bash
-# Per-worktree stack identity: the compose project name and the host port block (plan §5.3).
+# Per-worktree stack identity: the compose project name and the host port block.
 #
 # Why: parallel worktrees and parallel CI jobs must never share a stack. Variant toggles and
 # resets are global to a stack, each worktree mounts its own plugin source, and fixed names or

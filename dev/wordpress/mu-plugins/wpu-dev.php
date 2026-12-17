@@ -1,7 +1,7 @@
 <?php
 /**
  * Plugin Name: wp-upload dev variants
- * Description: Dev/test-stack switches for the media manager (implementation plan §5.3). Mounted by dev/compose.yml only. Never shipped.
+ * Description: Dev/test-stack switches for the media manager. Mounted by dev/compose.yml only. Never shipped.
  *
  * Variants live in one option, so a DB snapshot restore also restores them, and every switch
  * takes effect on the next request without a restart:
@@ -10,7 +10,7 @@
  *                     option, because WordPress defines it before mu-plugins load)
  *   filebird=on|off   hides FileBird from the active plugins (its data stays untouched)
  *   peruser=on|off    answers FileBird's per-user-folders setting
- *   vp=on|off         hides Visual Portfolio from the active plugins (D22; its data stays)
+ *   vp=on|off         hides Visual Portfolio from the active plugins (its data stays)
  *   role=editor|author switches the one app user's role
  *
  * Drive it with `dev/run variant ...` (which calls `wp wpu-dev variant ...`), or, where there is
@@ -18,7 +18,7 @@
  * `POST /wp-json/wpu-dev/v1/eval` stands in for `dev/run wp eval` there (administrators only).
  * Both routes exist only while WP_ENVIRONMENT_TYPE is `local`.
  *
- * FileBird itself is never modified (D17): no writes to its tables or options. Per-user mode is
+ * FileBird itself is never modified: no writes to its tables or options. Per-user mode is
  * answered through a `pre_option_` filter, and "FileBird off" filters `active_plugins`.
  * "Visual Portfolio off" works the same way, so its saved layouts and posts stay in place.
  */
@@ -199,7 +199,7 @@ if ( $wpu_dev_ca_bundle && is_readable( $wpu_dev_ca_bundle ) ) {
 }
 
 /**
- * The app user (D26), recorded by dev/wordpress/setup/users.php. Null before `dev/run up`.
+ * The app user, recorded by dev/wordpress/setup/users.php. Null before `dev/run up`.
  *
  * @return WP_User|null
  */
@@ -276,7 +276,7 @@ function wpu_dev_variant_state() {
 
 /**
  * `GET|POST /wp-json/wpu-dev/v1/variant`: the same switches as `dev/run variant`, reachable from
- * the test runner, which has no Docker (P1 CR-1, P2 CR-P2-2). Only on a `local` environment (the
+ * the test runner, which has no Docker. Only on a `local` environment (the
  * dev/test stack), and only for the app user or an administrator: the app user may switch its
  * own role between Editor and Author and back. The body is a JSON object such as
  * `{"trash": "on", "role": "author"}`; both methods answer the current state.

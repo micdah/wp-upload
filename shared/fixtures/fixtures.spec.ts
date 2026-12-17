@@ -1,6 +1,6 @@
 // Every fixture parses with its zod schema, and the numbers that depend on
 // each other (rows vs items, facets vs folder counts) agree. Runs in the
-// server's Vitest once its config includes ../shared (change request CR-5).
+// server's Vitest, whose config includes ../shared.
 import { describe, expect, it } from 'vitest'
 import * as S from '../library-api.schema.ts'
 import { MEDIA_KINDS, ROW_STRIDE } from '../library-api.ts'

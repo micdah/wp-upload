@@ -1,6 +1,6 @@
 // The editor's start-up work, run by the editor layer (Layer.tsx) when the
 // shell mounts it (the editor's one lazy chunk): the palette commands (group
-// Edit, acting on currentItemTargets(), D73), the inspector tab tracking and
+// Edit, acting on currentItemTargets()), the inspector tab tracking and
 // the logout reset. No new global keys.
 
 import type {

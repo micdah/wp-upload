@@ -5,17 +5,17 @@ import { coreStore } from '../../core/state'
 import { failOnReactWarnings } from '../../test/consoleErrors'
 import { cleanupLibrary, renderLibrary } from '../../test/renderLibrary'
 
-// Ctrl/Cmd+click toggles (interaction-spec §2), with real clicks: Vitest's
-// browser userEvent drives Chromium's own mouse through Playwright, so the
-// browser hit-tests each click like a user's pointer.
+// Ctrl/Cmd+click toggles, with real clicks: Vitest's browser userEvent drives
+// Chromium's own mouse through Playwright, so the browser hit-tests each
+// click like a user's pointer.
 //
-// M3 integration: three quick Ctrl+clicks selected only two tiles in a
-// test right after the inspector collapsed. That was the test, not the app:
-// testing-library's user-event dispatches events to the element it is
-// given, and the collapse re-laid the grid out, so the third tile had been
-// remounted (a tile that changes rows is a new element) and the events went
-// to a detached node. A real pointer clicks what is under it; this spec
-// checks that, also right after such a re-layout.
+// Three quick Ctrl+clicks once selected only two tiles in a test right after
+// the inspector collapsed. That was the test, not the app: testing-library's
+// user-event dispatches events to the element it is given, and the collapse
+// re-laid the grid out, so the third tile had been remounted (a tile that
+// changes rows is a new element) and the events went to a detached node. A
+// real pointer clicks what is under it; this spec checks that, also right
+// after such a re-layout.
 
 failOnReactWarnings()
 afterEach(() => {
@@ -54,7 +54,7 @@ describe('Ctrl/Cmd+click with real clicks', () => {
           act(() => coreStore.getState().setInspectorOpen(false))
         }
         const [a, b, c] = (await firstThree()) as [number, number, number]
-        // A plain click only focuses (D75): it adds nothing.
+        // A plain click only focuses: it adds nothing.
         await userEvent.click(tile(c))
         await userEvent.click(tile(a), { modifiers: [modifier] })
         await userEvent.click(tile(b), { modifiers: [modifier] })
@@ -67,7 +67,7 @@ describe('Ctrl/Cmd+click with real clicks', () => {
   }
 })
 
-describe('plain and Shift+click with real clicks (D75)', () => {
+describe('plain and Shift+click with real clicks', () => {
   it('a click focuses without selecting; Shift+click ranges from the focused tile', async () => {
     await renderLibrary()
     const [a, b, c] = (await firstThree()) as [number, number, number]

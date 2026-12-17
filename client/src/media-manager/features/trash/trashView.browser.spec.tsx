@@ -9,11 +9,10 @@ import { failOnReactWarnings } from '../../test/consoleErrors'
 import { mockNetwork } from '../../test/msw'
 import { cleanupLibrary, renderLibrary } from '../../test/renderLibrary'
 
-// The Trash view (system.md §2 "Trash view") through the real app and the
-// mock library's `trash` scenario, which starts with items 1017 and 1026 in
-// the Trash: its tiles and bar, D80's click model, the keys (D93's Delete
-// included), Esc, Restore, Delete permanently, Empty trash, and the
-// read-only inspector (D79).
+// The Trash view through the real app and the mock library's `trash`
+// scenario, which starts with items 1017 and 1026 in the Trash: its tiles and
+// bar, the grid's click model, the keys (Delete included), Esc, Restore,
+// Delete permanently, Empty trash, and the read-only inspector.
 
 failOnReactWarnings()
 afterEach(() => {
@@ -85,7 +84,7 @@ describe('the Trash view', () => {
     expect(screen.queryByRole('group', { name: 'Selection' })).toBeNull()
   })
 
-  it('a click focuses; Cmd/Ctrl-click, X and Shift-click select (D80)', async () => {
+  it('a click focuses; Cmd/Ctrl-click, X and Shift-click select', async () => {
     await openTrash()
     const user = userEvent.setup()
     const [first, second] = trashTiles()
@@ -108,7 +107,7 @@ describe('the Trash view', () => {
     expect(coreStore.getState().overlay).toBeNull()
   })
 
-  it('Space peeks at the focused item, read-only; Space and Esc close it, focus stays on the tile (D88)', async () => {
+  it('Space peeks at the focused item, read-only; Space and Esc close it, focus stays on the tile', async () => {
     const library = await openTrash()
     const user = userEvent.setup()
     const [first, second] = trashTiles()
@@ -210,7 +209,7 @@ describe('the Trash view', () => {
     expect(library.mock.library.item(TRASHED[1] as number)).toBeUndefined()
   })
 
-  it('Delete and Backspace say the items are there already; Shift+Delete and Shift+Backspace delete permanently (D93)', async () => {
+  it('Delete and Backspace say the items are there already; Shift+Delete and Shift+Backspace delete permanently', async () => {
     const library = await openTrash()
     const user = userEvent.setup()
     await user.click(trashTiles()[0] as HTMLElement)

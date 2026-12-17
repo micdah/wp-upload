@@ -1,8 +1,7 @@
-// The Info panel with nothing selected (inspector.md §2 "Nothing selected"):
-// the folder summary from the facets (items, size, missing alt text, not
+// The Info panel with nothing selected: the folder summary from the facets (items, size, missing alt text, not
 // used), alt-text coverage with "Start alt-text pass", the type breakdown of
 // the view and, for an Author, how much of it they can edit. Also the alt
-// pass's strip under one item's alt field (§4).
+// pass's strip under one item's alt field.
 
 import { Button, UnstyledButton } from '@mantine/core'
 import { useQueryClient } from '@tanstack/react-query'
@@ -19,7 +18,10 @@ import { useFolderLabel } from './folderName'
 import { formatBytes } from './format'
 import classes from './Inspector.module.css'
 
-/** Alt-text coverage of the current folder (facets `folder`, §7.4). */
+/**
+ * Alt-text coverage of the current folder (facets `folder`; docs/server-api.md,
+ * "GET `facets`").
+ */
 export function coverageOf(facets: Facets | undefined): {
   images: number
   missing: number
@@ -200,7 +202,7 @@ export function NothingSelected() {
 
 /**
  * Under one item's alt field while it is focused or the item lacks alt
- * text (§4): "3 missing in Blog / 2026", the coverage meter, the position
+ * text: "3 missing in Blog / 2026", the coverage meter, the position
  * in the view and, while focused, the keys.
  */
 export function AltPassStrip({
@@ -259,7 +261,7 @@ export function AltPassStrip({
   )
 }
 
-/** The batch panel's warning when images lack alt text (§2 "Several items"). */
+/** The batch panel's warning when images lack alt text. */
 export function BatchAltWarning({
   missing,
   images,

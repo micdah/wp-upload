@@ -1,7 +1,6 @@
-/* The filmstrip (interaction-spec §5, prototype components.css `.filmstrip`,
-   design-system.md "Filmstrip"): the current cell has a neutral outline
-   outside the cell; selected cells keep the grid's neon ring and check;
-   both can show at once. */
+/* The filmstrip: the current cell has a neutral outline outside the cell;
+   selected cells keep the grid's neon ring and check; both can show at
+   once. */
 
 .filmstrip {
   flex: none;
@@ -159,7 +158,7 @@
   transition: opacity var(--dur-1) var(--ease-out);
 }
 
-/* As in the grid (D75): on the stage's cell, and on every cell while
+/* As in the grid: on the stage's cell, and on every cell while
    anything is selected. */
 :where(.strip:not([data-mm-pointer="touch"])) .cell:hover .check,
 .cell[data-current] .check,
@@ -239,7 +238,7 @@
   }
 }
 
-/* Phone (system.md §5): a 64 px strip. */
+/* Phone: a 64 px strip. */
 :global([data-viewport="phone"]) .filmstrip {
   height: 64px;
 }

@@ -7,10 +7,10 @@ import { failOnReactWarnings } from '../../test/consoleErrors'
 import { type RenderedLibrary, renderLibrary } from '../../test/renderLibrary'
 import { cleanupFolders } from './test/cleanup'
 
-// D73 through the whole app: in detail mode the keyboard's "current item"
+// Through the whole app: in detail mode the keyboard's "current item"
 // commands (M, Delete, A) act on the item on stage, never on a selected item
-// you can't see. Entering and leaving detail never change the selection
-// (D75); the focused tile is the last item viewed. Press kit (15) holds six
+// you can't see. Entering and leaving detail never change the selection;
+// the focused tile is the last item viewed. Press kit (15) holds six
 // items.
 
 failOnReactWarnings()
@@ -79,7 +79,7 @@ async function leaveDetail(
   )
 }
 
-describe('detail mode targets the item on stage (D73)', () => {
+describe('detail mode targets the item on stage', () => {
   it('M opens Move to… for the stage item, not the selected one', async () => {
     const { library, user, ids } = await stageTwoOn()
     await user.keyboard('m')
@@ -91,7 +91,7 @@ describe('detail mode targets the item on stage (D73)', () => {
 
   it('Remove from folder removes the stage item, not the selected one', async () => {
     const { library, ids } = await stageTwoOn()
-    // No key since D93: the palette's command, run without ids.
+    // It has no key: the palette's command, run without ids.
     act(() => {
       runCommand('folders.remove-from-folder')
     })

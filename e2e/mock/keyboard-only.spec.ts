@@ -1,5 +1,4 @@
 import type { Locator, Page } from '@playwright/test'
-import { png } from '../support/b2-upload.ts'
 import { expect, test } from '../support/fixtures.ts'
 import {
   expectFocusOn,
@@ -11,6 +10,7 @@ import {
   tabUntil,
 } from '../support/focus.ts'
 import { expectAnnounced, recordAnnouncements } from '../support/live-region.ts'
+import { png } from '../support/upload.ts'
 
 // Every task in the media manager done from the keyboard alone, from a fresh
 // load: no pointer event reaches the page (forbidPointerInput). Each flow

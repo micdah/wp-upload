@@ -1,6 +1,5 @@
-// Pure helpers for the Info panel's File, Camera and Sizes sections
-// (inspector.md §2 "One item", item 5): labels, dates, the exposure line and
-// the folder path.
+// Pure helpers for the Info panel's File, Camera and Sizes sections: labels,
+// dates, the exposure line and the folder path.
 
 import type {
   ExifInfo,

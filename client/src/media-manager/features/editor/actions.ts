@@ -1,7 +1,7 @@
 // What the editor does: save a session, undo a save, restore the original,
-// regenerate sizes, replace the file (inspector.md §6 "Saving", "File
-// maintenance"). The canvas, the panel and the palette commands all call
-// these; they report through the editor store, toasts and announce().
+// regenerate sizes, replace the file. The canvas, the panel and the palette
+// commands all call these; they report through the editor store, toasts and
+// announce().
 
 import type { QueryClient } from '@tanstack/react-query'
 import type {
@@ -143,7 +143,7 @@ export function urlGuard(change: UrlChange, proceed: () => void): boolean {
 }
 
 // ---------------------------------------------------------------------------
-// The GIF warning (D37, D78)
+// The GIF warning
 // ---------------------------------------------------------------------------
 
 /** Whether the next change needs the GIF warning first. */
@@ -502,12 +502,12 @@ export function isPdf(item: Pick<AnyItem, 'mime'>): boolean {
   return item.mime === 'application/pdf'
 }
 
-/** Regenerate's permission (a PDF's preview too, plugin-api §5.14). */
+/** Regenerate's permission (a PDF's preview too). */
 export function canRegenerate(item?: AnyItem) {
   return can('regenerate', item)
 }
 
-/** Regenerate thumbnails of one item or many (1000 per job, D24). */
+/** Regenerate thumbnails of one item or many (the client sends 1000 per job). */
 export async function regenerate(
   queryClient: QueryClient,
   items: readonly AnyItem[],

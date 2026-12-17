@@ -1,20 +1,15 @@
-// The default fake library: the prototype's sample data
-// (docs/media-manager/design/prototype/data/*.json), turned into fake
+// The default fake library: the sample data in data/*.json, turned into fake
 // records, with the states the shared fixtures give some items (1009 edited
 // in place, 1029 still processing, 1017 and 1026 in the Trash when the
 // scenario has one).
 
-// `?raw` (Vite) rather than a JSON import: TypeScript treats `*?raw` as an
-// ambient string module, so `tsc` passes where docs/ isn't present (the
-// production image's client build stage copies only client/ and shared/).
-// Only the mock build and tests load this file.
-import foldersText from '../../../../../docs/media-manager/design/prototype/data/folders.json?raw'
-import mediaText from '../../../../../docs/media-manager/design/prototype/data/media.json?raw'
 import type {
   ExifInfo,
   MediaKind,
   UsageContext,
 } from '../../../../../shared/library-api.ts'
+import foldersText from './data/folders.json?raw'
+import mediaText from './data/media.json?raw'
 import { hashString } from './random.ts'
 import type {
   FakeDataset,
@@ -25,13 +20,13 @@ import type {
   FakeUser,
 } from './types.ts'
 
-interface PrototypePostRef {
+interface SamplePostRef {
   id: number
   type: string
   title: string
 }
 
-interface PrototypeMedia {
+interface SampleMedia {
   id: number
   kind: string
   mime: string
@@ -51,8 +46,8 @@ interface PrototypeMedia {
   modified: string
   author: string
   folder?: number | null
-  attachedTo: PrototypePostRef | null
-  usedIn?: PrototypePostRef[]
+  attachedTo: SamplePostRef | null
+  usedIn?: SamplePostRef[]
   exif?: {
     camera?: string
     lens?: string
@@ -67,7 +62,7 @@ interface PrototypeMedia {
   pages?: number
 }
 
-interface PrototypeFolder {
+interface SampleFolder {
   id: number
   name: string
   parent: number
@@ -136,7 +131,7 @@ function contextFor(
   return POST_CONTEXTS[index] ?? 'image-block'
 }
 
-function toExif(entry: PrototypeMedia): ExifInfo | null {
+function toExif(entry: SampleMedia): ExifInfo | null {
   if (!entry.exif) {
     return null
   }
@@ -156,12 +151,12 @@ function toExif(entry: PrototypeMedia): ExifInfo | null {
   }
 }
 
-function toItem(entry: PrototypeMedia): FakeItem {
+function toItem(entry: SampleMedia): FakeItem {
   const kind = (
     MEDIA_KIND_SET.has(entry.kind) ? entry.kind : 'other'
   ) as MediaKind
   const scaled = /-scaled\.[a-z0-9]+$/i.test(entry.filename)
-  // The prototype stores 1×1 for files without dimensions.
+  // The sample data stores 1×1 for files without dimensions.
   const hasDimensions = entry.width > 1 && entry.height > 1
   const width = hasDimensions ? entry.width : 0
   const height = hasDimensions ? entry.height : 0
@@ -244,7 +239,7 @@ function applyFixtureStates(items: FakeItem[], withTrash: boolean): void {
   }
 }
 
-function collectPosts(entries: PrototypeMedia[]): FakePost[] {
+function collectPosts(entries: SampleMedia[]): FakePost[] {
   const posts = new Map<number, FakePost>()
   for (const entry of entries) {
     for (const ref of [entry.attachedTo, ...(entry.usedIn ?? [])]) {
@@ -282,7 +277,7 @@ function collectPosts(entries: PrototypeMedia[]): FakePost[] {
   return [...posts.values()].sort((a, b) => a.id - b.id)
 }
 
-function toFolder(entry: PrototypeFolder): FakeFolder {
+function toFolder(entry: SampleFolder): FakeFolder {
   return {
     id: entry.id,
     name: entry.name,
@@ -292,14 +287,14 @@ function toFolder(entry: PrototypeFolder): FakeFolder {
   }
 }
 
-/** The prototype's library (93 items, 16 folders, 10 posts). */
-export function prototypeDataset(options: { withTrash: boolean }): FakeDataset {
-  const entries = JSON.parse(mediaText) as PrototypeMedia[]
+/** The sample library (93 items, 16 folders, 10 posts). */
+export function sampleDataset(options: { withTrash: boolean }): FakeDataset {
+  const entries = JSON.parse(mediaText) as SampleMedia[]
   const items = entries.map(toItem)
   applyFixtureStates(items, options.withTrash)
   return {
     items,
-    folders: (JSON.parse(foldersText) as PrototypeFolder[]).map(toFolder),
+    folders: (JSON.parse(foldersText) as SampleFolder[]).map(toFolder),
     posts: collectPosts(entries),
     users: FAKE_USERS,
   }

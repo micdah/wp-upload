@@ -15,7 +15,7 @@ import { failOnReactWarnings } from '../../test/consoleErrors'
 import { cleanupLibrary, renderLibrary } from '../../test/renderLibrary'
 import { peekAvailability } from '.'
 
-// Quick peek (interaction-spec §4, A1 brief §6) in Chromium over the mock
+// Quick peek in Chromium over the mock
 // library: Space opens it on the focused tile, arrows keep moving the grid
 // and the peek follows, Space or Esc closes, Enter opens detail. The URL
 // doesn't change.
@@ -161,7 +161,7 @@ describe('quick peek', () => {
     expect(peekAvailabilityCode()).toBe('not-in-view')
   })
 
-  it('does nothing while another centre overlay is open (D36)', async () => {
+  it('does nothing while another centre overlay is open', async () => {
     const user = userEvent.setup()
     await renderLibrary()
     await user.click(tiles()[0] as HTMLElement)

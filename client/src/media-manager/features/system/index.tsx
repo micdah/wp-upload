@@ -1,9 +1,8 @@
-// The `system` feature (track B4): onboarding, the plugin-state screens, the
-// banners row (offline, plugin update, Author, loading hairline) and the
-// toolbar's plugin update icon (D94).
-// Boot and the shell import these exports directly: keep their names.
+// The `system` feature: onboarding, the plugin-state screens, the banners
+// row (offline, plugin update, Author, loading hairline) and the toolbar's
+// plugin update icon.
 //
-// Everything visible is a lazy chunk (plan §9's initial-chunk budget, D82):
+// Everything visible is a lazy chunk (the initial chunk has a size budget):
 // SystemBanners only decides whether anything is due, then loads the
 // banners; the screens load only in their plugin states.
 
@@ -34,12 +33,9 @@ const LazyUpdateDialog = lazy(() =>
  * `too-new` and `forbidden` screens. Boot's Suspense shows its hairline
  * while the chunk loads.
  */
-export function Onboarding(props: PluginScreenProps) {
+export function PluginScreen(props: PluginScreenProps) {
   return <LazyScreen {...props} />
 }
-
-/** The same component: it picks the screen by `plugin.state`. */
-export const PluginStateScreen = Onboarding
 
 /** Something for the banners row besides the hairline (dismissals aside). */
 const bannerDue = (state: CoreState) =>
@@ -57,7 +53,7 @@ export function SystemBanners() {
   ) : null
 }
 
-/** The toolbar's update icon (D94), while there is an update; not on a phone. */
+/** The toolbar's update icon, while there is an update; not on a phone. */
 export function PluginUpdateButton({ className }: { className?: string }) {
   return usePluginUpdate() ? <UpdateButton className={className} /> : null
 }
@@ -70,5 +66,3 @@ export function PluginUpdateDialog({ onClose }: { onClose: () => void }) {
     </Suspense>
   )
 }
-
-export function register(): void {}

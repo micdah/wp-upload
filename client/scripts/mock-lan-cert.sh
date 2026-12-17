@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Makes a TLS certificate for the mock dev server at this machine's LAN
 # address, signed by the test stack's dev CA, so another device on the same
-# network (the owner's iPad, D47) can open the mock over HTTPS.
+# network (a tablet, say) can open the mock over HTTPS.
 #
 # Why HTTPS: the mock backend runs in a service worker (MSW), and browsers
 # only allow service workers in a secure context: https, or localhost.

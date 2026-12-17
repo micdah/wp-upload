@@ -1,5 +1,5 @@
 #!/bin/sh
-# Takes or restores a snapshot of the database AND the uploads volume (plan §5.2).
+# Takes or restores a snapshot of the database AND the uploads volume.
 # Runs inside the one-off `wpcli` container, as www-data. Never shipped.
 #
 #   snapshot.sh take <profile>            e.g. base, small, large

@@ -8,7 +8,7 @@ import { blocksSelectionAt } from '../../core/ui/noSelect'
 import { failOnReactWarnings } from '../../test/consoleErrors'
 import { cleanupLibrary, renderLibrary } from '../../test/renderLibrary'
 
-// The inspector for trashed items (D79): read-only with a notice, only
+// The inspector for trashed items: read-only with a notice, only
 // Restore and Delete permanently, no Open on the preview; one item and
 // several. Outside the Trash the usual actions show.
 
@@ -63,7 +63,7 @@ async function expectToast(text: string | RegExp): Promise<void> {
   ).not.toHaveLength(0)
 }
 
-describe('one trashed item (D79)', () => {
+describe('one trashed item', () => {
   it('is read-only with a notice, has no Open, and offers Restore and Delete permanently only', async () => {
     const library = await openTrash()
     const user = userEvent.setup()
@@ -138,7 +138,7 @@ describe('one trashed item (D79)', () => {
   })
 })
 
-describe('several trashed items (D79)', () => {
+describe('several trashed items', () => {
   async function selectBoth(): Promise<void> {
     const user = userEvent.setup()
     const [first, second] = trashTiles()
@@ -227,7 +227,7 @@ describe('a trashed item opened by its URL (detail mode)', () => {
     expect((await screen.findByTestId('trash-notice')).textContent).toMatch(
       /^In the Trash/,
     )
-    // D93: plain Delete on a trashed item only explains.
+    // Plain Delete on a trashed item only explains.
     await user.keyboard('{Delete}')
     await expectToast(
       'Already in the Trash — use Shift+Delete to delete permanently',

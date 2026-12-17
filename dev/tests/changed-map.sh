@@ -19,33 +19,33 @@ source "$DEV_DIR/lib/changed.sh"
 
 FAILURES=0
 
-# A small e2e/ tree with the shapes the real one has: specs per track, WebKit specs, a perf
+# A small e2e/ tree with the shapes the real one has: specs per area, WebKit specs, a perf
 # spec, a flows file shared by mock and live, and helpers in support/.
 make_scratch_e2e() {
   mkdir -p "$SCRATCH_E2E/mock" "$SCRATCH_E2E/live" "$SCRATCH_E2E/support"
-  printf "import { x } from '../support/fixtures.ts'\n" > "$SCRATCH_E2E/mock/a1-flows.ts"
-  printf "import { defineA1Tests } from './a1-flows.ts'\n" > "$SCRATCH_E2E/mock/a1.spec.ts"
-  printf "import { x } from '../support/fixtures.ts'\n" > "$SCRATCH_E2E/mock/a1-perf.spec.ts"
-  printf "import { x } from '../support/fixtures.ts'\n" > "$SCRATCH_E2E/mock/a1-touch.webkit.spec.ts"
-  printf "import { x } from '../support/folders.ts'\n" > "$SCRATCH_E2E/mock/a3-folders.spec.ts"
-  printf "import { x } from '../support/b2-upload.ts'\n" > "$SCRATCH_E2E/mock/b2-upload.spec.ts"
-  printf "import { x } from '../support/b2-upload.ts'\n" > "$SCRATCH_E2E/mock/b2-upload-bytes.spec.ts"
-  printf "import { x } from '../support/b2-upload.ts'\n" > "$SCRATCH_E2E/mock/b2-touch.webkit.spec.ts"
-  printf "import { x } from '../support/smoke.ts'\n" > "$SCRATCH_E2E/mock/d.spec.ts"
-  printf "import { x } from '../support/slice.ts'\n" > "$SCRATCH_E2E/mock/slice.spec.ts"
-  printf "import { x } from '../support/m4-breadcrumb.ts'\n" > "$SCRATCH_E2E/mock/m4-breadcrumb.spec.ts"
-  printf "import { defineA1Tests } from '../mock/a1-flows.ts'\n" > "$SCRATCH_E2E/live/a1.spec.ts"
-  printf "import { x } from '../support/folders.ts'\n" > "$SCRATCH_E2E/live/a3-folders.spec.ts"
-  printf "import { x } from '../support/b2-upload.ts'\n" > "$SCRATCH_E2E/live/b2-upload.spec.ts"
-  printf "import { x } from '../support/smoke.ts'\n" > "$SCRATCH_E2E/live/d.spec.ts"
-  printf "import { x } from '../support/m4-breadcrumb.ts'\n" > "$SCRATCH_E2E/live/m4-breadcrumb.spec.ts"
+  printf "import { x } from '../support/fixtures.ts'\n" > "$SCRATCH_E2E/support/grid.ts"
+  printf "import { defineGridTests } from '../support/grid.ts'\n" > "$SCRATCH_E2E/mock/grid.spec.ts"
+  printf "import { x } from '../support/fixtures.ts'\n" > "$SCRATCH_E2E/mock/grid.perf.spec.ts"
+  printf "import { x } from '../support/fixtures.ts'\n" > "$SCRATCH_E2E/mock/grid-touch.webkit.spec.ts"
+  printf "import { x } from '../support/folders.ts'\n" > "$SCRATCH_E2E/mock/folders.spec.ts"
+  printf "import { x } from '../support/upload.ts'\n" > "$SCRATCH_E2E/mock/upload.spec.ts"
+  printf "import { x } from '../support/upload.ts'\n" > "$SCRATCH_E2E/mock/upload-bytes.spec.ts"
+  printf "import { x } from '../support/upload.ts'\n" > "$SCRATCH_E2E/mock/upload-touch.webkit.spec.ts"
+  printf "import { x } from '../support/smoke.ts'\n" > "$SCRATCH_E2E/mock/smoke.spec.ts"
+  printf "import { x } from '../support/core-flow.ts'\n" > "$SCRATCH_E2E/mock/core-flow.spec.ts"
+  printf "import { x } from '../support/breadcrumb.ts'\n" > "$SCRATCH_E2E/mock/breadcrumb.spec.ts"
+  printf "import { defineGridTests } from '../support/grid.ts'\n" > "$SCRATCH_E2E/live/grid.spec.ts"
+  printf "import { x } from '../support/folders.ts'\n" > "$SCRATCH_E2E/live/folders.spec.ts"
+  printf "import { x } from '../support/upload.ts'\n" > "$SCRATCH_E2E/live/upload.spec.ts"
+  printf "import { x } from '../support/smoke.ts'\n" > "$SCRATCH_E2E/live/smoke.spec.ts"
+  printf "import { x } from '../support/breadcrumb.ts'\n" > "$SCRATCH_E2E/live/breadcrumb.spec.ts"
   printf "import { x } from '../support/fixtures.ts'\n" > "$SCRATCH_E2E/live/first-tiles.perf.spec.ts"
   printf "export const fixtures = 1\n" > "$SCRATCH_E2E/support/fixtures.ts"
   printf "import { x } from './fixtures.ts'\n" > "$SCRATCH_E2E/support/folders.ts"
-  printf "export const upload = 1\n" > "$SCRATCH_E2E/support/b2-upload.ts"
+  printf "export const upload = 1\n" > "$SCRATCH_E2E/support/upload.ts"
   printf "export const smoke = 1\n" > "$SCRATCH_E2E/support/smoke.ts"
-  printf "export const slice = 1\n" > "$SCRATCH_E2E/support/slice.ts"
-  printf "export const crumbs = 1\n" > "$SCRATCH_E2E/support/m4-breadcrumb.ts"
+  printf "export const slice = 1\n" > "$SCRATCH_E2E/support/core-flow.ts"
+  printf "export const crumbs = 1\n" > "$SCRATCH_E2E/support/breadcrumb.ts"
   printf "import { x } from '../support/fixtures.ts'\n" > "$SCRATCH_E2E/mock/axe-sweep.spec.ts"
 }
 
@@ -66,17 +66,17 @@ expect_equal() {
 }
 
 test_first_matching_row_wins() {
-  expect_equal "a grid file maps to client, a1 + slice and perf" \
-    "client mock:a1,slice perf" \
+  expect_equal "a grid file maps to client, the grid and core-flow specs, and perf" \
+    "client mock:grid,core-flow perf" \
     "$(changed_tokens_for_path client/src/media-manager/features/grid/GridView.tsx | one_line)"
   expect_equal "a nested core file falls back to every mock spec" \
     "client mock:all" \
     "$(changed_tokens_for_path client/src/media-manager/core/url/codec.ts | one_line)"
   expect_equal "docs map to nothing beyond lint and typecheck" \
     "" \
-    "$(changed_tokens_for_path docs/media-manager/test-speed.md | one_line)"
-  expect_equal "a plugin Query file maps to its contract specs, live a1 and perf" \
-    "plugin contract:collection,facets live:a1 perf" \
+    "$(changed_tokens_for_path docs/plugin-api.md | one_line)"
+  expect_equal "a plugin Query file maps to its contract specs, the live grid specs and perf" \
+    "plugin contract:collection,facets live:grid perf" \
     "$(changed_tokens_for_path plugin/wp-upload-companion/src/Query/CollectionQuery.php | one_line)"
 }
 
@@ -84,16 +84,16 @@ test_client_feature_change() {
   plan_changed_paths client/src/media-manager/features/folders/Column.tsx
   expect_equal "folders: client unit" "true" "$CHANGED_RUN_CLIENT"
   expect_equal "folders: no server unit" "false" "$CHANGED_RUN_SERVER"
-  expect_equal "folders: a3, the breadcrumb and the axe sweep" \
-    "mock/a3-folders.spec.ts mock/axe-sweep.spec.ts mock/m4-breadcrumb.spec.ts" "$(one_line_value "$CHANGED_MOCK_SPECS")"
+  expect_equal "folders: the folder specs, the breadcrumb and the axe sweep" \
+    "mock/axe-sweep.spec.ts mock/breadcrumb.spec.ts mock/folders.spec.ts" "$(one_line_value "$CHANGED_MOCK_SPECS")"
   expect_equal "folders: no live specs for a client-only change" "" "$CHANGED_LIVE_SPECS"
   expect_equal "folders: the perf tier (the Move dialog at 50k)" "true" "$CHANGED_RUN_PERF"
 }
 
 test_feature_change_includes_its_webkit_specs() {
   plan_changed_paths client/src/media-manager/features/upload/Tray.tsx
-  expect_equal "upload: b2 specs with its WebKit spec and the axe sweep, never a1-perf" \
-    "mock/axe-sweep.spec.ts mock/b2-touch.webkit.spec.ts mock/b2-upload-bytes.spec.ts mock/b2-upload.spec.ts" \
+  expect_equal "upload: the upload specs with their WebKit spec and the axe sweep, never the perf spec" \
+    "mock/axe-sweep.spec.ts mock/upload-bytes.spec.ts mock/upload-touch.webkit.spec.ts mock/upload.spec.ts" \
     "$(one_line_value "$CHANGED_MOCK_SPECS")"
 }
 
@@ -160,7 +160,7 @@ test_plugin_change() {
     "tests/contract/facets.spec.ts tests/contract/folders.spec.ts" \
     "$(one_line_value "$CHANGED_CONTRACT_SPECS")"
   expect_equal "FileBird adapter: the folder flows live" \
-    "live/a3-folders.spec.ts live/m4-breadcrumb.spec.ts" "$(one_line_value "$CHANGED_LIVE_SPECS")"
+    "live/breadcrumb.spec.ts live/folders.spec.ts" "$(one_line_value "$CHANGED_LIVE_SPECS")"
   expect_equal "FileBird adapter: no mock specs" "" "$CHANGED_MOCK_SPECS"
 }
 
@@ -168,7 +168,7 @@ test_server_library_change() {
   plan_changed_paths server/src/routes/library/upload.ts
   expect_equal "upload route: server unit" "true" "$CHANGED_RUN_SERVER"
   expect_equal "upload route: every server-live spec" "all" "$CHANGED_SERVER_LIVE_SPECS"
-  expect_equal "upload route: live b2" "live/b2-upload.spec.ts" "$(one_line_value "$CHANGED_LIVE_SPECS")"
+  expect_equal "upload route: the live upload spec" "live/upload.spec.ts" "$(one_line_value "$CHANGED_LIVE_SPECS")"
   plan_changed_paths server/src/lib/uploadResume.ts
   expect_equal "upload resume: its live spec only" \
     "src/routes/library/upload.live.spec.ts" "$(one_line_value "$CHANGED_SERVER_LIVE_SPECS")"
@@ -176,17 +176,17 @@ test_server_library_change() {
 
 test_e2e_helpers_map_to_their_importers() {
   plan_changed_paths e2e/support/fixtures.ts
-  expect_equal "fixtures.ts: its importers, directly or through a helper, never a1-perf" \
-    "mock/a1-touch.webkit.spec.ts mock/a1.spec.ts mock/a3-folders.spec.ts mock/axe-sweep.spec.ts" \
+  expect_equal "fixtures.ts: its importers, directly or through a helper, never the perf spec" \
+    "mock/axe-sweep.spec.ts mock/folders.spec.ts mock/grid-touch.webkit.spec.ts mock/grid.spec.ts" \
     "$(one_line_value "$CHANGED_MOCK_SPECS")"
   expect_equal "fixtures.ts: WebKit specs of other prefixes stay off" "false" "$CHANGED_WEBKIT"
-  expect_equal "fixtures.ts: live importers through mock/a1-flows.ts and folders.ts" \
-    "live/a1.spec.ts live/a3-folders.spec.ts" "$(one_line_value "$CHANGED_LIVE_SPECS")"
-  plan_changed_paths e2e/mock/b2-touch.webkit.spec.ts
+  expect_equal "fixtures.ts: live importers through support/grid.ts and folders.ts" \
+    "live/folders.spec.ts live/grid.spec.ts" "$(one_line_value "$CHANGED_LIVE_SPECS")"
+  plan_changed_paths e2e/mock/upload-touch.webkit.spec.ts
   expect_equal "a changed WebKit spec runs, in WebKit" \
-    "mock/b2-touch.webkit.spec.ts" "$(one_line_value "$CHANGED_MOCK_SPECS")"
-  plan_changed_paths e2e/mock/a1-perf.spec.ts
-  expect_equal "a changed a1-perf runs the perf tier, not e2e-mock" \
+    "mock/upload-touch.webkit.spec.ts" "$(one_line_value "$CHANGED_MOCK_SPECS")"
+  plan_changed_paths e2e/mock/grid.perf.spec.ts
+  expect_equal "a changed mock perf spec runs the perf tier, not e2e-mock" \
     "true " "$CHANGED_RUN_PERF $CHANGED_MOCK_SPECS"
   plan_changed_paths e2e/live/first-tiles.perf.spec.ts
   expect_equal "a changed live perf spec runs the perf tier, not e2e-live" \
@@ -216,12 +216,12 @@ test_combined_change() {
   plan_changed_paths \
     client/src/media-manager/features/grid/justifiedLayout.ts \
     dev/lib/suites.sh \
-    docs/media-manager/test-speed.md
+    docs/plugin-api.md
   expect_equal "grid + dev/run: perf tier" "true" "$CHANGED_RUN_PERF"
   expect_equal "grid + dev/run: dev/run's tests" "true" "$CHANGED_RUN_DEV_TESTS"
-  expect_equal "grid + dev/run: a1 (with its WebKit spec), slice and the smoke test" \
-    "mock/a1-touch.webkit.spec.ts mock/a1.spec.ts mock/d.spec.ts mock/slice.spec.ts" "$(one_line_value "$CHANGED_MOCK_SPECS")"
-  expect_equal "grid + dev/run: the live smoke test" "live/d.spec.ts" "$(one_line_value "$CHANGED_LIVE_SPECS")"
+  expect_equal "grid + dev/run: the grid specs (with their WebKit spec), core-flow and the smoke test" \
+    "mock/core-flow.spec.ts mock/grid-touch.webkit.spec.ts mock/grid.spec.ts mock/smoke.spec.ts" "$(one_line_value "$CHANGED_MOCK_SPECS")"
+  expect_equal "grid + dev/run: the live smoke test" "live/smoke.spec.ts" "$(one_line_value "$CHANGED_LIVE_SPECS")"
   expect_equal "three paths counted" "3" "$CHANGED_PATH_COUNT"
 }
 

@@ -1,10 +1,10 @@
-// The toolbar's layout and density controls (interaction-spec §2, §6): a
+// The toolbar's layout and density controls: a
 // segmented Justified / Square toggle (`L`) and the thumbnail-size slider
-// (`+` / `-`). Both write the URL (replacing the entry, D16); the grid keeps
-// the focused tile anchored across the re-layout (spike C1).
+// (`+` / `-`). Both write the URL (replacing the history entry); the grid
+// keeps the focused tile anchored across the re-layout.
 //
 // Native controls rather than Mantine's SegmentedControl and Slider keep the
-// initial chunk inside its budget (D31). The slider is `data-mm-local-keys`:
+// initial chunk inside its budget. The slider is `data-mm-local-keys`:
 // its arrow keys change the size and must not also move the grid's focus.
 
 import { Tooltip } from '@mantine/core'

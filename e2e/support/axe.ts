@@ -2,8 +2,8 @@ import AxeBuilder from '@axe-core/playwright'
 import type { Page, TestInfo } from '@playwright/test'
 import { expect } from './fixtures.ts'
 
-// Axe for the e2e suites (implementation plan §8: "axe on every screen in both
-// themes"). Each flow runs once, in the light scheme (Playwright's default),
+// Axe for the e2e suites: every screen is checked in both colour schemes.
+// Each flow runs once, in the light scheme (Playwright's default),
 // and every axe checkpoint checks both schemes:
 //
 //   await expectNoAxeViolationsInBothSchemes(page, testInfo)
@@ -18,7 +18,7 @@ export const AXE_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']
 
 export type AxeOptions = {
   colorScheme?: ColorScheme
-  // CSS selectors to leave out, e.g. a third-party widget a track can't fix.
+  // CSS selectors to leave out, e.g. a third-party widget the app can't fix.
   exclude?: string[]
   // Axe rule ids to skip, each with a reason in the calling spec.
   disableRules?: string[]
@@ -63,7 +63,7 @@ export async function expectNoAxeViolations(
 // Runs `check` with prefers-reduced-motion: reduce, then restores what the
 // page had. Axe must measure final colours, but a hover tooltip (openDelay
 // 400 ms, then a fade) can start opening while axe runs, and a half-faded
-// tooltip fails color-contrast (M3 CI). With reduced motion, Mantine's
+// tooltip fails color-contrast. With reduced motion, Mantine's
 // transitions (theme.respectReducedMotion) have no duration, so a tooltip that
 // opens shows its final colours at once. The app's reduced-motion rules only
 // shorten or stop motion; the colours axe checks stay the same.

@@ -1,5 +1,5 @@
 // Folder mutations: create, update (rename, move, reorder, colour), delete,
-// assign. server-api.md §7.11. `GET folders` is in read.ts.
+// assign. `GET folders` is in read.ts.
 
 import * as S from '../../../../../shared/library-api.schema'
 import { idParam, json, readBody } from '../respond'

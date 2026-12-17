@@ -1,4 +1,4 @@
-// The Edit tab's body (inspector.md §6), registered with the inspector's
+// The Edit tab's body, registered with the inspector's
 // registerEditPanel(): the session's tools for one raster image the user
 // may edit (which also opens the canvas), file maintenance, and every other
 // state (nothing targeted, several items, SVG, other kinds, PDF, not
@@ -792,7 +792,7 @@ function NumberField({
 }
 
 // ---------------------------------------------------------------------------
-// File maintenance (inspector.md §6 "File maintenance")
+// File maintenance
 // ---------------------------------------------------------------------------
 
 function editedOn(item: LibraryItemFull): string {
@@ -948,8 +948,8 @@ function ReplaceZone({
   const state = useRef({ disabled, onFile })
   state.current = { disabled, onFile }
 
-  // Pragmatic's external adapter; B2's drop-anywhere overlay leaves
-  // [data-mm-drop-zone] alone.
+  // Pragmatic's external adapter; the upload feature's drop-anywhere overlay
+  // leaves [data-mm-drop-zone] alone.
   useEffect(() => {
     const element = zoneRef.current
     if (!element) {

@@ -13,7 +13,7 @@ import {
   renderLibrary,
 } from '../../test/renderLibrary'
 
-// The toolbar's folder breadcrumb (D91): the path from the tree cache, its
+// The toolbar's folder breadcrumb: the path from the tree cache, its
 // segments opening folders with a URL replace, the "…" menu of a collapsed
 // path, the special folders, and a toolbar that never wraps.
 

@@ -19,7 +19,7 @@ export interface BannerProps {
   dismissLabel?: string
 }
 
-/** One banner in the banners row (prototype `.mm-banner`). */
+/** One banner in the banners row. */
 export function Banner({
   tone,
   icon,

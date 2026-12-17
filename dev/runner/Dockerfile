@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 #
-# The `runner` image (plan §5.1): the official Playwright image (browsers and their system
+# The `runner` image: the official Playwright image (browsers and their system
 # libraries) plus Node 24, the version the app runs on. Every test command runs in it.
 #
 # PLAYWRIGHT_IMAGE must match the repo's pinned @playwright/test version (a test will check it

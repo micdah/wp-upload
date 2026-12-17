@@ -1,11 +1,9 @@
 <?php
 /**
- * The per-item lock of image operations (contract §5.11: held for the whole
- * operation, 10 minutes at most). An atomic option row (Mutation\OptionLock):
+ * The per-item lock of image operations (held for the whole operation,
+ * 10 minutes at most). An atomic option row (Mutation\OptionLock):
  * two requests can never both take it, an expired lock is taken over, and a
  * holder never releases a lock that was taken over after it expired.
- *
- * Owned by track P2.
  *
  * @package WpUpload\Companion
  */

@@ -22,8 +22,8 @@ import {
 import { sampleFolders, seedFolders } from './test/seedFolders'
 
 // The folder tree's pure model: flattening, the drop rules (nest vs
-// reorder, cycle block) and moves in the API's `{ parent, position }` shape
-// (lifted from spike C3), plus search, counts, sorting and names.
+// reorder, cycle block) and moves in the API's `{ parent, position }` shape,
+// plus search, counts, sorting and names.
 
 const ALL_EXPANDED = new Set([1, 2, 3, 4, 5, 6, 7])
 
@@ -120,7 +120,7 @@ describe('flattenVisible', () => {
     const rows = flattenVisible(index, expanded)
     const elapsed = performance.now() - started
     console.log(
-      `[C3] index + flatten 5k (all expanded): ${elapsed.toFixed(1)} ms`,
+      `[folder model] index + flatten 5k (all expanded): ${elapsed.toFixed(1)} ms`,
     )
     expect(rows.length).toBe(5000)
     expect(new Set(rows.map((row) => row.id)).size).toBe(5000)

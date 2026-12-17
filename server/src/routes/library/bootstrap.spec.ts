@@ -70,7 +70,7 @@ describe('GET bootstrap', () => {
     expect(res.headers['x-library-rev']).toBe(pluginInfo.rev)
   })
 
-  it('asks for an update when the plugin lacks facets-controls (D67)', async () => {
+  it('asks for an update when the plugin lacks facets-controls', async () => {
     fakeLibrary({
       [plugin('GET', '/info')]: () => ({
         ...pluginInfo,
@@ -369,7 +369,7 @@ describe('maintenance loop', () => {
           rev: pluginInfo.rev,
           index: building,
         }),
-        // e.g. a plugin whose usage index is a stub: `more` forever.
+        // A plugin whose maintenance never finishes: `more` forever.
         [plugin('POST', '/maintenance/step')]: () => ({
           rev: '1',
           locked: false,

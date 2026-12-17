@@ -2,7 +2,7 @@ import { availableParallelism } from 'node:os'
 import path from 'node:path'
 import { defineConfig, devices } from '@playwright/test'
 
-// Playwright for the media manager (implementation plan §5, §8). Run it through
+// Playwright for the media manager. Run it through
 // `dev/run test e2e-mock` or `dev/run test e2e-live`: they start the test stack,
 // build what the project needs and set the env below inside the runner.
 //
@@ -12,12 +12,12 @@ import { defineConfig, devices } from '@playwright/test'
 //   proxy, against the stack's WordPress (WPU_APP_URL). This is where the
 //   "deployable under any path" rule is tested on every run.
 //
-// Chromium for now: the runner trusts the stack's dev CA in Chromium's NSS
-// database, not yet in Firefox's or WebKit's (open question in the D handoff).
-// One exception: mock/keyboard.webkit.spec.ts runs the slice's keyboard flow
-// in WebKit (iPad and desktop) inside the mock project, so `dev/run test
-// e2e-mock` covers it. It sets `browserName: 'webkit'` itself and accepts the
-// proxy's certificate, as it needs nothing else from the stack.
+// Chromium only: the runner trusts the stack's dev CA in Chromium's NSS
+// database, not in Firefox's or WebKit's.
+// The exception: the mock/*.webkit.spec.ts files run in WebKit (iPad and
+// desktop) inside the mock project, so `dev/run test e2e-mock` covers them.
+// Each sets `browserName: 'webkit'` itself and accepts the proxy's
+// certificate, as it needs nothing else from the stack.
 //
 // Mock tests share no state (each loads its own page, and the fake library
 // starts fresh on every load), so the mock project runs them fully parallel.
@@ -28,12 +28,12 @@ import { defineConfig, devices } from '@playwright/test'
 // files, over the stacks.
 //
 // Tests tagged @perf belong to the perf tier and are left out unless
-// WPU_PERF=1: the 50k flow (mock/a1-perf.spec.ts) and the first tiles on the
+// WPU_PERF=1: the 50k flow (mock/grid.perf.spec.ts) and the first tiles on the
 // large seed (live/first-tiles.perf.spec.ts). The tier runs them alone, where
 // their budgets are enforced:
 //
 //   WPU_PERF=1 npx playwright test --config e2e/playwright.config.ts \
-//     --project=mock --workers=1 mock/a1-perf.spec.ts
+//     --project=mock --workers=1 mock/grid.perf.spec.ts
 //
 // Results go to WPU_SUITE_RESULTS_DIR (test-results/<suite>/ on the host).
 // Traces are off by default; pass `-- --trace on` to dev/run to record them.

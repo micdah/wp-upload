@@ -28,7 +28,7 @@ import { formatBytes } from './format'
 import { InspectorPanel, register, setEditUnsaved } from './index'
 import { inspectorStore } from './store'
 
-// Wave A of the inspector in Chromium, over the fake library (93 items):
+// The inspector in Chromium, over the fake library (93 items):
 // the summary with nothing selected, the rail's badges and `E`, and one
 // item's Caption and Description. 1001 is an image without alt text, caption
 // or description; 1084 is used in posts.

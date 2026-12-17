@@ -1,11 +1,11 @@
 // Rules that tie URL changes to core state, whatever caused the change (a
 // click, a command, or the browser's Back/Forward buttons):
 //
-// - changing folder clears the selection and focus (interaction-spec §1);
+// - changing folder clears the selection and focus;
 // - opening or stepping in detail mode moves focus to that item, so the grid
 //   focuses the tile you return to; entering, stepping and leaving never
-//   change the selection (D68, D75; selection.followDetailItem);
-// - zoom resets to Fit when you step or leave (interaction-spec §5);
+//   change the selection (selection.followDetailItem);
+// - zoom resets to Fit when you step or leave;
 // - overlays (peek, …) close when detail opens or the folder changes.
 
 import type { StoreApi } from 'zustand/vanilla'

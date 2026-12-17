@@ -4,7 +4,7 @@ const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS'])
 
 // Values of Sec-Fetch-Site that mean another site made the browser send this.
 // `same-site` is included on purpose: sibling subdomains are the same "site",
-// so SameSite=Lax alone would still attach our cookie to their requests.
+// so SameSite=Lax alone would still attach the session cookie to their requests.
 const FOREIGN_SITES = new Set(['cross-site', 'same-site'])
 
 // CSRF defense in depth on top of the SameSite=Lax session cookie: rejects

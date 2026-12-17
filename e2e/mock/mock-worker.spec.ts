@@ -5,8 +5,8 @@ import { expect, test } from '../support/fixtures.ts'
 // mocks/serviceWorker.js, watchdog.ts): the mock keeps answering when the
 // browser stops or replaces its worker, and when the worker stops answering
 // it is restarted (unregister, reload once) instead of letting `api/` and
-// `session` requests reach the network. Chromium only (playwright.config.ts);
-// the WebKit case behind it is in the M2 feel handoff.
+// `session` requests reach the network. Chromium only, as it stops the worker
+// through CDP; serviceWorker.js describes the WebKit case behind it.
 
 const LIBRARY = './'
 

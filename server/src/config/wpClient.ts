@@ -37,7 +37,7 @@ export const connectionState: ConnectionState = {
 const STALE_AFTER_MS = 2 * 60 * 1000
 
 // Dedupes overlapping calls (startup, TTL refresh, concurrent /api/status
-// requests all racing) so we never fire more than one check at a time.
+// requests all racing) so no more than one check runs at a time.
 let inFlightCheck: Promise<void> | null = null
 
 async function performCheck(): Promise<void> {

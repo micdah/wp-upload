@@ -18,12 +18,12 @@ import {
   renderLibrary,
 } from '../../test/renderLibrary'
 
-// The two Delete confirms through the real app. Move to Trash (D93): the
-// title, the restore line, D33's hidden line, focus on its button, Esc and
-// Enter. Delete permanently (system.md §2, Shift+Delete): the title,
-// thumbnails, where-used (from `usage`, answered here by a handler in front
-// of the fake), D33's hidden line, type-to-confirm at 25, Esc, and the toast
-// without Undo.
+// The two Delete confirms through the real app. Move to Trash: the title,
+// the restore line, the hidden-by-filters line, focus on its button, Esc and
+// Enter. Delete permanently (Shift+Delete): the title, thumbnails,
+// where-used (from `usage`, answered here by a handler in front of the
+// fake), the hidden-by-filters line, type-to-confirm at 25, Esc, and the
+// toast without Undo.
 
 failOnReactWarnings()
 afterEach(() => {
@@ -135,7 +135,7 @@ async function expectToast(text: string | RegExp): Promise<void> {
   ).not.toHaveLength(0)
 }
 
-describe('the Move-to-Trash confirm (D93)', () => {
+describe('the Move-to-Trash confirm', () => {
   it('one item: its title and the restore line; focus on Move to Trash; Esc cancels, Enter moves it', async () => {
     const library = await renderLibrary({ scenario: 'trash' })
     const user = userEvent.setup()
@@ -183,7 +183,7 @@ describe('the Move-to-Trash confirm (D93)', () => {
     )
   })
 
-  it('several items: the count, and how many the filters hide (D33); 25 need no typing', async () => {
+  it('several items: the count, and how many the filters hide; 25 need no typing', async () => {
     await renderLibrary({ scenario: 'trash' })
     // 1085 has alt text, 1082 has none (inspector/batch.browser.spec.tsx).
     select([1085, 1082])
@@ -397,7 +397,7 @@ describe('the permanent-delete confirm (Trash off)', () => {
     )
   })
 
-  it('says how many of the targets the filters hide (D33)', async () => {
+  it('says how many of the targets the filters hide', async () => {
     await renderLibrary({ handlers: [usage()] })
     // 1085 has alt text, 1082 has none (inspector/batch.browser.spec.tsx).
     select([1085, 1082])

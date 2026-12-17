@@ -1,6 +1,6 @@
-// Boot: the plugin check comes first (interaction-spec §13.7, system.md §9
-// request 8). Only a usable plugin state renders the shell; every other
-// state renders its own screen instead of covering the app.
+// Boot: the plugin check comes first. Only a usable plugin state renders the
+// shell; every other state renders its own screen instead of covering the
+// app.
 
 import { lazy, Suspense, useLayoutEffect } from 'react'
 import {
@@ -8,13 +8,13 @@ import {
   type PluginState,
 } from '../../../../../shared/library-api'
 import { coreStore, useCore } from '../../core/state'
-import { Onboarding, PluginStateScreen } from '../../features/system'
+import { PluginScreen } from '../../features/system'
 import { Shell } from '../../shell/Shell'
 import { LoadingHairline } from '../screens/StateScreen'
 import { ServerUnreachableScreen } from '../screens/screens'
 import { useBootstrap } from './useBootstrap'
 
-// Rare states: their screens load on demand (plan §9's initial-chunk budget).
+// Rare states: their screens load on demand (the initial chunk has a size budget).
 // The plugin's screens are the system feature's own lazy chunk.
 const loadBootScreens = () => import('../screens/bootScreens')
 const WordPressUnreachableScreen = lazy(() =>
@@ -83,14 +83,11 @@ function BootState() {
   if (!plugin) {
     return <ServerUnreachableScreen onRetry={retry} />
   }
-  if (plugin.state === 'missing') {
-    return <Onboarding plugin={plugin} onCheck={checkPlugin} />
-  }
   if (!isUsablePluginState(plugin.state)) {
-    return <PluginStateScreen plugin={plugin} onCheck={checkPlugin} />
+    return <PluginScreen plugin={plugin} onCheck={checkPlugin} />
   }
   if (!bootstrap.site) {
-    // A usable plugin always comes with `site` (server-api.md §7.1).
+    // A usable plugin always comes with `site` (`docs/server-api.md`, "GET `bootstrap`").
     return <ServerUnreachableScreen onRetry={retry} />
   }
   if (stored === null) {

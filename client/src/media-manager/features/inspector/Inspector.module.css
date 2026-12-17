@@ -1,5 +1,4 @@
-/* The inspector panel (inspector.md §1–§3), from the prototype's
-   components.css and features/inspector.css. Tokens only. Lazy chunk. */
+/* The inspector panel. Tokens only. Lazy chunk. */
 
 .panel {
   /* The containing block of its screen-reader-only reasons (.srOnly, the
@@ -302,7 +301,7 @@
   border-color: var(--focus-ring);
 }
 
-/* End of the collection: Save & next nudges the field (D34). */
+/* End of the collection: Save & next nudges the field. */
 .input[data-nudge] {
   animation: field-nudge var(--dur-2) var(--ease-out);
 }
@@ -561,7 +560,7 @@
   font-family: var(--font-mono);
 }
 
-/* --- The alt pass's strip under the alt field (§4) ------------------ */
+/* --- The alt pass's strip under the alt field ----------------------- */
 
 .passStrip {
   display: flex;

@@ -13,7 +13,8 @@
 // - the dev server never proxies `api/` or `session` to a real server: a
 //   request the service worker didn't answer gets a 503 that says so (and
 //   tells the watchdog, mocks/watchdog.ts, to restart the worker);
-// - the output goes to dev/.build/mock-dist/ (M0 D handoff, CR-6).
+// - the output goes to dev/.build/mock-dist/, which the test stack's proxy
+//   serves and git ignores.
 
 import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'

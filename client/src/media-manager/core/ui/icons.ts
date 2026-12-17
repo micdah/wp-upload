@@ -1,6 +1,6 @@
-// The media manager's icons, all from @tabler/icons-react (plan §3). Import
-// icons from here, not from the package, so the set stays curated and the
-// names match the design system's. Add what your feature needs.
+// The media manager's icons, all from @tabler/icons-react. Import icons
+// from here, not from the package, so the set stays curated. Add what your
+// feature needs.
 
 export {
   IconAccessible as AltIcon,

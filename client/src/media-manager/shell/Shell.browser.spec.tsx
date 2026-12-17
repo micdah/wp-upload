@@ -5,8 +5,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { coreStore } from '../core/state'
 import { cleanupLibrary, renderLibrary } from '../test/renderLibrary'
 
-// The shell with the whole app wired together (M2 glue 11): F3's theme and
-// layout tokens, the colour-scheme key, the one rev poll, and the panels.
+// The shell with the whole app wired together: the theme and layout tokens, the colour-scheme key, the one rev poll, and the panels.
 
 afterEach(cleanupLibrary)
 
@@ -16,7 +15,7 @@ describe('the shell', () => {
     const app = document.querySelector<HTMLElement>('[data-mm-app]')
     expect(app).not.toBeNull()
     const toolbar = screen.getByRole('banner')
-    // --toolbar-h from F3's tokens (48 px).
+    // --toolbar-h from the theme's tokens (48 px).
     expect(toolbar.getBoundingClientRect().height).toBe(48)
     expect(screen.getByRole('main', { name: 'Media' })).toBeTruthy()
     expect(screen.getByRole('grid', { name: 'Media' })).toBeTruthy()

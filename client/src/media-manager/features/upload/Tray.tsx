@@ -1,10 +1,10 @@
-// The upload tray (system.md §1 "Tray", D65, D77, D85): bottom right, the
-// keyboard surface of every upload (pending tiles are visual only, D76).
+// The upload tray: bottom right, the keyboard surface of every upload
+// (pending tiles are visual only).
 //
 // - Header: "Uploading 3 of 5" → "Processing 2 of 5" → "Done · 5 uploaded"
 //   or "4 uploaded · 2 failed"; the destination, total size and how many
 //   wait for the server; an overall progress hairline; Retry all failed;
-//   the parallel-uploads setting (D84, D85); collapse; close.
+//   the parallel-uploads setting; collapse; close.
 // - Rows: those waiting for the user (duplicates, failures) first, then the
 //   newest batch in pick order, each with its status and its actions
 //   (Retry, cancel, remove; Upload anyway / Skip for a likely duplicate).
@@ -74,7 +74,7 @@ import {
 } from './runtime'
 import classes from './Tray.module.css'
 
-/** How long the tray stays after everything succeeded (system.md §1). */
+/** How long the tray stays after everything succeeded. */
 export const AUTO_HIDE_MS = 4000
 
 function useQueue() {

@@ -1,6 +1,6 @@
 <?php
 /**
- * Baseline timings of FileBird's own queries on the `large` seed (spike X4). Run by
+ * Baseline timings of FileBird's own queries on the `large` seed. Run by
  * `dev/run test perf` through `wp eval-file`, as the admin. Never shipped.
  *
  * FileBird Lite filters media lists through its `fbv` WP_Query variable (its `posts_clauses`
@@ -16,7 +16,7 @@ global $wpdb;
 
 $wpu_perf_runs    = max( 1, (int) ( $args[0] ?? 20 ) );
 $wpu_perf_warmups = 2;
-// The folder with the most items (a read-only query of FileBird's relation table, D17).
+// The folder with the most items (a read-only query of FileBird's relation table).
 $wpu_perf_folder_id = (int) $wpdb->get_var( "SELECT folder_id FROM {$wpdb->prefix}fbv_attachment_folder GROUP BY folder_id ORDER BY COUNT(*) DESC, folder_id ASC LIMIT 1" );
 
 wp_set_current_user( 1 );

@@ -27,10 +27,10 @@ import { bridgeStore } from './bridge'
 import { InspectorPanel, register } from './index'
 import { inspectorStore } from './store'
 
-// Batch editing (inspector.md §2 "Several items", §7, §9) in Chromium over
-// the fake library: Mixed fields, commits through items/batch with a toast
-// and its Undo, alt text for images only, Description Append, an Author's
-// mixed selection, and D33's hidden items.
+// Batch editing in Chromium over the fake library: Mixed fields, commits
+// through items/batch with a toast and its Undo, alt text for images only,
+// Description Append, an Author's mixed selection, and selected items the
+// filters hide.
 //
 // From the seed: 1085, 1084 and 1083 are images with three different
 // captions (two credits and an empty one); 1089 is a document. In the
@@ -412,7 +412,7 @@ describe('batch editing', () => {
     expect(screen.queryByRole('button', { name: 'Append' })).toBeNull()
   })
 
-  it('says when the filters hide some of the selection (D33)', async () => {
+  it('says when the filters hide some of the selection', async () => {
     start()
     // 1085 has alt text, 1082 has none.
     select(1085, 1082)

@@ -1,9 +1,6 @@
 <?php
 /**
- * Finds the attachments a post uses, with the context of each use
- * (docs/media-manager/contracts/plugin-api.md §8.2, spikes X7 and X10).
- *
- * Owned by track P2.
+ * Finds the attachments a post uses, with the context of each use.
  *
  * @package WpUpload\Companion
  */
@@ -77,7 +74,7 @@ final class Parser {
 
 	/**
 	 * The site-level uses (source 0): the site logo, the site icon and, with
-	 * Visual Portfolio, its "no image" placeholder attachment (D44).
+	 * Visual Portfolio, its "no image" placeholder attachment.
 	 *
 	 * @return array<int, list<string>>
 	 */
@@ -96,7 +93,7 @@ final class Parser {
 			$this->add( $icon, 'site-icon' );
 		}
 		if ( $this->visual_portfolio ) {
-			// Visual Portfolio shows this attachment wherever an item has no image (D44).
+			// Visual Portfolio shows this attachment wherever an item has no image.
 			$general     = get_option( 'vp_general' );
 			$placeholder = is_array( $general ) ? self::int_value( $general['no_image'] ?? null ) : null;
 			if ( null !== $placeholder ) {
@@ -150,7 +147,8 @@ final class Parser {
 	}
 
 	/**
-	 * Visual Portfolio blocks (D22, X10). Returns true when the block was one
+	 * Visual Portfolio blocks (storage verified against Visual Portfolio 3.11.0).
+	 * Returns true when the block was one
 	 * of them, so its markup isn't scanned as content.
 	 *
 	 * @param array<string, mixed> $attrs
@@ -234,7 +232,7 @@ final class Parser {
 
 	/**
 	 * A `[gallery]` without `ids`/`include` shows the images attached to a
-	 * post (D40): its `id` attribute, else the post that contains it, minus
+	 * post: its `id` attribute, else the post that contains it, minus
 	 * `exclude`. The same query as core's gallery_shortcode(): image
 	 * attachments with status `inherit` whose `post_parent` is that post.
 	 *

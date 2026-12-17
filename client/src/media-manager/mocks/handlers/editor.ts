@@ -1,4 +1,4 @@
-// MSW handlers for the `editor` feature (track B1): fake failures of image
+// MSW handlers for the `editor` feature: fake failures of image
 // jobs on top of the core routes (mocks/routes/jobs.ts), so the editor's
 // error states can be seen and tested.
 //
@@ -10,13 +10,13 @@
 // - `lost`: the job reads `not_found` (a server restart), nothing changes;
 // - `lost-applied`: the change happens, then the job reads `not_found`;
 // - `applied`: the change happens, but the job fails with
-//   `details.applied: true` (D48);
+//   `details.applied: true`;
 // - `slow`: the change happens, but the job reads `running` for `slowMs`;
 // - `url-changed`: the change happens, and `result.urlChanged` is true.
 //
 // Queue them from a test (`failNextImageJob('stale', 'edit')`), from the page
 // (`window.wpuMockEditor.failNext('stale')`, e.g. in Playwright's
-// page.evaluate), or for a feel review with `?mock-editor-fault=stale`,
+// page.evaluate), or by hand with `?mock-editor-fault=stale`,
 // which fails every image job of the tab that way.
 
 import { delay, type HttpHandler, http } from 'msw'
@@ -169,7 +169,7 @@ function startSynthetic(
   ids: number[],
 ): Response {
   synthetic += 1
-  const id = `b1-fault-${synthetic.toString(16).padStart(4, '0')}`
+  const id = `fault-${synthetic.toString(16).padStart(4, '0')}`
   const error: ApiError | null =
     fault === 'stale'
       ? {

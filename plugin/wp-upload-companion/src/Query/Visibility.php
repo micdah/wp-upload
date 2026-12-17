@@ -1,8 +1,8 @@
 <?php
 /**
- * Which attachments the current user may see in lists, as SQL (plugin-api.md
- * §5.2 "Visibility mirrors core's read check"), so every collection row
- * hydrates through `/wp/v2/media?context=view`:
+ * Which attachments the current user may see in lists, as SQL mirroring core's
+ * read check, so every collection row hydrates through
+ * `/wp/v2/media?context=view`:
  *
  * - `inherit` items, except those attached to a parent the user can't read
  *   (a draft, pending, future or private parent of another user, for users
@@ -12,9 +12,7 @@
  * - never `auto-draft`.
  *
  * For Editors and Administrators this is every attachment, and no join is
- * needed. `/facets` and P2's `/trash` use the same rule.
- *
- * Owned by track P1; used by P2.
+ * needed. `/facets` and `/trash` use the same rule.
  *
  * @package WpUpload\Companion
  */

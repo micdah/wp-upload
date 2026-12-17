@@ -5,7 +5,7 @@
 // mutations, and `networkMode: 'always'` because the app tracks reachability
 // itself (connectivity.ts) and the browser's online flag says nothing about
 // WordPress. Any 409 `plugin_missing`/`plugin_incompatible` re-runs
-// `bootstrap` (server-api.md §2.2), so the shell can switch screens.
+// `bootstrap`, so the shell can switch screens.
 
 import {
   MutationCache,

@@ -13,7 +13,7 @@ dist/
 .vscode/
 .idea/
 
-# Media manager (docs/media-manager/implementation-plan.md §5)
+# The dev/test stack (dev/run)
 test-results/
 playwright-report/
 .cache/

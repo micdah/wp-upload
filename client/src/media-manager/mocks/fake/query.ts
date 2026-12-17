@@ -1,7 +1,8 @@
-// The collection query of server-api.md §6 over fake records: parameter
-// validation (400 `invalid_request` with `details.param`), filters (AND),
-// search (every term a substring of some text field), the eight sorts with
-// the id tiebreaker, the Trash order, and the facet counts of §7.4.
+// The collection query (`docs/server-api.md`, "The collection query") over
+// fake records: parameter validation (400 `invalid_request` with
+// `details.param`), filters (AND), search (every term a substring of some
+// text field), the eight sorts with the id tiebreaker, the Trash order, and
+// the facet counts.
 
 import {
   ALT_FILTERS,
@@ -47,7 +48,7 @@ export const MAX_SEARCH_TERMS = 10
 const folderPattern = new RegExp(FOLDER_PARAM_PATTERN)
 const monthPattern = new RegExp(MONTH_PATTERN)
 
-/** Rejects any parameter not in `allowed` (server-api.md §1: typos surface). */
+/** Rejects any parameter not in `allowed` (typos surface). */
 export function rejectUnknownParams(
   search: URLSearchParams,
   allowed: readonly string[],
@@ -83,7 +84,7 @@ export function normaliseQ(value: string | null): string | null {
   return collapsed === '' ? null : collapsed
 }
 
-/** The §6 parameters → the normalised echo, or 400. */
+/** The collection query parameters → the normalised echo, or 400. */
 export function parseCollectionQuery(search: URLSearchParams): CollectionQuery {
   rejectUnknownParams(search, COLLECTION_PARAMS)
   const folderValue = search.get('folder')
@@ -185,7 +186,7 @@ export function orientationOf(item: FakeItem): Orientation | null {
   return 'square'
 }
 
-/** The text a search term may match (server-api.md §6 "Search"), lowercased. */
+/** The text a search term may match, lowercased. */
 export function searchText(item: FakeItem, path: string): string {
   return [
     item.title,
@@ -205,7 +206,7 @@ export interface MatchContext {
   textOf: (item: FakeItem) => string
 }
 
-/** The query's filters, each checked on its own (D67 counts skip one). */
+/** The query's filters, each checked on its own (faceted counts skip one). */
 const FILTERS = ['type', 'alt', 'size', 'orient', 'month', 'q'] as const
 type Filter = (typeof FILTERS)[number]
 
@@ -403,7 +404,7 @@ export function monthCounts(items: readonly FakeItem[]): MonthCount[] {
 }
 
 /**
- * D67 `controls` in one pass: an item counts for a dimension when it is in
+ * Faceted `controls` in one pass: an item counts for a dimension when it is in
  * the folder and passes every filter except that dimension's own.
  */
 export function facetControls(

@@ -61,7 +61,7 @@ if ( ! defined( 'MEDIA_TRASH' ) ) {
 // No WP-Cron spawned by requests: jobs running in the background (pings and enclosure checks
 // on published posts, plugin checks, Visual Portfolio's backfills) would change rows at random
 // moments, so seeds and snapshots wouldn't be repeatable and tests would race them. The
-// companion plugin doesn't use WP-Cron (its maintenance is server-driven, contract §5.21). A
+// companion plugin doesn't use WP-Cron (its maintenance is server-driven). A
 // test that needs cron runs it explicitly (`dev/run wp cron event run --due-now`).
 define( 'DISABLE_WP_CRON', true );
 

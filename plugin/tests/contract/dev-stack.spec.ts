@@ -4,7 +4,7 @@
 // It runs arbitrary PHP, so only an administrator may call it.
 import { describe, expect, it } from 'vitest'
 import { env } from './support/env.ts'
-import { type Credentials, rest } from './support/p2.ts'
+import { type Credentials, rest } from './support/rest.ts'
 
 const admin = env.admin
 

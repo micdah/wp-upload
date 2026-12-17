@@ -1,14 +1,12 @@
 <?php
 /**
- * The plugin's `wpu_*` errors (plugin-api.md §4), built in one place so codes,
+ * The plugin's `wpu_*` errors, built in one place so codes,
  * statuses and extra `data` keys stay consistent across controllers.
- *
- * Shared by tracks P1 and P2. Owned by track P1.
  *
  * Syntax rule for every shipped file: it must parse on PHP 7.4, because the
  * single-file build is also dropped into mu-plugins, where WordPress doesn't
  * check `Requires PHP` and the entry file's own version check can only run if
- * the file parses (plugin-api.md §2.1).
+ * the file parses.
  *
  * @package WpUpload\Companion
  */
@@ -82,7 +80,7 @@ final class Errors {
 
 	/**
 	 * A caught Throwable: a generic message for the client, the details only in
-	 * the PHP error log (plugin-api.md §11).
+	 * the PHP error log.
 	 */
 	public static function internal( \Throwable $error ): \WP_Error {
 		// phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log
@@ -95,11 +93,11 @@ final class Errors {
 				$error->getLine()
 			)
 		);
-		return self::make( 'wpu_internal', 'Internal error in the wp-upload companion plugin.', 500 );
+		return self::make( 'wpu_internal', 'The plugin hit an unexpected error. Details are in the PHP error log.', 500 );
 	}
 
 	/**
-	 * `{code, message}` of a per-item failure (plugin-api.md §1.5).
+	 * `{code, message}` of a per-item failure.
 	 *
 	 * @return array{code: string, message: string}
 	 */
@@ -108,5 +106,45 @@ final class Errors {
 			'code'    => (string) $error->get_error_code(),
 			'message' => $error->get_error_message(),
 		);
+	}
+
+	/**
+	 * One failed entry of a per-item result list.
+	 *
+	 * @return array{id: int, ok: false, error: array{code: string, message: string}}
+	 */
+	public static function item_failure( int $id, string $code, string $message ): array {
+		return array(
+			'id'    => $id,
+			'ok'    => false,
+			'error' => array(
+				'code'    => $code,
+				'message' => $message,
+			),
+		);
+	}
+
+	/**
+	 * The per-item failure for a WP_Error raised while processing one item.
+	 *
+	 * @return array{id: int, ok: false, error: array{code: string, message: string}}
+	 */
+	public static function item_failure_from( int $id, \WP_Error $error ): array {
+		return self::item_failure( $id, (string) $error->get_error_code(), $error->get_error_message() );
+	}
+
+	/**
+	 * A message from WordPress or an image library without server paths: the
+	 * site's own folders first (they may hold spaces), then the folders of any
+	 * other absolute path; the file name stays (Imagick names the file it
+	 * failed on). URLs are left alone.
+	 */
+	public static function without_paths( string $message ): string {
+		$roots = array( wp_get_upload_dir()['basedir'], WP_CONTENT_DIR, ABSPATH );
+		foreach ( $roots as $root ) {
+			$root    = untrailingslashit( (string) $root );
+			$message = str_replace( array( $root . '/', wp_normalize_path( $root ) . '/' ), '', $message );
+		}
+		return (string) preg_replace( '#(?<![\w.:/])/(?:[^\s\'"`/]+/)+#', '', $message );
 	}
 }

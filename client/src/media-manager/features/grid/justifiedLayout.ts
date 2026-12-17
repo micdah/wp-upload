@@ -1,17 +1,15 @@
 import { MEDIA_KINDS, ROW_STRIDE } from '../../../../../shared/library-api'
 
-// The justified (Flickr-style) grid layout, ported from the design
-// prototype's `grid.js` (`justifiedRows`) and `data.js` (`aspectRatio`) as a
-// pure module, plus the helpers a virtualised grid needs around it: row
-// lookup, the ↑/↓ neighbour rule, a pinned-row range for the virtualiser,
-// and scroll anchoring across re-layouts.
+// The justified (Flickr-style) grid layout as a pure module, plus the
+// helpers a virtualised grid needs around it: row lookup, the ↑/↓ neighbour
+// rule, a pinned-row range for the virtualiser, and scroll anchoring across
+// re-layouts.
 //
-// Spike C1 (plan §10), lifted into the grid in M2. The `square` option is
-// the square layout (interaction-spec §2): every item counts as 1:1, and the
+// The `square` option is the square layout: every item counts as 1:1, and the
 // last row takes the full rows' cell size, so all cells match.
 //
 // Why typed arrays instead of row/tile objects: a 50k-item collection must
-// lay out in ≤ 50 ms (plan §9), and it re-lays out on every container resize
+// lay out in ≤ 50 ms, and it re-lays out on every container resize
 // and density change. One flat pass over `CollectionResponse.rows` that
 // writes into a handful of preallocated typed arrays allocates no per-item
 // objects, so the cost is a few milliseconds and the GC has nothing to do.
@@ -22,10 +20,10 @@ const KIND_AUDIO = MEDIA_KINDS.indexOf('audio')
 const KIND_DOCUMENT = MEDIA_KINDS.indexOf('document')
 const KIND_ARCHIVE = MEDIA_KINDS.indexOf('archive')
 
-/** Width / height of a document tile: a portrait page (prototype `data.js`). */
+/** Width / height of a document tile: a portrait page. */
 export const DOCUMENT_ASPECT = 0.78
 
-/** Target row heights in px, smallest to largest (prototype `store.js`). */
+/** Target row heights in px, smallest to largest. */
 export const DENSITIES = [120, 160, 200, 260, 340] as const
 
 /** The design system's `--grid-gap`, in px. Used between tiles and between rows. */
@@ -231,7 +229,7 @@ export function firstRowBelow(layout: JustifiedLayout, offset: number): number {
 }
 
 /**
- * The ↑/↓ neighbour of item `index` (prototype `verticalNeighbour`): in the
+ * The ↑/↓ neighbour of item `index`: in the
  * row above (`-1`) or below (`1`), the item whose horizontal centre is
  * nearest this item's centre. Ties go to the leftmost. At the first or last
  * row the focus stays put, so the item itself is returned.
@@ -248,7 +246,7 @@ export function verticalNeighbour(
 }
 
 /**
- * PageUp/PageDown (D68): the item about one viewport (`pageHeight` px) above
+ * PageUp/PageDown: the item about one viewport (`pageHeight` px) above
  * or below, at least one row away and clamped to the first or last row, then
  * the one nearest this item's centre as for ↑/↓.
  */

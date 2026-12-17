@@ -14,7 +14,7 @@ import { setExpanded } from './store'
 import { cleanupFolders } from './test/cleanup'
 import { startDrag } from './test/dragDriver'
 
-// What happens when folder changes fail or can't run (folders.md §9, §11):
+// What happens when folder changes fail or can't run:
 // optimistic changes roll back (tree, counts, the view), a partly done
 // move keeps what was done, offline refuses with one sentence, and Undo
 // after later changes puts back exactly what that change changed. The
@@ -201,7 +201,7 @@ describe('assigning items', () => {
     const firstId = Number(first?.dataset.mmTile)
     const secondId = Number(second?.dataset.mmTile)
     const secondBefore = library.mock.library.item(secondId)?.folder
-    // 5000 ids per request (D24): the first chunk goes through, the second
+    // 5000 ids per request: the first chunk goes through, the second
     // fails.
     let calls = 0
     mockNetwork.use(

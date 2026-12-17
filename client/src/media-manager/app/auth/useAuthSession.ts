@@ -109,7 +109,7 @@ export function useAuthSession(options: AuthSessionOptions = {}): AuthSession {
           }
         })
         .catch(() => {
-          // Offline for now; the next API call or visit tries again.
+          // Offline at the moment; the next API call or visit tries again.
         })
     }
     document.addEventListener('visibilitychange', onVisibilityChange)

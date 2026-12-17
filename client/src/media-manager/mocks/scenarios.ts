@@ -1,12 +1,12 @@
-// Mock scenarios (interaction-spec §11, plus every `plugin.state` and both
-// WordPress failure states), chosen with `?mock-scenario=<id>`. Several can
+// Mock scenarios (including every `plugin.state` and both WordPress failure
+// states), chosen with `?mock-scenario=<id>`. Several can
 // be combined with commas, applied left to right: `?mock-scenario=author,trash`.
 //
 // More URL knobs (all optional):
 // - `mock-items=50000`: a generated library of that size (also `large`);
 // - `mock-latency=300`: read latency in ms (writes get the same);
 // - `mock-images=picsum`: real photos from picsum.photos instead of local
-//   placeholders (needs internet; for feel reviews, not for tests);
+//   placeholders (needs internet; for manual checks, not for tests);
 // - `mock-job-speed=0.1`: multiplies job durations (0 = finish at once);
 // - `mock-offline-after=3000`: WordPress goes away after that many ms.
 //
@@ -22,11 +22,11 @@ export interface MockSettings {
   user: 'editor' | 'author'
   filebird: 'lite' | 'pro' | 'per-user' | 'none' | 'inactive'
   trash: boolean
-  library: 'prototype' | 'empty' | 'large'
+  library: 'sample' | 'empty' | 'large'
   /** items in a generated library */
   largeCount: number
   indexing: boolean
-  /** the plugin advertises `facets-controls` and returns `controls` (D67) */
+  /** the plugin advertises `facets-controls` and returns `controls` */
   facetsControls: boolean
   latency: { read: number; write: number }
   /** WordPress becomes unreachable this long after start; null = never */
@@ -42,7 +42,7 @@ export const DEFAULT_SETTINGS: MockSettings = {
   user: 'editor',
   filebird: 'lite',
   trash: false,
-  library: 'prototype',
+  library: 'sample',
   largeCount: 50_000,
   indexing: false,
   facetsControls: true,
@@ -82,7 +82,7 @@ export const SCENARIOS = {
   large: { library: 'large' },
   /** The plugin's indexes are still building */
   indexing: { indexing: true },
-  /** An older plugin without D67 faceted counts: folder counts only, and
+  /** An older plugin without faceted counts: folder counts only, and
    *  `update-available` with `missingFeatures`, as the server reports it */
   'no-facets-controls': { facetsControls: false },
   'plugin-missing': { plugin: 'missing' },

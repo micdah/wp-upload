@@ -1,10 +1,10 @@
-// Esc layering: "Esc closes the innermost layer first" (interaction-spec §5).
+// Esc layering: "Esc closes the innermost layer first".
 //
 // Our own transient layers (peek, the editor, a drawer, a drag in progress)
 // register with useKeyLayer() while they are open; the newest one gets Esc
 // before any key binding runs. Mantine's menus, modals and comboboxes aren't
 // layers: they handle Esc themselves, and the dispatcher stays out of their
-// way (see dispatch.ts and spike C4).
+// way (see dispatch.ts).
 
 import { useEffect, useRef } from 'react'
 

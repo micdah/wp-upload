@@ -35,10 +35,11 @@ import {
 import { pluginClient } from '../../lib/library/pluginClient.ts'
 import { requireFeature } from './bootstrap.ts'
 
-// The image operations (server-api.md §7.12): edit, undo, restore, replace
+// The image operations: edit, undo, restore, replace
 // and regenerate. Each validates its input synchronously (400), answers 202
 // with a job id, and runs the plugin call as a job (lib/library/jobs.ts).
-// Everything WordPress answers arrives in `job.error` (mapped by §2.3).
+// Everything WordPress answers arrives in `job.error`, mapped by
+// toLibraryError().
 
 export const imagesRouter = Router()
 
@@ -73,7 +74,7 @@ function fieldsOnly(
 ): void {
   for (const key of Object.keys(object)) {
     if (!allowed.includes(key)) {
-      throw invalidRequest(`${param}.${key}`, `Unknown field "${key}".`)
+      throw invalidRequest(`${param}.${key}`, `Unknown field: ${key}.`)
     }
   }
 }
@@ -330,8 +331,7 @@ const FATAL_CODES = new Set([
 /**
  * Regenerates the items one at a time. Each item is one job step: it takes
  * a slot of the concurrency budget and gives it back, so a long regenerate
- * lets queued uploads in between items instead of holding a slot throughout
- * (D48).
+ * lets queued uploads in between items instead of holding a slot throughout.
  */
 export async function regenerate(
   ids: number[],

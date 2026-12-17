@@ -1,11 +1,11 @@
-// The Delete, Trash and download rules as pure functions (system.md §2),
-// tested in Node: what a Delete means, where focus goes after one,
-// the Trash grid's geometry, the where-used summary and the wording.
+// The Delete, Trash and download rules as pure functions, tested in
+// Node: what a Delete means, where focus goes after one, the Trash grid's
+// geometry, the where-used summary and the wording.
 
 import type { UsageContext, UsageRef } from '../../../../../shared/library-api'
 import { plural } from '../../core/ui/announce'
 
-/** The type-to-confirm threshold (system.md §2). */
+/** The type-to-confirm threshold. */
 export const TYPE_TO_CONFIRM_FROM = 25
 
 export type DeleteMode =
@@ -30,7 +30,7 @@ export interface DeleteContext {
   allTrashed: boolean
 }
 
-/** What `items.delete` does (system.md §2's table, D93). Folders don't matter. */
+/** What `items.delete` does. Folders don't matter. */
 export function deleteModeFor(context: DeleteContext): DeleteMode {
   const trashed = context.folder === 'trash' || context.allTrashed
   if (context.permanent) {
@@ -40,7 +40,7 @@ export function deleteModeFor(context: DeleteContext): DeleteMode {
   return context.trashEnabled ? 'trash' : 'trash-off'
 }
 
-/** Why plain `Delete` does nothing here (D93). */
+/** Why plain `Delete` does nothing here. */
 export const DELETE_REFUSALS = {
   'already-trashed':
     'Already in the Trash — use Shift+Delete to delete permanently',
@@ -54,7 +54,7 @@ export function deleteRefusal(mode: DeleteMode): string | null {
     : null
 }
 
-/** The keys menus name for Delete: the Mac keyboard's ⌫ (D81), else Del. */
+/** The keys menus name for Delete: ⌫ on a Mac (no forward Delete), else Del. */
 export function deleteKeyHints(mac: boolean): {
   trash: string
   permanent: string
@@ -98,14 +98,14 @@ export function itemsLabel(count: number, title: string | null): string {
   return count === 1 && title ? quoted(title) : plural(count, 'item')
 }
 
-/** The toast's tail when an Author's foreign items were skipped (D9). */
+/** The toast's tail when an Author's foreign items were skipped. */
 export function skippedText(skipped: number): string {
   return skipped > 0
     ? ` · ${plural(skipped, 'item')} skipped: you can only delete your own media`
     : ''
 }
 
-/** D33: how many of the targets the filters hide. */
+/** How many of the targets the filters hide (the action includes them). */
 export function hiddenText(hidden: number): string {
   if (hidden <= 0) return ''
   return hidden === 1
@@ -120,7 +120,7 @@ export function daysLeftLabel(daysLeft: number | null): string | null {
   return `${plural(daysLeft, 'day')} left`
 }
 
-/** The badge turns red at 3 days or less (system.md §2). */
+/** The badge turns red at 3 days or less. */
 export function isUrgent(daysLeft: number | null): boolean {
   return daysLeft !== null && daysLeft <= 3
 }
@@ -153,7 +153,7 @@ export interface TrashGrid {
   rows: number
 }
 
-/** Square tiles filling `width`, at least `min` wide (prototype `.mm-trash__row`). */
+/** Square tiles filling `width`, at least `min` wide. */
 export function trashGrid(
   width: number,
   count: number,
@@ -225,7 +225,7 @@ export const TRASH_KEYS: Readonly<Record<string, TrashMove>> = {
 
 // ---- Where used (the permanent-delete confirm) ---------------------------------
 
-/** How many refs the confirm lists (system.md §2). */
+/** How many refs the confirm lists. */
 export const USAGE_SHOWN = 4
 
 export interface UsageInput {

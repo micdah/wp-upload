@@ -1,6 +1,6 @@
 <?php
 /**
- * A provider of one key group of the `wpu` field (plugin-api.md §7.2).
+ * A provider of one key group of the `wpu` field.
  *
  * The field primes every provider once per REST response with all attachment
  * ids of that response, then asks each provider for each item's values. Load
@@ -11,10 +11,7 @@
  *     WpuField::add_provider( new MyProvider() );
  *
  * A provider registered later takes over the keys it declares from earlier
- * ones (P2's providers replace the stubs of `StubProvider`). Keys must be
- * listed in `WPU_FIELD_PROVIDERS` (shared/plugin-api.ts).
- *
- * Owned by track P1; implemented by P1 and P2.
+ * ones. Keys must be listed in `WPU_FIELD_PROVIDERS` (shared/plugin-api.ts).
  *
  * @package WpUpload\Companion
  */

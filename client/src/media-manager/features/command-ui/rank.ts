@@ -1,4 +1,4 @@
-// The palette's matching and ranking (system.md §4), pure.
+// The palette's matching and ranking, pure.
 //
 // - Fuzzy subsequence matching, case-insensitive. An exact substring ranks
 //   above any scattered match, and one at a word start above one inside a
@@ -191,5 +191,5 @@ export function rank<T extends Rankable>(
     .map(({ entry, score, indices }) => ({ entry, score, indices }))
 }
 
-/** Per-group caps (system.md §4). */
+/** Per-group caps. */
 export const CAPS = { actions: 8, folders: 5, media: 6 } as const

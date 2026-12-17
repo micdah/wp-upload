@@ -1,4 +1,4 @@
-// Key labels for the `?` sheet and the palette (system.md §4): one string per
+// Key labels for the `?` sheet and the palette: one string per
 // <kbd>. The modifier is ⌘ on a Mac and Ctrl elsewhere; named keys read
 // ← → ↑ ↓, Esc, Del, Space and Menu.
 

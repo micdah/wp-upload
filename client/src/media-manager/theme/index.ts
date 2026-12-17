@@ -1,5 +1,5 @@
-// Public API of the media manager's theme (track F3). F1 mounts
-// MediaManagerThemeProvider at the root of the media-manager chunk.
+// Public API of the media manager's theme. MediaManagerThemeProvider is
+// mounted at the root of the media-manager chunk.
 
 export {
   COLOR_SCHEME_STORAGE_KEY,
