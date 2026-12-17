@@ -88,9 +88,8 @@ docs contain no paragraph numbers and no references to the planning process (its
 experiments, reviews and change requests): someone who never saw that process must understand the repository
 from itself. The only decision reference allowed is an ADR number ("ADR 0007"), because ADRs are part of the
 repository. Refer to an API document by path and heading (`docs/server-api.md`, "Upload"). `npm run check`
-runs the guard that enforces this; its patterns and allowlist are in the script.
-
-<!-- TODO(H7): the guard's script name and its allowlist file. -->
+runs the guard that enforces this, `scripts/check-process-references.mjs`; its patterns and allowlist are in
+the script.
 
 ## The app must be deployable under any path
 

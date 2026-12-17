@@ -123,8 +123,11 @@ events, downloads, file pickers, reloads, WebKit touch, the sub-path, live data.
 checks axe in both colour schemes at each checkpoint (`expectNoAxeViolationsInBothSchemes`);
 `e2e/mock/axe-sweep.spec.ts` covers screens no flow reaches.
 
-<!-- TODO(H7): name the e2e spec files by area once they are renamed (grid, detail, folders, inspector,
-editor, upload, trash, system, command UI, responsive). -->
+Spec files are named after their area and what they cover: `<area>[-<what>][.webkit|.perf].spec.ts`, with
+the areas from the vocabulary in [architecture.md](architecture.md#vocabulary) (for example
+`e2e/mock/folders.spec.ts`, `e2e/mock/trash-touch.webkit.spec.ts`, `e2e/live/folders-per-user.spec.ts`).
+A flow that runs in both projects lives in `e2e/support/<area>.ts`, and each project's spec only passes its
+options.
 
 What is verified against a real WordPress, beyond the contract: FileBird off, per-user mode and the Author
 role in the UI; `MEDIA_TRASH` on and off; uploads into folders; `https` file and size URLs behind a TLS
@@ -200,7 +203,9 @@ Over a slow link, first tiles depend mostly on how many files load in parallel: 
 roughly halves the time over HTTP/1.1, which is why the README recommends it rather than fewer, larger
 chunks (ADR 0014).
 
-<!-- TODO(H7): the 50,000-item flow's spec file, its tag and env var, once renamed. -->
+The two end-to-end performance specs are `e2e/mock/grid.perf.spec.ts` (the 50,000-item grid flow, the
+tier's `grid-perf` step) and `e2e/live/first-tiles.perf.spec.ts`. Both are tagged `@perf` and run only with
+`WPU_PERF=1`, which the tier sets, so the ordinary e2e runs skip them.
 
 Timing budgets are enforced only with `WPU_TIMING_BUDGETS=enforce`, which the local perf tier sets when it
 runs each check alone. Everywhere else, in the parallel suites and in CI, a timing check fails only on a hung
@@ -304,7 +309,10 @@ taskset -c "$(dev/run cpuset github)" npm run test:browser -w client -- <spec fi
   document names it by path and heading (`docs/plugin-api.md`, "Uploads into a folder"). The guard fails
   `npm run check` on such references in tracked files, with a small allowlist whose entries each say why.
 
-<!-- TODO(H7): the guard's script path and how to run it alone. -->
+  The guard is `scripts/check-process-references.mjs`. Run it alone with
+  `node scripts/check-process-references.mjs [<path>...]`: without paths it checks every tracked file, and
+  each finding prints as `path:line: pattern: text`. Its patterns and allowlist are in the script, and its
+  own tests (`node --test 'scripts/*.test.mjs'`) run in `dev/run test unit`.
 
 - **Dependency audit:** `npm run audit:deps` (or `dev/run test audit`) fails on high or critical advisories
   in production and dev dependencies, and fails, rather than passes, when the registry can't answer. An
