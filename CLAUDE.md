@@ -60,6 +60,7 @@ dev/run test perf-tier         # only when performance-relevant code changed
 
 `npm run dev` runs both dev servers (after `dev/run up dev`); Vite proxies `/api` and `/session` to the
 server on port 3001. `npm run dev:mock -w client` runs the UI against the fake library.
+`npm run screenshots -w e2e` re-renders the README's screenshots and demo when the UI they show changes.
 
 ## Conventions
 

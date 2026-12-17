@@ -1,15 +1,219 @@
-# WordPress Media Uploader
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/readme/logo-dark.svg">
+    <img src="docs/readme/logo-light.svg" alt="WordPress Media Uploader" width="366" height="56">
+  </picture>
+</p>
 
-A self-hosted media manager for a WordPress site: a fast, keyboard-friendly alternative to the WordPress
-Media Library. Upload many files in parallel, browse tens of thousands of items in a justified grid, organise
-them in FileBird folders, edit titles, alt text and captions one by one or in batches, crop and rotate images
-in place, see where an item is used before you delete it, and work through the Trash. It talks to WordPress
-through the REST API and a small companion plugin, and runs as one Docker container.
+<h3 align="center">Your WordPress media library, finally fast.</h3>
 
-![The media manager in the light scheme: a folder column with a nested FileBird tree, type filters with
-counts above a justified grid of placeholder images, two of them selected, the selection bar with Move to
-folder, Edit details, Download and Delete, and the inspector editing the two items' shared fields, which show
-"Mixed" values](docs/screenshot.webp)
+<p align="center">
+  A self-hosted media manager for WordPress. Upload hundreds of files at once, file them into folders, fix alt text and captions in batches, crop images in place, and clean up without breaking a single post. It runs as one Docker container next to your site.
+</p>
+
+<p align="center">
+  <a href="https://github.com/micdah/wp-upload/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/micdah/wp-upload/ci.yml?branch=master&label=CI" alt="CI status"></a>
+  <a href="https://github.com/micdah/wp-upload/tags"><img src="https://img.shields.io/github/v/tag/micdah/wp-upload?sort=semver&filter=v*&label=release" alt="Latest release"></a>
+  <a href="https://github.com/micdah/wp-upload/pkgs/container/wp-upload"><img src="https://img.shields.io/badge/image-ghcr.io%2Fmicdah%2Fwp--upload-1971c2" alt="Container image: ghcr.io/micdah/wp-upload"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-8957e5" alt="License: MIT"></a>
+</p>
+
+<p align="center">
+  <b><a href="#why-wordpress-media-uploader">Features</a> · <a href="#take-the-tour">Tour</a> · <a href="#get-started">Get started</a> · <a href="#configuration">Configuration</a> · <a href="#development">Development</a></b>
+</p>
+
+<picture>
+  <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/screenshots/hero-dark.jpg">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/demo-dark.webp">
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/screenshots/hero.jpg">
+  <img src="docs/screenshots/demo.webp" alt="The media manager in action: eight photos dropped on the page upload in parallel, are dragged into a folder, get their alt text in one batch edit, and one is opened full size and cropped">
+</picture>
+
+## Why WordPress Media Uploader
+
+<table>
+  <tr>
+    <td width="33%" valign="top">
+      <img src="docs/readme/icons/upload.svg" width="32" height="32" alt=""><br>
+      <b>Upload in bulk</b><br>
+      Drop a whole shoot. Files upload several at a time, land in the folder you have open, and show their progress right on the tile.
+    </td>
+    <td width="33%" valign="top">
+      <img src="docs/readme/icons/folder-plus.svg" width="32" height="32" alt=""><br>
+      <b>Folders that keep up</b><br>
+      Your FileBird folders, with drag and drop, a searchable tree and <code>M</code> to move. FileBird's data stays as it is.
+    </td>
+    <td width="33%" valign="top">
+      <img src="docs/readme/icons/pencil.svg" width="32" height="32" alt=""><br>
+      <b>Edit one or a hundred</b><br>
+      Title, alt text, caption and description for any selection. Mixed values stay untouched unless you change them, and Undo is one click away.
+    </td>
+  </tr>
+  <tr>
+    <td width="33%" valign="top">
+      <img src="docs/readme/icons/crop.svg" width="32" height="32" alt=""><br>
+      <b>Crop and rotate in place</b><br>
+      The image changes, its URL doesn't, so every post that shows it keeps working. Restore the original whenever you like.
+    </td>
+    <td width="33%" valign="top">
+      <img src="docs/readme/icons/shield-check.svg" width="32" height="32" alt=""><br>
+      <b>Delete without regrets</b><br>
+      See every post, gallery and page that uses an item before it goes. With WordPress's media Trash turned on, you can bring it back.
+    </td>
+    <td width="33%" valign="top">
+      <img src="docs/readme/icons/bolt.svg" width="32" height="32" alt=""><br>
+      <b>Fast at any size</b><br>
+      Tens of thousands of items in a smooth justified grid, a command palette and a shortcut for everything, and just as at home on an iPad or phone.
+    </td>
+  </tr>
+</table>
+
+## Take the tour
+
+### Drop, and it's filed
+
+Drag files onto the page or pick them with <kbd>U</kbd>. They upload in parallel straight into the open folder, with progress on each tile. Then drag them anywhere in the folder tree, or press <kbd>M</kbd> to move a selection.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/upload-dark.jpg">
+  <img src="docs/screenshots/upload.jpg" alt="Uploading: several photos upload in parallel into the open folder, with progress in the upload tray and on their tiles">
+</picture>
+
+<table>
+  <tr>
+    <td valign="top">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/folders-dark.jpg">
+        <img src="docs/screenshots/folders.jpg" width="400" alt="Folders: three photos dragged onto a folder in the tree, which highlights as the drop target">
+      </picture><br>
+      Drag a selection onto any folder.
+    </td>
+    <td valign="top">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/detail-dark.jpg">
+        <img src="docs/screenshots/detail.jpg" width="400" alt="Detail view: a photo full size with the filmstrip below">
+      </picture><br>
+      Open any item full size and flick through.
+    </td>
+  </tr>
+</table>
+
+### Fix details in one go
+
+Select a few items or a few hundred and edit their title, alt text, caption and description together. The alt-text pass walks you through every image that still needs one, and the editor crops, rotates and flips without changing the image's URL.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/hero-dark.jpg">
+  <img src="docs/screenshots/hero.jpg" alt="Batch edit: several photos selected, with the inspector showing their shared fields and Mixed values">
+</picture>
+
+<table>
+  <tr>
+    <td valign="top">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/alt-pass-dark.jpg">
+        <img src="docs/screenshots/alt-pass.jpg" width="400" alt="Alt-text pass: an image without alt text, with the field ready and Save and next">
+      </picture><br>
+      The alt-text pass: type, <kbd>Enter</kbd>, next.
+    </td>
+    <td valign="top">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/editor-dark.jpg">
+        <img src="docs/screenshots/editor.jpg" width="400" alt="Image editor: a photo with a crop in progress">
+      </picture><br>
+      Crop and rotate in place.
+    </td>
+  </tr>
+</table>
+
+### Clean up without breaking posts
+
+The Usage panel lists every post, page and gallery that shows an item. Delete warns you before you remove something in use, and with WordPress's media Trash turned on, nothing is gone for good until you empty it.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/usage-dark.jpg">
+  <img src="docs/screenshots/usage.jpg" alt="Usage: the inspector listing the posts and galleries that use the selected photo">
+</picture>
+
+<table>
+  <tr>
+    <td valign="top">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/delete-dark.jpg">
+        <img src="docs/screenshots/delete.jpg" width="400" alt="Delete confirmation: a warning that the photo is used in three places, listing them">
+      </picture><br>
+      Delete warns when an item is in use.
+    </td>
+    <td valign="top">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/trash-dark.jpg">
+        <img src="docs/screenshots/trash.jpg" width="400" alt="Trash: deleted items with the days left before they go for good">
+      </picture><br>
+      Changed your mind? It's in the Trash.
+    </td>
+  </tr>
+</table>
+
+### Fast, and made for the keyboard
+
+Fifty thousand items scroll as smoothly as fifty. Every action has a shortcut and a place in the command palette, and the layout adapts to an iPad or a phone.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/big-library-dark.jpg">
+  <img src="docs/screenshots/big-library.jpg" alt="A library of 50,000 items in the justified grid, scrolled to the middle">
+</picture>
+
+<table>
+  <tr>
+    <td valign="top">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/palette-dark.jpg">
+        <img src="docs/screenshots/palette.jpg" width="360" alt="Command palette: a query typed, with matching commands and folders">
+      </picture><br>
+      <kbd>Ctrl</kbd>/<kbd>⌘</kbd> <kbd>K</kbd> finds any command or folder.
+    </td>
+    <td valign="top">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/tablet-dark.jpg">
+        <img src="docs/screenshots/tablet.jpg" width="340" alt="iPad layout: the library in landscape">
+      </picture><br>
+      At home on an iPad…
+    </td>
+    <td valign="top">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/phone-dark.jpg">
+        <img src="docs/screenshots/phone.jpg" width="110" alt="Phone layout: the library on a phone">
+      </picture><br>
+      …and on a phone.
+    </td>
+  </tr>
+</table>
+
+## Get started
+
+You need a WordPress 7.0+ site, a user with the Editor role, and Docker.
+
+1. In wp-admin, go to **Users → Profile → Application Passwords** and create one.
+2. Start the app:
+
+   ```sh
+   docker run -d -p 3001:3001 \
+     -e WP_URL=https://example.com \
+     -e WP_USERNAME=your-username \
+     -e WP_APP_PASSWORD="xxxx xxxx xxxx xxxx xxxx xxxx" \
+     -e AUTH_USERNAME=admin \
+     -e AUTH_PASSWORD=change-me-to-something-long-and-random \
+     ghcr.io/micdah/wp-upload:latest
+   ```
+
+3. Open `http://localhost:3001`, log in, and follow the setup screen. It hands you the companion plugin to
+   upload in wp-admin.
+
+FileBird (for folders) and Visual Portfolio are optional. For Docker Compose, every setting and putting it on
+the internet, read on.
+
+> [!NOTE]
+> Keep it behind its login and HTTPS. See [Network access](#network-access-and-exposing-it-publicly).
 
 ## Requirements
 

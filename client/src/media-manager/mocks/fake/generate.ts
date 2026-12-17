@@ -404,6 +404,8 @@ export function generateDataset(options: GenerateOptions): FakeDataset {
       pristine: width > 0 ? { width, height } : null,
       usage,
       imageSeed: String(firstId + index),
+      // picsum's `seed/` URLs draw a photo for any seed.
+      picsum: true,
     })
   }
   return { items, folders, posts, users: [] }

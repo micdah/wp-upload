@@ -210,6 +210,12 @@ function toItem(entry: SampleMedia): FakeItem {
     pristine: hasDimensions ? { width, height } : null,
     usage,
     imageSeed: entry.posterPicsumId ?? entry.picsumId ?? String(entry.id),
+    // Without its own picsum id, a sample's seed is its item id, which picsum
+    // has no photo for once it passes picsum's last id (the sample PDFs).
+    picsum:
+      kind === 'image' ||
+      entry.picsumId !== undefined ||
+      entry.posterPicsumId !== undefined,
   }
 }
 
