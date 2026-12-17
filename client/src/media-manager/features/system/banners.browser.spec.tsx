@@ -12,6 +12,7 @@ import {
   cleanupLibrary,
   pollRevNow,
   renderLibrary,
+  revSettled,
 } from '../../test/renderLibrary'
 import { AUTHOR_DISMISSED_KEY, UPDATE_DISMISSED_KEY } from './banners/dismissal'
 import {
@@ -429,7 +430,7 @@ describe('loading hairline', () => {
     })
     observer.observe(document.body, { childList: true, subtree: true })
     pollRevNow()
-    await new Promise((resolve) => setTimeout(resolve, 900))
+    await revSettled(mock.library.rev)
     observer.disconnect()
     expect(sawHairline).toBe(false)
   })

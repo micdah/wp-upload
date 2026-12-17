@@ -353,6 +353,7 @@ describe('the canvas', () => {
   it('says when the image changed elsewhere and starts over', async () => {
     const user = userEvent.setup()
     const { canvas } = await openEditor()
+    // Someone else edits the image before the save.
     failNextImageJob('stale', 'edit')
     await user.click(
       within(panel()).getByRole('button', { name: 'Rotate right' }),
@@ -370,6 +371,23 @@ describe('the canvas', () => {
       expect(editorStore.getState().session?.history.length).toBe(1),
     )
     expect(saveButton(canvas).disabled).toBe(true)
+  })
+
+  it('saves over a metadata change made since the session started', async () => {
+    const user = userEvent.setup()
+    const { canvas, mock } = await openEditor()
+    await user.click(
+      within(panel()).getByRole('button', { name: 'Rotate right' }),
+    )
+    // A title save moves `modifiedAt` but leaves the image alone.
+    mock.library.patchItem(ID, { title: 'Renamed while editing' })
+    await user.click(saveButton(canvas))
+    await waitFor(() => expect(coreStore.getState().overlay).toBeNull(), {
+      timeout: 10_000,
+    })
+    expect(within(canvas).queryByText('The image changed elsewhere')).toBeNull()
+    expect(said(/^Saved — \d+ sizes regenerated/)).toBe(true)
+    expect(mock.library.item(ID)?.width).toBe(1179)
   })
 
   it('keeps the edits after a failed save, with Retry', async () => {

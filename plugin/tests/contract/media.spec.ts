@@ -236,6 +236,18 @@ describe.skipIf(!ready)('POST /media/batch', () => {
       })
     })
 
+    it('reports unchanged and keeps modifiedAt when it sets the same title or caption with &', async () => {
+      const own = (
+        await upload(
+          'test-batch-author-amp.png',
+          makePng(32, 32),
+          'image/png',
+          author as Credentials,
+        )
+      ).id
+      await expectSameTextUnchanged(own, author as Credentials)
+    })
+
     it('can’t attach to a post the Author may not edit', async () => {
       const own = (
         await upload(
@@ -288,6 +300,46 @@ describe.skipIf(!ready)('POST /media/batch', () => {
           variant('role=editor')
         }
       })
+
+      it('reports unchanged and keeps modifiedAt when it sets the same title or caption with &', async () => {
+        variant('role=author')
+        try {
+          await expectSameTextUnchanged(mine)
+        } finally {
+          variant('role=editor')
+        }
+      })
     },
   )
 })
+
+/**
+ * Kses stores `&` as `&amp;` for users without `unfiltered_html`, so the
+ * stored value differs from the one sent. Sending it again changes nothing.
+ */
+async function expectSameTextUnchanged(
+  id: number,
+  as?: Credentials,
+): Promise<void> {
+  const set = { title: 'Tom & Jerry', caption: 'Salt & pepper' }
+  const first = await plugin('POST', '/media/batch', {
+    as,
+    body: { items: [{ id, set }] },
+  })
+  const stored = first.json.results[0].item
+  expect(stored.title).toBe('Tom & Jerry')
+  const raw = await rest('GET', `/wp/v2/media/${id}?context=edit`, { as })
+  expect(raw.json.title.raw).toBe('Tom &amp; Jerry')
+
+  // modifiedAt has whole seconds: a write after this would show.
+  await new Promise((resolve) => setTimeout(resolve, 1100))
+  const again = await plugin('POST', '/media/batch', {
+    as,
+    body: { items: [{ id, set }] },
+  })
+  expect(again.json.results[0]).toMatchObject({
+    ok: true,
+    previous: { title: 'Tom & Jerry', caption: stored.caption },
+    item: stored,
+  })
+}

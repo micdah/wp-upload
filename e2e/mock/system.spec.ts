@@ -1,3 +1,4 @@
+import { animationsFinished } from '../support/animations.ts'
 import { expectNoAxeViolations } from '../support/axe.ts'
 import { expect, test } from '../support/fixtures.ts'
 import { scenarioUrl, tiles } from '../support/system.ts'
@@ -33,7 +34,11 @@ test('the hairline shows while a view first loads, static under reduced motion',
 
   await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' })
   // Let the theme switch settle before the next load starts.
-  await page.waitForTimeout(400)
+  await expect(page.locator('html')).toHaveAttribute(
+    'data-mantine-color-scheme',
+    'light',
+  )
+  await animationsFinished(page)
   await page
     .getByRole('radiogroup', { name: 'Type' })
     .getByRole('radio', { name: /^Video/ })

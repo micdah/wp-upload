@@ -62,14 +62,16 @@ fail_with_log() {
 sign_certificate() {
   local address="$1"
   local extensions_file="$2"
-  openssl req \
+  if ! openssl req \
     -newkey rsa:2048 \
     -nodes \
     -keyout "$out_dir/server.key" \
     -out "$out_dir/server.csr" \
     -subj "/CN=$address" \
-    2>"$out_dir/openssl.log" || fail_with_log "creating the key and request"
-  openssl x509 \
+    2>"$out_dir/openssl.log"; then
+    fail_with_log "creating the key and request"
+  fi
+  if ! openssl x509 \
     -req \
     -in "$out_dir/server.csr" \
     -CA "$ca_dir/public/ca.crt" \
@@ -79,7 +81,9 @@ sign_certificate() {
     -out "$out_dir/server.crt" \
     -days "$validity_days" \
     -extfile "$extensions_file" \
-    2>"$out_dir/openssl.log" || fail_with_log "signing the certificate"
+    2>"$out_dir/openssl.log"; then
+    fail_with_log "signing the certificate"
+  fi
 }
 
 # Why: absolute paths, so the commands work from any directory.

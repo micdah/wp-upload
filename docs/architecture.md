@@ -80,7 +80,8 @@ The reasons for each step are in ADR 0006.
 
 1. **Browser → server.** The client's upload queue (`features/upload/queue/`) sends each file to the server
    as multipart. The number of files in parallel is a per-browser setting, bounded by the server's
-   `UPLOAD_CONCURRENCY`, and fewer transfers than the browser's connection limit run at once. Each file
+   `UPLOAD_CONCURRENCY`, and transfers and duplicate checks together stay below the browser's connection
+   limit. Each file
    first gets a duplicate check; a likely duplicate waits for the user, and a failed check counts as "no
    duplicate".
 2. **On the server.** The file lands in a temp file, and the job waits for a slot. The browser's request ends
@@ -159,14 +160,14 @@ server/src/
   routes/session.ts       login, logout, current user
   routes/status.ts        GET /api/status
   routes/library/         one router per area under /api/library
-  lib/library/            pluginClient, cache, errors (toLibraryError), jobs, normalise/<area>
-  lib/                    session, login lockout, upload slots and filing, upload recovery
+  lib/library/            pluginClient, cache, errors, jobs, concurrency budget, file names, normalise/<area>
+  lib/                    session, login lockout, upload recovery
 ```
 
 Errors from WordPress are mapped in one place: a WordPress 401 (the Application Password was rejected)
-becomes 502 `wp_auth_failed`; 403 stays 403; `wpu_*` codes, 409, 413 and 415 pass through; 5xx becomes 502
-and a timeout 504 (ADR 0012;
-[server-api.md, “Mapping upstream errors”](server-api.md#mapping-upstream-errors-tolibraryerror)).
+becomes 502 `wp_auth_failed`; a 403 with a WordPress error body stays 403; `wpu_*` codes, 409, 413 and 415
+pass through; a body that isn't a WordPress error, and any 5xx, become 502; a timeout becomes 504 (ADR 0012;
+[server-api.md, “Mapping upstream errors”](server-api.md#mapping-upstream-errors)).
 
 **Downloads** stream the file through the server, because `<a download>` is ignored across origins. A
 separate HTTP client never sends the Application Password, opens a new connection per hop and ignores

@@ -23,6 +23,7 @@ import { failOnReactWarnings } from '../../test/consoleErrors'
 import { startFakeLibrary, stopFakeLibrary } from '../../test/fakeLibrary'
 import { mockNetwork } from '../../test/msw'
 import { renderWithProviders } from '../../test/renderWithProviders'
+import { gate, nextTask } from '../../test/settle'
 import { bridgeStore } from './bridge'
 import { InspectorPanel, register } from './index'
 import { inspectorStore } from './store'
@@ -85,6 +86,14 @@ async function batchField(
   const input = wrapper.querySelector('input, textarea')
   if (!input) throw new Error(`no ${field} input`)
   return input as HTMLInputElement & HTMLTextAreaElement
+}
+
+/** No field is saving: a commit marks its field saving before it sends. */
+function expectNothingSending(): void {
+  const phases = Object.values(inspectorStore.getState().fields).map(
+    (entry) => entry?.phase,
+  )
+  expect(phases).not.toContain('saving')
 }
 
 function batchStatus(field: string): string {
@@ -187,7 +196,8 @@ describe('batch editing', () => {
     // Typed, then cleared again: still nothing to send.
     await user.type(caption, 'x{Backspace}')
     act(() => caption.blur())
-    await new Promise((resolve) => setTimeout(resolve, 100))
+    await nextTask()
+    expectNothingSending()
     expect(batches).toHaveLength(0)
     expect(batchStatus('caption')).toBe('')
   })
@@ -492,8 +502,8 @@ describe('batch editing', () => {
   })
 })
 
-describe('batch editing, review fixes', () => {
-  it('keeps Append when the selection changes, and the commit appends (critical 1)', async () => {
+describe('batch editing: Append, saves, permissions and Undo', () => {
+  it('keeps Append when the selection changes, and the commit appends', async () => {
     const user = userEvent.setup()
     start()
     const batches = recordBatches()
@@ -535,7 +545,7 @@ describe('batch editing, review fixes', () => {
     })
   })
 
-  it('never commits an empty field, even when the items share a value (12)', async () => {
+  it('never commits an empty field, even when the items share a value', async () => {
     const user = userEvent.setup()
     start()
     const batches = recordBatches()
@@ -549,17 +559,30 @@ describe('batch editing, review fixes', () => {
     await user.clear(caption)
     await user.keyboard('{Control>}{Enter}{/Control}')
     act(() => caption.blur())
-    await new Promise((resolve) => setTimeout(resolve, 150))
+    await nextTask()
+    expectNothingSending()
     expect(batches).toEqual([])
     expect(captions([1085, 1084])).toEqual(['Same', 'Same'])
     // The field shows the shared value again.
     await waitFor(() => expect(caption.value).toBe('Same'))
   })
 
-  it('re-commits text typed during a save, and Append never repeats it (6)', async () => {
+  it('re-commits text typed during a save, and Append never repeats it', async () => {
     const user = userEvent.setup()
-    start('normal', { latency: { read: 0, write: 300 } })
+    start()
     const batches = recordBatches()
+    // The first batch stays saving until released.
+    const first = gate()
+    let sent = 0
+    mockNetwork.use(
+      http.post('*/api/library/items/batch', async () => {
+        sent += 1
+        if (sent === 1) {
+          await first.held
+        }
+        return undefined
+      }),
+    )
     select(1085, 1084)
     renderInspector()
     const description = await batchField('description')
@@ -570,7 +593,8 @@ describe('batch editing, review fixes', () => {
     await user.type(description, ' Two.')
     // A commit while the first runs is queued, then sent.
     await user.keyboard('{Control>}{Enter}{/Control}')
-    await waitFor(() => expect(batches).toHaveLength(2), { timeout: 3000 })
+    first.release()
+    await waitFor(() => expect(batches).toHaveLength(2))
     expect(
       batches.map(
         (batch) => 'appendDescription' in batch && batch.appendDescription,
@@ -581,23 +605,64 @@ describe('batch editing, review fixes', () => {
     )
   })
 
-  it('hides Delete when no selected item may be deleted (7)', async () => {
+  it('saves typing done during a save when the selection moves before it ends', async () => {
+    const user = userEvent.setup()
+    start()
+    recordToasts()
+    const batches = recordBatches()
+    const first = gate()
+    let sent = 0
+    mockNetwork.use(
+      http.post('*/api/library/items/batch', async () => {
+        sent += 1
+        if (sent === 1) {
+          await first.held
+        }
+        return undefined
+      }),
+    )
+    select(1085, 1084)
+    renderInspector()
+    const caption = await batchField('caption')
+    await user.click(caption)
+    await user.keyboard('One')
+    act(() => caption.blur())
+    await waitFor(() => expect(batchStatus('caption')).toMatch(/^Saving/))
+    await user.type(caption, ' more')
+
+    select(1083, 1082)
+    // The new selection's field: the typed text stays with the old one.
+    await waitFor(async () =>
+      expect((await batchField('caption')).value).not.toContain('One'),
+    )
+    first.release()
+    await waitFor(() =>
+      expect(captions([1085, 1084])).toEqual(['One more', 'One more']),
+    )
+    expect(batches).toHaveLength(2)
+    // The second save has settled in the app too.
+    await waitFor(expectNothingSending)
+  })
+
+  it('disables Delete with its reason when no selected item may be deleted', async () => {
     start('author')
     // Both belong to Site Admin: the Author may delete neither.
     select(1000, 1002)
     renderInspector()
     await screen.findByText('Editing 2 items')
+    // The size line needs the items, so their permissions have arrived too.
+    await within(panel()).findByText(/MB · 2 images/)
     await waitFor(() =>
       expect(
         within(panel()).queryByRole('button', { name: /Move to folder/ }),
       ).toBeTruthy(),
     )
-    expect(
-      within(panel()).queryByRole('button', { name: /^Delete/ }),
-    ).toBeNull()
+    // A refused action stays visible, disabled, with its reason.
+    const remove = within(panel()).getByRole('button', { name: /^Delete/ })
+    expect(remove).toHaveAttribute('aria-disabled', 'true')
   })
 
-  it('counts ownership, not connectivity, in the mixed-selection notice (9)', async () => {
+  it('counts ownership, not connectivity, in the mixed-selection notice', async () => {
     start('author')
     select(1079, 1078, 1000)
     renderInspector()
@@ -611,7 +676,7 @@ describe('batch editing, review fixes', () => {
     expect(screen.getByTestId('partition-notice').textContent).toBe(before)
   })
 
-  it('reports a partial Undo with the real count (11)', async () => {
+  it('reports a partial Undo with the real count', async () => {
     const user = userEvent.setup()
     const messages: string[] = []
     setToastBackendForTesting({
@@ -680,7 +745,7 @@ describe('batch editing, review fixes', () => {
   })
 })
 
-describe('more than 1,000 selected (10)', () => {
+describe('more than 1,000 selected', () => {
   it('shows Mixed values, says what it counted, and writes alt text to every image', async () => {
     const user = userEvent.setup()
     start('normal', { library: 'large', largeCount: 1050 })

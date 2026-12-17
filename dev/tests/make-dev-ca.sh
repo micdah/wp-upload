@@ -62,20 +62,37 @@ file_digest() {
   sha256sum "$1" | cut -d ' ' -f 1
 }
 
+# Prints true or false for whether grep (with these options) finds the pattern in the text, so
+# check() can compare the outcome.
+grep_finds() {
+  local grep_options="$1"
+  local pattern="$2"
+  local text="$3"
+  if printf '%s' "$text" | grep "$grep_options" "$pattern"; then
+    echo true
+  else
+    echo false
+  fi
+}
+
 # A failed signature (here: a damaged CA key) must leave the working key and certificate as
 # they were, say why, and fail.
 check_failed_issue_keeps_old_files() {
-  local key_before certificate_before names_before status=0 output
+  local key_before certificate_before names_before output failed
   key_before="$(file_digest "$SCRATCH_CA_ROOT/proxy/server.key")"
   certificate_before="$(file_digest "$SCRATCH_CA_ROOT/proxy/server.crt")"
   names_before="$(cat "$SCRATCH_CA_ROOT/proxy/server.names")"
   cp "$SCRATCH_CA_ROOT/private/ca.key" "$SCRATCH_CA_ROOT/ca.key.saved"
   echo "not a key" > "$SCRATCH_CA_ROOT/private/ca.key"
 
-  output="$(run_make_dev_ca 192.168.1.60)" || status=$?
-  check "a failed signature fails the script" true "$([ "$status" -ne 0 ] && echo true || echo false)"
+  if output="$(run_make_dev_ca 192.168.1.60)"; then
+    failed=false
+  else
+    failed=true
+  fi
+  check "a failed signature fails the script" true "$failed"
   check "it shows openssl's error" true \
-    "$(printf '%s' "$output" | grep -q 'openssl failed to sign the proxy certificate' && echo true || echo false)"
+    "$(grep_finds -q 'openssl failed to sign the proxy certificate' "$output")"
   check "the key in place is unchanged" "$key_before" "$(file_digest "$SCRATCH_CA_ROOT/proxy/server.key")"
   check "the certificate in place is unchanged" "$certificate_before" "$(file_digest "$SCRATCH_CA_ROOT/proxy/server.crt")"
   check "server.names still describes them" "$names_before" "$(cat "$SCRATCH_CA_ROOT/proxy/server.names")"
@@ -119,7 +136,7 @@ main() {
   check_issued "an IPv6 address re-issues the certificate" true "$output"
   # openssl versions spell IPv6 addresses differently (FD00:0:…:5, fd00::5): compare loosely.
   check "the certificate names the IPv6 address" true \
-    "$(proxy_certificate_names | grep -Eiq ',IPAddress:fd00(:0)*::?5$' && echo true || echo false)"
+    "$(grep_finds -Eiq ',IPAddress:fd00(:0)*::?5$' "$(proxy_certificate_names)")"
 
   check_failed_issue_keeps_old_files
 

@@ -28,6 +28,8 @@ export interface EditorState {
   mime: string
   /** The item's `modifiedAt` when the session started (`expectedModified`). */
   base: string
+  /** imageVersion() of the item when the session started. */
+  image: string
   preview: string
   session: Session | null
   status: 'idle' | 'saving' | 'error'
@@ -63,6 +65,7 @@ const INITIAL: EditorState = {
   filename: '',
   mime: '',
   base: '',
+  image: '',
   preview: '',
   session: null,
   status: 'idle',
@@ -93,6 +96,21 @@ export function previewUrl(item: LibraryItemTile | LibraryItemFull): string {
   return withVersion(source?.url ?? item.url, item.modifiedAt)
 }
 
+/**
+ * What identifies the image's pixels. Metadata saves change `modifiedAt`
+ * but leave this alone.
+ */
+export function imageVersion(item: LibraryItemFull): string {
+  return JSON.stringify([
+    item.url,
+    item.width,
+    item.height,
+    item.filesize,
+    item.edited,
+    item.editedAt,
+  ])
+}
+
 /** Starts (or restarts) the session of an item, untouched. */
 export function beginSession(
   item: LibraryItemFull,
@@ -106,6 +124,7 @@ export function beginSession(
     filename: item.filename,
     mime: item.mime,
     base: item.modifiedAt,
+    image: imageVersion(item),
     preview: previewUrl(item),
     session: createSession(item.width, item.height),
     returnTab,

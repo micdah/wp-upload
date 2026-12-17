@@ -1,6 +1,6 @@
 import { Notifications, notifications } from '@mantine/notifications'
 import { act, screen, waitFor } from '@testing-library/react'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { userEvent as realUser } from 'vitest/browser'
 import { renderWithProviders } from '../../test/renderWithProviders'
 import { blocksSelectionAt } from './noSelect'
@@ -108,12 +108,16 @@ describe('toast() with Mantine', () => {
 })
 
 describe('the timer of a toast', () => {
-  // Room to move the mouse away first; a timer that kept running would have
-  // closed the toast after AUTO_CLOSE_MS.
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
   const AUTO_CLOSE_MS = 1000
   const PAST_AUTO_CLOSE_MS = 1300
 
   // With the real mouse away from it: a toast under the mouse is hovered.
+  // Its timer starts on fake timeouts, so it is advanced past its time
+  // instead of waited for (vi.waitFor keeps real timers).
   async function showUndoToast(): Promise<HTMLElement> {
     renderWithProviders(
       <>
@@ -121,38 +125,59 @@ describe('the timer of a toast', () => {
         <Notifications />
       </>,
     )
+    const shown = {
+      id: 'timed',
+      message: 'Moved to Holidays',
+      undo: { run: () => {} },
+    }
     act(() => {
-      toast({
-        message: 'Moved to Holidays',
-        undo: { run: () => {} },
-        autoClose: AUTO_CLOSE_MS,
-      })
+      toast({ ...shown, autoClose: false })
     })
     const message = await screen.findByText('Moved to Holidays')
     await realUser.hover(screen.getByText('Elsewhere'))
     expect(message.matches(':hover')).toBe(false)
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    act(() => {
+      toast({ ...shown, autoClose: AUTO_CLOSE_MS })
+    })
     return message
   }
 
-  async function wait(ms: number): Promise<void> {
-    await act(() => new Promise((resolve) => setTimeout(resolve, ms)))
+  /** Past the auto-close time, and the close transition after it. */
+  async function advance(ms: number): Promise<void> {
+    act(() => vi.advanceTimersByTime(ms))
+    await act(async () => {})
+  }
+
+  async function expectClosed(message: HTMLElement): Promise<void> {
+    await advance(PAST_AUTO_CLOSE_MS)
+    // Its exit transition, which also runs on timeouts.
+    await advance(PAST_AUTO_CLOSE_MS)
+    await vi.waitFor(() => expect(message.isConnected).toBe(false))
   }
 
   it('pauses while it has focus, and runs again once focus leaves', async () => {
     const message = await showUndoToast()
     act(() => screen.getByRole('button', { name: 'Undo' }).focus())
-    await wait(PAST_AUTO_CLOSE_MS)
+    await advance(PAST_AUTO_CLOSE_MS)
     expect(message.isConnected).toBe(true)
     act(() => (document.activeElement as HTMLElement).blur())
-    await waitFor(() => expect(message.isConnected).toBe(false))
+    await expectClosed(message)
   })
 
   it('pauses while it is hovered', async () => {
     const message = await showUndoToast()
     await realUser.hover(message)
-    await wait(PAST_AUTO_CLOSE_MS)
+    await advance(PAST_AUTO_CLOSE_MS)
     expect(message.isConnected).toBe(true)
     await realUser.hover(screen.getByText('Elsewhere'))
-    await waitFor(() => expect(message.isConnected).toBe(false))
+    await expectClosed(message)
+  })
+
+  it('closes on its own when nothing holds it', async () => {
+    const message = await showUndoToast()
+    await advance(PAST_AUTO_CLOSE_MS / 2)
+    expect(message.isConnected).toBe(true)
+    await expectClosed(message)
   })
 })

@@ -1,4 +1,5 @@
 import { devices, type Locator, type Page } from '@playwright/test'
+import { animationsFinished } from '../support/animations.ts'
 import { expect, test } from '../support/fixtures.ts'
 
 // The core flow's keyboard path in WebKit, against the mock build: an iPad
@@ -209,8 +210,8 @@ function defineKeyboardFlow(press: Press): void {
     await page.keyboard.press('Escape')
     await page.keyboard.press('ArrowRight')
     await expect.poll(() => focusedTile(page)).toBe(ids[2])
-    // Give a late focus change (the morph finishing) the chance to happen.
-    await page.waitForTimeout(800)
+    // A late focus change would come as the morph finishes.
+    await animationsFinished(page)
     expect(await focusedTile(page)).toBe(ids[2])
     expect(await selectedTiles(page)).toEqual([])
   })

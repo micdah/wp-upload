@@ -17,7 +17,7 @@ resizing the folder column, placing a crop) are drags by nature.
 - **Nothing time-limited without a way around it:** Undo outlives its toast (ADR 0017).
 - **Status messages go through one polite live region,** including refusals with their reason and finished
   uploads.
-- **Accepted exception:** single-key shortcuts (2.1.4) can't be turned off in 1.0 (ADR 0018).
+- **Accepted exception:** single-key shortcuts (2.1.4) can't be turned off (ADR 0018).
 
 ## Alternatives considered
 

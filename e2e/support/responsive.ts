@@ -1,4 +1,5 @@
 import type { CDPSession, Locator, Page, TestInfo } from '@playwright/test'
+import { animationsFinished } from './animations.ts'
 import { expectNoAxeViolationsInBothSchemes } from './axe.ts'
 import { expect, test } from './fixtures.ts'
 
@@ -103,6 +104,22 @@ async function swipe(
 }
 
 /** Where the focused tile is against the grid's viewport. */
+/** Tiles in the grid's frame still waiting for their data. */
+async function loadingTilesInView(page: Page): Promise<number> {
+  return page.evaluate(() => {
+    const scroller = document.querySelector('[data-mm-grid-scroll]')
+    if (!scroller) return 0
+    const frame = scroller.getBoundingClientRect()
+    const loading = scroller.querySelectorAll(
+      '[role="gridcell"][aria-label="Loading"]',
+    )
+    return [...loading].filter((tile) => {
+      const box = tile.getBoundingClientRect()
+      return box.bottom > frame.top && box.top < frame.bottom
+    }).length
+  })
+}
+
 async function focusedTileInView(page: Page): Promise<boolean> {
   return page.evaluate(() => {
     const tile = document.activeElement
@@ -266,7 +283,8 @@ export function defineResponsiveTests(options: ResponsiveOptions): void {
         }
         await expect.poll(() => focusedTileInView(page)).toBe(true)
         // Loading is done before measuring.
-        await page.waitForTimeout(1000)
+        await expect.poll(() => loadingTilesInView(page)).toBe(0)
+        await animationsFinished(page)
         await page.evaluate(() => {
           const durations: number[] = []
           Reflect.set(window, '__responsiveLongTasks', durations)
@@ -283,7 +301,7 @@ export function defineResponsiveTests(options: ResponsiveOptions): void {
           await page.setViewportSize({ width, height })
           await expect(app(page)).toHaveAttribute('data-viewport', viewport)
           await expect.poll(() => focusedTileInView(page)).toBe(true)
-          await page.waitForTimeout(400)
+          await animationsFinished(page)
           expect(await focusedTileInView(page)).toBe(true)
         }
         const longTasks = await page.evaluate(
@@ -385,7 +403,7 @@ export function defineResponsiveTests(options: ResponsiveOptions): void {
         await expect
           .poll(() => sheet.evaluate((element) => element.style.transform))
           .toBe('')
-        await page.waitForTimeout(300)
+        await animationsFinished(page)
         await page.mouse.move(x, y)
         await page.mouse.down()
         await page.mouse.move(x, y + 400, { steps: 10 })

@@ -1,8 +1,11 @@
 import { focusManager, type QueryClient } from '@tanstack/react-query'
-import { act, cleanup, render, screen } from '@testing-library/react'
+import { act, cleanup, render, screen, waitFor } from '@testing-library/react'
 import type { RequestHandler } from 'msw'
+import { expect } from 'vitest'
+import type { RevResponse } from '../../../../shared/library-api'
 import MediaManagerApp from '../app/MediaManagerApp'
 import { createLibraryQueryClient } from '../core/data/client'
+import { libraryKeys } from '../core/data/keys'
 import { coreStore } from '../core/state'
 import { answerPendingConfirm, pendingConfirm } from '../core/ui/confirm'
 import { createUrlStore } from '../core/url/history'
@@ -90,6 +93,38 @@ export function pollRevNow(): void {
     focusManager.setFocused(false)
     focusManager.setFocused(true)
   })
+}
+
+/** The rendered app's QueryClient. */
+export function renderedClient(): QueryClient {
+  if (!renderedQueryClient) {
+    throw new Error('renderLibrary() has not rendered the app')
+  }
+  return renderedQueryClient
+}
+
+/** Resolves once the app has no query fetching and no mutation running. */
+export async function queriesIdle(): Promise<void> {
+  const client = renderedQueryClient
+  if (!client) {
+    return
+  }
+  await waitFor(() => {
+    expect(client.isFetching()).toBe(0)
+    expect(client.isMutating()).toBe(0)
+  })
+}
+
+/**
+ * Resolves once the app's rev poll has answered `rev` and the refetches it
+ * started have settled (the poll starts them before it resolves).
+ */
+export async function revSettled(rev: string): Promise<void> {
+  const client = renderedClient()
+  await waitFor(() =>
+    expect(client.getQueryData<RevResponse>(libraryKeys.rev())?.rev).toBe(rev),
+  )
+  await queriesIdle()
 }
 
 /** Drops the fake, the URL store and the app state a test left behind. */

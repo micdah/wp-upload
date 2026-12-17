@@ -197,6 +197,12 @@ export function roundedCrop(session: Session): Rect {
   return { x, y, w: right - x, h: bottom - y }
 }
 
+/** "W × H" of a crop as the W and H fields show it. */
+export function cropSizeText(session: Session, rect: Rect = session.crop) {
+  const { w, h } = roundedCrop({ ...session, crop: rect })
+  return `${w} × ${h}`
+}
+
 function isFullCrop(session: Session): boolean {
   const { w, h } = oriented(session)
   const crop = roundedCrop(session)

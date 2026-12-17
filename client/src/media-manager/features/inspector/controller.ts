@@ -15,6 +15,7 @@ import { toast } from '../../core/ui/toast'
 import {
   beginSave,
   canRevert,
+  commitsOnLeave,
   type Entry,
   edit,
   expireSaved,
@@ -237,7 +238,7 @@ export function commitOnLeave(
   id: number,
   field: FieldName,
 ): void {
-  if (fieldEntry(fieldKey(id, field))?.phase === 'dirty') {
+  if (commitsOnLeave(fieldEntry(fieldKey(id, field)))) {
     void commitField(queryClient, id, field)
   }
 }

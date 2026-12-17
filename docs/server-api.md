@@ -34,10 +34,11 @@ through the contract in [plugin-api.md](plugin-api.md), and to WordPress core RE
 - **Relative URLs only.** The client calls `api/library/<route>` with no leading slash, so the app works
   at `/` and under any sub-path such as `/wp-upload/` (repo `CLAUDE.md`). Every path in this document is
   relative to `<mount>/api/library/`.
-- **Session.** Every route sits behind `requireSession` (`server/src/middleware/requireSession.ts`). Without
-  a valid session cookie the answer is **401 `unauthorized`**, and that is the *only* way any route under
-  `/api` ever answers 401 (see [Errors](#errors)). No route sends `WWW-Authenticate`.
-- **CSRF.** `sameOriginOnly` already guards every non-GET request (403 `cross_site_request`).
+- **Session.** Every route needs a valid session cookie. Without one the answer is **401 `unauthorized`**,
+  and that is the *only* way any route under `/api` ever answers 401 (see [Errors](#errors)). No route
+  sends `WWW-Authenticate`.
+- **CSRF.** Every non-GET request must come from the app's own origin (403 `cross_site_request`
+  otherwise).
 - **JSON.** Request and response bodies are JSON (`Content-Type: application/json`), except the multipart
   upload routes and the two download routes. Keys are camelCase.
 - **Times** are ISO 8601 UTC with whole seconds and a `Z`: `"2026-11-22T10:15:00Z"`.
@@ -80,27 +81,27 @@ Per-item failures inside batch results use `ItemError` (`{code, message}`) in
 | `param` | `invalid_request` | The offending parameter or body field |
 | `upstreamStatus`, `upstreamCode` | every mapped upstream error | What WordPress or the plugin answered |
 | `modifiedAt` | `wpu_stale` | The item's current `modifiedAt` |
-| `retryAfterSeconds` | none in v1 | Reserved |
+| `retryAfterSeconds` | not sent by any route | Reserved |
 
 ### Codes the server produces
 
 | Status | Code | When |
 |---|---|---|
-| 400 | `invalid_request` | A parameter or body field is missing, malformed, out of range or over a limit ([Limits and timeouts](#limits-and-timeouts)). `details.param` names it. Also a WordPress 400 such as `rest_invalid_param` ([Mapping upstream errors](#mapping-upstream-errors-tolibraryerror)) |
-| 400 | `invalid_json` | Malformed JSON body (existing `errorHandler`) |
-| 413 | `invalid_request_body` | JSON body over `LIMITS.jsonBodyBytes` (body-parser, existing `errorHandler`) |
-| 400 | `upload_error` | Multipart problem other than size (existing `errorHandler`) |
-| 413 | `file_too_large` | Upload or replace file over the server's `MAX_FILE_SIZE_MB` (existing `errorHandler`) |
+| 400 | `invalid_request` | A parameter or body field is missing, malformed, out of range or over a limit ([Limits and timeouts](#limits-and-timeouts)). `details.param` names it. Also a WordPress 400 such as `rest_invalid_param` ([Mapping upstream errors](#mapping-upstream-errors)) |
+| 400 | `invalid_json` | Malformed JSON body |
+| 413 | `invalid_request_body` | JSON body over `LIMITS.jsonBodyBytes` |
+| 400 | `upload_error` | Multipart problem other than size |
+| 413 | `file_too_large` | Upload or replace file over the server's `MAX_FILE_SIZE_MB` |
 | 401 | `unauthorized` | No valid session. **Only** this. The client shows the session-expired dialog |
-| 403 | `cross_site_request` | `sameOriginOnly` |
-| 403 | `forbidden` | WordPress or the plugin refused for lack of capability ([Mapping upstream errors](#mapping-upstream-errors-tolibraryerror)) |
-| 404 | `not_found` | Unknown route under `/api` (existing catch-all), or an unknown item/job id in a path |
+| 403 | `cross_site_request` | A non-GET request from another origin |
+| 403 | `forbidden` | WordPress or the plugin refused for lack of capability ([Mapping upstream errors](#mapping-upstream-errors)) |
+| 404 | `not_found` | Unknown route under `/api`, or an unknown item/job id in a path |
 | 404 | `job_not_found` | `DELETE upload/jobs/:id` for an unknown or finished job |
 | 404 | `plugin_not_bundled` | `plugin/download` without a bundled zip |
 | 409 | `plugin_missing` | The plugin's namespace is gone (WordPress said `rest_no_route`). The client re-runs `bootstrap` |
 | 409 | `plugin_incompatible` | A library route was called while `plugin.state` isn't `ok` or `update-available` |
 | 409 | `feature_unavailable` | The route needs a plugin feature the installed plugin lacks (`details.feature`) |
-| 500 | `internal_error` | Bug in the server (existing `errorHandler`) |
+| 500 | `internal_error` | Bug in the server |
 | 502 | `wp_auth_failed` | WordPress answered **401**: the Application Password is rejected |
 | 502 | `wp_unreachable` | No response from WordPress (DNS, refused, reset, TLS) |
 | 502 | `wp_redirect` | WordPress answered 3xx: `WP_URL` is wrong |
@@ -116,31 +117,28 @@ that one action. It decides by `code`, never by status alone.
 Plugin codes (`wpu_*`) pass through unchanged; they are listed in [plugin-api.md,
 “Errors”](plugin-api.md#errors).
 
-### Mapping upstream errors (`toLibraryError()`)
+### Mapping upstream errors
 
-`server/src/lib/library/errors.ts` exports `toLibraryError(err): {status, body: ApiError}`. It wraps
-`normaliseWpError()` from `server/src/lib/wpUpload.ts` and applies these rules **top-down; the first
-matching row wins**:
+Every failed WordPress or plugin call is answered by these rules, **top-down; the first matching row
+wins**. Errors the server raises itself (the codes above) are answered as they are.
 
 | # | Upstream (WordPress or plugin) | Browser gets | Notes |
 |---|---|---|---|
-| 1 | No response | 502 `wp_unreachable` | `normaliseWpError` already does this |
-| 2 | Timeout (`ECONNABORTED`, `ETIMEDOUT`, abort by our timer) | 504 `wp_timeout` | |
+| 1 | Timeout (the call's own timeout, or the call was cancelled) | 504 `wp_timeout` | |
+| 2 | No response | 502 `wp_unreachable` | DNS, refused, reset, TLS |
 | 3 | 3xx | 502 `wp_redirect` | |
-| 4 | **401, any code** (including any `wpu_*`) | **502 `wp_auth_failed`** | Also calls `invalidateConnection()`. **This rule wins over every pass-through:** nothing under `/api` may answer 401 except the session check |
-| 5 | 403, any code | 403 `forbidden` | `message` from upstream; `details.upstreamCode` keeps e.g. `wpu_forbidden`. A 403 means "this WordPress user may not do that", not "credentials rejected" |
-| 6 | 404 `rest_no_route` | 409 `plugin_missing` | The namespace or route vanished |
-| 7 | Any `wpu_*` code (status 400–599, after rows 4–5) | Same status, same code | Passed through. `details` = upstream `data` minus `status` |
-| 8 | 409, 413, 415 with a core code | Same status, same code | e.g. `rest_upload_file_too_big` |
-| 9 | Other 400 (e.g. `rest_invalid_param`) | 400 `invalid_request` | `details.upstreamCode`, plus `details.params` from WordPress's `data.params` |
-| 10 | Other 404 | 404 `not_found` | e.g. `rest_post_invalid_id` |
-| 11 | 5xx with a JSON body | 502 `wp_error` | `details.upstreamStatus`, `details.upstreamCode` |
-| 12 | Any non-JSON body | 502 `wp_unexpected_response` | As `normaliseWpError` does |
+| 4 | **401, any code or body** (including any `wpu_*`) | **502 `wp_auth_failed`** | Also marks the WordPress connection down. **This rule wins over every pass-through:** nothing under `/api` may answer 401 except the session check |
+| 5 | Any other status with a body that isn't a WordPress JSON error | 502 `wp_unexpected_response` | `details.upstreamStatus`. A WAF page, a maintenance page, a PHP fatal or a wrong `WP_URL` path. So a non-JSON 403 or 404 is not `forbidden` or `not_found` |
+| 6 | 403 with a WordPress JSON body, any code | 403 `forbidden` | `message` from upstream; `details.upstreamCode` keeps e.g. `wpu_forbidden`. A 403 means "this WordPress user may not do that", not "credentials rejected" |
+| 7 | 404 `rest_no_route` | 409 `plugin_missing` | The namespace or route vanished |
+| 8 | Any `wpu_*` code with status 400–599 | Same status, same code | Passed through. `details` = upstream `data` minus `status` |
+| 9 | 409, 413, 415 with a core code | Same status, same code | e.g. `rest_upload_file_too_big`. `details` = upstream `data` minus `status` |
+| 10 | Other 400 (e.g. `rest_invalid_param`) | 400 `invalid_request` | `details.upstreamStatus`, `details.upstreamCode`, plus `details.params` from WordPress's `data.params` |
+| 11 | Other 404 | 404 `not_found` | e.g. `rest_post_invalid_id` |
+| 12 | 5xx | 502 `wp_error` | `details.upstreamStatus`, `details.upstreamCode` |
+| 13 | Any other status (e.g. 405, 410, 429) | 502 `wp_error` | `details.upstreamStatus`, `details.upstreamCode` |
 
-Rows 5–11 apply to WordPress **JSON** error bodies. A non-JSON body (a WAF page, a wrong `WP_URL` path)
-on any status except 401 is row 12, so a non-JSON 403 or 404 is 502 `wp_unexpected_response`, not
-`forbidden` or `not_found`; a 401 is row 4 with any body. A status no row names (405, 410, 429 with a
-JSON body) is 502 `wp_error` with `details.upstreamStatus`.
+Rows 6–13 only see WordPress **JSON** error bodies, because row 5 takes every other body.
 
 The plugin never answers 401 itself ([plugin-api.md, “The plugin never answers
 401”](plugin-api.md#the-plugin-never-answers-401)); a 401 always comes from WordPress core's Application
@@ -339,7 +337,7 @@ interface PluginStatus {
   features: string[]            // the plugin's features[]
   missingFeatures: string[]     // optional features this server wants and the plugin lacks
   required: { major: number; minMinor: number }   // PLUGIN_API_REQUIRED
-  bundled: BundledPlugin | null // null without a bundled zip (dev mode, ci.yml tests)
+  bundled: BundledPlugin | null // null without a bundled zip (e.g. in development)
   message: string | null        // why, for any state but 'ok'
 }
 
@@ -363,7 +361,7 @@ interface SiteInfo {
 
 | Outcome of `GET /info` | `wp.state` | `plugin.state` |
 |---|---|---|
-| No response / timeout / 5xx / 3xx / non-JSON | `unreachable` (message as mapped in [Mapping upstream errors](#mapping-upstream-errors-tolibraryerror)) | — (`plugin: null`) |
+| No response / timeout / 5xx / 3xx / non-JSON | `unreachable` (message as mapped in [Mapping upstream errors](#mapping-upstream-errors)) | — (`plugin: null`) |
 | 401 | `auth_failed` | — |
 | 404 `rest_no_route` | `ok` | `missing` |
 | 403 `wpu_forbidden` | `ok` | `forbidden` (version and api from the error's `data`) |
@@ -377,12 +375,12 @@ The 200 case parses `/info` leniently: it reads `plugin`, `version`, `api` and `
 identity, [plugin-api.md, “The identity (read first)”](plugin-api.md#the-identity-read-first)) and validates
 the rest only when the plugin is compatible.
 
-- `PLUGIN_API_REQUIRED = {major: 1, minMinor: 2}` lives in the server
-  (`server/src/routes/library/bootstrap.ts`). Uploads need the plugin's `upload-token` (API 1.2) so the server
-  can find the exact item WordPress created when PHP dies making its sub-sizes, instead of guessing by name
-  ([Upload](#upload)). `PLUGIN_FEATURES_OPTIONAL` (`['facets-controls']`) and the message for missing ones
-  live in `shared/plugin-api.ts`, so the mock reports them as the server does. The bundled plugin's
-  `plugin.json` and `changelog.json` are read once at startup ([Plugin version check](#plugin-version-check)).
+- The server requires plugin API 1.2 or a later 1.x (`plugin.required` is `{major: 1, minMinor: 2}`).
+  Uploads need the plugin's `upload-token` (API 1.2) so the server can find the exact item WordPress created
+  when PHP dies making its sub-sizes, instead of guessing by name ([Upload](#upload)). The optional features
+  (`PLUGIN_FEATURES_OPTIONAL` in the shared types: `facets-controls`) are the ones `missingFeatures` can
+  list. The bundled plugin's version, API, features and changelog are read once at startup ([Plugin version
+  check](#plugin-version-check)).
 - `site.upload.maxBytes` = min(WordPress's `upload.maxBytes`, `MAX_FILE_SIZE_MB` × 1 048 576).
 - `site.upload.concurrency` = the server's `UPLOAD_CONCURRENCY`: how many uploads and image jobs it runs
   against WordPress at once ([Image operations](#image-operations)). The plugin's `/info` doesn't have it; the
@@ -392,7 +390,7 @@ the rest only when the plugin is compatible.
 - Not cached (`no-store`); `/info` itself is cached for 30 s per rev ([Server cache
   (LRU)](#server-cache-lru)).
 
-**Example** (`bootstrapOk` in `shared/fixtures/bootstrap.ts`; abbreviated):
+**Example** (fixture `bootstrapOk`; abbreviated):
 
 ```json
 {
@@ -426,15 +424,14 @@ Other examples: `bootstrapPluginMissing`, `…Forbidden`, `…Outdated`, `…Too
 → "WordPress rejected the app password"; `missing` → onboarding; `forbidden` → "needs an Editor account";
 `outdated` → blocking update screen with `bundled.changelog` and `plugin/download`; `too-new` → "update the
 app"; `update-available` → the app, with a dismissible notice, and features in `missingFeatures` gated off
-(`can()` reason "Needs plugin x.y"); `ok` → the app.
+(reason "Needs plugin x.y"); `ok` → the app.
 
 **Errors:** only the session ones (401 `unauthorized`). Everything else is a state in the body.
 
 ### GET `rev`
 
 Cheap change detection. The client polls it every **15 s** while the page is visible, and on focus and
-reconnect. When `rev` differs from the one it holds, it invalidates its queries (the central
-`invalidate.ts` map).
+reconnect. When `rev` differs from the one it holds, it invalidates its queries.
 
 **Params:** none. **Response:** `RevResponse`, `no-store`.
 
@@ -442,7 +439,7 @@ reconnect. When `rev` differs from the one it holds, it invalidates its queries 
 { "rev": "1795867200000", "index": { "media": { "state": "ready", "done": 20, "total": 20 }, "usage": { "state": "ready", "done": 8, "total": 8 } } }
 ```
 
-**Errors:** [Mapping upstream errors](#mapping-upstream-errors-tolibraryerror) rows 1–5, 11–12; 409
+**Errors:** [Mapping upstream errors](#mapping-upstream-errors) rows 1–6 and 12; 409
 `plugin_missing`, `plugin_incompatible`. The client uses its connectivity failures (`wp_unreachable`,
 `wp_timeout`) to drive the offline banner.
 
@@ -489,7 +486,7 @@ interface CollectionResponse {
   LRU by rev).
 
 **Errors:** 400 `invalid_request`; 404 `wpu_folder_not_found`; 409 `wpu_filebird_inactive`; 422
-`wpu_collection_too_large`; [Mapping upstream errors](#mapping-upstream-errors-tolibraryerror).
+`wpu_collection_too_large`; [Mapping upstream errors](#mapping-upstream-errors).
 
 ### GET `facets`
 
@@ -570,13 +567,13 @@ inspector and detail mode ask for `view=full`.
   doesn't show this user. Trashed items **are** returned (with `trash` set), so the Trash view hydrates
   the same way.
 - The DTOs are defined field by field in [`LibraryItem` (tile and full)](#libraryitem-tile-and-full).
-  Examples: `tileItems` and `fullItems` in `shared/fixtures/items.ts`.
+  Examples: fixtures `tileItems` and `fullItems`.
 - Source: `GET /wp/v2/media?include=<ids>&per_page=100&status=inherit,private,trash&context=view&_fields=…`
   including the plugin's `wpu` field. `context=view`, never `edit`: edit context silently drops items
   the user can't edit. Raw title, caption and description come from `wpu.raw`.
 - Caching: [Revision, caching and compression](#revision-caching-and-compression), per rev.
 
-**Errors:** 400 `invalid_request`; [Mapping upstream errors](#mapping-upstream-errors-tolibraryerror).
+**Errors:** 400 `invalid_request`; [Mapping upstream errors](#mapping-upstream-errors).
 
 ### PATCH `items/:id`
 
@@ -614,7 +611,7 @@ Undo can send them back as another PATCH.
   `wpu_post_not_found` → 404, `wpu_invalid_parent` → 400).
 
 **Errors:** 400 `invalid_request`; 403 `forbidden`; 404 `not_found`, `wpu_not_found`, `wpu_post_not_found`;
-400 `wpu_invalid_parent`; [Mapping upstream errors](#mapping-upstream-errors-tolibraryerror).
+400 `wpu_invalid_parent`; [Mapping upstream errors](#mapping-upstream-errors).
 
 ### POST `items/batch`
 
@@ -653,9 +650,13 @@ The example is an Author's request: item 1000 belongs to another user (fixture `
 
 The server forwards the items to the plugin's `POST /media/batch` and re-sends any `remaining` ids (the
 plugin's time budget, [plugin-api.md, “Time budgets”](plugin-api.md#time-budgets)) until none are left.
+When a re-send fails after earlier rounds returned results, the answer is still 200: it keeps the results
+of the changes already made, and each id that wasn't processed gets the failure as its per-item error, with
+the code and message of [Mapping upstream errors](#mapping-upstream-errors) (e.g. `wp_timeout`). Only a
+failure of the first round fails the whole request.
 
 **Errors:** 400 `invalid_request` (shape, limits, more than 100 items); [Mapping upstream
-errors](#mapping-upstream-errors-tolibraryerror).
+errors](#mapping-upstream-errors).
 
 ### POST `items/delete`
 
@@ -688,7 +689,7 @@ Move to Trash, or delete permanently.
 `delete_post`), `wpu_not_found`. The server re-sends `remaining` ids like `items/batch`.
 
 **Errors:** 400 `invalid_request`; 409 `wpu_trash_disabled`; [Mapping upstream
-errors](#mapping-upstream-errors-tolibraryerror).
+errors](#mapping-upstream-errors).
 
 ### GET `usage`
 
@@ -756,7 +757,7 @@ Posts the user can't read (another user's private post or draft, for an Author) 
 `unreadable`: the panel says "Used in N places you can't view". A plugin that doesn't send `unreadable`
 reads as 0. Unknown ids are returned with `count: 0`.
 
-**Errors:** 400 `invalid_request`; [Mapping upstream errors](#mapping-upstream-errors-tolibraryerror).
+**Errors:** 400 `invalid_request`; [Mapping upstream errors](#mapping-upstream-errors).
 Caching: [Revision, caching and compression](#revision-caching-and-compression).
 
 ### GET `posts`
@@ -780,14 +781,14 @@ The post picker for the inspector's Attach / Change….
 ```
 
 - Source: core `GET /wp/v2/search?type=post&subtype=any&search=…&per_page=…`. Core search returns only
-  **published** entries of public post types; drafts can't be picked in v1. `postTypeLabel` comes from
+  **published** entries of public post types, so drafts can't be picked. `postTypeLabel` comes from
   `GET /wp/v2/types` (cached 10 minutes); `editUrl` is always built as
   `<WP_URL>/wp-admin/post.php?post=<id>&action=edit` (core search can't say whether the user may edit the
   post; WordPress checks when it is opened). `attachedTo` and usage refs follow the stricter rule: null when
   the user can't edit the post.
 - `no-store`.
 
-**Errors:** 400 `invalid_request`; [Mapping upstream errors](#mapping-upstream-errors-tolibraryerror).
+**Errors:** 400 `invalid_request`; [Mapping upstream errors](#mapping-upstream-errors).
 
 ### Folders
 
@@ -862,7 +863,7 @@ Example (`folderCreateRenamed`): `{name: "Logos", parent: 1}` where "Logos" exis
 
 **Errors:** 400 `invalid_request`, `wpu_invalid_folder_name` (empty after FileBird's own sanitising);
 404 `wpu_folder_not_found` (parent); 409 `wpu_folder_name_exhausted`, `wpu_filebird_inactive`,
-`wpu_filebird_per_user`; [Mapping upstream errors](#mapping-upstream-errors-tolibraryerror).
+`wpu_filebird_per_user`; [Mapping upstream errors](#mapping-upstream-errors).
 
 #### PATCH `folders/:id`
 
@@ -889,7 +890,7 @@ Example (`folderCreateRenamed`): `{name: "Logos", parent: 1}` where "Logos" exis
 
 **Errors:** 400 `invalid_request`, `wpu_invalid_folder_name`; 404 `wpu_folder_not_found` (the folder or the
 new parent); 409 `wpu_folder_cycle`, `wpu_pro_required`, `wpu_folder_name_exhausted`, `wpu_filebird_inactive`,
-`wpu_filebird_per_user`; [Mapping upstream errors](#mapping-upstream-errors-tolibraryerror).
+`wpu_filebird_per_user`; [Mapping upstream errors](#mapping-upstream-errors).
 
 #### DELETE `folders/:id`
 
@@ -903,7 +904,7 @@ is no undo.
 ```
 
 **Errors:** 404 `wpu_folder_not_found`; 409 `wpu_filebird_inactive`, `wpu_filebird_per_user`; [Mapping
-upstream errors](#mapping-upstream-errors-tolibraryerror).
+upstream errors](#mapping-upstream-errors).
 
 #### POST `folders/assign`
 
@@ -938,7 +939,7 @@ interface FolderAssignResponse {
 - Undo: group `previous` by folder and send one assign per group.
 
 **Errors:** 400 `invalid_request`; 404 `wpu_folder_not_found`; 409 `wpu_filebird_inactive`,
-`wpu_filebird_per_user`; [Mapping upstream errors](#mapping-upstream-errors-tolibraryerror).
+`wpu_filebird_per_user`; [Mapping upstream errors](#mapping-upstream-errors).
 
 ### Image operations
 
@@ -946,8 +947,8 @@ In-place image maintenance. Each route validates its input **synchronously** (40
 `{ "jobId": "…" }`** and runs the plugin call as a job ([GET `jobs`](#get-jobs)). The plugin's errors
 (`wpu_stale`, `wpu_unsupported_type`, …) arrive in `job.error`.
 
-Jobs share the upload concurrency budget (`UPLOAD_CONCURRENCY`, `acquireSlot` in `uploadJobs.ts`; bootstrap
-reports it as `site.upload.concurrency`): an image job waits in `queued` until a slot is free. Most jobs hold
+Jobs share one concurrency budget with uploads (`UPLOAD_CONCURRENCY`; bootstrap reports it as
+`site.upload.concurrency`): an image job waits in `queued` until a slot is free. Most jobs hold
 their slot until they finish. A `regenerate` job takes the slot per item and releases it between items,
 so uploads waiting for a slot interleave with a long regenerate instead of queueing behind all of it. It is
 `queued` until its first item gets a slot and stays `running` from then on, also while it waits for the next
@@ -1012,7 +1013,7 @@ dimensions, sizes and flags (`edited`, `undoable`, `restorable`) in one go.
 **Errors of the 202 routes themselves:** 400 `invalid_request`; 404 `not_found` (non-numeric id); 413
 `file_too_large`; 409 `plugin_incompatible`, `feature_unavailable` (`image-edit`, `image-regenerate` or
 `image-replace` missing); 401 session. Everything from WordPress arrives in `job.error`, mapped by [Mapping
-upstream errors](#mapping-upstream-errors-tolibraryerror).
+upstream errors](#mapping-upstream-errors).
 
 ### GET `jobs`
 
@@ -1050,7 +1051,7 @@ interface RegenerateJob extends JobCommon { kind: 'regenerate'; itemIds: number[
 
 - Finished jobs stay readable for 10 minutes, then read `not_found`. A server restart loses all jobs
   (they read `not_found`); the client says it lost track and refetches the item.
-- Example: `jobsEveryState` in `shared/fixtures/jobs.ts` (one job per state, plus `not_found`).
+- Example: fixture `jobsEveryState` (one job per state, plus `not_found`).
 
 **Errors:** 400 `invalid_request`.
 
@@ -1100,12 +1101,12 @@ calls it again while `remaining > 0`, showing progress.
 `skipped` counts trashed items this user may not delete (an Author and others' items); they stay.
 
 **Errors (all three):** 400 `invalid_request`; [Mapping upstream
-errors](#mapping-upstream-errors-tolibraryerror).
+errors](#mapping-upstream-errors).
 
 ### Upload
 
-These reuse the server's `uploadJobs.ts` internals (streamed multipart to `POST /wp/v2/media`, the
-concurrency gate, background jobs). The client's transport is `core/uploads`.
+Uploads run as server jobs that stream the file to `POST /wp/v2/media`, within the same concurrency budget as
+image jobs ([Image operations](#image-operations)).
 
 #### POST `upload`
 
@@ -1113,7 +1114,7 @@ concurrency gate, background jobs). The client's transport is `core/uploads`.
 
 | Field | Required | Meaning |
 |---|---|---|
-| `file` | yes | The file. UTF-8 file names are kept (`defParamCharset: 'utf8'`) |
+| `file` | yes | The file. UTF-8 file names are kept |
 | `folder` | no | Folder id to file it in. Absent, empty or `0` = Uncategorized. Without active FileBird the field is ignored and `result.folder` is null |
 
 **Response 202:** `{ "jobId": "6f1c2a4e-…" }`, as soon as the file is on the server's disk.
@@ -1126,7 +1127,7 @@ concurrency gate, background jobs). The client's transport is `core/uploads`.
 - If the upload succeeded in WordPress but reading the new item back failed, the job fails with that
   error and `details: {applied: true, itemId}`; the client refetches the item rather than retrying (a
   retried upload would create a duplicate).
-- **Sub-sizes WordPress didn't finish** (`server/src/lib/uploadResume.ts`). WordPress creates the item before
+- **Sub-sizes WordPress didn't finish.** WordPress creates the item before
   it makes the sub-sizes, which can outlast PHP's `max_execution_time` (often 30 s) for big photos under load.
   Every create carries a fresh upload token (`meta[_wpu_upload_token]`, [plugin-api.md,
   “`GET /media/by-upload-token/{token}`”](plugin-api.md#get-mediaby-upload-tokentoken)). When
@@ -1141,7 +1142,7 @@ concurrency gate, background jobs). The client's transport is `core/uploads`.
      answers 5xx or not at all. After a failure before the insert (e.g. a 401, 403 or 413) the lookup
      simply finds nothing;
   3. else the job fails with the create's own error, unchanged (a 401 stays `wp_auth_failed`, [Mapping
-     upstream errors](#mapping-upstream-errors-tolibraryerror)): the lookup found nothing (any 4xx, e.g. 404,
+     upstream errors](#mapping-upstream-errors)): the lookup found nothing (any 4xx, e.g. 404,
      409 for several items, 403, 401), or the item is in the Trash (it isn't post-processed). Nothing is ever
      matched by name or date. When the lookups ended without an answer (5xx, no answer), or the job was
      cancelled during the create or the lookups, the token is kept for a retry (below).
@@ -1150,7 +1151,7 @@ concurrency gate, background jobs). The client's transport is `core/uploads`.
   answers 200 (8 calls at most, backing off 2–30 s, within 10 minutes; each call continues where the
   last died), still holding its concurrency slot and staying `processing`, and goes on to filing and
   reading back. A post-process 4xx other than 404/410 (e.g. a 401) fails the job as that answer maps
-  ([Mapping upstream errors](#mapping-upstream-errors-tolibraryerror)).
+  ([Mapping upstream errors](#mapping-upstream-errors)).
 - **A 4xx after the insert:** when the item of a create WordPress answered with a 4xx is found (header
   or token), it exists, so the job finishes it as above and succeeds (failing would invite a retry, and a
   second item). What failed (terms, meta, REST fields, a hook) wasn't applied, so `result.warning` says
@@ -1210,7 +1211,7 @@ name, and the server looks that slug up.
 
 At most 5 matches. `no-store`.
 
-**Errors:** 400 `invalid_request`; [Mapping upstream errors](#mapping-upstream-errors-tolibraryerror).
+**Errors:** 400 `invalid_request`; [Mapping upstream errors](#mapping-upstream-errors).
 
 ### GET `items/:id/download`
 
@@ -1241,7 +1242,7 @@ Cache-Control: private, no-store
 
 **Errors:** 404 `not_found` (unknown or not visible); 502 `wp_unreachable` / 504 `wp_timeout` when the
 file can't be fetched; 502 `wp_unexpected_response` when the file server sends a header the server can't
-pass on; [Mapping upstream errors](#mapping-upstream-errors-tolibraryerror).
+pass on; [Mapping upstream errors](#mapping-upstream-errors).
 
 ### GET `plugin/download`
 
@@ -1255,8 +1256,8 @@ Content-Disposition: attachment; filename="wp-upload-companion-1.0.0.zip"
 ETag: "1.0.0"
 ```
 
-**Errors:** **404 `plugin_not_bundled`** when the image has no bundled zip (dev mode before a build,
-`ci.yml`'s server tests).
+**Errors:** **404 `plugin_not_bundled`** when the server has no bundled zip (e.g. in development before a plugin
+build).
 
 ## DTO reference
 
@@ -1310,7 +1311,7 @@ fields:
 | `usageCount` | number \| null | `wpu.usageCount`; null while the usage index doesn't cover the item |
 | `links` | `{edit, view}` | `edit`: `<WP_URL>/wp-admin/post.php?post=<id>&action=edit`; `view`: null. REST's `link` is `?attachment_id=N` whether or not the site has attachment pages, so the server can't tell. It uses REST's `link` only when `/info` reports `attachmentPages: true`, which the plugin doesn't send |
 
-Examples: `shared/fixtures/items.ts`. Tile of a big image (item 1000):
+Examples: fixtures `tileItems` and `fullItems`. Tile of a big image (item 1000):
 
 ```json
 {
@@ -1391,21 +1392,10 @@ Defined in [Folders](#folders), [GET `facets`](#get-facets), [GET `bootstrap`](#
 
 ## What the server does behind the routes
 
-### Module layout
+### Calls to the plugin
 
-- `server/src/routes/library/index.ts` mounts one router per area under `/api/library` (after
-  `requireSession`, before the `/api` 404 catch-all), with `express.json({ limit: '4mb' })`.
-- `lib/library/pluginClient.ts`: typed calls to `wp-upload/v1` over `wpAxios` (types from
-  `shared/plugin-api.ts`), with the [timeouts of the server's own WordPress
-  calls](#timeouts-of-the-servers-own-wordpress-calls). It sends real `PATCH`/`DELETE`, and retries once with
-  `X-HTTP-Method-Override` on a 405 (some hosts block those methods).
-- `lib/library/errors.ts`: `toLibraryError()` ([Mapping upstream
-  errors](#mapping-upstream-errors-tolibraryerror)).
-- `lib/library/cache.ts`: the rev-keyed LRU with single-flight ([Revision, caching and
-  compression](#revision-caching-and-compression)).
-- `lib/library/jobs.ts`: the job registry for image jobs, extending the upload job model ([GET
-  `jobs`](#get-jobs)).
-- `lib/library/normalise/<area>.ts`: WordPress/plugin → DTO mapping.
+The server sends real `PATCH` and `DELETE` to the plugin, and retries once as `POST` with
+`X-HTTP-Method-Override` when the host answers 405 ([plugin-api.md, “Namespace and transport”](plugin-api.md#namespace-and-transport)).
 
 ### Maintenance loop
 
@@ -1428,10 +1418,9 @@ was deactivated) by `POST /maintenance/step` ([plugin-api.md,
 
 ### Plugin version check
 
-See [GET `bootstrap`](#get-bootstrap). The bundled plugin's `plugin.json` (`{version, api, features}`) and
-`changelog.json` are read at startup from `WPU_PLUGIN_BUNDLE_DIR` (the Docker image sets it to where it copies
-the plugin build; the default is the repo's `plugin/dist`). Without them `plugin.bundled` is null, the checks
-use only `PLUGIN_API_REQUIRED`, and `plugin/download` answers 404.
+See [GET `bootstrap`](#get-bootstrap). The server reads the bundled plugin build's version, API, features and
+changelog at startup. Without a bundled build `plugin.bundled` is null, the checks use only the required API
+(`plugin.required`), and `plugin/download` answers 404.
 
 ### Guards
 

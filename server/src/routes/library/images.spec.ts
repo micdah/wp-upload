@@ -20,6 +20,7 @@ import {
 } from '../../../../shared/library-api.schema.ts'
 import type { PluginFeature } from '../../../../shared/library-api.ts'
 import { env } from '../../config/env.ts'
+import { activeSlotCount } from '../../lib/library/concurrency.ts'
 import {
   type JobContext,
   jobsSettled,
@@ -36,7 +37,6 @@ import {
   wpErrorResponse,
   wpMediaFor,
 } from '../../lib/library/specSupport.ts'
-import { getActiveUploadCount } from '../../lib/uploadJobs.ts'
 import { regenerate } from './images.ts'
 
 const originalWpUrl = env.wpUrl
@@ -391,7 +391,7 @@ describe('POST items/regenerate', () => {
     expect(
       callsTo(spy, plugin('POST', '/media/1000/regenerate'))[0]?.data,
     ).toEqual({})
-    expect(getActiveUploadCount()).toBe(0)
+    expect(activeSlotCount()).toBe(0)
   })
 
   it('stops at the first item when the job is aborted, instead of failing every item', async () => {
@@ -509,7 +509,7 @@ describe('POST items/regenerate', () => {
       state: 'succeeded',
       progress: { done: 3, total: 3, unit: 'items' },
     })
-    expect(getActiveUploadCount()).toBe(0)
+    expect(activeSlotCount()).toBe(0)
   })
 
   it('stays running while it waits for the next item’s slot', async () => {
@@ -558,7 +558,7 @@ describe('POST items/regenerate', () => {
       state: 'succeeded',
       progress: { done: 2, total: 2, unit: 'items' },
     })
-    expect(getActiveUploadCount()).toBe(0)
+    expect(activeSlotCount()).toBe(0)
   })
 
   it('has no progress while it waits for its first slot', async () => {
@@ -606,7 +606,7 @@ describe('POST items/regenerate', () => {
       result: null,
     })
     expect(callsTo(spy, plugin('POST', '/media/2/regenerate'))).toHaveLength(0)
-    expect(getActiveUploadCount()).toBe(0)
+    expect(activeSlotCount()).toBe(0)
   })
 
   it.each([

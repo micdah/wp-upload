@@ -12,11 +12,7 @@ import {
   type LibraryItemTile,
 } from '../../../../shared/library-api.ts'
 import { env } from '../../config/env.ts'
-import {
-  acquireSlot,
-  getActiveUploadCount,
-  releaseSlot,
-} from '../uploadJobs.ts'
+import { acquireSlot, activeSlotCount, releaseSlot } from './concurrency.ts'
 import { LibraryError } from './errors.ts'
 import {
   cancelUploadJob,
@@ -289,7 +285,7 @@ describe('per-step jobs (slots: per-step)', () => {
     steps[1]?.resolve()
     await jobsSettled()
     expect(lookupJob(id).state).toBe('succeeded')
-    expect(getActiveUploadCount()).toBe(0)
+    expect(activeSlotCount()).toBe(0)
   })
 
   it('lets an upload queued meanwhile in before its next step', async () => {
@@ -312,7 +308,7 @@ describe('per-step jobs (slots: per-step)', () => {
     for (const step of steps) step.resolve()
     await jobsSettled()
     expect(log).toEqual(['step 1', 'upload', 'step 2', 'step 3'])
-    expect(getActiveUploadCount()).toBe(0)
+    expect(activeSlotCount()).toBe(0)
   })
 
   it('releases the slot when a step throws, and when the job fails', async () => {
@@ -331,7 +327,7 @@ describe('per-step jobs (slots: per-step)', () => {
           caught.push((err as Error).message)
         }
         // The slot came back: the next step gets it at once.
-        expect(getActiveUploadCount()).toBe(0)
+        expect(activeSlotCount()).toBe(0)
         await context.step(async () => {
           throw new LibraryError(502, 'wp_unreachable', 'gone')
         })
@@ -344,7 +340,7 @@ describe('per-step jobs (slots: per-step)', () => {
       state: 'failed',
       error: { code: 'wp_unreachable' },
     })
-    expect(getActiveUploadCount()).toBe(0)
+    expect(activeSlotCount()).toBe(0)
   })
 
   it('aborts a cancelled upload’s step and frees its slot', async () => {
@@ -365,10 +361,10 @@ describe('per-step jobs (slots: per-step)', () => {
         ),
     })
     await vi.waitFor(() => expect(signal).toBeDefined())
-    expect(getActiveUploadCount()).toBe(1)
+    expect(activeSlotCount()).toBe(1)
     expect(cancelUploadJob(id)).toBe(true)
     await jobsSettled()
-    expect(getActiveUploadCount()).toBe(0)
+    expect(activeSlotCount()).toBe(0)
   })
 
   it('never starts a step cancelled while it waited for its slot', async () => {
@@ -389,7 +385,7 @@ describe('per-step jobs (slots: per-step)', () => {
     releaseSlot()
     await jobsSettled()
     expect(work).not.toHaveBeenCalled()
-    expect(getActiveUploadCount()).toBe(0)
+    expect(activeSlotCount()).toBe(0)
   })
 
   it('leaves other jobs on one slot for the whole run', async () => {
@@ -417,7 +413,7 @@ describe('per-step jobs (slots: per-step)', () => {
     expect(log).toEqual(['step 1', 'step 2', 'other'])
     releaseSlot()
     await jobsSettled()
-    expect(getActiveUploadCount()).toBe(0)
+    expect(activeSlotCount()).toBe(0)
   })
 })
 

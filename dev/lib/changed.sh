@@ -89,10 +89,11 @@ CHANGED_PATH_MAP=(
   "server/src/routes/library/posts*                         server server-live:all live:inspector"
   "server/src/routes/library/usage*                         server server-live:all live:inspector"
   "server/src/lib/library/normalise/*                       server server-live:all live:detail,inspector,core-flow"
+  "server/src/lib/library/fileNames*                        server server-live:routes/library/upload.live.spec.ts live:upload"
+  "server/src/lib/library/concurrency*                      server server-live:all live:upload,editor"
   "server/src/routes/library/*                              server server-live:all live:all"
   "server/src/lib/library/*                                 server server-live:all live:all"
   "server/src/lib/upload*                                   server server-live:routes/library/upload.live.spec.ts live:upload"
-  "server/src/lib/wpUpload*                                 server server-live:routes/library/upload.live.spec.ts live:upload"
   "server/src/app.ts                                        server live:all"
   "server/src/*                                             server live:smoke"
   "server/*                                                 server server-live:all live:smoke"
@@ -441,8 +442,9 @@ changed_base_commit() {
   local base_ref="$1"
   local candidate
   if [ -n "$base_ref" ]; then
-    git -C "$REPO_ROOT" merge-base HEAD "$base_ref" \
-      || die "No merge base between HEAD and '$base_ref'."
+    if ! git -C "$REPO_ROOT" merge-base HEAD "$base_ref"; then
+      die "No merge base between HEAD and '$base_ref'."
+    fi
     return 0
   fi
   for candidate in $(default_base_candidates); do
