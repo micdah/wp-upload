@@ -11,15 +11,17 @@ in the app. CI must catch regressions on every pull request without publishing a
 ## Decision
 
 - **Two test workflows,** neither of which publishes:
-  - `ci.yml`, the baseline for every pull request: install, Biome and the repository's own checks, both
-    typechecks, the client build, the server tests, and the Docker image with smoke checks of health, the
-    public page, the session-only API and login;
+  - `ci.yml`, a fast baseline for every pull request that needs no Docker stack: the repository's checks,
+    the builds, the server tests, and a smoke test of the Docker image;
   - a workflow that runs the Docker stack suites (`dev/run`, ADR 0020) as parallel jobs, plus the dependency
     audit (ADR 0012) and an opt-in, report-only performance job.
+
+  What each job runs is in [development.md](../development.md#ci).
 - **App releases:** every merge to `master` builds and pushes the image, tagged `latest` and with a semver tag
-  derived from the previous one. The bump is a patch by default; a merge commit message containing `#major`
-  or `#minor` bumps that part. A release that breaks compatibility (a new requirement, a removed setting) is a
-  major, with a GitHub release and upgrade notes.
+  derived from the previous one. The bump is a patch by default; if any commit message merged since the last
+  version tag contains `#major` (or else `#minor`), that part is bumped instead. A release that breaks
+  compatibility (a new requirement, a removed setting) is a major: its merge commit message says `#major`,
+  and it gets a GitHub release with upgrade notes.
 - **Plugin releases** are tagged `plugin-v<version>` on the commit that reaches `master`. CI's oldest-plugin
   compatibility run builds from the oldest such tag that still meets the server's required API level.
 - **Plugin release notes** live in `plugin/CHANGELOG.md`, written for site owners; the build turns its dated
@@ -36,6 +38,6 @@ in the app. CI must catch regressions on every pull request without publishing a
 
 ## Consequences
 
-- Release type is chosen in the merge commit message; forgetting `#major` on a breaking release publishes a
-  patch tag.
+- The release type is chosen in commit messages: forgetting `#major` on a breaking release publishes a patch
+  tag, and a stray `#major` or `#minor` in any merged commit message bumps that part.
 - The plugin tag must be pushed with the release, or the oldest-plugin run keeps testing an older build.

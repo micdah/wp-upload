@@ -13,8 +13,9 @@ resizing the folder column, placing a crop) are drags by nature.
 - The target is **WCAG 2.2 level AA.**
 - Axe runs in both colour schemes at every end-to-end checkpoint; keyboard-only, focus-order,
   screen-reader-semantics and display-adaptation tests cover what axe can't see.
-- **Every drag has a single-pointer and keyboard alternative:** Move to… for media and folders, Move up / Move
-  down for folder order, width presets for the folder column, and X and Y fields for the crop.
+- **Every drag has a single-pointer and keyboard alternative,** for example Move to… for media and folders,
+  or number fields for the crop's position. The current ones are listed in
+  [behaviour.md](../behaviour.md#folders).
 - **Nothing time-limited without a way around it:** Undo outlives its toast (ADR 0017).
 - **Status messages go through one polite live region,** including refusals with their reason and finished
   uploads.

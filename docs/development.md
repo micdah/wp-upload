@@ -322,10 +322,11 @@ taskset -c "$(dev/run cpuset github)" npm run test:browser -w client -- <spec fi
 ## Releasing
 
 **The app.** Merging to `master` runs `.github/workflows/docker-publish.yml`, which tags the commit with the
-next version and pushes the image to GHCR as `latest` and that version. The bump is a patch by default; a
-merge commit message containing `#minor` or `#major` bumps that part instead.
-
-<!-- TODO(release): confirm the #major behaviour against the pinned tag action version. -->
+next version and pushes the image to GHCR as `latest` and that version (ADR 0021). The bump is a patch by
+default. The tag action reads every commit message merged since the last version tag: if any contains
+`#major`, it bumps the major version, else `#minor` the minor one. So a breaking release says `#major` in its
+merge commit message, and no other commit message should contain either word by accident. Only tags shaped
+like `v1.2.3` count as versions; the plugin's `plugin-v*` tags don't.
 
 **The plugin.** The app's image bundles the plugin build of the same commit, and plugin updates follow the
 policy in ADR 0010. To release a plugin version:

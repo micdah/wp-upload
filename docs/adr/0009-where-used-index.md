@@ -11,10 +11,11 @@ lead to deleting an image a page still shows.
 
 ## Decision
 
-- The plugin keeps a where-used index, built in the background and kept current by hooks. It covers core:
-  featured images, the image, gallery, file, cover, media-and-text, video and audio blocks, classic
-  `wp-image-N` markup, the `[gallery]` shortcode, and the site logo and icon. With Visual Portfolio active it
-  also covers its galleries and saved layouts.
+- The plugin keeps a where-used index, built in the background and kept current by hooks. **Its scope is
+  WordPress core plus Visual Portfolio:** the ways core itself records that a post or the site uses an item
+  (for example featured images, media blocks, classic `wp-image-N` markup, the `[gallery]` shortcode, the
+  site logo and icon), and, with Visual Portfolio active, its galleries and saved layouts. The detected
+  contexts are listed in [plugin-api.md, “`GET /usage` and `POST /usage`”](../plugin-api.md#get-usage-and-post-usage).
 - The index always parses content itself rather than trusting another plugin's own index.
 - **When in doubt, count as used:**
   - a `[gallery]` without ids counts the post's attached images;

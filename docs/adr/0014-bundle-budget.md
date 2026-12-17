@@ -15,9 +15,8 @@ at a time.
 - The page's entry chunk holds React and what loads the media manager, and no media-manager code.
 - **The initial media-manager code, all its files together, is at most 200 kB gzip.** Its CSS counts; fonts
   don't (browsers fetch them per subset on first use).
-- What the first grid doesn't need is lazy: detail mode and peek, the image editor, the Trash view,
-  onboarding and the plugin screens, the palette and shortcut sheet, the upload tray, the phone chrome and the
-  selection bar's actions.
+- What the first grid doesn't need is lazy, for example the image editor, the Trash view, the plugin screens
+  and the command palette. The current list is in [architecture.md](../architecture.md#bundle-and-lazy-loading).
 - **The bundler's chunking stays as it is;** the number of files is not optimised. Over a slow connection,
   HTTP/2 at the reverse proxy is the recommended fix, and the README says so.
 - **Built files are cached for good:** their names carry content hashes, so the server serves them as
