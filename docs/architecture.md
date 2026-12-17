@@ -163,8 +163,6 @@ server/src/
   lib/                    session, login lockout, upload slots and filing, upload recovery
 ```
 
-<!-- TODO(H7): lib/wpUpload.ts and lib/uploadJobs.ts no longer upload or hold jobs; use their new names. -->
-
 Errors from WordPress are mapped in one place: a WordPress 401 (the Application Password was rejected)
 becomes 502 `wp_auth_failed`; 403 stays 403; `wpu_*` codes, 409, 413 and 415 pass through; 5xx becomes 502
 and a timeout 504 (ADR 0012;
@@ -226,5 +224,22 @@ ADR 0010; releasing is in [development.md](development.md#releasing).
 
 ## Vocabulary
 
-<!-- TODO(H7): the vocabulary table (one word per concept across feature folders, commands, stores, query
-keys, mock handlers, server routes and plugin controllers). -->
+The same word names the same thing in every layer, so it is clear what belongs together.
+
+| Concept | Client feature (`features/`) | Client data (`core/data/`) | Server route (`routes/library/`) | Plugin (`src/Rest/`, `src/`) | e2e specs |
+|---|---|---|---|---|---|
+| The grid, its selection, filters and quick peek | `grid`, `filters`, `peek` | `collection`, `facets` | `collection`, `facets`, `items` | `CollectionController`, `Query/` | `grid*` |
+| Detail mode | `detail` | `items` | `items` | `Field/` (the `wpu` field) | `detail*` |
+| Folders and the breadcrumb | `folders`, `breadcrumb` | `folders`, `folderTree` | `folders` | `FoldersController`, `FileBird/` | `folders*`, `breadcrumb*` |
+| Inspector (Info, Edit and Usage tabs; batch edit) | `inspector` | `inspector`, `items`, `itemWrites` | `items`, `batch`, `usage`, `posts` | `MediaController`, `UsageController`, `Usage/`, `Index/UsageIndex` | `inspector*` |
+| Image editor | `editor` | `editor` | `images`, `jobs` | `ImagesController`, `Images/` | `editor*` |
+| Upload | `upload` | `core/uploads/` | `upload` | `UploadTokenController` | `upload*` |
+| Trash, delete and download | `trash` | `trash` | `trash`, `delete`, `download` | `TrashController`, `MediaController` (delete) | `trash*` |
+| System: boot, onboarding, plugin state, banners, revision polling | `system` (and `app/boot`) | `system` | `bootstrap`, `rev`, `pluginDownload` | `InfoController`, `MaintenanceController`, `Rev` | `system*` |
+| Command palette and shortcut sheet | `command-ui` | `command-ui` | — | — | `command-ui*` |
+| Layout by width (phone, tablet, desktop) | `phone` (and `shell/`) | — | — | — | `responsive*` |
+
+Two differences are deliberate. The image editor is `editor` in the client, because the user sees an
+editor, while the API resource is `images`. Delete and download live in the client's `trash` feature,
+because they share its menu, while the server keeps one route file per API path. The mock library follows
+the client's words (`mocks/handlers/editor.ts`, `upload.ts`, `system.ts`, and `mocks/routes/` for the rest).
