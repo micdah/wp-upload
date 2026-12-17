@@ -4,42 +4,39 @@ This is the contract between the media-manager client and the Express server. Th
 WordPress only through these routes (plus `session`). The server, in turn, talks to the companion plugin
 through the contract in [plugin-api.md](plugin-api.md), and to WordPress core REST.
 
-- **Status:** draft for Checkpoint 4. After approval it is frozen; only the orchestrator changes it,
-  through change requests in track handoff notes (implementation plan §2).
 - **Types:** every DTO and request body below is mirrored in
-  [`shared/library-api.ts`](../../../shared/library-api.ts), with zod schemas in
-  `shared/library-api.schema.ts` (tests and mocks only) and fixtures in `shared/fixtures/`. If this
-  document and the types disagree, this document wins and the types get fixed.
-- **Owners:** S1 (read routes, normalisation, caching, errors) and S2 (mutations, jobs, upload,
-  downloads), per implementation plan §7.
+  [`shared/library-api.ts`](../shared/library-api.ts), with zod schemas in
+  `shared/library-api.schema.ts` (tests and mocks only) and fixtures in `shared/fixtures/`. Keep this
+  document and the types in sync: a change to one is a change to the other.
+- **Changes:** the API only grows. Fields are never renamed or removed and new optional fields may appear,
+  so clients ignore unknown keys; query parameters the server doesn't know are rejected (400), so typos
+  surface ([Conventions](#conventions)).
 
 ## Contents
 
-1. [Conventions](#1-conventions)
-2. [Errors](#2-errors)
-3. [Revision, caching and compression](#3-revision-caching-and-compression)
-4. [Limits and timeouts](#4-limits-and-timeouts)
-5. [Media kinds](#5-media-kinds)
-6. [The collection query](#6-the-collection-query)
-7. [Routes](#7-routes): [bootstrap](#71-get-bootstrap), [rev](#72-get-rev),
-   [collection](#73-get-collection), [facets](#74-get-facets), [items](#75-get-items),
-   [PATCH items/:id](#76-patch-itemsid), [items/batch](#77-post-itemsbatch),
-   [items/delete](#78-post-itemsdelete), [usage](#79-get-usage), [posts](#710-get-posts),
-   [folders](#711-folders), [image operations](#712-image-operations), [jobs](#713-get-jobs),
-   [trash](#714-trash), [upload](#715-upload), [download](#716-get-itemsiddownload),
-   [plugin/download](#717-get-plugindownload)
-8. [DTO reference](#8-dto-reference)
-9. [What the server does behind the routes](#9-what-the-server-does-behind-the-routes)
-10. [Route summary](#10-route-summary)
+- [Conventions](#conventions)
+- [Errors](#errors)
+- [Revision, caching and compression](#revision-caching-and-compression)
+- [Limits and timeouts](#limits-and-timeouts)
+- [Media kinds](#media-kinds)
+- [The collection query](#the-collection-query)
+- [Routes](#routes): [bootstrap](#get-bootstrap), [rev](#get-rev), [collection](#get-collection),
+  [facets](#get-facets), [items](#get-items), [PATCH items/:id](#patch-itemsid),
+  [items/batch](#post-itemsbatch), [items/delete](#post-itemsdelete), [usage](#get-usage),
+  [posts](#get-posts), [folders](#folders), [image operations](#image-operations), [jobs](#get-jobs),
+  [trash](#trash), [upload](#upload), [download](#get-itemsiddownload), [plugin/download](#get-plugindownload)
+- [DTO reference](#dto-reference)
+- [What the server does behind the routes](#what-the-server-does-behind-the-routes)
+- [Route summary](#route-summary)
 
-## 1. Conventions
+## Conventions
 
 - **Relative URLs only.** The client calls `api/library/<route>` with no leading slash, so the app works
   at `/` and under any sub-path such as `/wp-upload/` (repo `CLAUDE.md`). Every path in this document is
   relative to `<mount>/api/library/`.
 - **Session.** Every route sits behind `requireSession` (`server/src/middleware/requireSession.ts`). Without
   a valid session cookie the answer is **401 `unauthorized`**, and that is the *only* way any route under
-  `/api` ever answers 401 (see §2). No route sends `WWW-Authenticate`.
+  `/api` ever answers 401 (see [Errors](#errors)). No route sends `WWW-Authenticate`.
 - **CSRF.** `sameOriginOnly` already guards every non-GET request (403 `cross_site_request`).
 - **JSON.** Request and response bodies are JSON (`Content-Type: application/json`), except the multipart
   upload routes and the two download routes. Keys are camelCase.
@@ -48,15 +45,16 @@ through the contract in [plugin-api.md](plugin-api.md), and to WordPress core RE
 - **Text** is plain text unless a field says otherwise. Titles and folder names are never HTML-entity
   encoded (the server or plugin decodes what WordPress stores). Caption and description are the *raw*
   stored values and may contain HTML; the client renders them as text in fields.
-- **`rev`** is an opaque string (decimal digits). Compare it for equality only (§3).
+- **`rev`** is an opaque string (decimal digits). Compare it for equality only ([Revision, caching and
+  compression](#revision-caching-and-compression)).
 - **Additive only.** Fields are never renamed or removed. New optional fields may appear at any time, so
   the client ignores unknown keys. Query parameters the server doesn't know are rejected (400), so typos
   surface.
 - **Query lists** are comma-separated: `ids=12,15,99`. Duplicates are removed; order is kept.
 
-## 2. Errors
+## Errors
 
-### 2.1 Envelope
+### Envelope
 
 Every non-2xx JSON response has this body (`ApiError`):
 
@@ -84,18 +82,18 @@ Per-item failures inside batch results use `ItemError` (`{code, message}`) in
 | `modifiedAt` | `wpu_stale` | The item's current `modifiedAt` |
 | `retryAfterSeconds` | none in v1 | Reserved |
 
-### 2.2 Codes the server produces
+### Codes the server produces
 
 | Status | Code | When |
 |---|---|---|
-| 400 | `invalid_request` | A parameter or body field is missing, malformed, out of range or over a limit (§4). `details.param` names it. Also a WordPress 400 such as `rest_invalid_param` (§2.3) |
+| 400 | `invalid_request` | A parameter or body field is missing, malformed, out of range or over a limit ([Limits and timeouts](#limits-and-timeouts)). `details.param` names it. Also a WordPress 400 such as `rest_invalid_param` ([Mapping upstream errors](#mapping-upstream-errors-tolibraryerror)) |
 | 400 | `invalid_json` | Malformed JSON body (existing `errorHandler`) |
 | 413 | `invalid_request_body` | JSON body over `LIMITS.jsonBodyBytes` (body-parser, existing `errorHandler`) |
 | 400 | `upload_error` | Multipart problem other than size (existing `errorHandler`) |
 | 413 | `file_too_large` | Upload or replace file over the server's `MAX_FILE_SIZE_MB` (existing `errorHandler`) |
 | 401 | `unauthorized` | No valid session. **Only** this. The client shows the session-expired dialog |
 | 403 | `cross_site_request` | `sameOriginOnly` |
-| 403 | `forbidden` | WordPress or the plugin refused for lack of capability (§2.3) |
+| 403 | `forbidden` | WordPress or the plugin refused for lack of capability ([Mapping upstream errors](#mapping-upstream-errors-tolibraryerror)) |
 | 404 | `not_found` | Unknown route under `/api` (existing catch-all), or an unknown item/job id in a path |
 | 404 | `job_not_found` | `DELETE upload/jobs/:id` for an unknown or finished job |
 | 404 | `plugin_not_bundled` | `plugin/download` without a bundled zip |
@@ -108,17 +106,17 @@ Per-item failures inside batch results use `ItemError` (`{code, message}`) in
 | 502 | `wp_redirect` | WordPress answered 3xx: `WP_URL` is wrong |
 | 502 | `wp_unexpected_response` | A non-JSON error body (WAF, maintenance page, PHP fatal) |
 | 502 | `wp_error` | WordPress answered 5xx with a core (non-`wpu_*`) code |
-| 502 | `wp_upload_unfinished` | Upload jobs only: WordPress created the item but kept failing to make its sub-sizes (§7.15). `details.itemId` names it |
-| 504 | `wp_timeout` | No answer within the call's timeout (§4.2) |
+| 502 | `wp_upload_unfinished` | Upload jobs only: WordPress created the item but kept failing to make its sub-sizes ([Upload](#upload)). `details.itemId` names it |
+| 504 | `wp_timeout` | No answer within the call's timeout ([Timeouts of the server's own WordPress calls](#timeouts-of-the-servers-own-wordpress-calls)) |
 
 The client treats `wp_unreachable` and `wp_timeout` as **connectivity** problems (offline banner, back-off),
 `wp_auth_failed` as the "WordPress rejected the app password" state, and everything else as an error of
 that one action. It decides by `code`, never by status alone.
 
-Plugin codes (`wpu_*`) pass through unchanged; they are listed in
-[plugin-api.md §4](plugin-api.md#4-errors).
+Plugin codes (`wpu_*`) pass through unchanged; they are listed in [plugin-api.md,
+“Errors”](plugin-api.md#errors).
 
-### 2.3 Mapping upstream errors (`toLibraryError()`)
+### Mapping upstream errors (`toLibraryError()`)
 
 `server/src/lib/library/errors.ts` exports `toLibraryError(err): {status, body: ApiError}`. It wraps
 `normaliseWpError()` from `server/src/lib/wpUpload.ts` and applies these rules **top-down; the first
@@ -130,31 +128,33 @@ matching row wins**:
 | 2 | Timeout (`ECONNABORTED`, `ETIMEDOUT`, abort by our timer) | 504 `wp_timeout` | |
 | 3 | 3xx | 502 `wp_redirect` | |
 | 4 | **401, any code** (including any `wpu_*`) | **502 `wp_auth_failed`** | Also calls `invalidateConnection()`. **This rule wins over every pass-through:** nothing under `/api` may answer 401 except the session check |
-| 5 | 403, any code | 403 `forbidden` | `message` from upstream; `details.upstreamCode` keeps e.g. `wpu_forbidden`. Unlike today's `upstreamErrorStatus` (403 → 502), a 403 now means "this WordPress user may not do that", not "credentials rejected" |
+| 5 | 403, any code | 403 `forbidden` | `message` from upstream; `details.upstreamCode` keeps e.g. `wpu_forbidden`. A 403 means "this WordPress user may not do that", not "credentials rejected" |
 | 6 | 404 `rest_no_route` | 409 `plugin_missing` | The namespace or route vanished |
 | 7 | Any `wpu_*` code (status 400–599, after rows 4–5) | Same status, same code | Passed through. `details` = upstream `data` minus `status` |
 | 8 | 409, 413, 415 with a core code | Same status, same code | e.g. `rest_upload_file_too_big` |
 | 9 | Other 400 (e.g. `rest_invalid_param`) | 400 `invalid_request` | `details.upstreamCode`, plus `details.params` from WordPress's `data.params` |
 | 10 | Other 404 | 404 `not_found` | e.g. `rest_post_invalid_id` |
 | 11 | 5xx with a JSON body | 502 `wp_error` | `details.upstreamStatus`, `details.upstreamCode` |
-| 12 | Any non-JSON body | 502 `wp_unexpected_response` | As `normaliseWpError` does today |
+| 12 | Any non-JSON body | 502 `wp_unexpected_response` | As `normaliseWpError` does |
 
 Rows 5–11 apply to WordPress **JSON** error bodies. A non-JSON body (a WAF page, a wrong `WP_URL` path)
 on any status except 401 is row 12, so a non-JSON 403 or 404 is 502 `wp_unexpected_response`, not
 `forbidden` or `not_found`; a 401 is row 4 with any body. A status no row names (405, 410, 429 with a
 JSON body) is 502 `wp_error` with `details.upstreamStatus`.
 
-The plugin never answers 401 itself (plugin-api.md §1.4); a 401 always comes from WordPress core's
-Application Password check.
+The plugin never answers 401 itself ([plugin-api.md, “The plugin never answers
+401”](plugin-api.md#the-plugin-never-answers-401)); a 401 always comes from WordPress core's Application
+Password check.
 
-## 3. Revision, caching and compression
+## Revision, caching and compression
 
-### 3.1 The library revision
+### The library revision
 
 The plugin keeps an option `wpu_rev` that every change to media, metadata, folders, trash or usage bumps
-([plugin-api.md §6](plugin-api.md#6-the-library-revision-wpu_rev)). Every plugin response that reads
-library data carries the `rev` it read *before* running its query. A response is therefore never tagged
-with a newer rev than the data it holds, and a cache keyed by rev can't serve stale data under a new rev.
+([plugin-api.md, “The library revision (`wpu_rev`)”](plugin-api.md#the-library-revision-wpu_rev)). Every
+plugin response that reads library data carries the `rev` it read *before* running its query. A response is
+therefore never tagged with a newer rev than the data it holds, and a cache keyed by rev can't serve stale
+data under a new rev.
 
 - The server keeps **`currentRev`**: the newest `rev` it has seen from any plugin response. It refreshes
   it from the plugin's `GET /rev` at most every **2 s** (single-flight), and immediately from every
@@ -165,7 +165,7 @@ with a newer rev than the data it holds, and a cache keyed by rev can't serve st
 - Every `/api/library/*` response that knows a rev sends the header **`X-Library-Rev: <rev>`**, and most
   bodies carry `rev` too.
 
-### 3.2 Server cache (LRU)
+### Server cache (LRU)
 
 - **Key:** route + normalised query (+ `view` and the sorted id list for `items`) + `currentRev`.
 - **Cached routes:** `collection`, `facets`, `folders` (GET), `items`, `usage`, `trash` (GET), and the
@@ -176,9 +176,9 @@ with a newer rev than the data it holds, and a cache keyed by rev can't serve st
 - **Single-flight:** concurrent requests for the same key share one upstream call.
 - **Mutations** never read the cache. After a mutation the server sets `currentRev` from the plugin's
   answer, so the next read misses.
-- The cache is per process and in memory; the server stays stateless (D4).
+- The cache is per process and in memory; the server stays stateless.
 
-### 3.3 HTTP caching (ETag/304)
+### HTTP caching (ETag/304)
 
 | Routes | `Cache-Control` | ETag |
 |---|---|---|
@@ -190,18 +190,17 @@ with a newer rev than the data it holds, and a cache keyed by rev can't serve st
 The client may keep using a 304'd body it already holds. It does not need to send `If-None-Match`; it
 gets the same data from the server cache anyway.
 
-### 3.4 Compression
+### Compression
 
 - JSON responses of **1 kB or more** under `/api/library` are compressed (gzip, or brotli when the client
-  accepts `br`) by the `compression` middleware (change request in the contracts handoff).
+  accepts `br`) by the `compression` middleware.
 - **Not** compressed: `items/:id/download`, `plugin/download` (already-compressed files) and the upload
   routes.
-- Budget: `collection` at 50k items ≤ 250 kB gzip for the default sort, ≤ 300 kB for any sort
-  (implementation plan §9, spike C5).
+- Budget: `collection` at 50k items ≤ 250 kB gzip for the default sort, ≤ 300 kB for any sort.
 
-## 4. Limits and timeouts
+## Limits and timeouts
 
-### 4.1 Limits
+### Limits
 
 All in `LIMITS` in `shared/library-api.ts`. Over a limit → **400 `invalid_request`** with
 `details.param`, except body size (413).
@@ -229,18 +228,18 @@ All in `LIMITS` in `shared/library-api.ts`. Over a limit → **400 `invalid_requ
 The client chunks larger selections itself (100 per request for batch, delete and restore, sequentially,
 with progress). The server does not split them.
 
-### 4.2 Timeouts of the server's own WordPress calls
+### Timeouts of the server's own WordPress calls
 
 | Calls | Timeout |
 |---|---|
 | `GET /info`, `/rev`, `/collection`, `/facets`, `/folders`, `/usage`, `/trash`, `/wp/v2/media` hydration, `/wp/v2/search`, `/wp/v2/types` | 30 s each |
 | `bootstrap`'s `/info` call | 10 s (so `bootstrap` answers quickly when WordPress hangs) |
 | `/rev` behind `GET rev` | 10 s |
-| Mutations (`/media/batch`, `/media/trash`, `/media/delete`, `/trash/*`, folder routes) | 60 s each; the plugin keeps each call within a 20 s budget (plugin-api.md §1.6) |
-| Image operations, uploads, replace, an upload's `post-process` calls (§7.15) | `WP_REQUEST_TIMEOUT_MS` (default 5 min, idle timeout) — never shorter: WordPress may need minutes for sub-sizes |
+| Mutations (`/media/batch`, `/media/trash`, `/media/delete`, `/trash/*`, folder routes) | 60 s each; the plugin keeps each call within a 20 s budget ([plugin-api.md, “Time budgets”](plugin-api.md#time-budgets)) |
+| Image operations, uploads, replace, an upload's `post-process` calls ([Upload](#upload)) | `WP_REQUEST_TIMEOUT_MS` (default 5 min, idle timeout) — never shorter: WordPress may need minutes for sub-sizes |
 | `/maintenance/step` | 30 s |
 
-## 5. Media kinds
+## Media kinds
 
 `kind` (`MEDIA_KINDS`) is derived from the MIME type by the plugin, with these rules in order. The
 numeric code in collection rows is the position in `MEDIA_KINDS`.
@@ -258,11 +257,11 @@ numeric code in collection rows is the position in `MEDIA_KINDS`.
 Unknown codes (from a newer plugin) are treated as `other`. **Image-like** kinds (`image`, `svg`) have alt
 text and count for the missing-alt filter.
 
-## 6. The collection query
+## The collection query
 
-`collection` and `facets` take the same parameters. They mirror the URL state of
-[interaction-spec §1](../design/interaction-spec.md#url-state) one-to-one, plus `folder=trash`
-(system.md §9). The client passes its URL values straight through, leaving out defaults.
+`collection` and `facets` take the same parameters. They mirror the client's URL state of the same names
+one-to-one, `folder=trash` included. The client passes its URL values straight through, leaving out
+defaults.
 
 | Param | Values | Default | Meaning |
 |---|---|---|---|
@@ -281,16 +280,17 @@ text and count for the missing-alt filter.
 - **`folder` other than `all`/`trash` without active FileBird** → 409 `wpu_filebird_inactive`. **An
   unknown folder id** → 404 `wpu_folder_not_found` (the client falls back to All files).
 - **`folder=trash`** lists trashed items, newest trash first (`trashedAt` desc, then id desc). All other
-  filters and `sort` are **ignored** there (system.md §7), and the echoed `query` shows them as `null` and
+  filters and `sort` are **ignored** there, and the echoed `query` shows them as `null` and
   `date-desc`. Without trash enabled the Trash is usually empty, but items trashed before MEDIA_TRASH was
   turned off still show.
 - Every other folder value lists items with status `inherit` or `private`, never trashed ones.
-- **Search** (`q`): the text is split on whitespace into terms (more than 10 terms → 400
-  `invalid_request`); every term must match (AND),
-  and a term matches if it is a case-insensitive substring of **any** of: title, caption, description,
-  alt text, the original file name, the stored file path, and EXIF keywords, title and caption.
+- **Search** (`q`): the text is split on whitespace into terms (more than 10 terms → 400 `invalid_request`);
+  every term must match (AND), and a term matches if it is a case-insensitive substring of **any** of: title,
+  caption, description, alt text, the original file name, the stored file path, and EXIF keywords, title and
+  caption.
 - **Filters combine with AND.**
-- `layout`, `density` and `item` (and `view`, until M5) are client-only URL state and are never sent.
+- `layout`, `density` and `item` are client-only URL state and are never sent. Nor is `view`: an old
+  `?view=library` bookmark still opens the library, and the client drops the parameter.
 
 **Sort keys** (every sort ends with the item **id** as the tiebreaker, so the order is total and stable):
 
@@ -313,12 +313,12 @@ The response echoes the normalised query (`CollectionQuery`) with every key pres
 
 `folder` is echoed as `"all"`, `"trash"` or a number (0 = Uncategorized).
 
-## 7. Routes
+## Routes
 
-### 7.1 GET `bootstrap`
+### GET `bootstrap`
 
 The first call the media manager makes after login. **Always 200**, even when WordPress is down, so the
-client can always decide which screen to show (interaction-spec §13.7).
+client can always decide which screen to show.
 
 **Params:** none.
 
@@ -363,7 +363,7 @@ interface SiteInfo {
 
 | Outcome of `GET /info` | `wp.state` | `plugin.state` |
 |---|---|---|
-| No response / timeout / 5xx / 3xx / non-JSON | `unreachable` (message from §2.3's mapping) | — (`plugin: null`) |
+| No response / timeout / 5xx / 3xx / non-JSON | `unreachable` (message as mapped in [Mapping upstream errors](#mapping-upstream-errors-tolibraryerror)) | — (`plugin: null`) |
 | 401 | `auth_failed` | — |
 | 404 `rest_no_route` | `ok` | `missing` |
 | 403 `wpu_forbidden` | `ok` | `forbidden` (version and api from the error's `data`) |
@@ -373,19 +373,24 @@ interface SiteInfo {
 | 200, compatible, and (bundled version is newer by semver, or `missingFeatures` is not empty) | `ok` | `update-available` |
 | 200, compatible otherwise | `ok` | `ok` |
 
-The 200 case parses `/info` leniently: it reads `plugin`, `version`, `api` and `features` first (the
-frozen identity, plugin-api.md §3.1) and validates the rest only when the plugin is compatible.
+The 200 case parses `/info` leniently: it reads `plugin`, `version`, `api` and `features` first (the frozen
+identity, [plugin-api.md, “The identity (read first)”](plugin-api.md#the-identity-read-first)) and validates
+the rest only when the plugin is compatible.
 
-- `PLUGIN_API_REQUIRED = {major: 1, minMinor: 2}` lives in the server (in S1's library code). It was
-  raised from 0 for D92: uploads need the plugin's `upload-token` (API 1.2) to recover exactly.
-  `PLUGIN_FEATURES_OPTIONAL` (`['facets-controls']`) and the message for missing ones live in
-  `shared/plugin-api.ts`, so the mock reports them as the server does. The bundled plugin's
-  `plugin.json` and `changelog.json` are read once at startup (implementation plan §2.6).
+- `PLUGIN_API_REQUIRED = {major: 1, minMinor: 2}` lives in the server
+  (`server/src/routes/library/bootstrap.ts`). Uploads need the plugin's `upload-token` (API 1.2) so the server
+  can find the exact item WordPress created when PHP dies making its sub-sizes, instead of guessing by name
+  ([Upload](#upload)). `PLUGIN_FEATURES_OPTIONAL` (`['facets-controls']`) and the message for missing ones
+  live in `shared/plugin-api.ts`, so the mock reports them as the server does. The bundled plugin's
+  `plugin.json` and `changelog.json` are read once at startup ([Plugin version check](#plugin-version-check)).
 - `site.upload.maxBytes` = min(WordPress's `upload.maxBytes`, `MAX_FILE_SIZE_MB` × 1 048 576).
 - `site.upload.concurrency` = the server's `UPLOAD_CONCURRENCY`: how many uploads and image jobs it runs
-  against WordPress at once (§7.12). The plugin's `/info` doesn't have it; the server adds it.
-- When `site.index` isn't `ready`, `bootstrap` also starts the server's maintenance loop (§9.2).
-- Not cached (`no-store`); `/info` itself is cached for 30 s per rev (§3.2).
+  against WordPress at once ([Image operations](#image-operations)). The plugin's `/info` doesn't have it; the
+  server adds it.
+- When `site.index` isn't `ready`, `bootstrap` also starts the server's maintenance loop ([Maintenance
+  loop](#maintenance-loop)).
+- Not cached (`no-store`); `/info` itself is cached for 30 s per rev ([Server cache
+  (LRU)](#server-cache-lru)).
 
 **Example** (`bootstrapOk` in `shared/fixtures/bootstrap.ts`; abbreviated):
 
@@ -417,16 +422,15 @@ Other examples: `bootstrapPluginMissing`, `…Forbidden`, `…Outdated`, `…Too
 `bootstrapWpUnreachable`, `bootstrapWpAuthFailed`, `bootstrapAuthor`, `bootstrapTrash`,
 `bootstrapFileBirdPro`, `bootstrapFileBirdPerUser`, `bootstrapNoFileBird`, `bootstrapIndexing`.
 
-**What the client shows** (implementation plan §2.6, D9): `wp.state` `unreachable` → "WordPress
-unreachable" state with retry; `auth_failed` → "WordPress rejected the app password"; `missing` →
-onboarding; `forbidden` → "needs an Editor account"; `outdated` → blocking update screen with
-`bundled.changelog` and `plugin/download`; `too-new` → "update the app"; `update-available` → the app,
-with a dismissible notice, and features in `missingFeatures` gated off (`can()` reason "Needs plugin
-x.y"); `ok` → the app.
+**What the client shows:** `wp.state` `unreachable` → "WordPress unreachable" state with retry; `auth_failed`
+→ "WordPress rejected the app password"; `missing` → onboarding; `forbidden` → "needs an Editor account";
+`outdated` → blocking update screen with `bundled.changelog` and `plugin/download`; `too-new` → "update the
+app"; `update-available` → the app, with a dismissible notice, and features in `missingFeatures` gated off
+(`can()` reason "Needs plugin x.y"); `ok` → the app.
 
 **Errors:** only the session ones (401 `unauthorized`). Everything else is a state in the body.
 
-### 7.2 GET `rev`
+### GET `rev`
 
 Cheap change detection. The client polls it every **15 s** while the page is visible, and on focus and
 reconnect. When `rev` differs from the one it holds, it invalidates its queries (the central
@@ -438,22 +442,23 @@ reconnect. When `rev` differs from the one it holds, it invalidates its queries 
 { "rev": "1795867200000", "index": { "media": { "state": "ready", "done": 20, "total": 20 }, "usage": { "state": "ready", "done": 8, "total": 8 } } }
 ```
 
-**Errors:** §2.3 rows 1–5, 11–12; 409 `plugin_missing`, `plugin_incompatible`. The client uses its
-connectivity failures (`wp_unreachable`, `wp_timeout`) to drive the offline banner.
+**Errors:** [Mapping upstream errors](#mapping-upstream-errors-tolibraryerror) rows 1–5, 11–12; 409
+`plugin_missing`, `plugin_incompatible`. The client uses its connectivity failures (`wp_unreachable`,
+`wp_timeout`) to drive the offline banner.
 
-### 7.3 GET `collection`
+### GET `collection`
 
 The whole ordered collection, as compact rows. This is the **single source of order** for the grid,
 filmstrip, detail stepping, peek and Save & next.
 
-**Params:** §6.
+**Params:** [The collection query](#the-collection-query).
 
 **Response:** `CollectionResponse`.
 
 ```ts
 interface CollectionResponse {
   rev: string
-  query: CollectionQuery     // normalised echo (§6)
+  query: CollectionQuery     // normalised echo (see "The collection query")
   total: number
   rows: number[]             // [id, width, height, kindCode] × total, in order
   indexComplete: boolean     // false while the plugin's media index is still building
@@ -476,19 +481,22 @@ interface CollectionResponse {
 - While `indexComplete` is false, every item is still listed, but items not yet indexed have width/height
   0, sort last on size/dimensions, and may be missed by `alt`, `size`, `orient` and alt/EXIF search. The
   client shows "Indexing library…" (from `bootstrap`/`rev` index state).
-- **Visibility** matches what `items` can hydrate: the plugin applies core's read rules (plugin-api.md
-  §5.2), so an Author never gets rows that hydrate as `missing`. Should an id still come back in
-  `missing` (deleted in between), the client drops that row and refetches `collection`.
-- Caching: §3 (`private, no-cache`, ETag, LRU by rev).
+- **Visibility** matches what `items` can hydrate: the plugin applies core's read rules ([plugin-api.md,
+  “`GET /collection`”](plugin-api.md#get-collection)), so an Author never gets rows that hydrate as `missing`.
+  Should an id still come back in `missing` (deleted in between), the client drops that row and refetches
+  `collection`.
+- Caching: [Revision, caching and compression](#revision-caching-and-compression) (`private, no-cache`, ETag,
+  LRU by rev).
 
 **Errors:** 400 `invalid_request`; 404 `wpu_folder_not_found`; 409 `wpu_filebird_inactive`; 422
-`wpu_collection_too_large`; §2.3.
+`wpu_collection_too_large`; [Mapping upstream errors](#mapping-upstream-errors-tolibraryerror).
 
-### 7.4 GET `facets`
+### GET `facets`
 
 Counts for the filter bar, the chips, the months menu and the inspector's summary.
 
-**Params:** §6 (the same values as the `collection` call they belong to).
+**Params:** [The collection query](#the-collection-query) (the same values as the `collection` call they
+belong to).
 
 **Response:** `Facets`.
 
@@ -499,7 +507,7 @@ interface Facets {
   view: FacetCounts      // exactly the collection for this query: filter-bar summary, inspector summary
   folder: FacetCounts    // the folder alone, no other filter: type chips, missing-alt chip, alt coverage
   months: MonthCount[]   // the folder alone, newest first, only months with items: "+ Filter → Uploaded"
-  controls?: FacetControls // D67 faceted counts for the filter controls; absent without the `facets-controls` feature
+  controls?: FacetControls // faceted counts for the filter controls; absent without the `facets-controls` feature
   indexComplete: boolean
   usageComplete: boolean // false: `unused` may be too high
 }
@@ -528,7 +536,7 @@ Example (`facetsAll`; `facetsUncategorizedMissingAlt` shows a filtered view):
 }
 ```
 
-- **`controls` (D67):** each dimension is counted with the folder, `q` and every *other* active filter,
+- **`controls`:** each dimension is counted with the folder, `q` and every *other* active filter,
   but not its own: `types` without `type`, `missingAlt` without `alt`, `months` without `month`,
   `sizes` (`gt1`, `gt5`: items strictly larger) without `size`, `orients` without `orient`. The type
   chips, Missing alt chip and "+ Filter" menu show these. Without the feature (an older plugin) the
@@ -540,7 +548,7 @@ Example (`facetsAll`; `facetsUncategorizedMissingAlt` shows a filtered view):
 
 **Errors and caching:** as `collection`.
 
-### 7.5 GET `items`
+### GET `items`
 
 Hydrates items by id. The grid hydrates visible rows in chunks of at most 100 (`view=tile`); the
 inspector and detail mode ask for `view=full`.
@@ -561,20 +569,20 @@ inspector and detail mode ask for `view=full`.
 - `items` follows the order of `ids`; `missing` lists ids that don't exist (any more) or that WordPress
   doesn't show this user. Trashed items **are** returned (with `trash` set), so the Trash view hydrates
   the same way.
-- The DTOs are defined field by field in §8.1. Examples: `tileItems` and `fullItems` in
-  `shared/fixtures/items.ts`.
+- The DTOs are defined field by field in [`LibraryItem` (tile and full)](#libraryitem-tile-and-full).
+  Examples: `tileItems` and `fullItems` in `shared/fixtures/items.ts`.
 - Source: `GET /wp/v2/media?include=<ids>&per_page=100&status=inherit,private,trash&context=view&_fields=…`
   including the plugin's `wpu` field. `context=view`, never `edit`: edit context silently drops items
-  the user can't edit (research 01 §1.4). Raw title, caption and description come from `wpu.raw`.
-- Caching: §3, per rev.
+  the user can't edit. Raw title, caption and description come from `wpu.raw`.
+- Caching: [Revision, caching and compression](#revision-caching-and-compression), per rev.
 
-**Errors:** 400 `invalid_request`; §2.3.
+**Errors:** 400 `invalid_request`; [Mapping upstream errors](#mapping-upstream-errors-tolibraryerror).
 
-### 7.6 PATCH `items/:id`
+### PATCH `items/:id`
 
 Autosave of one item's metadata from the inspector, and attach/detach.
 
-**Body:** `ItemPatch`, at least one field. Unknown fields → 400.
+**Body:** `ItemPatch`, at least one field. Unknown fields → 400 ("Unknown field: x.").
 
 ```ts
 interface ItemPatch {
@@ -605,10 +613,10 @@ Undo can send them back as another PATCH.
   with its own status (`wpu_forbidden` → 403 `forbidden`, `wpu_not_found` → 404,
   `wpu_post_not_found` → 404, `wpu_invalid_parent` → 400).
 
-**Errors:** 400 `invalid_request`; 403 `forbidden`; 404 `not_found`, `wpu_not_found`,
-`wpu_post_not_found`; 400 `wpu_invalid_parent`; §2.3.
+**Errors:** 400 `invalid_request`; 403 `forbidden`; 404 `not_found`, `wpu_not_found`, `wpu_post_not_found`;
+400 `wpu_invalid_parent`; [Mapping upstream errors](#mapping-upstream-errors-tolibraryerror).
 
-### 7.7 POST `items/batch`
+### POST `items/batch`
 
 Batch metadata edit (inspector with N selected) and its Undo.
 
@@ -644,13 +652,14 @@ The example is an Author's request: item 1000 belongs to another user (fixture `
 `appendDescription`, `previous.description` holds the whole old description.
 
 The server forwards the items to the plugin's `POST /media/batch` and re-sends any `remaining` ids (the
-plugin's time budget, plugin-api.md §1.6) until none are left.
+plugin's time budget, [plugin-api.md, “Time budgets”](plugin-api.md#time-budgets)) until none are left.
 
-**Errors:** 400 `invalid_request` (shape, limits, more than 100 items); §2.3.
+**Errors:** 400 `invalid_request` (shape, limits, more than 100 items); [Mapping upstream
+errors](#mapping-upstream-errors-tolibraryerror).
 
-### 7.8 POST `items/delete`
+### POST `items/delete`
 
-Move to Trash, or delete permanently (D8; system.md §2).
+Move to Trash, or delete permanently.
 
 **Body:** `DeleteRequest`:
 
@@ -678,13 +687,18 @@ Move to Trash, or delete permanently (D8; system.md §2).
 `trash` is set for mode `trash` and null for `delete`. Per-item errors: `wpu_forbidden` (no
 `delete_post`), `wpu_not_found`. The server re-sends `remaining` ids like `items/batch`.
 
-**Errors:** 400 `invalid_request`; 409 `wpu_trash_disabled`; §2.3.
+**Errors:** 400 `invalid_request`; 409 `wpu_trash_disabled`; [Mapping upstream
+errors](#mapping-upstream-errors-tolibraryerror).
 
-### 7.9 GET `usage`
+### GET `usage`
 
 Where items are used: the Usage panel, the rail count, the delete confirm's where-used notice.
 
 **Params:** `ids` (1–100 ids, required).
+
+**`POST usage`** with the body `{ ids: number[] }` (1–100 JSON integers, no other fields) is the same read,
+for clients behind proxies that limit URL length, like the plugin's own `POST /usage`. It answers the same
+`UsageResponse` and is cached the same way, per revision and id list.
 
 **Response 200:** `UsageResponse`:
 
@@ -697,7 +711,7 @@ interface UsageResponse {
   // unreadable = places in posts the user can't read, never listed
 }
 
-interface UsageRef {         // the one unified UsageRef (implementation plan §2.1)
+interface UsageRef {         // the one unified UsageRef (see "PostRef and UsageRef")
   postId: number | null      // null for site-level uses
   postType: string           // 'post', 'page', … or 'site'
   postTypeLabel: string      // 'Post', 'Page', … 'Site'
@@ -711,11 +725,10 @@ interface UsageRef {         // the one unified UsageRef (implementation plan §
 
 `UsageContext` is one of `featured`, `image-block`, `gallery-block`, `file-block`, `cover-block`,
 `media-text`, `video-block`, `audio-block`, `content` (a URL or `wp-image-N` class in other content),
-`shortcode-gallery` (`[gallery ids=…]`, or a `[gallery]` without ids, which shows a post's attached images,
-D40), `visual-portfolio` (Visual Portfolio galleries and saved layouts, D22; and, as a site-level ref titled
-"Visual Portfolio placeholder image", Visual Portfolio's "no image" placeholder, D44), `site-logo`,
-`site-icon`. Refs are sorted: site-level refs first, then refs
-with `featured`, then by post title.
+`shortcode-gallery` (`[gallery ids=…]`, or a `[gallery]` without ids, which shows a post's attached images),
+`visual-portfolio` (Visual Portfolio galleries and saved layouts; and, as a site-level ref titled "Visual
+Portfolio placeholder image", Visual Portfolio's "no image" placeholder), `site-logo`, `site-icon`. Refs are
+sorted: site-level refs first, then refs with `featured`, then by post title.
 
 ```json
 {
@@ -743,11 +756,12 @@ Posts the user can't read (another user's private post or draft, for an Author) 
 `unreadable`: the panel says "Used in N places you can't view". A plugin that doesn't send `unreadable`
 reads as 0. Unknown ids are returned with `count: 0`.
 
-**Errors:** 400 `invalid_request`; §2.3. Caching: §3.
+**Errors:** 400 `invalid_request`; [Mapping upstream errors](#mapping-upstream-errors-tolibraryerror).
+Caching: [Revision, caching and compression](#revision-caching-and-compression).
 
-### 7.10 GET `posts`
+### GET `posts`
 
-The post picker for Attach / Change… (inspector §5).
+The post picker for the inspector's Attach / Change….
 
 **Params:**
 
@@ -765,21 +779,24 @@ The post picker for Attach / Change… (inspector §5).
 ] }
 ```
 
-- Source: core `GET /wp/v2/search?type=post&subtype=any&search=…&per_page=…` (implementation plan §2.2).
-  Core search returns only **published** entries of public post types; drafts can't be picked in v1.
-  `postTypeLabel` comes from `GET /wp/v2/types` (cached 10 minutes); `editUrl` is always built as
-  `<WP_URL>/wp-admin/post.php?post=<id>&action=edit` (core search can't say whether the user may edit
-  the post; WordPress checks when it is opened). `attachedTo` and usage refs follow the stricter rule:
-  null when the user can't edit the post.
+- Source: core `GET /wp/v2/search?type=post&subtype=any&search=…&per_page=…`. Core search returns only
+  **published** entries of public post types; drafts can't be picked in v1. `postTypeLabel` comes from
+  `GET /wp/v2/types` (cached 10 minutes); `editUrl` is always built as
+  `<WP_URL>/wp-admin/post.php?post=<id>&action=edit` (core search can't say whether the user may edit the
+  post; WordPress checks when it is opened). `attachedTo` and usage refs follow the stricter rule: null when
+  the user can't edit the post.
 - `no-store`.
 
-**Errors:** 400 `invalid_request`; §2.3.
+**Errors:** 400 `invalid_request`; [Mapping upstream errors](#mapping-upstream-errors-tolibraryerror).
 
-### 7.11 Folders
+### Folders
 
-All folder routes need active FileBird; without it the plugin answers **409 `wpu_filebird_inactive`**.
-In per-user mode (D10) the **mutations** (`POST`, `PATCH`, `DELETE`, `assign`) answer **409
-`wpu_filebird_per_user`**; `GET folders` and `collection?folder=` keep working (folders.md §9).
+All folder routes need active FileBird; without it the plugin answers **409 `wpu_filebird_inactive`**. In
+per-user mode the **mutations** (`POST`, `PATCH`, `DELETE`, `assign`) answer **409 `wpu_filebird_per_user`**,
+because FileBird resolves its user before Application Password authentication, so its own mutations misbehave
+for API clients ([plugin-api.md, “Which FileBird code each mutation
+uses”](plugin-api.md#which-filebird-code-each-mutation-uses)). `GET folders` and `collection?folder=` keep
+working.
 
 #### GET `folders`
 
@@ -819,7 +836,7 @@ interface Folder {
 - `all` and `uncategorized` count non-trashed items.
 - In per-user mode the tree is the WordPress user's own folders, and counts are relative to it.
 - Sorting folders by name (Pro) is a client-side preference; the server always returns FileBird's order.
-- Caching: §3.
+- Caching: [Revision, caching and compression](#revision-caching-and-compression).
 
 Fixtures: `folderTree`, `folderTreePro`, `folderTreePerUser`.
 
@@ -845,7 +862,7 @@ Example (`folderCreateRenamed`): `{name: "Logos", parent: 1}` where "Logos" exis
 
 **Errors:** 400 `invalid_request`, `wpu_invalid_folder_name` (empty after FileBird's own sanitising);
 404 `wpu_folder_not_found` (parent); 409 `wpu_folder_name_exhausted`, `wpu_filebird_inactive`,
-`wpu_filebird_per_user`; §2.3.
+`wpu_filebird_per_user`; [Mapping upstream errors](#mapping-upstream-errors-tolibraryerror).
 
 #### PATCH `folders/:id`
 
@@ -870,14 +887,14 @@ Example (`folderCreateRenamed`): `{name: "Logos", parent: 1}` where "Logos" exis
 
 **Response 200:** `FolderMutationResponse` (above).
 
-**Errors:** 400 `invalid_request`, `wpu_invalid_folder_name`; 404 `wpu_folder_not_found` (the folder or
-the new parent); 409 `wpu_folder_cycle`,
-`wpu_pro_required`, `wpu_folder_name_exhausted`, `wpu_filebird_inactive`, `wpu_filebird_per_user`; §2.3.
+**Errors:** 400 `invalid_request`, `wpu_invalid_folder_name`; 404 `wpu_folder_not_found` (the folder or the
+new parent); 409 `wpu_folder_cycle`, `wpu_pro_required`, `wpu_folder_name_exhausted`, `wpu_filebird_inactive`,
+`wpu_filebird_per_user`; [Mapping upstream errors](#mapping-upstream-errors-tolibraryerror).
 
 #### DELETE `folders/:id`
 
 Deletes the folder **and its subtree**; their files move to Uncategorized. No media is deleted, and there
-is no undo (folders.md §5).
+is no undo.
 
 **Response 200:** `FolderDeleteResponse`:
 
@@ -885,7 +902,8 @@ is no undo (folders.md §5).
 { "rev": "1795867200013", "deletedIds": [8, 9, 10], "movedFiles": 1, "tree": { "…": "FolderTree after the delete" } }
 ```
 
-**Errors:** 404 `wpu_folder_not_found`; 409 `wpu_filebird_inactive`, `wpu_filebird_per_user`; §2.3.
+**Errors:** 404 `wpu_folder_not_found`; 409 `wpu_filebird_inactive`, `wpu_filebird_per_user`; [Mapping
+upstream errors](#mapping-upstream-errors-tolibraryerror).
 
 #### POST `folders/assign`
 
@@ -920,17 +938,17 @@ interface FolderAssignResponse {
 - Undo: group `previous` by folder and send one assign per group.
 
 **Errors:** 400 `invalid_request`; 404 `wpu_folder_not_found`; 409 `wpu_filebird_inactive`,
-`wpu_filebird_per_user`; §2.3.
+`wpu_filebird_per_user`; [Mapping upstream errors](#mapping-upstream-errors-tolibraryerror).
 
-### 7.12 Image operations
+### Image operations
 
-In-place image maintenance (D7; inspector §6). Each route validates its input **synchronously** (400),
-then answers **202 `{ "jobId": "…" }`** and runs the plugin call as a job (§7.13). The plugin's errors
+In-place image maintenance. Each route validates its input **synchronously** (400), then answers **202
+`{ "jobId": "…" }`** and runs the plugin call as a job ([GET `jobs`](#get-jobs)). The plugin's errors
 (`wpu_stale`, `wpu_unsupported_type`, …) arrive in `job.error`.
 
 Jobs share the upload concurrency budget (`UPLOAD_CONCURRENCY`, `acquireSlot` in `uploadJobs.ts`; bootstrap
 reports it as `site.upload.concurrency`): an image job waits in `queued` until a slot is free. Most jobs hold
-their slot until they finish. A `regenerate` job takes the slot per item and releases it between items (D48),
+their slot until they finish. A `regenerate` job takes the slot per item and releases it between items,
 so uploads waiting for a slot interleave with a long regenerate instead of queueing behind all of it. It is
 `queued` until its first item gets a slot and stays `running` from then on, also while it waits for the next
 item's slot.
@@ -963,16 +981,18 @@ type EditOp =
   "scale": { "width": 1067, "height": 600 }, "applyTo": "all", "expectedModified": "2026-10-02T08:41:19Z" }
 ```
 
-- The editor sends the full recipe in the order rotate/flip → crop → scale (inspector §6). Coordinates
-  refer to the file `url` points to (the `-scaled` file for big images, as wp-admin does).
+- The editor sends the full recipe in the order rotate/flip → crop → scale. Coordinates refer to the file
+  `url` points to (the `-scaled` file for big images, as wp-admin does).
 - At least one op or a `scale`. Validation the server does itself: shape, limits, integer coordinates,
   `width`/`height` ≥ 1. The plugin checks bounds, proportionality and "down only" (400
   `wpu_invalid_edit`, in `job.error`).
 - `expectedModified` must equal the item's current `modifiedAt`; otherwise the job fails with
   **`wpu_stale`** (status 409 in the plugin) and `details.modifiedAt`.
-- `replace` keeps the id and, as far as possible, the URL: the new file must have the **same MIME type**
-  (`wpu_mime_mismatch`, 415). `result.urlChanged` reports the rare case where the URL could not be kept
-  (spike X3).
+- `replace` keeps the id and the URL (the plugin keeps the attached file's name, `-scaled` images included;
+  [plugin-api.md, “`POST /media/{id}/replace`”](plugin-api.md#post-mediaidreplace)): the new file must have
+  the **same MIME type** (`wpu_mime_mismatch`, 415). `result.urlChanged` reports an operation that could not
+  keep the URL (restoring an image edited in wp-admin, which switches back to wp-admin's original file); the
+  client then warns that posts which embedded the old address need updating.
 - `regenerate` runs its ids one by one and reports per-item results; one item failing (e.g.
   `wpu_unsupported_type` for an SVG) doesn't fail the job. Errors that mean WordPress or the plugin is
   gone (`wp_unreachable`, `wp_auth_failed`, `wp_redirect`, `plugin_missing`) fail the whole job.
@@ -991,12 +1011,13 @@ dimensions, sizes and flags (`edited`, `undoable`, `restorable`) in one go.
 
 **Errors of the 202 routes themselves:** 400 `invalid_request`; 404 `not_found` (non-numeric id); 413
 `file_too_large`; 409 `plugin_incompatible`, `feature_unavailable` (`image-edit`, `image-regenerate` or
-`image-replace` missing); 401 session. Everything from WordPress arrives in `job.error`, mapped by §2.3.
+`image-replace` missing); 401 session. Everything from WordPress arrives in `job.error`, mapped by [Mapping
+upstream errors](#mapping-upstream-errors-tolibraryerror).
 
-### 7.13 GET `jobs`
+### GET `jobs`
 
-Polls jobs of any kind. Image jobs: every 1.5 s. Uploads use `upload/jobs` (§7.15); both read the same
-job registry.
+Polls jobs of any kind. Image jobs: every 1.5 s. Uploads use `upload/jobs` ([Upload](#upload)); both read the
+same job registry.
 
 **Params:** `ids` (1–100 job ids, required).
 
@@ -1012,7 +1033,7 @@ interface JobCommon {
   createdAt: string
   updatedAt: string
   progress: { done: number; total: number; unit: 'bytes' | 'items' } | null
-  error: ApiError | null                 // set when failed; mapped by §2.3
+  error: ApiError | null                 // set when failed; mapped as in "Mapping upstream errors"
 }
 interface UploadJob extends JobCommon { kind: 'upload'; filename: string; result: UploadJobResult | null }
 interface ImageJob extends JobCommon { kind: 'edit' | 'edit-undo' | 'restore' | 'replace'; itemId: number; result: ImageJobResult | null }
@@ -1021,7 +1042,7 @@ interface RegenerateJob extends JobCommon { kind: 'regenerate'; itemIds: number[
 
 | State | Meaning |
 |---|---|
-| `queued` | Waiting for a concurrency slot (regenerate: for its first item's; §7.12) |
+| `queued` | Waiting for a concurrency slot (regenerate: for its first item's; [Image operations](#image-operations)) |
 | `running` | Talking to WordPress. Uploads: sending bytes (`progress` in bytes). Regenerate: `progress` in items |
 | `processing` | Uploads only: every byte is sent and WordPress is generating sub-sizes ("Processing"; after 8 s the client says "Still processing…") |
 | `succeeded` | `result` is set |
@@ -1033,7 +1054,7 @@ interface RegenerateJob extends JobCommon { kind: 'regenerate'; itemIds: number[
 
 **Errors:** 400 `invalid_request`.
 
-### 7.14 Trash
+### Trash
 
 Only meaningful when `site.trash.enabled`, but the routes work regardless (items trashed before the
 constant changed can still be restored or deleted).
@@ -1047,8 +1068,9 @@ folder column, and the purge notice ("deleted after 30 days").
 { "rev": "1795867200000", "enabled": true, "days": 30, "count": 2, "bytes": 2241760 }
 ```
 
-The Trash view itself is `collection?folder=trash` plus `items?ids=` (every row hydrates as a
-`TrashItem`: a `LibraryItemTile` whose `trash` is set). Caching: §3.
+The Trash view itself is `collection?folder=trash` plus `items?ids=` (every row hydrates as a `TrashItem`: a
+`LibraryItemTile` whose `trash` is set). Caching: [Revision, caching and
+compression](#revision-caching-and-compression).
 
 #### POST `trash/restore`
 
@@ -1077,9 +1099,10 @@ calls it again while `remaining > 0`, showing progress.
 
 `skipped` counts trashed items this user may not delete (an Author and others' items); they stay.
 
-**Errors (all three):** 400 `invalid_request`; §2.3.
+**Errors (all three):** 400 `invalid_request`; [Mapping upstream
+errors](#mapping-upstream-errors-tolibraryerror).
 
-### 7.15 Upload
+### Upload
 
 These reuse the server's `uploadJobs.ts` internals (streamed multipart to `POST /wp/v2/media`, the
 concurrency gate, background jobs). The client's transport is `core/uploads`.
@@ -1095,18 +1118,20 @@ concurrency gate, background jobs). The client's transport is `core/uploads`.
 
 **Response 202:** `{ "jobId": "6f1c2a4e-…" }`, as soon as the file is on the server's disk.
 
-- The job uploads to WordPress, then (when `folder` > 0) files the item through the plugin's
-  `POST /folders/assign` (or `?fbv=` on the upload, if spike X6 succeeds), then hydrates the new item.
+- The job uploads to WordPress (`POST /wp/v2/media`), then (when `folder` > 0) files the item through
+  the plugin's `POST /folders/assign`, then hydrates the new item. It never sends FileBird's `?fbv=` with
+  the upload: FileBird files into that id without checking that the folder exists.
 - A filing failure doesn't fail the upload: `result.folder = { id, assigned: false, message }`.
 - In per-user mode filing is skipped and reported the same way (`assigned: false`).
 - If the upload succeeded in WordPress but reading the new item back failed, the job fails with that
   error and `details: {applied: true, itemId}`; the client refetches the item rather than retrying (a
   retried upload would create a duplicate).
-- **Sub-sizes WordPress didn't finish** (`server/src/lib/uploadResume.ts`, shared with the legacy upload
-  page; D92). WordPress creates the item before it makes the sub-sizes, which can outlast PHP's
-  `max_execution_time` (often 30 s) for big photos under load. Every create carries a fresh upload token
-  (`meta[_wpu_upload_token]`, plugin-api.md §5.22). When `POST /wp/v2/media` fails in any way (a 5xx, a
-  reset, a timeout, or a 4xx), the job finds exactly the item it created:
+- **Sub-sizes WordPress didn't finish** (`server/src/lib/uploadResume.ts`). WordPress creates the item before
+  it makes the sub-sizes, which can outlast PHP's `max_execution_time` (often 30 s) for big photos under load.
+  Every create carries a fresh upload token (`meta[_wpu_upload_token]`, [plugin-api.md,
+  “`GET /media/by-upload-token/{token}`”](plugin-api.md#get-mediaby-upload-tokentoken)). When
+  `POST /wp/v2/media` fails in any way (a 5xx, a reset, a timeout, or a 4xx), the job finds exactly the item
+  it created:
   1. from WordPress's `X-WP-Upload-Attachment-ID` header (sent before the sub-sizes, so a PHP fatal
      keeps it);
   2. else through the plugin's `GET /media/by-upload-token/{token}` (this user's items only): the path
@@ -1115,34 +1140,33 @@ concurrency gate, background jobs). The client's transport is `core/uploads`.
      can fail that way (meta, REST fields, terms, a `wp_die()` in a hook). Up to 3 lookups while WordPress
      answers 5xx or not at all. After a failure before the insert (e.g. a 401, 403 or 413) the lookup
      simply finds nothing;
-  3. else the job fails with the create's own error, unchanged (a 401 stays `wp_auth_failed`, §2.3): the
-     lookup found nothing (any 4xx, e.g. 404, 409 for several items, 403, 401), or the item is in the
-     Trash (it isn't post-processed). Nothing is ever matched by name or date. When the lookups ended
-     without an answer (5xx, no answer), or the job was cancelled during the create or the lookups, the
-     token is kept for a retry (below).
+  3. else the job fails with the create's own error, unchanged (a 401 stays `wp_auth_failed`, [Mapping
+     upstream errors](#mapping-upstream-errors-tolibraryerror)): the lookup found nothing (any 4xx, e.g. 404,
+     409 for several items, 403, 401), or the item is in the Trash (it isn't post-processed). Nothing is ever
+     matched by name or date. When the lookups ended without an answer (5xx, no answer), or the job was
+     cancelled during the create or the lookups, the token is kept for a retry (below).
 
   It then calls `POST /wp/v2/media/<id>/post-process` `{action: "create-image-subsizes"}` until that
   answers 200 (8 calls at most, backing off 2–30 s, within 10 minutes; each call continues where the
   last died), still holding its concurrency slot and staying `processing`, and goes on to filing and
   reading back. A post-process 4xx other than 404/410 (e.g. a 401) fails the job as that answer maps
-  (§2.3).
+  ([Mapping upstream errors](#mapping-upstream-errors-tolibraryerror)).
 - **A 4xx after the insert:** when the item of a create WordPress answered with a 4xx is found (header
   or token), it exists, so the job finishes it as above and succeeds (failing would invite a retry, and a
   second item). What failed (terms, meta, REST fields, a hook) wasn't applied, so `result.warning` says
   so, e.g. `"WordPress saved the file but then refused part of the upload (HTTP 400: Invalid
   parameter(s): terms). Some of its details may be missing."` (WordPress's status and JSON message, or
   the status alone). After a 5xx or no answer there is no warning: post-process repairs what died.
-  `warning` is absent otherwise. The legacy upload page's result carries the same `warning`.
-- If post-process keeps failing, the job fails with 502 `wp_upload_unfinished` and
-  `details: {itemId}`. The item exists (without every sub-size) and the client keeps its Retry. A
-  retry is a new `POST upload` of the same file: when the server has an unfinished item on record for a
-  file of the same name, size and SHA-256 (in memory for 24 hours, forgotten on restart; also recorded
-  when the job is cancelled once the create has started), it resumes that item instead of uploading again,
-  with the same job states and result. It first reads the item's status
-  (`GET /wp/v2/media/<id>?context=edit&_fields=id,status`): an item deleted (404, 410) or trashed since is
-  forgotten without post-processing (core would redo the sub-sizes of a trashed item), and the file is
-  uploaded afresh. A kept token is looked up first: its item is resumed the same way; none, or one in the
-  Trash, means a fresh upload; while WordPress still can't answer, the retry fails with that answer and
+  `warning` is absent otherwise.
+- If post-process keeps failing, the job fails with 502 `wp_upload_unfinished` and `details: {itemId}`. The
+  item exists (without every sub-size) and the client keeps its Retry. A retry is a new `POST upload` of the
+  same file: when the server has an unfinished item on record for a file of the same name, size and SHA-256
+  (in memory for 24 hours, forgotten on restart; also recorded when the job is cancelled once the create has
+  started), it resumes that item instead of uploading again, with the same job states and result. It first
+  reads the item's status (`GET /wp/v2/media/<id>?context=edit&_fields=id,status`): an item deleted (404, 410)
+  or trashed since is forgotten without post-processing (core would redo the sub-sizes of a trashed item), and
+  the file is uploaded afresh. A kept token is looked up first: its item is resumed the same way; none, or one
+  in the Trash, means a fresh upload; while WordPress still can't answer, the retry fails with that answer and
   uploads nothing.
 
 **Errors:** 400 `upload_error` (no `file`); 413 `file_too_large`; 400 `invalid_request` (`folder` not a
@@ -1166,14 +1190,15 @@ string }` (`jobUploadSucceeded`; `warning` above).
 
 #### DELETE `upload/jobs/:id`
 
-Cancels an upload: a queued job never starts; a running one is aborted (WordPress may already have
-created the item: its token or item is kept, so a re-upload of the same file finishes that item instead of
-uploading it again, as a retry above). **204**, or **404 `job_not_found`**. A cancelled job is forgotten at once: later polls
-read it as `not_found`.
+Cancels an upload: a queued job never starts; a running one is aborted (WordPress may already have created the
+item: its token or item is kept, so a re-upload of the same file finishes that item instead of uploading it
+again, as a retry above). **204**, or **404 `job_not_found`**. A cancelled job is forgotten at once: later
+polls read it as `not_found`.
 
 #### GET `upload/check`
 
-Duplicate check before queueing a file (best effort, as today's `media/check`).
+Duplicate check before queueing a file. Best effort: WordPress gives an upload the slug of its file
+name, and the server looks that slug up.
 
 **Params:** `filename` (required, 1–255 characters).
 
@@ -1185,9 +1210,9 @@ Duplicate check before queueing a file (best effort, as today's `media/check`).
 
 At most 5 matches. `no-store`.
 
-**Errors:** 400 `invalid_request`; §2.3.
+**Errors:** 400 `invalid_request`; [Mapping upstream errors](#mapping-upstream-errors-tolibraryerror).
 
-### 7.16 GET `items/:id/download`
+### GET `items/:id/download`
 
 Downloads an item's file through the server, so the browser saves it under its real name (`<a download>`
 is ignored cross-origin).
@@ -1216,11 +1241,11 @@ Cache-Control: private, no-store
 
 **Errors:** 404 `not_found` (unknown or not visible); 502 `wp_unreachable` / 504 `wp_timeout` when the
 file can't be fetched; 502 `wp_unexpected_response` when the file server sends a header the server can't
-pass on; §2.3.
+pass on; [Mapping upstream errors](#mapping-upstream-errors-tolibraryerror).
 
-### 7.17 GET `plugin/download`
+### GET `plugin/download`
 
-The companion plugin zip bundled in the app's image (D12), for onboarding and the update screens.
+The companion plugin zip bundled in the app's image, for onboarding and the update screens.
 
 **Response 200:** the zip:
 
@@ -1233,11 +1258,11 @@ ETag: "1.0.0"
 **Errors:** **404 `plugin_not_bundled`** when the image has no bundled zip (dev mode before a build,
 `ci.yml`'s server tests).
 
-## 8. DTO reference
+## DTO reference
 
 All types are in `shared/library-api.ts`; this section says where each field comes from.
 
-### 8.1 `LibraryItem` (tile and full)
+### `LibraryItem` (tile and full)
 
 `LibraryItemTile` (`view: "tile"`) carries what the grid, filmstrip, peek, selection and drag preview
 need. `LibraryItemFull` (`view: "full"`) adds what the inspector and detail mode need. Both share these
@@ -1247,7 +1272,7 @@ fields:
 |---|---|---|
 | `id` | number | `id` |
 | `view` | `'tile'` \| `'full'` | which view this is |
-| `kind` | `MediaKind` | `wpu.kind` (§5) |
+| `kind` | `MediaKind` | `wpu.kind` ([Media kinds](#media-kinds)) |
 | `mime` | string | `mime_type` |
 | `title` | string | `wpu.raw.title` (plain text) |
 | `filename` | string | `filename` (7.0+): the **original** upload's basename, never `-scaled` |
@@ -1283,7 +1308,7 @@ fields:
 | `edited`, `undoable`, `restorable` | boolean | `wpu.edited` (edited in place), `wpu.undoable` (the last plugin edit can be undone), `wpu.restorable` (an original backup exists) |
 | `editedAt` | string \| null | `wpu.editedAt`: when it was last edited in place (the inspector's "edited on"); null if never |
 | `usageCount` | number \| null | `wpu.usageCount`; null while the usage index doesn't cover the item |
-| `links` | `{edit, view}` | `edit`: `<WP_URL>/wp-admin/post.php?post=<id>&action=edit`; `view`: null for now. REST's `link` is `?attachment_id=N` whether or not the site has attachment pages, so the server can't tell; a plugin signal (`/info.attachmentPages`) is an open owner decision |
+| `links` | `{edit, view}` | `edit`: `<WP_URL>/wp-admin/post.php?post=<id>&action=edit`; `view`: null. REST's `link` is `?attachment_id=N` whether or not the site has attachment pages, so the server can't tell. It uses REST's `link` only when `/info` reports `attachmentPages: true`, which the plugin doesn't send |
 
 Examples: `shared/fixtures/items.ts`. Tile of a big image (item 1000):
 
@@ -1337,55 +1362,62 @@ The full view of an edited, attached, scaled image (item 1009) adds:
 }
 ```
 
-**Image URLs after an edit.** Image operations keep the file URL (§7.12), so a browser or CDN may still
-hold the old image. The client appends `?v=<modifiedAt as Unix seconds>` to every rendition it
-*displays* (never to URLs it copies or shows), so a changed item is fetched afresh.
+**Image URLs after an edit.** Image operations keep the file URL ([Image operations](#image-operations)), so a
+browser or CDN may still hold the old image. The client appends `?v=<modifiedAt as Unix seconds>` to every
+rendition it *displays* (never to URLs it copies or shows), so a changed item is fetched afresh.
 
 **The "Processing" state.** `sizesPending: true` means the item exists but WordPress hasn't made every
-sub-size yet (an upload still processing, or interrupted). The client shows the Processing badge and
-disables image-edit actions until it turns false (system.md §1). Upload *progress* before the item exists
-is not part of `LibraryItem`; it lives in `UploadJob` and the client's tile upload state
+sub-size yet (an upload still processing, or interrupted). The client shows the Processing badge and disables
+image-edit actions until it turns false. Upload *progress* before the item exists is not part of
+`LibraryItem`; it lives in `UploadJob` and the client's tile upload state
 `{phase, progress, error, previewUrl}`.
 
-### 8.2 `TrashItem`
+### `TrashItem`
 
 `LibraryItemTile` with `trash: { trashedAt: string; daysLeft: number | null }` always set. Fixture:
 `trashItems`.
 
-### 8.3 `PostRef` and `UsageRef`
+### `PostRef` and `UsageRef`
 
-`PostRef` = `{ postId, postType, postTypeLabel, title, status, editUrl, viewUrl }` (§7.10).
-`UsageRef` = the same fields with `postId: number | null`, plus `contexts` (§7.9). Both use one shape so
-the Usage panel, the delete confirm and the post picker render posts the same way.
+`PostRef` = `{ postId, postType, postTypeLabel, title, status, editUrl, viewUrl }` ([GET
+`posts`](#get-posts)). `UsageRef` = the same fields with `postId: number | null`, plus `contexts` ([GET
+`usage`](#get-usage)). Both use one shape so the Usage panel, the delete confirm and the post picker render
+posts the same way.
 
-### 8.4 `FolderTree`, `Facets`, `Bootstrap`, `Job`
+### `FolderTree`, `Facets`, `Bootstrap`, `Job`
 
-Defined in §7.11, §7.4, §7.1 and §7.13.
+Defined in [Folders](#folders), [GET `facets`](#get-facets), [GET `bootstrap`](#get-bootstrap) and [GET
+`jobs`](#get-jobs).
 
-## 9. What the server does behind the routes
+## What the server does behind the routes
 
-### 9.1 Module layout (implementation plan §4)
+### Module layout
 
 - `server/src/routes/library/index.ts` mounts one router per area under `/api/library` (after
   `requireSession`, before the `/api` 404 catch-all), with `express.json({ limit: '4mb' })`.
 - `lib/library/pluginClient.ts`: typed calls to `wp-upload/v1` over `wpAxios` (types from
-  `shared/plugin-api.ts`), with the timeouts of §4.2. It sends real `PATCH`/`DELETE`, and retries once
-  with `X-HTTP-Method-Override` on a 405 (some hosts block those methods).
-- `lib/library/errors.ts`: `toLibraryError()` (§2.3).
-- `lib/library/cache.ts`: the rev-keyed LRU with single-flight (§3).
-- `lib/library/jobs.ts`: the job registry for image jobs, extending the upload job model (§7.13).
+  `shared/plugin-api.ts`), with the [timeouts of the server's own WordPress
+  calls](#timeouts-of-the-servers-own-wordpress-calls). It sends real `PATCH`/`DELETE`, and retries once with
+  `X-HTTP-Method-Override` on a 405 (some hosts block those methods).
+- `lib/library/errors.ts`: `toLibraryError()` ([Mapping upstream
+  errors](#mapping-upstream-errors-tolibraryerror)).
+- `lib/library/cache.ts`: the rev-keyed LRU with single-flight ([Revision, caching and
+  compression](#revision-caching-and-compression)).
+- `lib/library/jobs.ts`: the job registry for image jobs, extending the upload job model ([GET
+  `jobs`](#get-jobs)).
 - `lib/library/normalise/<area>.ts`: WordPress/plugin → DTO mapping.
 
-### 9.2 Maintenance loop
+### Maintenance loop
 
-The plugin's indexes are kept current by hooks, but are built (first install) and repaired (after the
-plugin was deactivated) by `POST /maintenance/step` (plugin-api.md §5.21). The server drives it, not
-WP-Cron:
+The plugin's indexes are kept current by hooks, but are built (first install) and repaired (after the plugin
+was deactivated) by `POST /maintenance/step` ([plugin-api.md,
+“`POST /maintenance/step`”](plugin-api.md#post-maintenancestep)). The server drives it, not WP-Cron:
 
 - When `bootstrap` or `rev` sees `index.media.state` or `index.usage.state` other than `ready`, the server
-  starts **one** background loop per process (single-flight). It also runs the loop once after the
-  first successful `bootstrap` of each process, whatever the state says: a step is cheap when
-  nothing is left, and it catches gaps the plugin couldn't flag itself (plugin-api.md §9.3).
+  starts **one** background loop per process (single-flight). It also runs the loop once after the first
+  successful `bootstrap` of each process, whatever the state says: a step is cheap when nothing is left, and
+  it catches gaps the plugin couldn't flag itself ([plugin-api.md, “Deactivation and
+  reactivation”](plugin-api.md#deactivation-and-reactivation)).
 - The loop calls `/maintenance/step` with `budgetMs: 5000`, waits 250 ms, and repeats while `more` is
   true. It updates `currentRev` from each answer.
 - It stops when `more` is false, after 3 consecutive errors (it restarts on the next trigger), or when the
@@ -1394,52 +1426,54 @@ WP-Cron:
   true. After that, neither `bootstrap` nor `rev` restarts it for 10 minutes, so a plugin that keeps
   saying `more` isn't stepped forever.
 
-### 9.3 Plugin version check
+### Plugin version check
 
-§7.1. The bundled plugin's `plugin.json` (`{version, api, features}`) and `changelog.json` are read at
-startup from the image (path decided by the orchestrator's Dockerfile change). Without them
-`plugin.bundled` is null, the checks use only `PLUGIN_API_REQUIRED`, and `plugin/download` answers 404.
+See [GET `bootstrap`](#get-bootstrap). The bundled plugin's `plugin.json` (`{version, api, features}`) and
+`changelog.json` are read at startup from `WPU_PLUGIN_BUNDLE_DIR` (the Docker image sets it to where it copies
+the plugin build; the default is the repo's `plugin/dist`). Without them `plugin.bundled` is null, the checks
+use only `PLUGIN_API_REQUIRED`, and `plugin/download` answers 404.
 
-### 9.4 Guards
+### Guards
 
 Every library route except `bootstrap` and `plugin/download` checks the last known plugin state (from
 the most recent `/info`, refreshed by `bootstrap` and at most every 5 minutes): when it isn't `ok` or
 `update-available` the route answers **409 `plugin_incompatible`**, and routes needing an optional
 feature the plugin lacks answer **409 `feature_unavailable`** with `details.feature`.
 
-## 10. Route summary
+## Route summary
 
 Relative to `<mount>/api/library/`.
 
-| Method | Route | Request | Response | Owner |
-|---|---|---|---|---|
-| GET | `bootstrap` | — | 200 `Bootstrap` (always) | S1 |
-| GET | `rev` | — | 200 `RevResponse` | S1 |
-| GET | `collection` | §6 params | 200 `CollectionResponse` | S1 |
-| GET | `facets` | §6 params | 200 `Facets` | S1 |
-| GET | `items` | `ids`, `view` | 200 `ItemsTileResponse` \| `ItemsFullResponse` | S1 |
-| PATCH | `items/:id` | `ItemPatch` | 200 `ItemPatchResponse` | S1 |
-| POST | `items/batch` | `BatchRequest` | 200 `BatchResponse` | S2 |
-| POST | `items/delete` | `DeleteRequest` | 200 `DeleteResponse` | S2 |
-| POST | `items/:id/edit` | `EditRequest` | 202 `JobAccepted` | S2 |
-| POST | `items/:id/edit/undo` | `ExpectedModified` | 202 `JobAccepted` | S2 |
-| POST | `items/:id/restore` | `ExpectedModified` | 202 `JobAccepted` | S2 |
-| POST | `items/:id/replace` | multipart `file`, `expectedModified` | 202 `JobAccepted` | S2 |
-| POST | `items/regenerate` | `RegenerateRequest` | 202 `JobAccepted` | S2 |
-| GET | `items/:id/download` | `variant` | 200 file | S2 |
-| GET | `jobs` | `ids` | 200 `JobsResponse` | S2 |
-| GET | `usage` | `ids` | 200 `UsageResponse` | S2 |
-| GET | `posts` | `search`, `limit` | 200 `PostsResponse` | S2 |
-| GET | `folders` | — | 200 `FolderTree` | S1 |
-| POST | `folders` | `FolderCreateRequest` | 201 `FolderMutationResponse` | S1 |
-| PATCH | `folders/:id` | `FolderUpdateRequest` | 200 `FolderMutationResponse` | S1 |
-| DELETE | `folders/:id` | — | 200 `FolderDeleteResponse` | S1 |
-| POST | `folders/assign` | `FolderAssignRequest` | 200 `FolderAssignResponse` | S1 |
-| GET | `trash` | — | 200 `TrashSummary` | S2 |
-| POST | `trash/restore` | `RestoreRequest` | 200 `RestoreResponse` | S2 |
-| POST | `trash/empty` | — | 200 `EmptyTrashResponse` | S2 |
-| POST | `upload` | multipart `file`, `folder` | 202 `JobAccepted` | S2 |
-| GET | `upload/jobs` | `ids` | 200 `JobsResponse` | S2 |
-| DELETE | `upload/jobs/:id` | — | 204 | S2 |
-| GET | `upload/check` | `filename` | 200 `UploadCheckResponse` | S2 |
-| GET | `plugin/download` | — | 200 zip | S2 |
+| Method | Route | Request | Response |
+|---|---|---|---|
+| GET | `bootstrap` | — | 200 `Bootstrap` (always) |
+| GET | `rev` | — | 200 `RevResponse` |
+| GET | `collection` | [The collection query](#the-collection-query) params | 200 `CollectionResponse` |
+| GET | `facets` | [The collection query](#the-collection-query) params | 200 `Facets` |
+| GET | `items` | `ids`, `view` | 200 `ItemsTileResponse` \| `ItemsFullResponse` |
+| PATCH | `items/:id` | `ItemPatch` | 200 `ItemPatchResponse` |
+| POST | `items/batch` | `BatchRequest` | 200 `BatchResponse` |
+| POST | `items/delete` | `DeleteRequest` | 200 `DeleteResponse` |
+| POST | `items/:id/edit` | `EditRequest` | 202 `JobAccepted` |
+| POST | `items/:id/edit/undo` | `ExpectedModified` | 202 `JobAccepted` |
+| POST | `items/:id/restore` | `ExpectedModified` | 202 `JobAccepted` |
+| POST | `items/:id/replace` | multipart `file`, `expectedModified` | 202 `JobAccepted` |
+| POST | `items/regenerate` | `RegenerateRequest` | 202 `JobAccepted` |
+| GET | `items/:id/download` | `variant` | 200 file |
+| GET | `jobs` | `ids` | 200 `JobsResponse` |
+| GET | `usage` | `ids` | 200 `UsageResponse` |
+| POST | `usage` | body `{ids}` | 200 `UsageResponse` |
+| GET | `posts` | `search`, `limit` | 200 `PostsResponse` |
+| GET | `folders` | — | 200 `FolderTree` |
+| POST | `folders` | `FolderCreateRequest` | 201 `FolderMutationResponse` |
+| PATCH | `folders/:id` | `FolderUpdateRequest` | 200 `FolderMutationResponse` |
+| DELETE | `folders/:id` | — | 200 `FolderDeleteResponse` |
+| POST | `folders/assign` | `FolderAssignRequest` | 200 `FolderAssignResponse` |
+| GET | `trash` | — | 200 `TrashSummary` |
+| POST | `trash/restore` | `RestoreRequest` | 200 `RestoreResponse` |
+| POST | `trash/empty` | — | 200 `EmptyTrashResponse` |
+| POST | `upload` | multipart `file`, `folder` | 202 `JobAccepted` |
+| GET | `upload/jobs` | `ids` | 200 `JobsResponse` |
+| DELETE | `upload/jobs/:id` | — | 204 |
+| GET | `upload/check` | `filename` | 200 `UploadCheckResponse` |
+| GET | `plugin/download` | — | 200 zip |

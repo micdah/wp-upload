@@ -103,7 +103,7 @@ export function renditionUrl(
     }
     return `${urls.mediaBase}${item.id}/full/${encodeURIComponent(fullFile)}`
   }
-  if (urls.images === 'picsum' && !item.blob) {
+  if (urls.images === 'picsum' && item.picsum && !item.blob) {
     return picsumUrl(item, size.width, size.height)
   }
   const name = `${baseName(item.filename)}${suffix}-${size.width}x${size.height}.jpg`

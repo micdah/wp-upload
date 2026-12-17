@@ -1415,6 +1415,7 @@ export class FakeLibrary {
         file.width > 0 ? { width: file.width, height: file.height } : null,
       usage: [],
       imageSeed: String(id),
+      picsum: false,
       blob: file.blob,
     }
     this.itemMap.set(id, item)
