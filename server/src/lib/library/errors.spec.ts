@@ -11,6 +11,7 @@ import {
   itemErrorToLibraryError,
   LibraryError,
   libraryErrorHandler,
+  normaliseWpError,
   toLibraryError,
 } from './errors.ts'
 import {
@@ -42,7 +43,7 @@ describe('toLibraryError', () => {
     })
   })
 
-  it('row 1: no response → 502 wp_unreachable', () => {
+  it('row 2: no response → 502 wp_unreachable', () => {
     expect(toLibraryError(networkError('ECONNREFUSED'))).toEqual({
       status: 502,
       body: {
@@ -53,7 +54,7 @@ describe('toLibraryError', () => {
   })
 
   it.each([['ECONNABORTED'], ['ETIMEDOUT'], ['ERR_CANCELED']])(
-    'row 2: %s → 504 wp_timeout',
+    'row 1: %s → 504 wp_timeout',
     (code) => {
       const err = new AxiosError('timeout', code, {
         headers: new AxiosHeaders(),
@@ -113,7 +114,7 @@ describe('toLibraryError', () => {
     })
   })
 
-  it('row 5: 403 → 403 forbidden with the upstream message and code', () => {
+  it('row 6: 403 → 403 forbidden with the upstream message and code', () => {
     expect(
       toLibraryError(
         wpErrorResponse(
@@ -132,13 +133,13 @@ describe('toLibraryError', () => {
     })
   })
 
-  it('a non-JSON 403 (a WAF page) → 502 wp_unexpected_response', () => {
+  it('row 5: a non-JSON 403 (a WAF page) → 502 wp_unexpected_response', () => {
     const mapped = toLibraryError(httpError(403, '<html>Blocked</html>'))
     expect(mapped.status).toBe(502)
     expect(mapped.body.code).toBe('wp_unexpected_response')
   })
 
-  it('row 6: 404 rest_no_route → 409 plugin_missing', () => {
+  it('row 7: 404 rest_no_route → 409 plugin_missing', () => {
     expect(toLibraryError(wpErrorResponse(404, 'rest_no_route'))).toEqual({
       status: 409,
       body: {
@@ -149,7 +150,7 @@ describe('toLibraryError', () => {
     })
   })
 
-  it('row 7: wpu_* codes pass through with data minus status as details', () => {
+  it('row 8: wpu_* codes pass through with data minus status as details', () => {
     expect(
       toLibraryError(
         wpErrorResponse(409, 'wpu_stale', 'The image changed.', {
@@ -166,7 +167,7 @@ describe('toLibraryError', () => {
     })
   })
 
-  it('row 7: a 5xx wpu_* code keeps its status', () => {
+  it('row 8: a 5xx wpu_* code keeps its status', () => {
     expect(
       toLibraryError(wpErrorResponse(501, 'wpu_not_implemented', 'Not yet.')),
     ).toEqual({
@@ -179,14 +180,14 @@ describe('toLibraryError', () => {
     [409, 'rest_upload_sideload_error'],
     [413, 'rest_upload_file_too_big'],
     [415, 'rest_upload_invalid_type'],
-  ])('row 8: %i %s passes through', (status, code) => {
+  ])('row 9: %i %s passes through', (status, code) => {
     expect(toLibraryError(wpErrorResponse(status, code, 'Nope.'))).toEqual({
       status,
       body: { code, message: 'Nope.' },
     })
   })
 
-  it('row 9: other 400 → invalid_request with upstream code and params', () => {
+  it('row 10: other 400 → invalid_request with upstream code and params', () => {
     expect(
       toLibraryError(
         wpErrorResponse(400, 'rest_invalid_param', 'Invalid parameter(s): x', {
@@ -207,7 +208,7 @@ describe('toLibraryError', () => {
     })
   })
 
-  it('row 10: other 404 → not_found', () => {
+  it('row 11: other 404 → not_found', () => {
     expect(
       toLibraryError(
         wpErrorResponse(404, 'rest_post_invalid_id', 'Invalid post ID.'),
@@ -222,7 +223,7 @@ describe('toLibraryError', () => {
     })
   })
 
-  it('row 11: 5xx with a JSON body → 502 wp_error', () => {
+  it('row 12: 5xx with a JSON body → 502 wp_error', () => {
     expect(
       toLibraryError(wpErrorResponse(500, 'internal_server_error')),
     ).toEqual({
@@ -235,7 +236,20 @@ describe('toLibraryError', () => {
     })
   })
 
-  it('row 12: a non-JSON body → 502 wp_unexpected_response', () => {
+  it('row 13: any other status with a JSON body → 502 wp_error', () => {
+    expect(
+      toLibraryError(wpErrorResponse(429, 'too_many', 'Slow down.')),
+    ).toEqual({
+      status: 502,
+      body: {
+        code: 'wp_error',
+        message: 'WordPress answered HTTP 429: Slow down.',
+        details: { upstreamStatus: 429, upstreamCode: 'too_many' },
+      },
+    })
+  })
+
+  it('row 5: a non-JSON body → 502 wp_unexpected_response', () => {
     const mapped = toLibraryError(httpError(500, '<html>Fatal error</html>'))
     expect(mapped.status).toBe(502)
     expect(mapped.body.code).toBe('wp_unexpected_response')
@@ -250,6 +264,110 @@ describe('toLibraryError', () => {
         message: 'Something went wrong on the server.',
       },
     })
+  })
+})
+
+describe.concurrent('normaliseWpError', () => {
+  it('maps ECONNABORTED to a 504 timeout error', () => {
+    const result = normaliseWpError({
+      isAxiosError: true,
+      code: 'ECONNABORTED',
+    })
+
+    expect(result).toEqual({
+      status: 504,
+      code: 'wp_timeout',
+      message: expect.stringContaining('did not respond in time'),
+    })
+  })
+
+  it('passes through a JSON error body from WordPress', () => {
+    const result = normaliseWpError({
+      isAxiosError: true,
+      response: {
+        status: 400,
+        data: { code: 'rest_invalid_param', message: 'Bad request' },
+      },
+    })
+
+    expect(result).toEqual({
+      status: 400,
+      code: 'rest_invalid_param',
+      message: 'Bad request',
+    })
+  })
+
+  it('falls back to "wp_error" when the JSON body has a message but no code', () => {
+    const result = normaliseWpError({
+      isAxiosError: true,
+      response: { status: 400, data: { message: 'Bad request' } },
+    })
+
+    expect(result).toEqual({
+      status: 400,
+      code: 'wp_error',
+      message: 'Bad request',
+    })
+  })
+
+  it('classifies a non-JSON response body as an unexpected response', () => {
+    const result = normaliseWpError({
+      isAxiosError: true,
+      response: { status: 503, data: '<html>Maintenance</html>' },
+    })
+
+    expect(result.status).toBe(503)
+    expect(result.code).toBe('wp_unexpected_response')
+  })
+
+  it('maps a redirect to a 502 that names the redirect target', () => {
+    const result = normaliseWpError({
+      isAxiosError: true,
+      response: {
+        status: 301,
+        data: '',
+        headers: { location: 'https://example.com/wp-json/wp/v2/media' },
+      },
+    })
+
+    expect(result).toEqual({
+      status: 502,
+      code: 'wp_redirect',
+      message: expect.stringContaining(
+        'https://example.com/wp-json/wp/v2/media',
+      ),
+    })
+    expect(result.message).toContain('WP_URL')
+  })
+
+  it('classifies a response-less axios error as unreachable', () => {
+    const result = normaliseWpError({
+      isAxiosError: true,
+      code: 'ECONNREFUSED',
+      message: 'connect ECONNREFUSED',
+    })
+
+    expect(result).toEqual({
+      status: 502,
+      code: 'wp_unreachable',
+      message: expect.stringContaining('ECONNREFUSED'),
+    })
+  })
+
+  it('classifies a non-axios Error as unreachable using its message', () => {
+    const result = normaliseWpError(new Error('boom'))
+
+    expect(result).toEqual({
+      status: 502,
+      code: 'wp_unreachable',
+      message: expect.stringContaining('boom'),
+    })
+  })
+
+  it('stringifies a thrown non-Error value', () => {
+    const result = normaliseWpError('oops')
+
+    expect(result.message).toContain('oops')
   })
 })
 

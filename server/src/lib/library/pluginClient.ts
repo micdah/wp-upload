@@ -13,6 +13,7 @@ import type {
   FolderMutationResponse,
   FolderTree,
   FolderUpdateRequest,
+  ItemFailure,
   RevResponse,
   TrashSummary,
 } from '../../../../shared/library-api.ts'
@@ -32,7 +33,7 @@ import {
 } from '../../../../shared/plugin-api.ts'
 import { env } from '../../config/env.ts'
 import { wpAxios } from '../../config/wpClient.ts'
-import { LibraryError } from './errors.ts'
+import { LibraryError, toLibraryError } from './errors.ts'
 
 // The server's client for the companion plugin (`wp-upload/v1`,
 // docs/plugin-api.md) and for the few WordPress core
@@ -501,36 +502,50 @@ export const SEND_MAX_IDLE_ROUNDS = 3
  * `send` gets the entries still to do; `idOf` says which id an entry is.
  * Gives up (500 `internal_error`) after SEND_MAX_IDLE_ROUNDS rounds in a row
  * without progress, so a plugin bug can't loop forever.
+ *
+ * A failing round fails the request only when no earlier round returned
+ * results. Otherwise the answer keeps those results (their changes are
+ * applied) and gives each unsent id the failure as its per-item error.
  */
 export async function sendUntilDone<Entry, Result extends { id: number }>(
   entries: readonly Entry[],
   idOf: (entry: Entry) => number,
   send: (entries: Entry[]) => Promise<PluginBatchEnvelope<Result>>,
-): Promise<{ rev: string; results: Result[] }> {
-  const resultsById = new Map<number, Result>()
+): Promise<{ rev: string; results: Array<Result | ItemFailure> }> {
+  const resultsById = new Map<number, Result | ItemFailure>()
   let pending = [...entries]
   let rev = ''
   let idleRounds = 0
 
   while (pending.length > 0) {
-    const answer = await send(pending)
-    rev = answer.rev
-    for (const result of answer.results) resultsById.set(result.id, result)
+    try {
+      const answer = await send(pending)
+      rev = answer.rev
+      for (const result of answer.results) resultsById.set(result.id, result)
 
-    const remaining = new Set(answer.remaining)
-    const next = pending.filter((entry) => remaining.has(idOf(entry)))
-    idleRounds = next.length === pending.length ? idleRounds + 1 : 0
-    if (idleRounds >= SEND_MAX_IDLE_ROUNDS) {
-      throw new LibraryError(
-        500,
-        'internal_error',
-        'The companion plugin made no progress on a batch.',
-      )
+      const remaining = new Set(answer.remaining)
+      const next = pending.filter((entry) => remaining.has(idOf(entry)))
+      idleRounds = next.length === pending.length ? idleRounds + 1 : 0
+      if (idleRounds >= SEND_MAX_IDLE_ROUNDS) {
+        throw new LibraryError(
+          500,
+          'internal_error',
+          'The companion plugin made no progress on a batch.',
+        )
+      }
+      pending = next
+    } catch (err) {
+      if (resultsById.size === 0) throw err
+      const { code, message } = toLibraryError(err).body
+      for (const entry of pending) {
+        const id = idOf(entry)
+        resultsById.set(id, { id, ok: false, error: { code, message } })
+      }
+      pending = []
     }
-    pending = next
   }
 
-  const results: Result[] = []
+  const results: Array<Result | ItemFailure> = []
   for (const entry of entries) {
     const result = resultsById.get(idOf(entry))
     if (result) results.push(result)
