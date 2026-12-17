@@ -14,7 +14,7 @@
 //   until the worker is replaced. The mock never answers a navigation, so
 //   the worker has no reason to see one.
 // - Requests to other origins (picsum.photos photos, web fonts). No handler
-//   matches them, and in the 50k feel review they are hundreds of round
+//   matches them, and with 50k items they are hundreds of round
 //   trips through the worker and the page.
 
 /** Whether MSW should never see this request (tested in serviceWorker.spec.ts). */

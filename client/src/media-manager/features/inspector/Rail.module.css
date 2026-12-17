@@ -1,4 +1,4 @@
-/* The inspector's icon rail (inspector.md §1): 48 px, left of the panel.
+/* The inspector's icon rail: 48 px, left of the panel.
    In the initial chunk, so it stays small; the panel's CSS is lazy. */
 
 .rail {
@@ -73,7 +73,7 @@
   content: attr(data-count);
 }
 
-/* Phone (system.md §5): the bottom sheet's tabs, along its top. */
+/* Phone: the bottom sheet's tabs, along its top. */
 @media (width < 600px) {
   .rail,
   .rail[data-open] {

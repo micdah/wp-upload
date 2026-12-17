@@ -1,4 +1,4 @@
-// Item hydration by id (server-api.md §7.5).
+// Item hydration by id.
 //
 // The grid asks for the rows it shows in **chunks of at most 100 ids**,
 // aligned to the collection order (rows 0–99, 100–199, …), so scrolling back
@@ -8,7 +8,7 @@
 // also seeds the tile cache (a tile is a subset of it).
 //
 // Ids the server reports `missing` (deleted in between) are dropped from the
-// cached collections, which are then refetched (server-api.md §7.3).
+// cached collections, which are then refetched.
 
 import {
   type QueryClient,

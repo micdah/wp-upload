@@ -8,13 +8,12 @@ import { renderLibrary } from '../../test/renderLibrary'
 import { folderUiStore } from './store'
 import { cleanupFolders } from './test/cleanup'
 
-// The folder context menu (folders.md §2, interaction-spec §10) with real
-// pointer events: Vitest's browser userEvent drives Chromium's own mouse and
-// keyboard through Playwright. M3 feel review: the menu opened at the top
-// left and nothing but Esc closed it, because its anchor never reached
-// Mantine (the target dropped the `ref`). It must open at the pointer, or
-// under the row from the keyboard, close on Esc, a click outside, a scroll
-// and a choice, and give focus back to the row.
+// The folder context menu with real pointer events: Vitest's browser
+// userEvent drives Chromium's own mouse and keyboard through Playwright. It
+// must open at the pointer, or under the row from the keyboard, close on
+// Esc, a click outside, a scroll and a choice, and give focus back to the
+// row. A target that drops the `ref` keeps the anchor from Mantine: the menu
+// then opens at the top left and only Esc closes it.
 
 failOnReactWarnings()
 afterEach(async () => {
@@ -283,7 +282,7 @@ describe('the folder context menu below 900 px (the drawer)', () => {
     expectMenuAt(menu, at.x, at.y)
   })
 
-  it('opening a folder closes the drawer (D61)', async () => {
+  it('opening a folder closes the drawer', async () => {
     const library = await renderDrawer()
     await openDrawer()
     await userEvent.click(row(/^Team/))

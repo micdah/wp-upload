@@ -1,4 +1,4 @@
-// The type filter as one segmented control (M3 feel review): a radio group,
+// The type filter as one segmented control: a radio group,
 // so it reads as exclusive next to the additive toggles. Roving tabindex;
 // arrows, Home and End move and select (APG radio group). They're claimed
 // with preventDefault, so the keymap doesn't also move the grid's focus.

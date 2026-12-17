@@ -4,8 +4,8 @@
 // route, the content type, the body's size, how it was read (the mock's own
 // parser, the browser's formData(), or not at all) and the files it held,
 // or the error. A screenshot of it tells "the body arrived empty" apart
-// from "the browser could not parse it" (M4: every upload from an iPad
-// failed as "not valid multipart data").
+// from "the browser could not parse it", the two causes of a
+// "not valid multipart data" failure.
 //
 // Each record also says how the page sent the body: as bytes (the mock
 // build's own send, multipartBytes.ts) or as FormData (any other sender).
@@ -80,7 +80,7 @@ export function uploadRecords(): UploadRecord[] {
 function createPanel(): HTMLElement {
   const element = document.createElement('div')
   element.id = PANEL_ID
-  // The slice's axe checks skip the mock's own dev UI.
+  // The e2e axe checks skip the mock's own dev UI.
   element.dataset.mockDevtools = ''
   element.setAttribute('aria-hidden', 'true')
   Object.assign(element.style, {

@@ -13,6 +13,7 @@ import {
 import { userEvent as browserUserEvent } from 'vitest/browser'
 import { commandAvailability } from '../../core/commands/registry'
 import { coreStore } from '../../core/state'
+import { recordAttribute } from '../../test/attributeLog'
 import { failOnReactWarnings } from '../../test/consoleErrors'
 import { cleanupLibrary, renderLibrary } from '../../test/renderLibrary'
 import { settleZoom } from './gestures'
@@ -29,9 +30,8 @@ import {
   stageScroller,
 } from './testing'
 
-// The stage per media type (interaction-spec §5), the player bar's keys
-// (spike C4), zoom and pan, and the touch gestures (system.md §5), in
-// Chromium over the fake library.
+// The stage per media type, the player bar's keys, zoom and pan, and the
+// touch gestures, in Chromium over the fake library.
 
 failOnReactWarnings()
 afterEach(() => {
@@ -375,7 +375,7 @@ describe('zoom and pan', () => {
   })
 })
 
-describe('pinch claims the gesture from the page (M3 feel review)', () => {
+describe('pinch claims the gesture from the page', () => {
   /** WebKit's GestureEvent, as Safari sends it (Chromium has none). */
   function gesture(
     target: EventTarget,
@@ -844,7 +844,7 @@ describe('pinch claims the gesture from the page (M3 feel review)', () => {
   })
 })
 
-describe('swipe to step on touch (system.md §5)', () => {
+describe('swipe to step on touch', () => {
   async function openSecond() {
     const rows = rowsOf(probeLibrary())
     const second = rows[1] as { id: number }
@@ -888,7 +888,7 @@ describe('swipe to step on touch (system.md §5)', () => {
     expect(search()).toContain(`item=${rows[1]?.id}`)
   })
 
-  it('resists at the first item, and a full swipe there nudges and announces (D34)', async () => {
+  it('resists at the first item, and a full swipe there nudges and announces', async () => {
     const first = rowsOf(probeLibrary())[0] as { id: number }
     const { search } = await renderLibrary({
       search: `?item=${first.id}`,
@@ -896,16 +896,15 @@ describe('swipe to step on touch (system.md §5)', () => {
     })
     const detail = await detailRegion()
     const media = await findStageMedia()
+    const nudges = recordAttribute(detail, 'data-nudge')
     pointer(media, 'pointerdown', { x: 400, y: 400 })
     pointer(media, 'pointermove', { x: 500, y: 400 })
     // A third of the way only: there is nothing before the first item.
     expect(media.parentElement?.style.transform).toBe('translateX(35px)')
     pointer(media, 'pointerup', { x: 500, y: 400 })
     expect(search()).toContain(`item=${first.id}`)
-    // The nudge clears when its animation ends: check it first.
-    await waitFor(() =>
-      expect(detail.querySelector('[data-nudge]')).not.toBeNull(),
-    )
+    await waitFor(() => expect(nudges.values).toEqual(['-1']))
+    nudges.stop()
     await waitFor(() => expect(liveRegion()).toBe('First item in this view'))
   })
 

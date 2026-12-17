@@ -1,4 +1,4 @@
-// The selection bar's content (SelectionBar.tsx): a lazy chunk (D31),
+// The selection bar's content (SelectionBar.tsx): a lazy chunk,
 // fetched when the browser is idle.
 
 import { Button, Tooltip } from '@mantine/core'

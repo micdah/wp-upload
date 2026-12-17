@@ -1,5 +1,4 @@
-/* The Move to… dialog (folders.md §7, §9), from the prototype's
-   `.move-dialog*` rules in css/features/folders.css. Tokens only. Lazy chunk.
+/* The Move to… dialog. Tokens only. Lazy chunk.
    Nothing here is `user-select: none`: options are clicked, and on iPad that
    would stop a trackpad click from handing the page the keyboard. */
 

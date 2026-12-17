@@ -8,10 +8,9 @@ import { renderLibrary } from '../../test/renderLibrary'
 import { folderUiStore } from './store'
 import { cleanupFolders } from './test/cleanup'
 
-// The folder column over the whole app and the mock library (folders.md
-// §2–§3, §8): rows and counts, opening folders, the tree's keys, expand and
-// collapse, search, and the count mode. The mock's tree (the prototype's
-// 16 folders): Brand (1) › Logos (2), Icons (3); Blog (4) › 2025 (5),
+// The folder column over the whole app and the mock library: rows and
+// counts, opening folders, the tree's keys, expand and collapse, search, and
+// the count mode. The mock's tree (16 folders): Brand (1) › Logos (2), Icons (3); Blog (4) › 2025 (5),
 // 2026 (6) › Spring campaign (7); Events (8) › …; Products (11) › …; Team
 // (14); Press kit (15); Archive (16). 93 items, 13 uncategorized.
 

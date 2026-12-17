@@ -34,11 +34,10 @@ import {
 } from '../../lib/library/errors.ts'
 import { pluginClient, TIMEOUTS } from '../../lib/library/pluginClient.ts'
 
-// GET bootstrap (server-api.md §7.1): which screen the client shows. Also
-// home to what depends on the same plugin check: the compatibility rules
-// (implementation plan §2.6), the bundled plugin's sidecars, the route guards
-// of §9.4 (`requireUsablePlugin`, `requireFeature`) and the maintenance loop
-// of §9.2.
+// GET bootstrap: which screen the client shows. Also home to what depends on
+// the same plugin check: the compatibility rules, the bundled plugin's
+// sidecars, the route guards (`requireUsablePlugin`, `requireFeature`) and the
+// maintenance loop.
 
 // ---------------------------------------------------------------------------
 // What this server needs from the plugin
@@ -47,7 +46,7 @@ import { pluginClient, TIMEOUTS } from '../../lib/library/pluginClient.ts'
 /**
  * The plugin API level this server needs (blocking check). 1.2 for
  * `upload-token`: without it, an upload WordPress dies making sub-sizes for
- * can't be recovered exactly (D92).
+ * can't be recovered exactly.
  */
 export const PLUGIN_API_REQUIRED = { major: 1, minMinor: 2 } as const
 
@@ -61,7 +60,7 @@ const MESSAGES_BY_STATE = {
 } as const
 
 // ---------------------------------------------------------------------------
-// The bundled plugin (plan §2.6, server-api §9.3)
+// The bundled plugin
 // ---------------------------------------------------------------------------
 
 /**
@@ -130,7 +129,7 @@ function readChangelog(file: string): ChangelogEntry[] {
   )
 }
 
-// Read once at startup (plan §2.6).
+// Read once at startup.
 let bundled: BundledPlugin | null = readBundledPlugin(bundledPluginDir())
 
 /** The bundled plugin's sidecars, or null without a bundled zip. */
@@ -207,7 +206,7 @@ function toNumber(part: string): number {
 }
 
 // ---------------------------------------------------------------------------
-// Deciding the states (server-api.md §7.1)
+// Deciding the states
 // ---------------------------------------------------------------------------
 
 /** What `GET /info` gave: its answer, or the error it failed with. */
@@ -278,7 +277,8 @@ function evaluateInfo(
   info: PluginInfo,
   bundledPlugin: BundledPlugin | null,
 ): Bootstrap {
-  // The frozen identity (plugin-api.md §3.1) is read first and leniently.
+  // The identity fields, present in every plugin build, are read first and
+  // leniently.
   const raw = info as unknown as Record<string, unknown>
   if (typeof raw.version !== 'string' || typeof raw.api !== 'string') {
     return wpFailure(
@@ -456,7 +456,7 @@ function isObject(value: unknown): value is Record<string, unknown> {
 // ---------------------------------------------------------------------------
 
 /**
- * Calls the plugin's `/info`, cached for 30 s per rev (server-api.md §3.2).
+ * Calls the plugin's `/info`, cached for 30 s per rev.
  * The rev comes from `/rev` (polled at most every 2 s); when that fails, its
  * error stands in for `/info`'s, except a 403, where only `/info` carries
  * the plugin's identity. So a hanging WordPress costs one timeout, not two.
@@ -508,7 +508,7 @@ export async function knownPluginCheck(): Promise<Bootstrap> {
 }
 
 // ---------------------------------------------------------------------------
-// Route guards (server-api.md §9.4)
+// Route guards
 // ---------------------------------------------------------------------------
 
 /**
@@ -554,7 +554,7 @@ export function requireFeature(feature: PluginFeature): RequestHandler {
 }
 
 // ---------------------------------------------------------------------------
-// The maintenance loop (server-api.md §9.2)
+// The maintenance loop
 // ---------------------------------------------------------------------------
 
 export const MAINTENANCE = {

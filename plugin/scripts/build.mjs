@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Builds the companion plugin for distribution (plugin-api.md §9.1, D12, D30):
+// Builds the companion plugin for distribution:
 //
 //   plugin/dist/wp-upload-companion/wp-upload-companion.php  one PHP file, every
 //       class inlined in bracketed namespaces, no autoloader. Works as a

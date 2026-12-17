@@ -120,7 +120,7 @@ describe('commandActions', () => {
     expect(labels(actions)).toContain('Download')
   })
 
-  it('leaves out Move to Trash where it is refused (D93), keeping Delete permanently…', () => {
+  it('leaves out Move to Trash where it is refused, keeping Delete permanently…', () => {
     const context = env({
       targets: 1,
       availability: (name, args) =>

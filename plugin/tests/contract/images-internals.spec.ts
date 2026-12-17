@@ -1,4 +1,4 @@
-// PHP-level regression checks of the image engine (track P2): failure paths that HTTP can't
+// PHP-level regression checks of the image engine: failure paths that HTTP can't
 // provoke (an editor that can't load, a missing backup, a failed replace) and the locking and
 // file helpers. They run PHP inside WordPress through `dev/run wp eval`, so they need Docker
 // on the host and are skipped inside the runner.
@@ -26,7 +26,7 @@ require_once ABSPATH . 'wp-admin/includes/file.php';
 require_once ABSPATH . 'wp-admin/includes/media.php';
 require_once ABSPATH . 'wp-admin/includes/image-edit.php';
 wp_set_current_user( 1 );
-function p2_jpeg_copy( $name ) {
+function test_jpeg_copy( $name ) {
   foreach ( get_posts( array( 'post_type' => 'attachment', 'post_mime_type' => 'image/jpeg', 'posts_per_page' => 50, 'fields' => 'ids', 'orderby' => 'ID', 'order' => 'ASC' ) ) as $source ) {
     $meta = wp_get_attachment_metadata( $source );
     if ( empty( $meta['original_image'] ) && ( $meta['width'] ?? 0 ) >= 600 ) {
@@ -37,7 +37,7 @@ function p2_jpeg_copy( $name ) {
   }
   return 0;
 }
-function p2_files( $id ) {
+function test_files( $id ) {
   $dir = dirname( get_attached_file( $id ) );
   $out = array();
   foreach ( Files::of_meta( wp_get_attachment_metadata( $id ) ) as $name ) {
@@ -53,9 +53,9 @@ const runnable = wpEvalAvailable
 vi.setConfig({ testTimeout: 120_000 })
 
 describe.skipIf(!runnable)('image engine internals', () => {
-  it('keeps the undo stack and the original when a replace fails (finding 1)', () => {
+  it('keeps the undo stack and the original when a replace fails', () => {
     const result = php(`
-      $id = p2_jpeg_copy( 'p2-replace-fail.jpg' );
+      $id = test_jpeg_copy( 'test-replace-fail.jpg' );
       $before = md5_file( get_attached_file( $id ) );
       Engine::edit( $id, array( array( 'op' => 'flipH' ) ), null, 'all' );
       $bad = wp_tempnam( 'bad.jpg' );
@@ -78,17 +78,17 @@ describe.skipIf(!runnable)('image engine internals', () => {
     expect(result.restored).toBe(true)
   })
 
-  it('answers an error and keeps every size when the editor can’t load (finding 2)', () => {
+  it('answers an error and keeps every size when the editor can’t load', () => {
     const result = php(`
-      $id = p2_jpeg_copy( 'p2-regenerate-fail.jpg' );
-      $files = p2_files( $id );
+      $id = test_jpeg_copy( 'test-regenerate-fail.jpg' );
+      $files = test_files( $id );
       add_filter( 'wp_image_editors', '__return_empty_array', 999 );
       $regenerate = Engine::regenerate( $id );
       remove_all_filters( 'wp_image_editors' );
       echo wp_json_encode( array(
         'error' => is_wp_error( $regenerate ) ? $regenerate->get_error_code() : null,
         'status' => is_wp_error( $regenerate ) ? $regenerate->get_error_data()['status'] : null,
-        'same' => p2_files( $id ) === $files,
+        'same' => test_files( $id ) === $files,
         'sizes' => count( $files ),
       ) );
       wp_delete_attachment( $id, true );
@@ -99,33 +99,33 @@ describe.skipIf(!runnable)('image engine internals', () => {
     expect(result.same).toBe(true)
   })
 
-  it('never writes sub-sizes in place while regenerating (finding 3)', () => {
+  it('never writes sub-sizes in place while regenerating', () => {
     const result = php(`
-      $id = p2_jpeg_copy( 'p2-regenerate-inodes.jpg' );
+      $id = test_jpeg_copy( 'test-regenerate-inodes.jpg' );
       $dir = dirname( get_attached_file( $id ) );
       $meta = wp_get_attachment_metadata( $id );
       $thumb = $dir . '/' . $meta['sizes']['thumbnail']['file'];
-      link( $thumb, $thumb . '.p2-link' );
-      $linked = md5_file( $thumb . '.p2-link' );
+      link( $thumb, $thumb . '.test-link' );
+      $linked = md5_file( $thumb . '.test-link' );
       Engine::regenerate( $id );
       clearstatcache();
       echo wp_json_encode( array(
-        'linkUnchanged' => md5_file( $thumb . '.p2-link' ) === $linked,
-        'newInode' => fileinode( $thumb ) !== fileinode( $thumb . '.p2-link' ),
+        'linkUnchanged' => md5_file( $thumb . '.test-link' ) === $linked,
+        'newInode' => fileinode( $thumb ) !== fileinode( $thumb . '.test-link' ),
       ) );
-      unlink( $thumb . '.p2-link' );
+      unlink( $thumb . '.test-link' );
       wp_delete_attachment( $id, true );
     `)
     expect(result).toEqual({ linkUnchanged: true, newInode: true })
   })
 
-  it('refuses a PDF regenerate the site can’t render and keeps its previews (finding 4)', () => {
+  it('refuses a PDF regenerate the site can’t render and keeps its previews', () => {
     const result = php(`
       $pdf = get_posts( array( 'post_type' => 'attachment', 'post_mime_type' => 'application/pdf', 'posts_per_page' => 1, 'fields' => 'ids' ) );
       if ( ! $pdf ) { echo wp_json_encode( array( 'skip' => true ) ); return; }
       $id = $pdf[0];
       $meta = wp_get_attachment_metadata( $id );
-      $files = p2_files( $id );
+      $files = test_files( $id );
       add_filter( 'wp_image_editors', '__return_empty_array', 999 );
       $regenerate = Engine::regenerate( $id );
       remove_all_filters( 'wp_image_editors' );
@@ -133,7 +133,7 @@ describe.skipIf(!runnable)('image engine internals', () => {
         'error' => is_wp_error( $regenerate ) ? $regenerate->get_error_code() : null,
         'status' => is_wp_error( $regenerate ) ? $regenerate->get_error_data()['status'] : null,
         'metaSame' => wp_get_attachment_metadata( $id ) === $meta,
-        'filesSame' => p2_files( $id ) === $files,
+        'filesSame' => test_files( $id ) === $files,
       ) );
     `)
     if (result.skip) return
@@ -145,10 +145,10 @@ describe.skipIf(!runnable)('image engine internals', () => {
     })
   })
 
-  it('takes the item lock atomically and releases only its own (finding 8)', () => {
+  it('takes the item lock atomically and releases only its own', () => {
     const result = php(`
       global $wpdb;
-      $key = 'wpu_p2_test_lock';
+      $key = 'wpu_test_lock';
       $wpdb->delete( $wpdb->options, array( 'option_name' => $key ) );
       $first = OptionLock::acquire( $key, 60 );
       $second = OptionLock::acquire( $key, 60 );
@@ -170,23 +170,23 @@ describe.skipIf(!runnable)('image engine internals', () => {
     })
   })
 
-  it('copies over a file without writing through its hard links (finding 9)', () => {
+  it('copies over a file without writing through its hard links', () => {
     const result = php(`
       $dir = get_temp_dir();
-      file_put_contents( "$dir/p2-target", 'old' );
-      @unlink( "$dir/p2-backup" );
-      link( "$dir/p2-target", "$dir/p2-backup" );
-      file_put_contents( "$dir/p2-source", 'new' );
-      $ok = Files::copy_replace( "$dir/p2-source", "$dir/p2-target" );
-      echo wp_json_encode( array( 'ok' => $ok, 'target' => file_get_contents( "$dir/p2-target" ), 'backup' => file_get_contents( "$dir/p2-backup" ) ) );
-      foreach ( array( 'p2-target', 'p2-backup', 'p2-source' ) as $name ) { @unlink( "$dir/$name" ); }
+      file_put_contents( "$dir/test-target", 'old' );
+      @unlink( "$dir/test-backup" );
+      link( "$dir/test-target", "$dir/test-backup" );
+      file_put_contents( "$dir/test-source", 'new' );
+      $ok = Files::copy_replace( "$dir/test-source", "$dir/test-target" );
+      echo wp_json_encode( array( 'ok' => $ok, 'target' => file_get_contents( "$dir/test-target" ), 'backup' => file_get_contents( "$dir/test-backup" ) ) );
+      foreach ( array( 'test-target', 'test-backup', 'test-source' ) as $name ) { @unlink( "$dir/$name" ); }
     `)
     expect(result).toEqual({ ok: true, target: 'new', backup: 'old' })
   })
 
-  it('refuses an undo whose backup is missing and keeps the stack (finding 10)', () => {
+  it('refuses an undo whose backup is missing and keeps the stack', () => {
     const result = php(`
-      $id = p2_jpeg_copy( 'p2-undo-missing.jpg' );
+      $id = test_jpeg_copy( 'test-undo-missing.jpg' );
       Engine::edit( $id, array( array( 'op' => 'rotate', 'angle' => 90 ) ), null, 'all' );
       $stack = EditStack::get( $id );
       $dir = dirname( get_attached_file( $id ) );
@@ -206,9 +206,9 @@ describe.skipIf(!runnable)('image engine internals', () => {
     expect(result.width).toBe(result.rotatedWidth)
   })
 
-  it('treats a wp-admin thumbnail-only edit as a change that ends the undo stack (finding 11)', () => {
+  it('treats a wp-admin thumbnail-only edit as a change that ends the undo stack', () => {
     const result = php(`
-      $id = p2_jpeg_copy( 'p2-admin-thumb.jpg' );
+      $id = test_jpeg_copy( 'test-admin-thumb.jpg' );
       Engine::edit( $id, array( array( 'op' => 'flipH' ) ), null, 'all' );
       $before = Engine::state( $id )['undoable'];
       add_filter( 'image_edit_thumbnails_separately', '__return_true' );

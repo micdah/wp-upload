@@ -9,8 +9,6 @@
  * add_option() isn't used: it checks with get_option() and then upserts, so
  * two requests can both believe they created the row.
  *
- * Owned by track P2.
- *
  * @package WpUpload\Companion
  */
 

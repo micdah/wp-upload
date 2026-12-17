@@ -1,5 +1,4 @@
 import type { Locator, Page } from '@playwright/test'
-import { pickFiles, png } from '../support/b2-upload.ts'
 import { expect, test } from '../support/fixtures.ts'
 import { expectFocusWithin } from '../support/focus.ts'
 import {
@@ -7,6 +6,7 @@ import {
   expectAnnounced,
   recordAnnouncements,
 } from '../support/live-region.ts'
+import { pickFiles, png } from '../support/upload.ts'
 
 // What a screen reader gets, through the accessibility tree Playwright
 // computes: landmarks and headings per screen; names, roles and states on

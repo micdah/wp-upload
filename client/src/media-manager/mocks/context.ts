@@ -24,7 +24,7 @@ import type { MediaUrls } from './fake/dto'
 import { generateDataset } from './fake/generate'
 import { FakeLibrary } from './fake/library'
 import type { RenderImage } from './fake/render'
-import { FAKE_USERS, prototypeDataset } from './fake/seed'
+import { FAKE_USERS, sampleDataset } from './fake/seed'
 import type { FakeDataset } from './fake/types'
 import { DEFAULT_SETTINGS, type MockSettings } from './scenarios'
 
@@ -95,7 +95,7 @@ function dataset(settings: MockSettings): FakeDataset {
       return { ...generated, users: FAKE_USERS }
     }
     default:
-      return prototypeDataset({ withTrash: settings.trash })
+      return sampleDataset({ withTrash: settings.trash })
   }
 }
 
@@ -189,7 +189,7 @@ export function pluginStatus(context: MockContext): PluginStatus | null {
   }
 }
 
-/** The fixture's features; `no-facets-controls` plays a plugin from before D67. */
+/** The fixture's features; `no-facets-controls` plays a plugin without faceted counts. */
 function pluginFeatures(
   fixture: readonly string[],
   settings: MockSettings,

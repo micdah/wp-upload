@@ -5,7 +5,7 @@ import { page } from 'vitest/browser'
 import { failOnReactWarnings } from '../../test/consoleErrors'
 import { cleanupLibrary, renderLibrary } from '../../test/renderLibrary'
 
-// The `?` sheet's size (M4 feel review): as tall as its content up to the
+// The `?` sheet's size: as tall as its content up to the
 // viewport less its margins, scrolling only when it doesn't fit; full screen
 // on a phone.
 

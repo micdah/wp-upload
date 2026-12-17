@@ -1,15 +1,15 @@
 #!/usr/bin/env node
-// Bundle budget for the media manager (plan §9 and §8 "Bundle and URL guards").
+// Bundle budget for the media manager.
 //
 // Builds the client in memory with the real vite.config.ts and checks:
 //
 //   1. The initial media-manager chunk — MediaManagerApp's chunk plus every
 //      chunk and stylesheet it loads statically, minus what the entry already
-//      loaded — is at most 200 kB gzip (D89). The editor, palette, sheet, trash and
+//      loaded — is at most 200 kB gzip. The editor, palette, sheet, trash and
 //      onboarding are meant to be nested lazy chunks, so they don't count.
 //   2. No media-manager module is in the entry chunk (or anything it loads
 //      statically), so the two budgets measure separate code.
-//   3. The entry chunk grows by at most 5 kB gzip over the M0 baseline.
+//   3. The entry chunk grows by at most 5 kB gzip over its baseline.
 //   4. No mock code (MSW, client/src/media-manager/mocks) is in the build,
 //      and no trace of the mock build's multipart byte send (its names and
 //      header), whose loader in core/data/multipartSend.ts is behind
@@ -33,15 +33,15 @@ import { build } from 'vite'
 
 const KB = 1000
 
-/** Plan §9, D89: the initial media-manager chunk, JS plus CSS. */
+/** The initial media-manager chunk, JS plus CSS. */
 const MEDIA_MANAGER_INITIAL_BUDGET = 200 * KB
 
-/** Plan §9 / F3 brief: how much the entry chunk may grow over the baseline. */
+/** How much the entry chunk may grow over the baseline. */
 const ENTRY_GROWTH_BUDGET = 5 * KB
 
 /**
- * Gzip size of the entry chunk (JS and CSS the entry loads statically) at
- * the M0 scaffold (feature/media-manager @ e09ac4f), measured by this script.
+ * Gzip size of the entry chunk (JS and CSS the entry loads statically) when
+ * the media manager was added, measured by this script.
  * Raise it only on purpose, with the reason in the commit message.
  */
 const ENTRY_BASELINE = 69_101

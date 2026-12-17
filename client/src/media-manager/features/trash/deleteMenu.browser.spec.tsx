@@ -12,10 +12,10 @@ import {
   renderLibrary,
 } from '../../test/renderLibrary'
 
-// The mouse's Delete (system.md §2 "Mouse", D93): inside a folder, the
-// selection bar's and the inspector's Delete open a menu, Move to Trash (Del)
-// or Delete permanently… (Shift+Del) and Remove from the folder (no key);
-// outside a folder they do the first at once, after its confirm.
+// The mouse's Delete: inside a folder, the selection bar's and the
+// inspector's Delete open a menu, Move to Trash (Del) or Delete
+// permanently… (Shift+Del) and Remove from the folder (no key); outside a
+// folder they do the first at once, after its confirm.
 
 failOnReactWarnings()
 afterEach(() => {
@@ -28,6 +28,19 @@ afterEach(() => {
 })
 
 const PRESS_KIT = '?folder=15'
+
+/**
+ * Opens Press kit and waits for its row in the folder tree. The menu names
+ * the folder from the same folder query, which can settle after the grid's
+ * tiles; until then it can only say "Remove from this folder".
+ */
+async function renderPressKit(
+  options: { scenario?: string } = {},
+): Promise<RenderedLibrary> {
+  const library = await renderLibrary({ ...options, search: PRESS_KIT })
+  await screen.findByRole('treeitem', { name: /^Press kit/ }, { timeout: 5000 })
+  return library
+}
 
 function tiles(): HTMLElement[] {
   return screen.getAllByRole('gridcell')
@@ -112,7 +125,7 @@ async function confirmTrash(name: string | RegExp): Promise<void> {
 
 describe('the Delete menu inside a folder', () => {
   it('Trash off: Delete permanently… (Shift+Del) and Remove from “Press kit” (no key)', async () => {
-    await renderLibrary({ search: PRESS_KIT })
+    await renderPressKit()
     await selectTwo()
     const menu = await openMenu(await barDelete())
     const [library, remove] = menuItems(menu)
@@ -128,7 +141,7 @@ describe('the Delete menu inside a folder', () => {
   })
 
   it('Trash on: Move to Trash (Del) first', async () => {
-    await renderLibrary({ scenario: 'trash', search: PRESS_KIT })
+    await renderPressKit({ scenario: 'trash' })
     await selectTwo()
     const menu = await openMenu(await barDelete())
     expect(menuItems(menu).map((item) => item.textContent)).toEqual([
@@ -138,7 +151,7 @@ describe('the Delete menu inside a folder', () => {
   })
 
   it('Remove from the folder removes the selection from it, with Undo', async () => {
-    const library = await renderLibrary({ search: PRESS_KIT })
+    const library = await renderPressKit()
     const ids = await selectTwo()
     const menu = await openMenu(await barDelete())
     await userEvent
@@ -154,7 +167,7 @@ describe('the Delete menu inside a folder', () => {
   })
 
   it('Delete permanently… asks first, then deletes the selection', async () => {
-    const library = await renderLibrary({ search: PRESS_KIT })
+    const library = await renderPressKit()
     const user = userEvent.setup()
     const ids = await selectTwo()
     const menu = await openMenu(await barDelete())
@@ -176,10 +189,7 @@ describe('the Delete menu inside a folder', () => {
   })
 
   it('Move to Trash trashes the selection after its confirm', async () => {
-    const library = await renderLibrary({
-      scenario: 'trash',
-      search: PRESS_KIT,
-    })
+    const library = await renderPressKit({ scenario: 'trash' })
     const ids = await selectTwo()
     const menu = await openMenu(await barDelete())
     await userEvent
@@ -204,7 +214,7 @@ describe('the Delete menu inside a folder', () => {
   })
 
   it('Esc closes the menu and nothing more', async () => {
-    const library = await renderLibrary({ search: PRESS_KIT })
+    const library = await renderPressKit()
     const ids = await selectTwo()
     const button = await barDelete()
     await openMenu(button)
@@ -221,7 +231,7 @@ describe('the Delete menu inside a folder', () => {
   })
 
   it('the inspector’s Delete opens the same menu for the focused item', async () => {
-    const library = await renderLibrary({ search: PRESS_KIT })
+    const library = await renderPressKit()
     const id = await focusFirst(library)
     const menu = await openMenu(await inspectorDelete())
     expect(menuItems(menu).map((item) => item.textContent)).toEqual([
@@ -236,7 +246,7 @@ describe('the Delete menu inside a folder', () => {
   })
 
   it('the inspector’s Delete permanently… deletes the focused item', async () => {
-    const library = await renderLibrary({ search: PRESS_KIT })
+    const library = await renderPressKit()
     const user = userEvent.setup()
     const id = await focusFirst(library)
     const menu = await openMenu(await inspectorDelete())

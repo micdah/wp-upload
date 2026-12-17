@@ -1,8 +1,7 @@
-// The `phone` feature (track B6): the phone chrome below 600 px (system.md
-// §5). Its parts are one lazy chunk (chrome.tsx) that loads only at phone
-// width; each export here renders nothing at any other width. The tablet
-// and phone layouts themselves are breakpoint CSS next to what they lay out.
-// The shell imports these exports directly: keep their names.
+// The `phone` feature: the phone chrome below 600 px. Its parts are one
+// lazy chunk (chrome.tsx) that loads only at phone width; each export here
+// renders nothing at any other width. The tablet and phone layouts
+// themselves are breakpoint CSS next to what they lay out.
 
 import { type ComponentType, lazy, Suspense } from 'react'
 import { useCore, viewportForWidth } from '../../core/state'

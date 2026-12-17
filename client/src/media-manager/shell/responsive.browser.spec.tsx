@@ -7,7 +7,7 @@ import { coreStore, isFoldersOpen, isInspectorOpen } from '../core/state'
 import { failOnReactWarnings } from '../test/consoleErrors'
 import { cleanupLibrary, renderLibrary } from '../test/renderLibrary'
 
-// The shell below 1200 px (track B6, system.md §5): the tablet toolbar and
+// The shell below 1200 px: the tablet toolbar and
 // its collapsed search, the phone chrome (breadcrumb, More menu, bottom
 // sheet with its handle, full-screen detail), the editor overlay's inert
 // chrome, and focus return for the drawer and sheet.
@@ -305,7 +305,7 @@ describe('a phone (< 600 px)', () => {
     ).toBe('true')
     await user.click(oldest)
     await waitFor(() => expect(search()).toContain('sort=date-asc'))
-    // Replaced, not pushed (D16).
+    // Replaced, not pushed.
     expect(history.entries().searches.length).toBe(entries)
     // Focus returns to More.
     await waitFor(() => expect(document.activeElement).toBe(more))

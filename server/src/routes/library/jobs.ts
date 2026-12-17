@@ -13,7 +13,7 @@ import {
 } from '../../lib/library/errors.ts'
 import { lookupJob } from '../../lib/library/jobs.ts'
 
-// GET jobs (server-api.md §7.13): polls jobs of any kind. `upload/jobs`
+// GET jobs: polls jobs of any kind. `upload/jobs`
 // (upload.ts) reads the same registry but only finds upload jobs.
 
 export const jobsRouter = Router()

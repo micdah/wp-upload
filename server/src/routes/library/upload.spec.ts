@@ -431,7 +431,12 @@ describe('POST upload', () => {
     process.env.TMPDIR = tempDir
     env.maxFileSizeMb = 1
     onTestFinished(() => {
-      process.env.TMPDIR = originalTmpdir
+      // Assigning undefined would store the string "undefined", a relative directory.
+      if (originalTmpdir === undefined) {
+        delete process.env.TMPDIR
+      } else {
+        process.env.TMPDIR = originalTmpdir
+      }
       env.maxFileSizeMb = originalMaxMb
       fs.rmSync(tempDir, { recursive: true, force: true })
     })

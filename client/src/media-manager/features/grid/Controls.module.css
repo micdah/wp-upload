@@ -1,5 +1,4 @@
-/* The grid's toolbar controls: the layout toggle and the density slider
-   (prototype components.css `.segmented`, `.density`). */
+/* The grid's toolbar controls: the layout toggle and the density slider. */
 
 /* Layout toggle and density slider. */
 .viewControls {
@@ -90,7 +89,7 @@
   border-radius: var(--radius-xs);
 }
 
-/* system.md §5: tablets drop the density slider; on a phone the layout
+/* Tablets drop the density slider; on a phone the layout
    toggle and thumbnail size are in the More menu (features/phone). */
 @media (width < 900px) {
   .density {

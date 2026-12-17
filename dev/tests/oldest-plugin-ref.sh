@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Tests for oldest_supported_plugin_ref (dev/lib/suites.sh, D48(4)): plugin-contract's
+# Tests for oldest_supported_plugin_ref (dev/lib/suites.sh): plugin-contract's
 # "oldest supported build" is the oldest `plugin-v*` tag whose WPU_API meets the server's
 # PLUGIN_API_REQUIRED. Runs in a throwaway git repository, so no tag ever reaches the real one.
 # Run by `dev/run test unit` (in the runner); also runnable on the host: bash dev/tests/oldest-plugin-ref.sh

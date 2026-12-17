@@ -1,11 +1,11 @@
-// The full-window drop overlay (system.md §1): while files are dragged over
-// the window it names where they will go and gives the site's limits.
+// The full-window drop overlay: while files are dragged over the window it
+// names where they will go and gives the site's limits.
 //
 // The entry's window listener (index.tsx) decides when a file drag is on:
 // it sees every `dragover`, ignores tile drags (no files) and drags over a
-// local drop zone (`[data-mm-drop-zone]`, B1's Replace), and ends the drag
-// on drop or once `dragover` stops (the pointer left the window, or the
-// drag was cancelled), which works the same in every browser. The drop
+// local drop zone (`[data-mm-drop-zone]`, the editor's Replace), and ends
+// the drag on drop or once `dragover` stops (the pointer left the window, or
+// the drag was cancelled), which works the same in every browser. The drop
 // itself is handled and claimed there too.
 //
 // Purely visual (aria-hidden, no pointer events): its text goes to the live

@@ -1,7 +1,7 @@
-// The sort menu in the toolbar (interaction-spec §3): the current sort as the
-// button's text, the eight orders as menu items with the current one checked
-// (`aria-current`: Mantine's items are always `menuitem`). Writes `sort` with
-// replace (D16); the selection is kept (§1).
+// The sort menu in the toolbar: the current sort as the button's text, the
+// eight orders as menu items with the current one checked (`aria-current`:
+// Mantine's items are always `menuitem`). Writes `sort` with replace; the
+// selection is kept.
 
 import { Menu } from '@mantine/core'
 import { ChevronDownIcon, SortIcon } from '../../core/ui/icons'
@@ -11,7 +11,7 @@ import { MenuChoice, MenuGroup } from './MenuChoice'
 import { SORT_LABELS, SORT_OPTIONS } from './model'
 
 export function SortMenu() {
-  // The Trash has its own order and ignores sort (server-api.md §6).
+  // The Trash has its own order and ignores sort.
   const inTrash = useUrlState((state) => state.folder === 'trash')
   return inTrash ? null : <Sort />
 }

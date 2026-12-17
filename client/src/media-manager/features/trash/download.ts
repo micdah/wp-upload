@@ -1,10 +1,11 @@
 // Same-origin downloads through the server (`items/:id/download`), in a
-// hidden iframe so the page stays put and a failure can be read (D43).
+// hidden iframe so the page stays put and a failure can be read.
 //
 // A file arrives as an attachment, which the browser saves without
 // rendering anything in the frame. When the server can't fetch the file it
-// answers with a JSON error instead (server-api.md §7.16), and the frame
-// renders that document: its text is the error, and the toast says so.
+// answers with a JSON error instead (`docs/server-api.md`, "GET
+// items/:id/download"), and the frame renders that document: its text is
+// the error, and the toast says so.
 
 /** How long a frame waits for an answer before it is removed. */
 export const DOWNLOAD_FRAME_MS = 60_000

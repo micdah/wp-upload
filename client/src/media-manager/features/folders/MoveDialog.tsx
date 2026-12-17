@@ -1,4 +1,4 @@
-// "Move to…" (folders.md §7): the keyboard and touch alternative to drag and
+// "Move to…": the keyboard and touch alternative to drag and
 // drop. A dialog with a combobox over a listbox of folders moves the selected
 // media (M, the `folders.move-to` command) or a folder (its context menu, M
 // on a tree row). The column renders <MoveDialogHost/> once; it shows the
@@ -9,7 +9,7 @@
 // so the toast, Undo and focus-follow behave as for drag and drop.
 //
 // Focus: the search field takes focus on open. Closing unmounts the Modal at
-// once, so Mantine's own returnFocus never runs (spike C4); like confirm(),
+// once, so Mantine's own returnFocus never runs; like confirm(),
 // the dialog puts focus back on the element focused before it opened, once
 // nothing else has taken it (moveItemsTo moves it to the next tile when the
 // moved items leave the folder being viewed: the M → Enter → M triage flow).
@@ -158,7 +158,8 @@ const NO_IDS: readonly number[] = []
 /**
  * Options rendered when the dialog opens (more than the list shows); the
  * rest follow in a transition, so the opening task doesn't grow with the
- * folder count (A1 perf: 300 folders were most of its script and style).
+ * folder count (with 300 folders, building them all was most of its script
+ * and style).
  */
 const FIRST_OPTIONS = 40
 

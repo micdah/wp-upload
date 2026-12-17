@@ -1,7 +1,7 @@
-// Folder operations as the user sees them (folders.md §4–§7, §9): each one
-// checks permission first and says why when it can't run, calls the data
-// layer (core/data/folders.ts), and ends in the toast, Undo, focus and
-// announcement the spec describes. Commands, the column, its menus, drag and
+// Folder operations as the user sees them: each one checks permission first
+// and says why when it can't run, calls the data layer
+// (core/data/folders.ts), and ends in its toast, Undo, focus and
+// announcement. Commands, the column, its menus, drag and
 // drop and the Move dialog all go through here, so every path behaves alike.
 //
 // This module is loaded lazily (with the column), so the initial chunk only
@@ -127,8 +127,7 @@ export function rowName(ref: RowRef): string {
 
 /**
  * Whether a folder change may run now. When it can't, a toast says why
- * (folders.md §9: per-user mode and offline refuse with a sentence, never
- * silently). The plugin refuses the same requests anyway.
+ * (per-user mode and offline refuse with a sentence, never silently). The plugin refuses the same requests anyway.
  */
 export function guardFolderChange(action: PermAction): boolean {
   const refusal = folderRefusal(action)
@@ -264,8 +263,7 @@ export function openColumn(): void {
 
 /**
  * Makes a row visible: clears the folder search and expands its ancestors
- * (and itself with `includeSelf`), so an edited or revealed row is on screen
- * (folders.md §11 "Hidden folders").
+ * (and itself with `includeSelf`), so an edited or revealed row is on screen.
  */
 export function revealRow(id: number, includeSelf = false): void {
   const index = currentIndex()
@@ -284,7 +282,8 @@ export function revealRow(id: number, includeSelf = false): void {
 
 /**
  * Opens a folder (Enter, Space or a click): filters the grid, clears the
- * selection (core sync) and replaces `?folder=` (D16). Leaves detail mode.
+ * selection (core sync) and replaces `?folder=` in the history (only detail mode pushes). Leaves
+ * detail mode.
  */
 export function openFolder(ref: FolderRef): void {
   const url = urlStore()
@@ -293,7 +292,7 @@ export function openFolder(ref: FolderRef): void {
     folderUiStore.setState({ focusedRow: ref })
     return
   }
-  // A guard (unsaved edits, D86) may hold it: this follows once it applies.
+  // A guard (unsaved edits) may hold it: this follows once it applies.
   url.navigate(
     { folder: ref, item: null },
     {
@@ -328,7 +327,7 @@ export function collapseAll(): void {
   announce('All folders collapsed')
 }
 
-// ---- Create and rename (folders.md §4) --------------------------------------------------
+// ---- Create and rename ------------------------------------------------------------------
 
 /** Starts a new folder under `parent` (0 = the top level). */
 export function startCreate(parent: number): void {
@@ -563,7 +562,7 @@ async function undoRename(
   flashRow(id)
 }
 
-// ---- Delete (folders.md §5) -------------------------------------------------------------
+// ---- Delete -----------------------------------------------------------------------------
 
 /** The confirm's wording, from the real numbers. */
 export function deleteWording(
@@ -628,7 +627,7 @@ export async function confirmDeleteFolder(ref: RowRef | null): Promise<void> {
     const viewed = urlStore().get().folder
     if (typeof viewed === 'number' && response.deletedIds.includes(viewed)) {
       // You were inside the deleted subtree: land in Uncategorized, as
-      // FileBird does (folders.md §11).
+      // FileBird does.
       urlStore().navigate({ folder: ROOT_ID, item: null })
     }
     requestRowFocus(parent !== ROOT_ID && isRealFolder(parent) ? parent : 'all')
@@ -643,7 +642,7 @@ export async function confirmDeleteFolder(ref: RowRef | null): Promise<void> {
   }
 }
 
-// ---- Moving media (folders.md §6–§7) ---------------------------------------------------
+// ---- Moving media -----------------------------------------------------------------------
 
 export interface MoveItemsOptions {
   /**
@@ -651,7 +650,7 @@ export interface MoveItemsOptions {
    * focus follows to the next remaining tile, so M → Enter → M continues.
    */
   moveKeyboardFocus?: boolean
-  /** The toast's wording for remove-from-folder (system.md §2). */
+  /** The toast's wording for remove-from-folder. */
   removeFrom?: number
 }
 
@@ -842,7 +841,7 @@ export async function moveItemsTo(
   }
 }
 
-/** The ids M and Delete act on (D73: the stage item in detail mode). */
+/** The ids M and Delete act on (the stage item in detail mode). */
 export function currentTargets(): number[] {
   return currentItemTargets()
 }
@@ -861,7 +860,7 @@ export function moveTargetsToFolder(only?: readonly number[]): void {
 }
 
 /**
- * Remove from folder (menus and the palette, D93): the targets (or `only`)
+ * Remove from folder (menus and the palette; no key): the targets (or `only`)
  * go to Uncategorized, with Undo.
  */
 export async function removeTargetsFromFolder(
@@ -882,7 +881,7 @@ export async function removeTargetsFromFolder(
   })
 }
 
-// ---- Moving folders (folders.md §6–§7) ------------------------------------------------------
+// ---- Moving folders ---------------------------------------------------------------------
 
 /**
  * Moves a folder to `move` (drag and drop, Move to… in folder mode). Toast
@@ -1044,7 +1043,7 @@ export async function createTopLevelFolder(
   }
 }
 
-// ---- Pro colours (folders.md §9) ---------------------------------------------------------
+// ---- Pro colours ------------------------------------------------------------------------
 
 export async function setFolderColor(
   id: number,

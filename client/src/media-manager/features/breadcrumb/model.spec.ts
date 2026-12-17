@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { FolderTree } from '../../../../../shared/library-api'
 import { collapseTrail, folderTrail, maxHidden, showingMessage } from './model'
 
-// The folder breadcrumb's trail and its collapse rule (D91).
+// The folder breadcrumb's trail and its collapse rule.
 
 const tree = {
   folders: [

@@ -372,7 +372,7 @@ describe('the actions row', () => {
     for (const name of ['Edit image', 'Download', 'Delete']) {
       const button = screen.getByRole('button', { name })
       expect(button.getAttribute('aria-disabled'), name).toBe('true')
-      expect(description(button), name).toBe('Not available yet')
+      expect(description(button), name).toBe('Not available')
     }
   })
 
@@ -437,7 +437,7 @@ describe('the batch actions row', () => {
     for (const name of ['Move to folder', 'Download', 'Delete']) {
       const button = screen.getByRole('button', { name })
       expect(button.getAttribute('aria-disabled'), name).toBe('true')
-      expect(description(button), name).toBe('Not available yet')
+      expect(description(button), name).toBe('Not available')
     }
   })
 

@@ -1,5 +1,5 @@
-/* The command palette (system.md §4), after the prototype's `.mm-palette*`
-   rules. Tokens only. Lazy chunk. Nothing here is `user-select: none`: options
+/* The command palette. Tokens only. Lazy chunk. Nothing here is
+   `user-select: none`: options
    are clicked and tapped (the list is `data-mm-no-select` instead). */
 
 .content {

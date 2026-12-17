@@ -23,8 +23,7 @@ import {
 } from '../../lib/library/pluginClient.ts'
 import { requireFeature } from './bootstrap.ts'
 
-// GET collection (server-api.md §7.3) and the collection query of §6, which
-// GET facets shares.
+// GET collection and the collection query, which GET facets shares.
 
 export const COLLECTION_PARAMS = [
   'folder',
@@ -37,7 +36,7 @@ export const COLLECTION_PARAMS = [
   'sort',
 ] as const
 
-/** More search terms than this → 400 (server-api.md §6). */
+/** More search terms than this → 400. */
 export const MAX_SEARCH_TERMS = 10
 
 const folderPattern = new RegExp(FOLDER_PARAM_PATTERN)
@@ -64,7 +63,7 @@ export interface ParsedCollectionQuery {
 }
 
 /**
- * Validates and normalises the collection query (server-api.md §6). Unknown
+ * Validates and normalises the collection query. Unknown
  * parameters and invalid values are 400 `invalid_request`. `folder=trash`
  * ignores every other filter and the sort, so they're dropped here too.
  */

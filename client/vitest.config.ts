@@ -3,7 +3,7 @@ import { playwright } from '@vitest/browser-playwright'
 import { msw } from 'msw/vite'
 import { defineConfig } from 'vitest/config'
 
-// Client tests (plan §8), in two projects:
+// Client tests, in two projects:
 //
 // - `unit`: pure modules in Node (`*.spec.ts`). Fast, no DOM.
 // - `browser`: components in real Chromium through Vitest browser mode

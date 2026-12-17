@@ -6,9 +6,9 @@ import { bootstrapPluginMissing } from '../../../../../shared/fixtures/bootstrap
 import { failOnReactWarnings } from '../../test/consoleErrors'
 import { cleanupLibrary, renderLibrary } from '../../test/renderLibrary'
 
-// The blocking plugin states (B4: system.md §3, plan §2.6) over the mock
-// backend: the onboarding (`missing`) and the `outdated`, `too-new` and
-// `forbidden` screens, with focus on the title and Check again.
+// The blocking plugin states over the mock backend: the onboarding
+// (`missing`) and the `outdated`, `too-new` and `forbidden` screens, with
+// focus on the title and Check again.
 
 failOnReactWarnings()
 afterEach(cleanupLibrary)

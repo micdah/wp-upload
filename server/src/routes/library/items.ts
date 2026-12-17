@@ -32,7 +32,7 @@ import { hydrateItems } from '../../lib/library/normalise/items.ts'
 import { pluginClient, sendUntilDone } from '../../lib/library/pluginClient.ts'
 import { requireFeature } from './bootstrap.ts'
 
-// GET items (server-api.md §7.5) and PATCH items/:id (§7.6).
+// GET items and PATCH items/:id.
 
 export const itemsRouter = Router()
 

@@ -2,11 +2,11 @@ import type { Locator, Page, TestInfo } from '@playwright/test'
 import { expectNoAxeViolationsInBothSchemes } from './axe.ts'
 import { expect, test } from './fixtures.ts'
 
-// The folder column end to end (track A3, folders.md), shared by the mock and
-// live projects: opening folders and the tree's keys, create / rename (with
-// Undo) / delete, the context menu, Move to… (M), drag and drop of a tile
-// onto a folder (with Undo), and Remove from folder (the Delete menu inside a
-// folder; no key since D93).
+// The folder column end to end, shared by the mock and live projects:
+// opening folders and the tree's keys, create / rename (with Undo) / delete,
+// the context menu, Move to… (M), drag and drop of a tile onto a folder (with
+// Undo), and Remove from folder (the Delete menu inside a folder; it has no
+// key, as Delete moves to the Trash).
 // Axe runs in both colour schemes on the screens each flow opens.
 //
 // - mock: the VITE_MOCK build under /wp-upload-mock/ (the fake library; it
@@ -16,7 +16,7 @@ import { expect, test } from './fixtures.ts'
 //   (`e2e-…`) and put every item they moved back where it was.
 //
 // Folder names used from both libraries: Team, Products and Blog exist in
-// the mock's tree (the prototype's) and in the `small` seed.
+// the mock's tree and in the `small` seed.
 
 export type FolderOptions = {
   // Runs before each test, e.g. logging in for the live project.
@@ -171,7 +171,7 @@ export function defineFolderTests(options: FolderOptions): void {
       )
       await axe(page, testInfo, options)
 
-      // A click replaces the history entry (D16) and filters the grid.
+      // A click replaces the history entry and filters the grid.
       const historyLength = await page.evaluate(() => history.length)
       await row(page, 'Team').click()
       await expect.poll(() => folderInUrl(page)).not.toBeNull()
@@ -312,7 +312,7 @@ export function defineFolderTests(options: FolderOptions): void {
         await expect(toast(page, 'Moved 1 item back')).toBeVisible()
 
         // Move it again, open the folder, and the inspector's Delete menu
-        // removes it from there (D93: Delete itself moves to the Trash).
+        // removes it from there (Delete itself moves to the Trash).
         await page.locator(`[data-mm-tile="${id}"]`).click()
         await page.keyboard.press('m')
         await expect(dialog).toBeVisible()

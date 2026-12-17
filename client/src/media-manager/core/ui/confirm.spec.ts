@@ -74,7 +74,7 @@ describe('confirm()', () => {
     expect(await second).toBe(false)
   })
 
-  it('returns focus to the opener once the dialog has gone (spike C4)', () => {
+  it('returns focus to the opener once the dialog has gone', () => {
     const opener = dom.element('delete button')
     dom.focus(opener)
     void confirm({ title: 'Delete?' })

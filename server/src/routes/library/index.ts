@@ -20,14 +20,13 @@ import { uploadRouter } from './upload.ts'
 import { usageRouter } from './usage.ts'
 
 // All media-manager API routes, mounted at /api/library by app.ts (behind
-// requireSession). Each area lives in its own router file with a single
-// owning track (implementation-plan §2.5, §7). Routers with literal
+// requireSession). Each area lives in its own router file. Routers with literal
 // /items/<word> paths are mounted before itemsRouter so `/items/:id` never
 // shadows them.
 export const libraryRouter = Router()
 
 // Files that are already compressed (downloads) and the upload routes are
-// left alone (server-api.md §3.4).
+// left alone.
 function shouldCompress(req: Request, res: Response): boolean {
   if (/\/download$/.test(req.path) || req.path.startsWith('/upload')) {
     return false
@@ -38,7 +37,7 @@ function shouldCompress(req: Request, res: Response): boolean {
 libraryRouter.use(compression({ threshold: 1024, filter: shouldCompress }))
 libraryRouter.use(express.json({ limit: LIMITS.jsonBodyBytes }))
 
-// Always answer, whatever state the plugin is in (server-api.md §9.4).
+// Always answer, whatever state the plugin is in.
 libraryRouter.use(bootstrapRouter)
 libraryRouter.use(pluginDownloadRouter)
 

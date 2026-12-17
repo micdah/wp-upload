@@ -13,10 +13,9 @@ import { normaliseUsage } from '../../lib/library/normalise/usage.ts'
 import { pluginClient } from '../../lib/library/pluginClient.ts'
 import { requireFeature } from './bootstrap.ts'
 
-// GET usage (server-api.md §7.9): where items are used. `POST usage` with
-// `{ids}` is the same read for proxies that limit URL length, as the
-// plugin's own `POST /usage` (plugin-api.md §5.10). Both are cached per rev
-// and id list (§3.2).
+// GET usage: where items are used. `POST usage` with `{ids}` is the same read
+// for proxies that limit URL length, as the plugin's own `POST /usage`. Both
+// are cached per rev and id list.
 
 export const usageRouter = Router()
 

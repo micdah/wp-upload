@@ -20,9 +20,9 @@ import { pluginClient, sendUntilDone } from '../../lib/library/pluginClient.ts'
 import { requireFeature } from './bootstrap.ts'
 import { parseItemPatch } from './items.ts'
 
-// POST items/batch (server-api.md §7.7): the same metadata change for many
+// POST items/batch: the same metadata change for many
 // items, or a different one per item (Undo). The client chunks larger
-// selections into requests of at most LIMITS.batchItems (D24).
+// selections into requests of at most LIMITS.batchItems.
 
 export const batchRouter = Router()
 

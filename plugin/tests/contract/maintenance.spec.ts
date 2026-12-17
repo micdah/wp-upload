@@ -1,5 +1,4 @@
-// POST /maintenance/step and the media index lifecycle (plugin-api.md §5.21,
-// §8.1, §9.2-9.3).
+// POST /maintenance/step and the media index lifecycle.
 import { describe, expect, it } from 'vitest'
 import { PluginMaintenanceResponseSchema } from '../../../shared/library-api.schema.ts'
 import { anonymous, editor, PLUGIN } from './support/http.ts'
@@ -11,7 +10,7 @@ import {
   info,
   parse,
 } from './support/library.ts'
-import { makePng, plugin, rest, upload } from './support/p2.ts'
+import { makePng, plugin, rest, upload } from './support/rest.ts'
 import {
   WP_EVAL_SKIP_REASON,
   wpEval,

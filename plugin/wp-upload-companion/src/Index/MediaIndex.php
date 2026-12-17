@@ -1,19 +1,17 @@
 <?php
 /**
- * The `wpu_media_index` table (plugin-api.md §8.1): one row per attachment
+ * The `wpu_media_index` table: one row per attachment
  * with everything the collection and facet queries filter and sort on, so they
  * never touch postmeta or FileBird's relation table.
  *
  * - Schema: created and upgraded with dbDelta() when `wpu_media_index_db_version`
- *   differs from DB_VERSION (§9.2).
+ *   differs from DB_VERSION.
  * - Kept current by hooks: changed ids are collected during the request and
  *   written by `flush()` (called by Rev::finish() on rest_post_dispatch and
  *   shutdown, by Rev::commit() in mutation routes, and before the `wpu` field
  *   is computed).
  * - Repaired by `step()` (POST /maintenance/step): backfill, reconcile after a
  *   stale mark, and the denormalised FileBird folder column.
- *
- * Owned by track P1.
  *
  * @package WpUpload\Companion
  */
@@ -38,7 +36,7 @@ final class MediaIndex {
 	public const OPTION_STATE      = 'wpu_media_index_state';
 	private const SCHEMA_LOCK      = 'wpu_media_index_schema_lock';
 
-	/** Attachments per maintenance batch (§5.21). */
+	/** Attachments per maintenance batch. */
 	private const BATCH = 200;
 
 	/**
@@ -48,7 +46,7 @@ final class MediaIndex {
 	 */
 	private const SUB_BATCH = 20;
 
-	/** Seconds the /info consistency check is cached (§9.3). */
+	/** Seconds the /info consistency check is cached. */
 	private const CHECK_TTL = 60;
 
 	/** PDFs up to this size are read whole to count pages (best effort). */
@@ -99,7 +97,7 @@ final class MediaIndex {
 		return $wpdb->prefix . self::TABLE;
 	}
 
-	// ---- Schema (§9.2) ---------------------------------------------------------------------
+	// ---- Schema ----------------------------------------------------------------------------
 
 	public static function maybe_upgrade(): void {
 		if ( get_option( self::OPTION_DB_VERSION ) === self::DB_VERSION ) {
@@ -160,7 +158,7 @@ final class MediaIndex {
 			);
 			$had_version = false !== get_option( self::OPTION_DB_VERSION );
 			update_option( self::OPTION_DB_VERSION, self::DB_VERSION, true );
-			// A new table, or rows of an older format (§9.2): build the missing and outdated rows.
+			// A new table, or rows of an older format: build the missing and outdated rows.
 			if ( ! $had_version || false === get_option( self::OPTION_STATE ) || self::has_outdated_rows() ) {
 				$state          = self::new_state( 'building' );
 				$state['total'] = self::count_attachments();
@@ -259,7 +257,7 @@ final class MediaIndex {
 	/**
 	 * Our folder routes wrap their FileBird calls in this, then write folder_id
 	 * themselves (some FileBird hooks fire only from its own controllers, so
-	 * the plugin never relies on them for its own changes, §8.1).
+	 * the plugin never relies on them for its own changes).
 	 *
 	 * @template T
 	 * @param callable(): T $operation
@@ -687,7 +685,7 @@ final class MediaIndex {
 	}
 
 	/**
-	 * Width and height as the collection rows report them (§5.2): the attached
+	 * Width and height as the collection rows report them: the attached
 	 * file for images (the `-scaled` one), SVG from its markup, the frame size
 	 * for video, the preview's full size for PDFs, otherwise 0.
 	 *
@@ -758,7 +756,7 @@ final class MediaIndex {
 	 * PDF_WINDOW_BYTES are read (the page tree root is usually near one end)
 	 * and the largest /Count found there is used, since page objects in a
 	 * partial read would undercount. Bounded reads keep a maintenance step
-	 * within its budget (§5.21).
+	 * within its budget.
 	 */
 	private static function pdf_pages( string $path ): ?int {
 		if ( '' === $path || ! is_readable( $path ) ) {
@@ -823,7 +821,7 @@ final class MediaIndex {
 		return $result;
 	}
 
-	// ---- State (§8.4) ----------------------------------------------------------------------
+	// ---- State -----------------------------------------------------------------------------
 
 	/**
 	 * @return array{state: string, done: int, total: int, staleSince: int|null, cursor: int}
@@ -881,7 +879,7 @@ final class MediaIndex {
 	}
 
 	/**
-	 * The cheap consistency check behind /info (§9.3), cached for 60 s: row
+	 * The cheap consistency check behind /info, cached for 60 s: row
 	 * count vs attachment count, and any attachment whose `post_modified_gmt`
 	 * differs from the one its row was computed from (or that has no row). A
 	 * mismatch marks the index stale. Comparing per row (not the newest
@@ -949,7 +947,7 @@ final class MediaIndex {
 		update_option( self::OPTION_STATE, $state, true );
 	}
 
-	// ---- Maintenance (§5.21 steps 3-4) -----------------------------------------------------
+	// ---- Maintenance (steps 3-4 of POST /maintenance/step) ---------------------------------
 
 	/**
 	 * Indexes until the deadline. Returns how many attachments were (re)indexed

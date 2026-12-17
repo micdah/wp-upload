@@ -1,7 +1,6 @@
-// `plugin.state: 'update-available'` (plan §2.6): the app runs, and this
-// notice offers the update: the version, what the missing optional features
-// would give, the zip and the change list. Dismissed until the bundled
-// version changes (D83).
+// `plugin.state: 'update-available'`: the app runs, and this notice offers
+// the update: the version, what the missing optional features would give,
+// the zip and the change list. Dismissed until the bundled version changes.
 
 import { Button } from '@mantine/core'
 import { useId, useState } from 'react'

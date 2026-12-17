@@ -1,8 +1,7 @@
 <?php
 /**
- * The collection query behind GET /collection and GET /facets
- * (plugin-api.md §5.2-5.3, server-api.md §6): parameter validation, then SQL
- * built from whitelisted fragments.
+ * The collection query behind GET /collection and GET /facets: parameter
+ * validation, then SQL built from whitelisted fragments.
  *
  * Two shapes:
  * - **index** (the media index is `ready`): FROM `wpu_media_index`, joining
@@ -17,8 +16,6 @@
  * on its own fragment; the assembled statement is never passed to prepare()
  * again (the kind CASE holds LIKE patterns with `%`).
  *
- * Owned by track P1.
- *
  * @package WpUpload\Companion
  */
 
@@ -27,7 +24,7 @@ namespace WpUpload\Companion\Query;
 use WpUpload\Companion\FileBird\Adapter;
 use WpUpload\Companion\Index\MediaIndex;
 use WpUpload\Companion\Index\MediaKinds;
-use WpUpload\Companion\Index\UsageBridge;
+use WpUpload\Companion\Index\UsageIndex;
 use WpUpload\Companion\Support\Errors;
 use WpUpload\Companion\Support\Params;
 
@@ -93,7 +90,7 @@ final class CollectionQuery {
 	}
 
 	/**
-	 * Validates and normalises the query parameters (§5.2 "Params").
+	 * Validates and normalises the query parameters.
 	 *
 	 * @return self|\WP_Error
 	 */
@@ -164,7 +161,7 @@ final class CollectionQuery {
 		}
 
 		if ( 'trash' === $query->folder ) {
-			// The Trash ignores every other filter and the sort (§5.2 `folder`).
+			// The Trash ignores every other filter and the sort.
 			$query->q      = null;
 			$query->terms  = array();
 			$query->type   = null;
@@ -277,7 +274,7 @@ final class CollectionQuery {
 	}
 
 	/**
-	 * The D67 controls: each dimension with every other active filter but not its own.
+	 * The filter controls' counts: each dimension with every other active filter but not its own.
 	 *
 	 * @param list<array<string, mixed>> $rows facet_rows()
 	 * @return array<string, mixed>
@@ -320,7 +317,7 @@ final class CollectionQuery {
 	private function facet_rows(): array {
 		global $wpdb;
 		$c       = $this->columns();
-		$unused  = UsageBridge::unused_condition( $c['id'] );
+		$unused  = '(' . UsageIndex::unused_condition( $c['id'] ) . ')';
 		$matched = array() === $this->terms ? '1' : implode( ' AND ', $this->search_conditions() );
 		$own     = $this->visibility->can_edit_others() ? '1' : "{$c['author']} = " . (int) $this->visibility->user();
 		// Buckets are 1-based positions (cheaper to group than strings); 0 is none.
@@ -649,7 +646,7 @@ final class CollectionQuery {
 	}
 
 	/**
-	 * ORDER BY for the sort key; ties always end with the id (§5.2 `sort`).
+	 * ORDER BY for the sort key; ties always end with the id.
 	 *
 	 * @param array<string, string> $c
 	 */

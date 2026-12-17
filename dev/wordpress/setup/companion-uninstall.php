@@ -1,7 +1,7 @@
 <?php
 /**
  * Removes every trace of the companion plugin from the database, as its uninstall hook would
- * (contract plugin-api.md §9.4), without running any of its code. Run by `dev/run test
+ * (`docs/plugin-api.md`, "Uninstall"), without running any of its code. Run by `dev/run test
  * plugin-contract` before the runs against the oldest supported build and the mu-plugins
  * install, so each starts like a site that never had the plugin. Never shipped.
  *

@@ -1,4 +1,4 @@
-// Contract tests for the image operations (plugin-api.md §5.11–5.15, §8.3), track P2.
+// Contract tests for the image operations.
 //
 // Every check works on real files: dimensions are read from the bytes served at the
 // item's URL, and Undo and Restore must bring back byte-identical files at the same URL.
@@ -16,7 +16,7 @@ import {
   rest,
   upload,
   wpUrl,
-} from './support/p2.ts'
+} from './support/rest.ts'
 
 // Uploads and image operations wait for WordPress to make every sub-size.
 vi.setConfig({ testTimeout: 120_000, hookTimeout: 120_000 })
@@ -131,7 +131,7 @@ describe.skipIf(!ready)('Image operations', () => {
   let originalSize: { width: number; height: number }
 
   beforeAll(async () => {
-    item = await jpegCopy('p2-edit.jpg')
+    item = await jpegCopy('test-edit.jpg')
     originalBytes = await download(item.source_url)
     originalSize = dimensions(originalBytes)
   })
@@ -392,7 +392,7 @@ describe.skipIf(!ready)('Image operations', () => {
     expect(sha256(await download(item.source_url))).toBe(sha256(originalBytes))
   })
 
-  // Regression (review finding 3): regenerate wrote its outputs over the live sub-size
+  // Regression: regenerate wrote its outputs over the live sub-size
   // files in place, which changed the recorded original's thumbnail (a hard link).
   it('keeps the original thumbnail through nothumb edit, regenerate and restore', async () => {
     const sizes = async () => (await media(item.id)).media_details.sizes
@@ -416,7 +416,7 @@ describe.skipIf(!ready)('Image operations', () => {
     expect(sha256(await download(item.source_url))).toBe(sha256(originalBytes))
   })
 
-  // Regression (review finding 4): a PDF regenerate discarded the old previews and
+  // Regression: a PDF regenerate discarded the old previews and
   // answered 200 even when no preview could be rendered.
   it('regenerates a PDF preview under the same names, or refuses with 415', async () => {
     const list = await rest(
@@ -472,9 +472,9 @@ describe.skipIf(!ready)('Image operations', () => {
 
   describe('replace', () => {
     it('swaps the file under the same URL and rebuilds the sizes', async () => {
-      const target = await jpegCopy('p2-replace.jpg')
+      const target = await jpegCopy('test-replace.jpg')
       const replacement = await download(
-        (await jpegCopy('p2-replace-source.jpg', 400)).media_details.sizes
+        (await jpegCopy('test-replace-source.jpg', 400)).media_details.sizes
           .medium.source_url,
       )
       const reply = await replaceWith(
@@ -498,8 +498,8 @@ describe.skipIf(!ready)('Image operations', () => {
       )
     })
 
-    it('keeps old sub-size files whose dimensions no longer exist, until the item is deleted (D38)', async () => {
-      const target = await jpegCopy('p2-replace-aspect.jpg')
+    it('keeps old sub-size files whose dimensions no longer exist, until the item is deleted', async () => {
+      const target = await jpegCopy('test-replace-aspect.jpg')
       const ratio = target.media_details.width / target.media_details.height
       const list = await rest(
         'GET',
@@ -571,8 +571,8 @@ describe.skipIf(!ready)('Image operations', () => {
       }
     })
 
-    it('also keeps the sub-sizes from before an edit when an edited item is replaced (D38)', async () => {
-      const target = await jpegCopy('p2-replace-edited.jpg')
+    it('also keeps the sub-sizes from before an edit when an edited item is replaced', async () => {
+      const target = await jpegCopy('test-replace-edited.jpg')
       const folder = target.source_url.slice(
         0,
         target.source_url.lastIndexOf('/') + 1,
@@ -629,10 +629,10 @@ describe.skipIf(!ready)('Image operations', () => {
     it('keeps a -scaled URL when the new image is under the threshold', async () => {
       const big = await bigJpeg()
       if (!big) return
-      const target = await upload('p2-replace-scaled.jpg', big, 'image/jpeg')
+      const target = await upload('test-replace-scaled.jpg', big, 'image/jpeg')
       expect(target.source_url).toMatch(/-scaled\.jpg$/)
       const small = await download(
-        (await jpegCopy('p2-replace-small.jpg')).source_url,
+        (await jpegCopy('test-replace-small.jpg')).source_url,
       )
       const reply = await replaceWith(
         target.id,
@@ -657,7 +657,7 @@ describe.skipIf(!ready)('Image operations', () => {
     it('scales an oversized replacement and keeps the URL of an unscaled item', async () => {
       const big = await bigJpeg()
       if (!big) return
-      const target = await jpegCopy('p2-replace-grow.jpg')
+      const target = await jpegCopy('test-replace-grow.jpg')
       const reply = await replaceWith(target.id, 'big.jpg', big, 'image/jpeg')
       expect(reply.status).toBe(200)
       expect(Math.max(reply.json.width, reply.json.height)).toBe(2560)
@@ -709,7 +709,7 @@ describe.skipIf(!ready)('Image operations', () => {
       expect(others.status).toBe(403)
       expect(others.json.code).toBe('wpu_forbidden')
       const own = await upload(
-        'p2-author-edit.png',
+        'test-author-edit.png',
         makePng(120, 80),
         'image/png',
         author as Credentials,
@@ -729,11 +729,10 @@ describe.skipIf(!ready)('Image operations', () => {
     })
   })
 
-  it('fills the wpu field keys P2 provides, once P1’s field is loaded', async () => {
+  it('fills the edit keys of the wpu field', async () => {
     await operation(item.id, 'edit', { ops: [{ op: 'flipV' }], applyTo: 'all' })
     const reply = await rest('GET', `/wp/v2/media/${item.id}?_fields=id,wpu`)
     const field = reply.json.wpu
-    if (field === undefined) return // P1's wpu field isn't on this branch yet.
     expect(field).toMatchObject({
       edited: true,
       undoable: true,
@@ -750,7 +749,7 @@ describe.skipIf(!ready)('Image operations', () => {
     // (Core never scales PNGs, so a generated image can't stand in for the seed's JPEG.)
     const big = await bigJpeg()
     if (!big) return
-    const target = await upload('p2-edit-scaled.jpg', big, 'image/jpeg')
+    const target = await upload('test-edit-scaled.jpg', big, 'image/jpeg')
     expect(target.media_details.original_image).toBeTruthy()
     const { width, height } = target.media_details
     const factor = 2000 / Math.max(width, height)
@@ -770,7 +769,6 @@ describe.skipIf(!ready)('Image operations', () => {
 
     const reply = await rest('GET', `/wp/v2/media/${target.id}?_fields=id,wpu`)
     const field = reply.json.wpu
-    if (field === undefined) return // P1's wpu field isn't on this branch yet.
     expect(field).toMatchObject({
       edited: true,
       undoable: true,

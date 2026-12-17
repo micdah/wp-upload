@@ -1,6 +1,7 @@
 // The contract suite: the same request/response checks against the fake
 // (fake.contract.spec.ts, in the client's Vitest) and against the real
-// server (server-live, S1's live config), so mock and live can't drift.
+// server (server-live: server/src/routes/library/contract.live.spec.ts), so
+// mock and live can't drift.
 //
 // The checks assume only what the contract promises, never specific data:
 // they read the library first (bootstrap, collection) and check the rest
@@ -123,7 +124,7 @@ const MONTHS_CHECKED = 3
 
 /**
  * Every `controls` dimension of `facets?<query>` equals the `collection`
- * total with that dimension's own filter replaced (D67).
+ * total with that dimension's own filter replaced.
  */
 async function checkControls(
   target: ContractTarget,
@@ -223,7 +224,7 @@ export function defineLibraryContract(target: ContractTarget): void {
       expect(new Set(idsOf(collection)).size).toBe(collection.total)
       expect(reply.headers.get('Cache-Control')).toBe('private, no-cache')
       const etag = reply.headers.get('ETag')
-      // server-api.md §3.3: W/"<rev>-<hash>"; the hash's alphabet is the
+      // The contract's weak ETag: W/"<rev>-<hash>"; the hash's alphabet is the
       // server's choice (it uses base64url).
       expect(etag).toMatch(/^W\/"\d+-[A-Za-z0-9_-]+"$/)
       // The live site may change between the two calls (its own maintenance
@@ -361,7 +362,7 @@ export function defineLibraryContract(target: ContractTarget): void {
       expect(typed.body.view.total).toBe(reply.body.folder.types.image)
     })
 
-    it('facets: controls (D67) count each dimension without its own filter', async () => {
+    it('facets: controls count each dimension without its own filter', async () => {
       const base = await ok(target, S.FacetsSchema, 'facets')
       if (!bootstrap.plugin?.features.includes('facets-controls')) {
         expect(base.body.controls).toBeUndefined()
@@ -386,7 +387,7 @@ export function defineLibraryContract(target: ContractTarget): void {
       }
     })
 
-    it('facets: controls (D67) describe the Trash, ignoring the filters', async () => {
+    it('facets: controls describe the Trash, ignoring the filters', async () => {
       if (!bootstrap.plugin?.features.includes('facets-controls')) {
         return
       }

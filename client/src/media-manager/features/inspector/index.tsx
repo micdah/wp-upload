@@ -1,8 +1,8 @@
-// The `inspector` feature: the inspector rail and panel (inspector.md §1–§5,
-// §7–§9). Info for 0 / 1 / N targets (summary, one item's autosaving
-// fields and sections, batch editing), Save & next and the alt pass, the
-// Usage panel, and the Edit tab, which hosts the image editor's panel
-// (track B1 registers it with `registerEditPanel`).
+// The `inspector` feature: the inspector rail and panel. Info for 0 / 1 / N
+// targets (summary, one item's autosaving fields and sections, batch
+// editing), Save & next and the alt pass, the Usage panel, and the Edit tab,
+// which hosts the image editor's panel (the editor feature registers it with
+// `registerEditPanel`).
 //
 // The shell renders InspectorPanel inside its inspector column (a flex
 // <aside>, 48 px wide when closed, 48 + 312 px when open) and calls
@@ -205,7 +205,7 @@ function RailTab({
 // The `A` command (inspector.focus-alt)
 // ---------------------------------------------------------------------------
 
-/** What the panel shows: in detail mode the item on stage (D52, D73). */
+/** What the panel shows: in detail mode the item on stage. */
 function currentTargets(): number[] {
   return currentItemTargets()
 }
@@ -300,7 +300,7 @@ function editDetailsAvailability(): Availability {
 /**
  * Opens the inspector on Info (the compact sheet below 900 px) and focuses
  * the first field: the batch panel's Title for several targets, the item's
- * Title for one (interaction-spec §2, inspector.md §1).
+ * Title for one.
  */
 function editDetails(): void {
   const targets = currentTargets()
@@ -319,7 +319,7 @@ function editDetails(): void {
 
 /**
  * `E`: opens the Edit tab, or collapses the inspector when it shows. The
- * editor (B1) opens its canvas when the Edit panel shows one editable
+ * editor opens its canvas when the Edit panel shows one editable
  * image; until then the tab says what editing covers.
  */
 function toggleEditTab(): void {

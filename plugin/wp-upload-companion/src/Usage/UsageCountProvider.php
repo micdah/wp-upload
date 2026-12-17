@@ -1,11 +1,7 @@
 <?php
 /**
- * The `usageCount` key of the `wpu` field (contract §7.1): refs in
- * `wpu_usage`, or null while the usage index isn't complete.
- *
- * Implements P1's provider interface (`Field\Provider`, contract §7.2).
- *
- * Owned by track P2.
+ * The `usageCount` key of the `wpu` field: refs in `wpu_usage`, or null while
+ * the usage index isn't complete.
  *
  * @package WpUpload\Companion
  */

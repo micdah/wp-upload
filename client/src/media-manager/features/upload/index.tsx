@@ -1,6 +1,5 @@
 // The `upload` feature: drop anywhere, the Upload button and `U` (the native
 // picker), the upload queue, pending tiles and the tray.
-// The shell imports these exports directly: keep their names.
 //
 // This entry is in the initial chunk, so it only holds what must be there
 // at once: the commands, the toolbar button, the picker (iOS opens it only
@@ -118,7 +117,10 @@ function openPicker(): void {
   picker.click()
 }
 
-/** Files are dragged, and not over a local drop zone (B1's Replace) that takes them. */
+/**
+ * Files are dragged, and not over a local drop zone (the editor's Replace)
+ * that takes them.
+ */
 function fileDragOf(event: DragEvent): 'window' | 'zone' | null {
   if (!event.dataTransfer?.types.includes('Files')) return null
   const target = event.target

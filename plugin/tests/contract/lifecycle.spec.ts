@@ -1,12 +1,12 @@
 // The plugin's lifecycle hooks when the plugin is managed through core's REST API
-// (`/wp/v2/plugins`) rather than wp-admin or WP-CLI (plugin-api.md §9.3).
+// (`/wp/v2/plugins`) rather than wp-admin or WP-CLI.
 //
 // Needs an Administrator: the test creates a temporary Application Password for one
 // through `wp eval`, so it runs on the host only.
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { PLUGIN } from './support/http.ts'
 import { ensureMediaIndexReady, info } from './support/library.ts'
-import { type Credentials, rest } from './support/p2.ts'
+import { type Credentials, rest } from './support/rest.ts'
 import {
   WP_EVAL_SKIP_REASON,
   wpEval,
@@ -44,7 +44,7 @@ describe.skipIf(!wpEvalAvailable)(
       )
     })
 
-    it('marks the index stale when the plugin is deactivated over REST (P-9)', async () => {
+    it('marks the index stale when the plugin is deactivated over REST', async () => {
       const { install } = await info()
       if (install !== 'plugin') {
         return

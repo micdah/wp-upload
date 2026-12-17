@@ -1,4 +1,4 @@
-// node --test 'dev/perf/*.test.mjs' (run by `dev/run test unit`): the perf budget and D46's report-only mode.
+// node --test 'dev/perf/*.test.mjs' (run by `dev/run test unit`): the perf budget and its report-only mode.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {

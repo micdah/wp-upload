@@ -1,5 +1,4 @@
-/* The image editor's canvas (inspector.md §6), from the prototype's
-   features/inspector.css "Image editor canvas". Tokens only. Lazy chunk. */
+/* The image editor's canvas. Tokens only. Lazy chunk. */
 
 .editor {
   --editor-line: rgb(255 255 255 / 0.92); /* crop lines sit on photos */
@@ -441,7 +440,7 @@
 }
 
 /* Below 900 px the inspector is a sheet over the centre (no scrim while
-   editing, B6): the canvas leaves room for it. The centre already stops
+   editing): the canvas leaves room for it. The centre already stops
    short of the empty rail column. */
 :global([data-mm-app][data-viewport="narrow"][data-inspector="open"]) .editor {
   right: calc(min(360px, 92vw) - var(--rail-w));

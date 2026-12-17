@@ -1,4 +1,4 @@
-// Mantine's CSS, per component (D31), instead of the global
+// Mantine's CSS, per component, instead of the global
 // `@mantine/core/styles.css`: the whole stylesheet was the largest part of
 // the initial media-manager chunk (36.8 kB gzip), and the app uses a fraction
 // of Mantine's components.
@@ -7,7 +7,7 @@
 // `@layer mantine`. Unlayered CSS always wins over a layer, whatever the load
 // order, so theme.css and the app's CSS modules override Mantine reliably,
 // and a lazily loaded feature can add a component's CSS later without
-// undoing our overrides.
+// undoing the app's overrides.
 //
 // Using a Mantine component that isn't listed here? Import its layer file
 // next to where you use it, e.g. in a feature:

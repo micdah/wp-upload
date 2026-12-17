@@ -1,8 +1,8 @@
-// The stage's player bar for video and audio (interaction-spec §5, prototype
-// detail.js `playerBar`): play/pause, the time, a scrubber and the duration,
-// over a native <video>/<audio> without its own controls.
+// The stage's player bar for video and audio: play/pause, the time, a
+// scrubber and the duration, over a native <video>/<audio> without its own
+// controls.
 //
-// Keys (spike C4): the play button is a native button, so Enter and Space
+// Keys: the play button is a native button, so Enter and Space
 // activate it and ←/→ keep stepping between items. The scrubber is a native
 // range under [data-mm-local-keys], so the app keymap leaves its keys alone:
 // arrows, Home/End and Page Up/Down seek. Esc there leaves the scrubber (like

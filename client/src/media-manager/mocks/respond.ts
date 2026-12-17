@@ -1,6 +1,6 @@
 // How the mock answers: JSON validated against the contract's zod schemas
 // (a mismatch is a bug in the mock, answered as 500 with the zod issues), the
-// `ApiError` envelope, the caching headers of server-api.md §3.3, and request
+// `ApiError` envelope, the caching headers, and request
 // body validation that names the offending field like the server does.
 
 import { HttpResponse } from 'msw'
@@ -39,7 +39,7 @@ function formatIssues(error: z.ZodError): string {
     .join('; ')
 }
 
-/** The weak ETag of server-api.md §3.3: rev plus a hash of the query. */
+/** The weak ETag: rev plus a hash of the query. */
 export function etagFor(rev: string, request: Request): string {
   const url = new URL(request.url)
   const params = [...url.searchParams.entries()].sort(([a], [b]) =>
@@ -125,7 +125,7 @@ export async function readBody<T>(
   return parsed.data
 }
 
-/** A positive integer path segment, or 404 `not_found` (server-api.md §7.12). */
+/** A positive integer path segment, or 404 `not_found`. */
 export function idParam(value: string | readonly string[] | undefined): number {
   const raw = Array.isArray(value) ? value[0] : value
   if (typeof raw !== 'string' || !/^[1-9][0-9]*$/.test(raw)) {

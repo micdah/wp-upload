@@ -1,3 +1,4 @@
+import { HttpResponse, http } from 'msw'
 import {
   createMockContext,
   type MockContext,
@@ -7,7 +8,7 @@ import { handlers } from '../mocks/handlers'
 import { type MockSettings, resolveSettings } from '../mocks/scenarios'
 import { mockNetwork } from './msw'
 
-// The mock backend (F2's stateful fake) behind the test project's MSW, for
+// The mock backend (the stateful fake in mocks/fake) behind the test project's MSW, for
 // browser specs that render real app parts against a whole library:
 //
 //   afterEach(stopFakeLibrary)
@@ -37,6 +38,15 @@ export function startFakeLibrary(
   return context
 }
 
+// A request still in flight when a spec ends (a picture, a query the unmount didn't cancel)
+// meets a stopped fake: it fails like an unreachable network instead of throwing in the handler.
+const stoppedFakeHandlers = [
+  http.all('*/api/*', () => HttpResponse.error()),
+  http.all('*/session', () => HttpResponse.error()),
+  http.get('*/mock-media/*', () => HttpResponse.error()),
+]
+
 export function stopFakeLibrary(): void {
   setMockContext(null)
+  mockNetwork.use(...stoppedFakeHandlers)
 }

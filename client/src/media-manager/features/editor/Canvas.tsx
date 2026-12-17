@@ -1,4 +1,4 @@
-// The crop canvas (inspector.md §6 "The canvas"): an overlay on the centre
+// The crop canvas: an overlay on the centre
 // region with the picture, a crop box (corner brackets, edge bars, thirds,
 // a dimmed outside, the live size) and a top bar (Cancel, the file name and
 // sizes, Undo / Redo, Save). Lazy chunk; EditorOverlay mounts it while core's
@@ -71,7 +71,7 @@ import {
 } from './session'
 import { editorStore, setFlushHook, updateSession, useEditor } from './store'
 
-/** Space around the picture (inspector.md §6). */
+/** Space around the picture. */
 const STAGE_PADDING = 48
 /** History records a key nudge once the keys are quiet this long. */
 const NUDGE_QUIET_MS = 400
@@ -634,7 +634,7 @@ export default function Canvas() {
             aria-roledescription='crop area'
             aria-label='Crop area'
             aria-describedby={helpId}
-            // biome-ignore lint/a11y/noNoninteractiveTabindex: the crop area takes focus for its arrow keys (inspector.md §6)
+            // biome-ignore lint/a11y/noNoninteractiveTabindex: the crop area takes focus for its arrow keys
             tabIndex={0}
             data-mm-crop=''
             onPointerDown={onPointerDown}

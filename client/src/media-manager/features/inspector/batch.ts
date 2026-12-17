@@ -1,21 +1,19 @@
-// Batch editing (inspector.md §2 "Several items", §9): one field edits the
-// same text into every selected item. It reuses the one-item autosave state
+// Batch editing: one field edits the same text into every selected item. It reuses the one-item autosave state
 // machine (autosave.ts) with the items' shared value as "current":
 //
 // - values that differ are **Mixed**: the field starts empty;
-// - an empty field never commits, Mixed or not ("clear on all" isn't in
-//   v1, §9);
+// - an empty field never commits, Mixed or not (there is no "clear on all");
 // - alt text goes to image-like items only (kinds the client doesn't know
 //   yet are loaded first, so a large selection reaches every image);
 // - Description can **Replace** or **Append** (a new paragraph; the field
 //   clears after the save);
-// - an Author's mixed selection writes their own items only (D9);
-// - the write is client-chunked with progress (D24), and the toast's Undo
+// - an Author's mixed selection writes their own items only;
+// - the write is client-chunked with progress, and the toast's Undo
 //   puts every item's `previous` value back.
 //
 // Field keys are `batch:<ids key>:<field>`; the ids behind a key are kept
 // here, so a half-typed edit commits to the items it was typed for even
-// after the selection moved on (§9).
+// after the selection moved on.
 
 import type { QueryClient } from '@tanstack/react-query'
 import type {
@@ -306,7 +304,7 @@ export async function commitBatchField(
   const mode = field === 'description' ? descriptionMode() : 'replace'
   const before = fieldEntry(fieldKey)
   // An empty batch field never writes: clearing a field on every item
-  // isn't in v1 (inspector.md §9), Mixed or not. The field shows the
+  // isn't supported, Mixed or not. The field shows the
   // items' own value again.
   if (
     (before?.phase === 'dirty' || before?.phase === 'error') &&
@@ -387,7 +385,7 @@ export async function commitBatchField(
   if (fieldEntry(fieldKey)?.phase === 'saved') {
     scheduleSavedExpiry(fieldKey)
   }
-  // An emptied Missing alt view ends the pass here too (§9).
+  // An emptied Missing alt view ends the pass here too.
   notifyFieldSaved(queryClient, outcome.changed[0] as number, field)
   const notChanged = allowed.length - changed
   const tail =

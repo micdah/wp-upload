@@ -1,5 +1,5 @@
-// The blocking plugin states (plan §2.6, server-api.md §7.1 "What the client
-// shows"): `outdated`, `too-new` and `forbidden`. Each says what is wrong
+// The blocking plugin states (docs/server-api.md, "GET `bootstrap`"):
+// `outdated`, `too-new` and `forbidden`. Each says what is wrong
 // and who can fix it, shows the plugin's own message, and offers Check again.
 
 import { useId } from 'react'
@@ -28,7 +28,10 @@ export function PluginStateScreen(props: PluginScreenProps) {
   }
 }
 
-/** The plugin's own reason, when it gives one (e.g. D27's minimums). */
+/**
+ * The plugin's own reason, when it gives one (e.g. its WordPress and PHP
+ * minimums).
+ */
 function PluginMessage({ plugin }: { plugin: PluginStatus }) {
   if (!plugin.message) {
     return null

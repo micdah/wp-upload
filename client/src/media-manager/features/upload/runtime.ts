@@ -3,13 +3,13 @@
 //
 // - Files in: each gets its kind, a rejection from bootstrap's limits or
 //   none, an object-URL preview and its box (≤ 200 ms), then a pending tile
-//   at the top of the grid (D63, D76), its tile upload state, and +1 on its
+//   at the top of the grid, its tile upload state, and +1 on its
 //   destination folder's count.
 // - Every queue change is diffed: tile states follow the statuses; a skip,
 //   a rejection or a removal drops the tile and restores the count; a
 //   success seeds the item, refetches the collection (the real tile lands
 //   in its sorted place), then drops the pending tile and flashes the real
-//   one (D64: uploads finishing flash).
+//   one.
 // - Folder refetches would wipe the counts of uploads still going, so they
 //   are added back after each one.
 // - A logout cancels the queue, its server jobs while the session still

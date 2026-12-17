@@ -15,9 +15,9 @@ import { readMultipartForm } from '../multipart'
 import { apiError, jobIdsParam, json } from '../respond'
 import { libraryRoute } from '../routes/define'
 
-// MSW handlers for the `upload` feature (track B2): the core upload routes,
+// MSW handlers for the `upload` feature: the core upload routes,
 // plus failures the upload tray must handle, chosen by a marker in the file
-// name, so a test (or a feel review) picks them per file:
+// name, so a test (or a manual check) picks them per file:
 //
 // - `mock-fail`: the job fails in WordPress the first time; Retry succeeds;
 // - `mock-lost`: the server loses track of the job (it reads `not_found`);

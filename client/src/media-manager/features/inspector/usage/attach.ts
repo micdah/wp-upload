@@ -1,4 +1,4 @@
-// Attach and detach as the user sees them (inspector.md §5, §7): the
+// Attach and detach as the user sees them: the
 // mutation from core/data, then one toast that says what happened and
 // offers Undo, which puts every item back on the post it had. Failures
 // become an error toast with the server's message. Permission checks happen

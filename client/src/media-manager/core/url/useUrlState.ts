@@ -15,7 +15,7 @@ export function urlStore(): UrlStore {
   return store
 }
 
-/** Tests and spikes only: swap in a store over a fake environment. */
+/** Tests only: swap in a store over a fake environment. */
 export function setUrlStoreForTesting(next: UrlStore | null): void {
   store = next
 }

@@ -20,10 +20,10 @@ import {
   OFFLINE_ANNOUNCEMENT,
 } from './banners/OfflineBanner'
 
-// The banners row (B4: system.md §3) over the mock backend: offline with
-// its countdown and Retry now, the mid-session rejected app password, the
-// plugin update notice and the Author banner with their dismissals (D83),
-// their order, and the loading hairline.
+// The banners row over the mock backend: offline with its countdown and
+// Retry now, the mid-session rejected app password, the plugin update notice
+// and the Author banner with their dismissals, their order, and the loading
+// hairline.
 
 failOnReactWarnings()
 afterEach(() => {
@@ -172,7 +172,7 @@ describe('plugin update notice', () => {
     )
   })
 
-  it('explains missing optional features (an older plugin, D67)', async () => {
+  it('explains missing optional features (an older plugin)', async () => {
     await renderLibrary({ scenario: 'no-facets-controls' })
     const banner = await screen.findByRole('region', { name: 'Plugin update' })
     expect(banner.textContent).toContain(
@@ -184,7 +184,7 @@ describe('plugin update notice', () => {
     ).toBeNull()
   })
 
-  it('stays dismissed until the bundled version changes (D83)', async () => {
+  it('stays dismissed until the bundled version changes', async () => {
     await renderLibrary({ scenario: 'plugin-update-available' })
     const banner = await screen.findByRole('region', { name: 'Plugin update' })
     await userEvent.click(
@@ -231,7 +231,7 @@ describe('Author banner', () => {
     expect(screen.queryByRole('region', { name: 'Your access' })).toBeNull()
   })
 
-  it('shows again after a logout and a new login (D88)', async () => {
+  it('shows again after a logout and a new login', async () => {
     await renderLibrary({ scenario: 'author' })
     await userEvent.click(
       await screen.findByRole('button', { name: 'Dismiss for this session' }),

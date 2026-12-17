@@ -1,5 +1,4 @@
-// The Info panel's collapsible sections for one item (inspector.md §2 "One
-// item", item 5): File, Camera (with EXIF) and Sizes (raster images). Native
+// The Info panel's collapsible sections for one item: File, Camera (with EXIF) and Sizes (raster images). Native
 // <details>, open state shared by every item for the session (sections.ts).
 
 import { TextInput } from '@mantine/core'

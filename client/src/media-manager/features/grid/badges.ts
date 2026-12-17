@@ -1,6 +1,6 @@
-// What a tile says about its item at a glance (interaction-spec §2, system.md
-// §1): the badges bottom right, and the state an upload in progress gives
-// the tile. Pure, so the rules are unit-tested without a browser.
+// What a tile says about its item at a glance: the badges bottom right, and
+// the state an upload in progress gives the tile. Pure, so the rules are
+// unit-tested without a browser.
 
 import {
   IMAGE_LIKE_KINDS,
@@ -105,7 +105,7 @@ export function tileBadges(
 }
 
 /**
- * Transparent pictures sit on a checkerboard (interaction-spec §2): SVG and
+ * Transparent pictures sit on a checkerboard: SVG and
  * PNG. An SVG is contained with padding; a PNG fills its tile like a photo.
  */
 export function checkerboardOf(
@@ -116,7 +116,7 @@ export function checkerboardOf(
   return null
 }
 
-/** How an upload in progress shows on the tile (system.md §1 "Lifecycle"). */
+/** How an upload in progress shows on the tile. */
 export interface UploadLook {
   phase: TileUploadState['phase']
   /** 0–1 for the progress ring; null shows the spinning arc. */

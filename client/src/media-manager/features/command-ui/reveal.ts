@@ -1,7 +1,7 @@
-// Opening a media item from the palette (system.md §4): the user chose that
-// item, so the folder and the filters that would hide it are cleared first.
-// That is an explicit choice, unlike D55's deep links, where filters are
-// never changed behind the user's back.
+// Opening a media item from the palette: the user chose that item, so the
+// folder and the filters that would hide it are cleared first. That is an
+// explicit choice, unlike a deep link to a hidden item ("Not in this view"),
+// where filters are never changed behind the user's back.
 
 import {
   IMAGE_LIKE_KINDS,

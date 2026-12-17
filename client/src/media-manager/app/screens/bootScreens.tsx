@@ -1,6 +1,6 @@
 // The screens Boot shows when WordPress is unreachable or rejects the app
 // password. Loaded lazily by Boot, so they stay out of the initial
-// media-manager chunk (plan §9). The plugin's screens (onboarding, update,
+// media-manager chunk and its size budget. The plugin's screens (onboarding, update,
 // forbidden) are the system feature's (features/system/screens).
 
 import { Button, Text } from '@mantine/core'

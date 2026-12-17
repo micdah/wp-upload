@@ -1,7 +1,7 @@
 // The image-edit session: the pending crop, rotation, flips, scale and
-// "apply to" of one image, with undo and redo (inspector.md §6). Pure state
-// and geometry, ported from the prototype's editor-session.js; the canvas and
-// the Edit panel draw it, and the editor store holds the current one.
+// "apply to" of one image, with undo and redo. Pure state and geometry; the
+// canvas and the Edit panel draw it, and the editor store holds the current
+// one.
 //
 // Coordinates: `crop` is in *oriented* pixels of the file `url` points to
 // (the `-scaled` file for big images), i.e. the picture as it looks on screen
@@ -568,7 +568,7 @@ export function resizedRect(
 // ---------------------------------------------------------------------------
 
 /**
- * The recipe for `POST items/:id/edit` (server-api.md §7.12): rotate and
+ * The recipe for `POST items/:id/edit`: rotate and
  * flip, then crop, then scale; whole pixels of the file `url` points to.
  * A scale is proportional within 1 px because both sides come from one
  * factor of the rounded crop.

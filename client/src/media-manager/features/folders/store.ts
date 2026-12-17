@@ -4,8 +4,8 @@
 // here; the lazily loaded column renders them.
 //
 // Per-user preferences (count mode, Pro's folder sort and the expansion) are
-// kept in localStorage per WordPress user, as FileBird keeps them per user
-// (folders.md §2); `loadFolderPrefs(userId)` switches to a user's set.
+// kept in localStorage per WordPress user, as FileBird keeps them per user;
+// `loadFolderPrefs(userId)` switches to a user's set.
 
 import { createStore } from 'zustand/vanilla'
 import type { FolderRef } from '../../../../../shared/library-api'
@@ -19,7 +19,7 @@ export type Editing =
   | { mode: 'new'; parent: number }
   | { mode: 'rename'; id: number }
 
-/** What the Move to… dialog moves (folders.md §7). */
+/** What the Move to… dialog moves. */
 export type MoveRequest =
   | { kind: 'items'; ids: number[] }
   | { kind: 'folder'; folderId: number }
@@ -35,7 +35,7 @@ export interface FolderPrefs {
 
 export interface FolderUiState extends Omit<FolderPrefs, 'expanded'> {
   expanded: ReadonlySet<number>
-  /** The search box's text (folders.md §8). */
+  /** The search box's text. */
   search: string
   editing: Editing | null
   /** A create sent and not answered yet: shown as a muted row. */

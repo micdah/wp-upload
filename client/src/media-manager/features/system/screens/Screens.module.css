@@ -1,6 +1,5 @@
-/* The onboarding and plugin-state screens (prototype css/features/system.css,
-   .mm-onboarding). The screen itself scrolls when the card is taller than
-   the window; the page never does. */
+/* The onboarding and plugin-state screens. The screen itself scrolls when
+   the card is taller than the window; the page never does. */
 
 .screen {
   position: relative;

@@ -1,4 +1,4 @@
-// Quick peek's picture size (interaction-spec §4, prototype `peek.js`): the
+// Quick peek's picture size: the
 // item fitted into 86 % of the centre's width and 80 % of its height (the
 // caption pill sits below it), keeping its aspect ratio and never upscaled
 // past its own pixels. Pure, so it is unit-tested.
