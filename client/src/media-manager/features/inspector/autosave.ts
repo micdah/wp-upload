@@ -93,6 +93,16 @@ export function hasPendingText(entry: Entry): boolean {
   return canRevert(entry)
 }
 
+/**
+ * Leaving the item must commit: unsaved text, or typing done while a save
+ * runs (queued for after it, as the field won't be there to commit it).
+ */
+export function commitsOnLeave(entry: Entry): boolean {
+  return (
+    entry?.phase === 'dirty' || (entry?.phase === 'saving' && canRevert(entry))
+  )
+}
+
 export type BeginResult =
   /** Send `value`; the entry is now `saving`. */
   | { kind: 'send'; entry: FieldEntry; value: string }

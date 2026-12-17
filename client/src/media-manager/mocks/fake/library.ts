@@ -1513,6 +1513,20 @@ export class FakeLibrary {
     this.bumpRev()
     return true
   }
+
+  /** Someone edits the image itself in place, as wp-admin's editor would. */
+  externalImageEdit(id: number): boolean {
+    const item = this.itemMap.get(id)
+    if (!item) {
+      return false
+    }
+    item.edited = true
+    item.editedAt = this.now()
+    item.restorable = true
+    item.modifiedAt = this.now()
+    this.bumpRev()
+    return true
+  }
 }
 
 /** A failed job outcome; its error is what the server maps. */

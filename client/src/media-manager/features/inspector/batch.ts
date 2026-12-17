@@ -39,6 +39,7 @@ import { announce, plural } from '../../core/ui/announce'
 import { toast, type UndoReport } from '../../core/ui/toast'
 import {
   beginSave,
+  commitsOnLeave,
   type Entry,
   expireSaved,
   SAVED_VISIBLE_MS,
@@ -474,7 +475,7 @@ export function commitBatchOnLeave(
   key: string,
   field: FieldName,
 ): void {
-  if (fieldEntry(batchFieldKey(key, field))?.phase === 'dirty') {
+  if (commitsOnLeave(fieldEntry(batchFieldKey(key, field)))) {
     void commitBatchField(queryClient, key, field)
   }
 }

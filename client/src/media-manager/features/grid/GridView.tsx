@@ -253,10 +253,22 @@ function notifyScrollSoon(element: HTMLElement): void {
   })
 }
 
-function pixelBox(element: HTMLElement): { width: number; height: number } {
+/**
+ * The width the layout fills and its left inset: equal margins in the
+ * visible width, the scrollbar gutter (only on the right) counted in the
+ * right one.
+ */
+function pixelBox(element: HTMLElement): {
+  width: number
+  height: number
+  inset: number
+} {
+  const gutter = Math.max(0, element.offsetWidth - element.clientWidth)
+  const inset = Math.max(PADDING_X, gutter)
   return {
-    width: Math.max(0, element.clientWidth - 2 * PADDING_X),
+    width: Math.max(0, element.clientWidth + gutter - 2 * inset),
     height: element.clientHeight,
+    inset,
   }
 }
 
@@ -283,6 +295,7 @@ function JustifiedGrid({
   const scrollRef = useRef<HTMLDivElement>(null)
   usePointerKind(scrollRef)
   const [width, setWidth] = useState(0)
+  const [inset, setInset] = useState(PADDING_X)
   const layoutMode = useUrlState((state) => state.layout)
   const density = useUrlState((state) => state.density)
   const detailItem = useUrlState((state) => state.item)
@@ -298,8 +311,9 @@ function JustifiedGrid({
   // handler doesn't read layout for it on every scroll event.
   const viewportHeightRef = useRef(0)
 
-  // The width the layout fills, from the scroller (no scrollbar: the gutter
-  // is stable). Measured before paint, then on every resize.
+  // The width the layout fills, from the scroller (a scrollbar never
+  // changes it: the gutter is stable). Measured before paint, then on every
+  // resize.
   useLayoutEffect(() => {
     const element = scrollRef.current
     if (!element) return
@@ -307,6 +321,7 @@ function JustifiedGrid({
       const box = pixelBox(element)
       viewportHeightRef.current = box.height
       setWidth(box.width)
+      setInset(box.inset)
     }
     measure()
     const observer = new ResizeObserver(measure)
@@ -766,6 +781,7 @@ function JustifiedGrid({
         <PendingRows
           layout={pendingLayout}
           pending={pending}
+          inset={inset}
           scrollTop={virtualizer.scrollOffset ?? 0}
           viewportHeight={viewportHeightRef.current}
         />
@@ -784,6 +800,7 @@ function JustifiedGrid({
         style={{
           height: virtualizer.getTotalSize(),
           width: layout.containerWidth,
+          marginLeft: inset,
         }}
       >
         {virtualRows.map((virtualRow) => {
@@ -845,11 +862,14 @@ function JustifiedGrid({
 function PendingRows({
   layout,
   pending,
+  inset,
   scrollTop,
   viewportHeight,
 }: {
   layout: JustifiedLayout
   pending: readonly PendingRow[]
+  /** The grid's left margin. */
+  inset: number
   scrollTop: number
   viewportHeight: number
 }) {
@@ -903,6 +923,7 @@ function PendingRows({
         top: PADDING_TOP,
         width: layout.containerWidth,
         height: layout.totalHeight,
+        marginLeft: inset,
       }}
     >
       {rows}

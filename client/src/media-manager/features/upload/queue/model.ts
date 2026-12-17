@@ -15,18 +15,18 @@ export const DEFAULT_CONCURRENCY = 3
 /** The range when the server's limit isn't known. */
 export const FALLBACK_MAX_CONCURRENCY = 6
 
-// Browsers allow ~6 concurrent HTTP/1.1 connections per origin. Transfers
-// are capped below that so one stays free for job polls, duplicate checks
-// and the app's own requests. This only limits the browser -> server leg:
-// once the server has a file, its WordPress upload runs as a server-side
-// job that no longer holds a connection, so the parallel-uploads setting
-// can exceed this (#37).
-export const MAX_PARALLEL_TRANSFERS = 5
+// Browsers allow ~6 concurrent HTTP/1.1 connections per origin. Transfers and
+// duplicate checks share a budget below that, so one stays free for job
+// polls and the app's own requests. This only limits the browser -> server
+// leg: once the server has a file, its WordPress upload runs as a
+// server-side job that no longer holds a connection, so the parallel-uploads
+// setting can exceed this (#37).
+export const MAX_PARALLEL_CONNECTIONS = 5
 
 /**
- * Duplicate checks in flight at once. There is no batch form, so a large
- * drop costs one request per file; a few at a time keep the connection the
- * transfer cap leaves free from filling up with them.
+ * Duplicate checks in flight at once, within MAX_PARALLEL_CONNECTIONS. There
+ * is no batch form, so a large drop costs one request per file; this cap
+ * leaves transfers part of the budget while a drop is being checked.
  */
 export const MAX_PARALLEL_CHECKS = 3
 

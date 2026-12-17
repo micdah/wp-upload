@@ -12,7 +12,7 @@ import {
   CONCURRENCY_KEY,
   JOB_LOST_MESSAGE,
   MAX_PARALLEL_CHECKS,
-  MAX_PARALLEL_TRANSFERS,
+  MAX_PARALLEL_CONNECTIONS,
   SESSION_EXPIRED_MESSAGE,
   type UploadStatus,
 } from './model'
@@ -291,20 +291,65 @@ describe('scheduling', () => {
     })
     queue.add(uploads('a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j'))
     await transport.clearChecks()
-    expect(transport.starts).toHaveLength(MAX_PARALLEL_TRANSFERS)
-    // Once the server has a file, its job holds no transfer slot: the
-    // next transfer starts while the job still counts against the setting.
+    expect(transport.starts).toHaveLength(MAX_PARALLEL_CONNECTIONS)
+    // Once the server has a file, its job holds no connection: the next
+    // transfer starts while the job still counts against the setting.
     await accept('a', 'job-a')
+    await transport.clearChecks()
     expect(queue.transfers).toBe(5)
     expect(queue.busySlots).toBe(6)
     expect(transport.starts).toHaveLength(6)
     await accept('b', 'job-b')
     await accept('c', 'job-c')
+    await transport.clearChecks()
     expect(transport.starts).toHaveLength(8)
     expect(queue.busySlots).toBe(8)
     // The setting is the limit now: 3 jobs + 5 transfers.
     await accept('d', 'job-d')
+    await transport.clearChecks()
     expect(transport.starts).toHaveLength(8)
+  })
+
+  it('shares one connection budget between transfers and duplicate checks', async () => {
+    const { queue, transport, accept } = setup({
+      stored: '8',
+      serverLimit: 8,
+    })
+    const settled = new Set<object>()
+    const open = () => ({
+      checks: transport.checks.filter((call) => !settled.has(call)).length,
+      transfers: transport.starts.filter((call) => !settled.has(call)).length,
+    })
+    const answerNextCheck = async () => {
+      const call = transport.checks.find((check) => !settled.has(check))
+      if (!call) throw new Error('no open check')
+      settled.add(call)
+      call.resolve({ duplicate: false, matches: [] })
+      await flush()
+    }
+    const expectWithinBudget = () => {
+      const { checks, transfers } = open()
+      expect(checks + transfers).toBeLessThanOrEqual(MAX_PARALLEL_CONNECTIONS)
+      expect(queue.connections).toBe(checks + transfers)
+    }
+
+    queue.add(uploads('a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j'))
+    expect(open()).toEqual({ checks: MAX_PARALLEL_CHECKS, transfers: 0 })
+    // Each clear file starts its transfer; the checks still to run get only
+    // what the transfers leave.
+    for (let step = 0; step < 4; step++) {
+      await answerNextCheck()
+      expectWithinBudget()
+    }
+    expect(open()).toEqual({ checks: 1, transfers: 4 })
+    await answerNextCheck()
+    // Five transfers fill the budget: the next check waits for a slot.
+    expect(open()).toEqual({ checks: 0, transfers: 5 })
+    expectWithinBudget()
+    settled.add(transport.startOf('a'))
+    await accept('a', 'job-a')
+    expect(open()).toEqual({ checks: 1, transfers: 4 })
+    expectWithinBudget()
   })
 
   it('counts an upload from its transfer until its job settles', async () => {

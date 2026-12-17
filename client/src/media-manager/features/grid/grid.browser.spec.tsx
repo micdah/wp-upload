@@ -69,6 +69,19 @@ describe('the grid', () => {
     )
   })
 
+  it('sits centred in the visible width, the scrollbar gutter included', async () => {
+    await renderLibrary()
+    const grid = screen.getByRole('grid', { name: 'Media' })
+    const scroller = grid.parentElement as HTMLElement
+    const gutter = scroller.offsetWidth - scroller.clientWidth
+    const view = scroller.getBoundingClientRect()
+    const box = grid.getBoundingClientRect()
+    const left = box.left - view.left
+    const right = view.right - box.right
+    expect(Math.abs(left - right)).toBeLessThan(1)
+    expect(left).toBeCloseTo(Math.max(16, gutter), 0)
+  })
+
   it('a click focuses; Ctrl/Cmd+click toggles; Shift+click ranges from the focus', async () => {
     const user = userEvent.setup()
     await renderLibrary()

@@ -223,8 +223,32 @@ export function activeExtraChips(
   return chips
 }
 
-/** `N items · total size` (the size once facets for this view are in). */
-export function summaryText(total: number, bytes: number | null): string {
-  const items = `${total.toLocaleString('en')} ${total === 1 ? 'item' : 'items'}`
-  return bytes === null ? items : `${items} · ${formatBytes(bytes)}`
+/**
+ * `N items · total size · N uploading` (the size once facets for this view
+ * are in; uploads while any in this view are going).
+ */
+export function summaryText(
+  total: number,
+  bytes: number | null,
+  uploading = 0,
+): string {
+  const parts = [
+    `${total.toLocaleString('en')} ${total === 1 ? 'item' : 'items'}`,
+  ]
+  if (bytes !== null) {
+    parts.push(formatBytes(bytes))
+  }
+  if (uploading > 0) {
+    parts.push(`${uploading.toLocaleString('en')} uploading`)
+  }
+  return parts.join(' · ')
+}
+
+/** A chip's count: `48.2k` from 10,000 up, so large counts stay short. */
+export function compactCount(value: number): string {
+  if (value < 10_000) {
+    return value.toLocaleString('en')
+  }
+  const [divisor, unit] = value >= 999_950 ? [1e6, 'M'] : [1e3, 'k']
+  return `${Number((value / divisor).toFixed(1))}${unit}`
 }
