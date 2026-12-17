@@ -166,22 +166,26 @@ export function pointer(
     pointerType?: 'touch' | 'mouse' | 'pen'
     /** Buttons held (default: 1 while down or moving, 0 on release). */
     buttons?: number
+    /** The event's timeStamp in ms (default: now); gestures time by it. */
+    t?: number
   },
 ): void {
-  target.dispatchEvent(
-    new PointerEvent(type, {
-      bubbles: true,
-      cancelable: true,
-      composed: true,
-      pointerId: init.id ?? 1,
-      pointerType: init.pointerType ?? 'touch',
-      isPrimary: (init.id ?? 1) === 1,
-      clientX: init.x,
-      clientY: init.y,
-      button: type === 'pointermove' ? -1 : 0,
-      buttons:
-        init.buttons ??
-        (type === 'pointerup' || type === 'pointercancel' ? 0 : 1),
-    }),
-  )
+  const event = new PointerEvent(type, {
+    bubbles: true,
+    cancelable: true,
+    composed: true,
+    pointerId: init.id ?? 1,
+    pointerType: init.pointerType ?? 'touch',
+    isPrimary: (init.id ?? 1) === 1,
+    clientX: init.x,
+    clientY: init.y,
+    button: type === 'pointermove' ? -1 : 0,
+    buttons:
+      init.buttons ??
+      (type === 'pointerup' || type === 'pointercancel' ? 0 : 1),
+  })
+  if (init.t !== undefined) {
+    Object.defineProperty(event, 'timeStamp', { value: init.t })
+  }
+  target.dispatchEvent(event)
 }

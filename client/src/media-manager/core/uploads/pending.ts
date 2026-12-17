@@ -6,6 +6,7 @@
 // Rows are kept newest batch first, each batch in the order its files were
 // picked. The upload feature writes; the grid reads with usePendingRows().
 
+import { useMemo } from 'react'
 import { useStore } from 'zustand'
 import { createStore } from 'zustand/vanilla'
 import {
@@ -14,6 +15,7 @@ import {
   TYPE_FILTER_KINDS,
   type TypeFilter,
 } from '../../../../../shared/library-api'
+import { tileUploadStore } from './tileState'
 
 export interface PendingRow {
   /** The tile upload state's key (a string until WordPress has the item). */
@@ -95,4 +97,21 @@ export function pendingRowsIn(
       (!search || row.name.toLowerCase().includes(search)),
   )
   return shown.length === rows.length ? rows : shown
+}
+
+/**
+ * Uploads still going that a view will contain (failed ones aside): what
+ * the totals add as "N uploading", since they count only WordPress's items.
+ */
+export function useUploadingCount({ folder, type, q }: PendingView): number {
+  const rows = usePendingRows()
+  const shown = useMemo(
+    () => pendingRowsIn(rows, { folder, type, q }),
+    [rows, folder, type, q],
+  )
+  return useStore(
+    tileUploadStore,
+    (state) =>
+      shown.filter((row) => state.tiles.get(row.key)?.phase !== 'error').length,
+  )
 }

@@ -3,15 +3,13 @@
 //
 // - Files in: each gets its kind, a rejection from bootstrap's limits or
 //   none, an object-URL preview and its box (≤ 200 ms), then a pending tile
-//   at the top of the grid, its tile upload state, and +1 on its
-//   destination folder's count.
+//   at the top of the grid and its tile upload state. Folder counts and
+//   totals count only WordPress's items; the totals add the pending tiles
+//   as "N uploading" (core/uploads/pending.ts).
 // - Every queue change is diffed: tile states follow the statuses; a skip,
-//   a rejection or a removal drops the tile and restores the count; a
-//   success seeds the item, refetches the collection (the real tile lands
-//   in its sorted place), then drops the pending tile and flashes the real
-//   one.
-// - Folder refetches would wipe the counts of uploads still going, so they
-//   are added back after each one.
+//   a rejection or a removal drops the tile; a success seeds the item,
+//   refetches the collection and folder counts (the real tile lands in its
+//   sorted place), then drops the pending tile and flashes the real one.
 // - A logout cancels the queue, its server jobs while the session still
 //   allows it, and clears the tray and pending tiles.
 
@@ -24,8 +22,6 @@ import { jobPollMsOf } from '../../core/data/client'
 import { cachedFolderTree } from '../../core/data/folders'
 import { invalidateFor } from '../../core/data/invalidate'
 import { seedItems } from '../../core/data/items'
-import { libraryKeys } from '../../core/data/keys'
-import { adjustFolderCounts } from '../../core/data/optimistic'
 import { coreStore, onSessionReset } from '../../core/state'
 import { beforeLogout } from '../../core/state/sessionReset'
 import { announce } from '../../core/ui/announce'
@@ -250,8 +246,6 @@ function announceStart(count: number, rejected: number, folder: number): void {
 // --- Keeping the app in step with the queue ------------------------------
 
 let previous = new Map<string, UploadEntry>()
-/** Entries whose pending tile adds 1 to a folder's count: key -> folder. */
-const counted = new Map<string, number>()
 /** Batches whose duplicate prompt was announced. */
 const announcedPrompts = new Set<number>()
 /** Something was still being sent, processed or asked at the last sync. */
@@ -316,30 +310,10 @@ function rowOf(entry: UploadEntry): PendingRow {
   }
 }
 
-function adjustCount(folder: number, delta: number): void {
-  if (queryClient) {
-    adjustFolderCounts(queryClient, new Map([[folder, delta]]), delta)
-  }
-}
-
-function count(entry: UploadEntry): void {
-  counted.set(entry.key, entry.folder)
-  adjustCount(entry.folder, 1)
-}
-
-/** Stops counting an entry; `restore` takes its +1 back off the cache. */
-function uncount(key: string, restore: boolean): void {
-  const folder = counted.get(key)
-  if (folder === undefined) return
-  counted.delete(key)
-  if (restore) adjustCount(folder, -1)
-}
-
-/** Drops an entry's tile: its pending row, its state and its count. */
+/** Drops an entry's tile: its pending row and its state. */
 function dropTile(entry: UploadEntry): void {
   removePendingRows([entry.key])
   setTileUploadState(entry.key, null)
-  uncount(entry.key, true)
 }
 
 function revokePreview(entry: UploadEntry): void {
@@ -366,7 +340,6 @@ function land(entry: UploadEntry): void {
   const client = queryClient
   const id = entry.itemId
   const item = entry.result?.item
-  uncount(entry.key, false)
   landing.add(entry.key)
   if (client && item) seedItems(client, 'tile', [item])
   if (id !== null) setTileUploadState(id, tileStateOf(entry))
@@ -499,7 +472,6 @@ function sync(): void {
   if (tiles.length > 0) {
     for (const entry of tiles) {
       setTileUploadState(entry.key, tileStateOf(entry))
-      count(entry)
     }
     addPendingRows(tiles.map(rowOf))
   }
@@ -526,35 +498,9 @@ coreStore.subscribe((state, prior) => {
   }
 })
 
-/** Adds the counts of uploads still going back after a folder refetch. */
-function keepCounts(client: QueryClient): () => void {
-  const key = JSON.stringify(libraryKeys.folders())
-  return client.getQueryCache().subscribe((event) => {
-    if (
-      event.type !== 'updated' ||
-      event.action.type !== 'success' ||
-      event.action.manual ||
-      counted.size === 0 ||
-      JSON.stringify(event.query.queryKey) !== key
-    ) {
-      return
-    }
-    const deltas = new Map<number, number>()
-    for (const folder of counted.values()) {
-      deltas.set(folder, (deltas.get(folder) ?? 0) + 1)
-    }
-    adjustFolderCounts(client, deltas, counted.size)
-  })
-}
-
-let unbindCounts: (() => void) | null = null
-
-/** Follows the QueryClient UploadLayer binds (once per client). */
+/** Follows the QueryClient UploadLayer binds. */
 export function bindQueryClient(client: QueryClient | null): void {
-  if (client === queryClient) return
-  unbindCounts?.()
   queryClient = client
-  unbindCounts = client ? keepCounts(client) : null
 }
 
 /** A logout: cancels the queue, clears the tray and the pending tiles. */

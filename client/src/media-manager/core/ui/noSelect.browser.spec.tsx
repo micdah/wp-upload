@@ -31,6 +31,20 @@ afterEach(() => {
   window.getSelection()?.removeAllRanges()
 })
 
+/**
+ * Resolves on the next `selectionchange`, after the guard's own listener
+ * (installed first) has handled it. Capture, so a field's selection change
+ * counts too.
+ */
+function selectionChangeHandled(): Promise<void> {
+  return new Promise((resolve) => {
+    document.addEventListener('selectionchange', () => resolve(), {
+      once: true,
+      capture: true,
+    })
+  })
+}
+
 function selectedText(): string {
   return window.getSelection()?.toString() ?? ''
 }
@@ -131,25 +145,27 @@ describe('the selection guard', () => {
     render(<Page />)
     const content = screen.getByText('Content words here')
     const selection = window.getSelection()
+    let handled = selectionChangeHandled()
     selection?.setBaseAndExtent(
       content.firstChild as Node,
       0,
       content.firstChild as Node,
       7,
     )
-    // A later selectionchange would have dropped it by now.
-    await new Promise((resolve) => setTimeout(resolve, 50))
+    await handled
     expect(selectedText()).toBe('Content')
 
     const chrome = screen.getByText('Chrome words here')
+    handled = selectionChangeHandled()
     selection?.collapse(chrome.firstChild as Node, 2)
-    await new Promise((resolve) => setTimeout(resolve, 50))
+    await handled
     expect(selection?.anchorNode).toBe(chrome.firstChild)
 
     const field = screen.getByLabelText('Field') as HTMLInputElement
     field.focus()
+    handled = selectionChangeHandled()
     field.setSelectionRange(0, 5)
-    await new Promise((resolve) => setTimeout(resolve, 50))
+    await handled
     expect(field.selectionStart).toBe(0)
     expect(field.selectionEnd).toBe(5)
     expect(document.activeElement).toBe(field)

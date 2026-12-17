@@ -55,6 +55,7 @@ import {
   canRedo,
   canUndo,
   commit,
+  cropSizeText,
   HANDLES,
   type Handle,
   isDirty,
@@ -159,7 +160,8 @@ function animateReorient(
 const REORIENT = 'mm-editor-reorient'
 
 function sizeText(rect: Rect): string {
-  return `${Math.round(rect.w)} × ${Math.round(rect.h)}`
+  const session = current()
+  return session ? cropSizeText(session, rect) : ''
 }
 
 function dimsText(session: Session, crop: Rect = session.crop): string {

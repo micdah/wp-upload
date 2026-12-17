@@ -3,6 +3,7 @@ import { type Facets, SORT_KEYS } from '../../../../../shared/library-api'
 import {
   activeExtraChips,
   CLEAR_FILTERS,
+  compactCount,
   controlCounts,
   formatBytes,
   monthChoices,
@@ -195,5 +196,24 @@ describe('labels and formats', () => {
   it('writes the summary, with the size once it is known', () => {
     expect(summaryText(1, null)).toBe('1 item')
     expect(summaryText(50_000, 4_200_000_000)).toBe('50,000 items · 4.2 GB')
+  })
+
+  it('adds the uploads still going in the view', () => {
+    expect(summaryText(93, null, 3)).toBe('93 items · 3 uploading')
+    expect(summaryText(93, 220_000_000_000, 1)).toBe(
+      '93 items · 220 GB · 1 uploading',
+    )
+    expect(summaryText(93, null, 0)).toBe('93 items')
+  })
+
+  it('shortens chip counts from 10,000 up, with one decimal and no trailing .0', () => {
+    expect(compactCount(0)).toBe('0')
+    expect(compactCount(9_999)).toBe('9,999')
+    expect(compactCount(10_000)).toBe('10k')
+    expect(compactCount(48_213)).toBe('48.2k')
+    expect(compactCount(48_049)).toBe('48k')
+    expect(compactCount(999_949)).toBe('999.9k')
+    expect(compactCount(999_950)).toBe('1M')
+    expect(compactCount(1_250_000)).toBe('1.3M')
   })
 })

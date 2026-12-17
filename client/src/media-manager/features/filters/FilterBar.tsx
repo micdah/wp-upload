@@ -18,10 +18,12 @@ import { useCollection } from '../../core/collection/hooks'
 import { useFacets } from '../../core/data/facets'
 import { AddIcon, AltIcon, CloseIcon } from '../../core/ui/icons'
 import { noSelectProps } from '../../core/ui/noSelect'
+import { useUploadingCount } from '../../core/uploads/pending'
 import { hasActiveFilters } from '../../core/url/codec'
 import type { UrlPatch } from '../../core/url/history'
 import { urlStore, useUrlState } from '../../core/url/useUrlState'
 import { Count } from './Count'
+import { useClippedSides } from './clippedSides'
 import classes from './Filters.module.css'
 import { MenuChoice, MenuGroup } from './MenuChoice'
 import {
@@ -170,7 +172,10 @@ function Bar() {
   const month = useUrlState((state) => state.month)
   const filtered = useUrlState(hasActiveFilters)
   const barRef = useRef<HTMLDivElement>(null)
+  const chipsRef = useRef<HTMLDivElement>(null)
+  useClippedSides(chipsRef)
   const { collection, folder, exact } = useCurrentFacets()
+  const uploading = useUploadingCount(collection.query)
   // Loading: `controls` depend on every filter, so the previous query's are
   // stale. The chips stay (which types show comes from the folder scope,
   // still right) with skeletons as wide as the old counts until this
@@ -202,7 +207,7 @@ function Bar() {
       aria-label='Filters'
       {...noSelectProps}
     >
-      <div className={classes.chips}>
+      <div ref={chipsRef} className={classes.chips}>
         {folder ? (
           <>
             <TypeSegments
@@ -221,7 +226,11 @@ function Bar() {
             >
               <AltIcon size={14} aria-hidden />
               Missing alt
-              <Count value={counts?.missingAlt ?? null} loading={loading} />
+              <Count
+                value={counts?.missingAlt ?? null}
+                loading={loading}
+                compact
+              />
             </button>
           </>
         ) : (
@@ -261,7 +270,11 @@ function Bar() {
       )}
       <span className={classes.summary} data-mm-summary=''>
         {settled
-          ? summaryText(collection.total, exact ? exact.view.bytes : null)
+          ? summaryText(
+              collection.total,
+              exact ? exact.view.bytes : null,
+              uploading,
+            )
           : ' '}
       </span>
     </div>

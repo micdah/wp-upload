@@ -12,6 +12,7 @@ import { useFacets } from '../../core/data/facets'
 import { useCan } from '../../core/perms'
 import { plural } from '../../core/ui/announce'
 import { AlertIcon, DoneIcon } from '../../core/ui/icons'
+import { useUploadingCount } from '../../core/uploads/pending'
 import { urlStore } from '../../core/url/useUrlState'
 import { startAltPass } from './altPass'
 import { useFolderLabel } from './folderName'
@@ -102,6 +103,9 @@ const TYPE_LABELS = [
 export function NothingSelected() {
   const { total, status } = useCollection()
   const { query, facets } = useViewFacets()
+  const uploading = useUploadingCount(query)
+  const uploadingText =
+    uploading > 0 ? ` · ${uploading.toLocaleString('en')} uploading` : ''
   const folder = useFolderLabel(query.folder)
   const coverage = coverageOf(facets)
   const view = facets?.view
@@ -113,7 +117,7 @@ export function NothingSelected() {
         <p className={classes.sub}>
           {status === 'pending'
             ? 'Loading…'
-            : `Nothing selected · ${plural(total, 'item')} in view`}
+            : `Nothing selected · ${plural(total, 'item')} in view${uploadingText}`}
         </p>
       </div>
       {view && (

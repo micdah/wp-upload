@@ -14,6 +14,8 @@ import type { CollectionQuery } from '../../../../../shared/library-api'
 import { registerCoreCommands } from '../../app/runtime'
 import { useTrackCurrentCollection } from '../../core/collection/hooks'
 import { coreStore } from '../../core/state'
+import { addPendingRows, removePendingRows } from '../../core/uploads/pending'
+import { setTileUploadState } from '../../core/uploads/tileState'
 import { createUrlStore } from '../../core/url/history'
 import { createMemoryHistory } from '../../core/url/memoryHistory'
 import { setUrlStoreForTesting, urlStore } from '../../core/url/useUrlState'
@@ -157,6 +159,53 @@ afterEach(() => {
 })
 
 describe('the summary (nothing selected)', () => {
+  it('adds the uploads still going in the view to its count, failed ones aside', async () => {
+    start()
+    renderInspector()
+    expect(
+      await screen.findByText('Nothing selected · 93 items in view'),
+    ).toBeTruthy()
+    const row = (key: string, folder: number) => ({
+      key,
+      width: 10,
+      height: 10,
+      kind: 'image' as const,
+      folder,
+      name: `${key}.png`,
+    })
+    const state = (phase: 'uploading' | 'error') => ({
+      phase,
+      progress: null,
+      error: null,
+      previewUrl: null,
+    })
+    act(() => {
+      addPendingRows([row('a', 7), row('b', 7), row('c', 0)])
+      setTileUploadState('a', state('uploading'))
+      setTileUploadState('b', state('uploading'))
+      setTileUploadState('c', state('error'))
+    })
+    try {
+      expect(
+        await screen.findByText(
+          'Nothing selected · 93 items in view · 2 uploading',
+        ),
+      ).toBeTruthy()
+      // Only the folder's own uploads.
+      act(() => urlStore().navigate({ folder: 0 }))
+      await waitFor(() =>
+        expect(panel().textContent).toMatch(
+          /Nothing selected · \d+ items? in view(?! ·)/,
+        ),
+      )
+    } finally {
+      act(() => {
+        removePendingRows(['a', 'b', 'c'])
+        for (const key of ['a', 'b', 'c']) setTileUploadState(key, null)
+      })
+    }
+  })
+
   it('names the folder and shows the facets’ stats, coverage and types', async () => {
     start()
     renderInspector()
@@ -431,8 +480,8 @@ describe('one item’s preview and alt-text strip', () => {
   })
 })
 
-describe('review fixes', () => {
-  it('opens Attach… from the File section, unclipped, with one label (2, 4)', async () => {
+describe('the File section’s Attach picker', () => {
+  it('opens Attach… from the File section, unclipped, with one label', async () => {
     const user = userEvent.setup()
     start()
     select(1000)
@@ -461,7 +510,7 @@ describe('review fixes', () => {
     await waitFor(() => expect(document.activeElement).toBe(detach))
   })
 
-  it('closes the picker on Esc from the dialog, and keeps focus inside on a press (5)', async () => {
+  it('closes the picker on Esc from the dialog, and keeps focus inside on a press', async () => {
     const user = userEvent.setup()
     start()
     select(1000)
@@ -492,7 +541,7 @@ describe('review fixes', () => {
   })
 })
 
-describe('the alt pass completion toast (8)', () => {
+describe('the alt pass completion toast', () => {
   it('names the folder only when the folder is done', () => {
     expect(completionMessage('Blog / 2025', 0)).toBe(
       'Every image in Blog / 2025 now has alt text — showing all files again',

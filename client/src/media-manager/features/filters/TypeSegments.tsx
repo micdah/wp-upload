@@ -65,7 +65,7 @@ export function TypeSegments({
           onClick={() => urlStore().navigate({ type: chip.type })}
         >
           {chip.label}
-          <Count value={chip.count} loading={loading} />
+          <Count value={chip.count} loading={loading} compact />
         </button>
       ))}
     </div>

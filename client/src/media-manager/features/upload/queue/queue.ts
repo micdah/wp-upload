@@ -6,8 +6,8 @@
 //   duplicate (fail open), except after an expired session;
 // - an upload counts against the parallel-uploads setting from the start of
 //   its transfer until its server job settles (transferring plus
-//   processing), and at most MAX_PARALLEL_TRANSFERS transfers run at once
-//   (#37);
+//   processing); transfers and duplicate checks together hold at most
+//   MAX_PARALLEL_CONNECTIONS connections (#37);
 // - one batched job poll per tick follows every processing upload; a failed
 //   poll is transient and simply tries again next tick;
 // - cancel: a queued file leaves the queue; a transfer still sending is
@@ -32,7 +32,7 @@ import {
   JOB_POLL_INTERVAL_MS,
   JOB_POLL_TIMEOUT_MS,
   MAX_PARALLEL_CHECKS,
-  MAX_PARALLEL_TRANSFERS,
+  MAX_PARALLEL_CONNECTIONS,
   maxConcurrency,
   readStoredConcurrency,
   SESSION_EXPIRED_CODE,
@@ -226,6 +226,11 @@ export class UploadQueue {
     return this.transferring.size
   }
 
+  /** Browser connections held: transfers plus duplicate checks. */
+  get connections(): number {
+    return this.transferring.size + this.checks.size
+  }
+
   private get concurrency(): number {
     return this.getSnapshot().concurrency
   }
@@ -281,7 +286,11 @@ export class UploadQueue {
   // --- Duplicate checks -----------------------------------------------------
 
   private runChecks(): void {
-    while (this.checks.size < MAX_PARALLEL_CHECKS && this.toCheck.length > 0) {
+    while (
+      this.checks.size < MAX_PARALLEL_CHECKS &&
+      this.connections < MAX_PARALLEL_CONNECTIONS &&
+      this.toCheck.length > 0
+    ) {
       const key = this.toCheck.shift() as string
       if (this.entries.get(key)?.status === 'checking') this.check(key)
     }
@@ -312,6 +321,7 @@ export class UploadQueue {
         }
       }
       this.runChecks()
+      this.pump()
     }
     this.transport.check(entry.name, controller.signal).then(
       (response) =>
@@ -362,7 +372,7 @@ export class UploadQueue {
 
   private pump(): void {
     while (
-      this.transferring.size < MAX_PARALLEL_TRANSFERS &&
+      this.connections < MAX_PARALLEL_CONNECTIONS &&
       this.busySlots < this.concurrency &&
       this.waitingForSlot.length > 0
     ) {
@@ -427,6 +437,7 @@ export class UploadQueue {
         this.bodySent.delete(key)
         this.removedAfterSend.delete(key)
         this.pump()
+        this.runChecks()
       })
     this.transfersInFlight.add(transfer)
   }

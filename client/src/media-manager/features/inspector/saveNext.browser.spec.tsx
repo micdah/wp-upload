@@ -8,6 +8,7 @@ import { recordAttribute } from '../../test/attributeLog'
 import { failOnReactWarnings } from '../../test/consoleErrors'
 import {
   cleanupLibrary,
+  queriesIdle,
   type RenderedLibrary,
   renderLibrary,
 } from '../../test/renderLibrary'
@@ -331,7 +332,8 @@ describe('the alt-text pass', () => {
     expectFocusedOnly(1010)
     const alt = within(panel()).getByLabelText('Alt text')
     expect(document.activeElement).toBe(alt)
-    await new Promise((resolve) => setTimeout(resolve, 300))
+    // Once the refetches the save started have settled.
+    await queriesIdle()
     expect(toasts).toHaveLength(1)
   })
 })
@@ -371,7 +373,7 @@ describe('the end of an alt-text pass', () => {
         'Every image in Blog / 2025 now has alt text — showing all files again',
       ]),
     )
-    await new Promise((resolve) => setTimeout(resolve, 300))
+    await queriesIdle()
     expect(toasts).toHaveLength(1)
   })
 })

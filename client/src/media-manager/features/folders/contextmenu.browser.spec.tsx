@@ -5,6 +5,7 @@ import { runCommand } from '../../core/commands/registry'
 import { coreStore, isFoldersOpen } from '../../core/state'
 import { failOnReactWarnings } from '../../test/consoleErrors'
 import { renderLibrary } from '../../test/renderLibrary'
+import { afterFrames, afterQueuedTimers } from '../../test/settle'
 import { folderUiStore } from './store'
 import { cleanupFolders } from './test/cleanup'
 
@@ -67,6 +68,18 @@ async function rightClick(
 function underRow(element: HTMLElement): { x: number; y: number } {
   const rect = element.getBoundingClientRect()
   return { x: rect.left + 24, y: rect.bottom + 2 }
+}
+
+/** The drawer: the row's fixed-position ancestor. */
+function fixedAncestor(element: HTMLElement): HTMLElement {
+  let node: HTMLElement | null = element
+  while (node && getComputedStyle(node).position !== 'fixed') {
+    node = node.parentElement
+  }
+  if (!node) {
+    throw new Error('not inside a fixed-position element')
+  }
+  return node
 }
 
 async function expectFocusOn(element: HTMLElement): Promise<void> {
@@ -134,8 +147,11 @@ describe('the folder context menu', () => {
     await userEvent.click(tile)
     await expectMenuClosed()
     await expectFocusOn(tile)
-    // Nothing moves focus back to the row later.
-    await new Promise((resolve) => setTimeout(resolve, 100))
+    // Nothing moves focus back to the row later: closing checks once, in a
+    // timer, and only a focus request would move it.
+    await afterQueuedTimers()
+    await afterFrames()
+    expect(folderUiStore.getState().focusRequest).toBeNull()
     expect(document.activeElement).toBe(tile)
   })
 
@@ -162,8 +178,9 @@ describe('the folder context menu', () => {
     const brand = row(/^Brand/)
     await rightClick(brand)
     await findMenu('Folder Brand')
-    // Give the menu its first frames (it ignores the reveal's scroll).
-    await new Promise((resolve) => setTimeout(resolve, 100))
+    // The menu listens for scrolls two frames after it opens (it ignores
+    // the reveal's scroll).
+    await afterFrames(2)
     scroller.scrollTop = 60
     await expectMenuClosed()
     await expectFocusOn(brand)
@@ -229,7 +246,8 @@ describe('the folder context menu below 900 px (the drawer)', () => {
     await waitFor(() =>
       expect(row(/^Brand/).getBoundingClientRect().left).toBeGreaterThan(0),
     )
-    await new Promise((resolve) => setTimeout(resolve, 250))
+    const drawer = fixedAncestor(row(/^Brand/))
+    await waitFor(() => expect(drawer.getAnimations()).toHaveLength(0))
   }
 
   it('opens at the pointer, closes on Esc, and the drawer stays open', async () => {

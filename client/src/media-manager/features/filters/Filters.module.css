@@ -12,9 +12,12 @@
   padding: 0 var(--space-4);
 }
 
-/* The chips scroll sideways when the centre is narrow; "+ Filter" and the
-   summary stay in view (a menu whose button scrolls away would hide). */
+/* The chips scroll sideways when the centre is narrow; "+ Filter" stays in
+   view (a menu whose button scrolls away would hide). A side with chips
+   scrolled out of view fades out, so the box reads as scrollable. */
 .chips {
+  --fade: 24px;
+
   display: flex;
   flex: 0 1 auto;
   align-items: center;
@@ -25,6 +28,32 @@
   padding: 4px;
   overflow-x: auto;
   scrollbar-width: none;
+}
+
+.chips[data-clipped="end"] {
+  mask-image: linear-gradient(
+    to right,
+    #000 calc(100% - var(--fade)),
+    transparent
+  );
+}
+
+.chips[data-clipped="start"] {
+  mask-image: linear-gradient(
+    to left,
+    #000 calc(100% - var(--fade)),
+    transparent
+  );
+}
+
+.chips[data-clipped="both"] {
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    #000 var(--fade),
+    #000 calc(100% - var(--fade)),
+    transparent
+  );
 }
 
 .chip {
@@ -102,6 +131,11 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* Holds its visually hidden exact count inside the chips' scroll box. */
+.compact {
+  position: relative;
+}
+
 .chip[aria-pressed="true"] .count,
 .segment[aria-checked="true"] .count {
   color: inherit;
@@ -112,14 +146,19 @@
   opacity: 0.8;
 }
 
+/* Gives way to the chips (the inspector shows the same totals): it shrinks
+   first and ellipsizes. */
 .summary {
-  flex: none;
+  flex: 0 1000 auto;
+  min-width: 0;
   margin-left: auto;
   padding-left: var(--space-3);
+  overflow: hidden;
   color: var(--text-3);
   font-family: var(--font-mono);
   font-size: var(--fs-11);
   font-variant-numeric: tabular-nums;
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
 

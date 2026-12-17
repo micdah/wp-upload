@@ -16,10 +16,12 @@ import {
   firstOfKind,
   probeLibrary,
 } from '../../features/detail/testing'
+import { folderUiStore } from '../../features/folders/store'
 import { cleanupFolders } from '../../features/folders/test/cleanup'
 import { failOnReactWarnings } from '../../test/consoleErrors'
 import { renderLibrary } from '../../test/renderLibrary'
 import { coreStore } from '../state'
+import { urlStore } from '../url/useUrlState'
 
 // With a hover tooltip showing, Esc hides it and still does its normal
 // job in the same press. floating-ui's dismiss stops the Esc's propagation
@@ -148,11 +150,16 @@ describe('Esc with a hover tooltip showing', () => {
     await screen.findByRole('menu')
     await showTooltip(user, trigger, 'More')
     act(() => trigger.focus())
+    // A passed-through Esc would close detail: the URL drops the item at once.
+    let closed = false
+    const stop = urlStore().subscribe(() => {
+      closed ||= urlStore().get().item === null
+    })
     await user.keyboard('{Escape}')
     await waitFor(() => expect(screen.queryByRole('menu')).toBeNull())
     await tooltipGone('More')
-    // Give a wrongly passed-through Esc time to close detail.
-    await new Promise((resolve) => setTimeout(resolve, 300))
+    stop()
+    expect(closed).toBe(false)
     expect(screen.getByRole('region', { name: 'Detail' })).toBeTruthy()
   })
 
@@ -211,14 +218,19 @@ describe('Esc with a hover tooltip showing', () => {
     // The pointer still rests on the button.
     await showTooltip(user, create, 'New folder (N)')
     expect(document.activeElement).toBe(input)
+    // A commit, through a blur too, marks the create pending before it sends.
+    let committed = false
+    const stop = folderUiStore.subscribe((state) => {
+      committed ||= state.pendingCreate !== null
+    })
     await user.keyboard('{Escape}')
     await waitFor(() =>
       expect(
         screen.queryByRole('textbox', { name: 'New folder name' }),
       ).toBeNull(),
     )
-    // Give a wrong commit (through a blur) time to reach the fake.
-    await new Promise((resolve) => setTimeout(resolve, 300))
+    stop()
+    expect(committed).toBe(false)
     const folders = mock.library.folderTree().folders
     expect(folders).toHaveLength(before)
     expect(folders.some((folder) => folder.name === 'Zzz')).toBe(false)

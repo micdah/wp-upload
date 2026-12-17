@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { coreStore, FOLDER_WIDTH, PANELS_STORAGE_KEY } from '../../core/state'
 import { failOnReactWarnings } from '../../test/consoleErrors'
 import { renderLibrary } from '../../test/renderLibrary'
+import { afterFrames } from '../../test/settle'
 import { folderUiStore } from './store'
 import { cleanupFolders } from './test/cleanup'
 
@@ -193,7 +194,9 @@ describe('the folder column', () => {
     // Backspacing back to a match keeps typing in the box.
     await user.keyboard('{Backspace}{Backspace}{Backspace}spr')
     await waitFor(() => expect(rowNames()).toContain('Spring campaign'))
-    await new Promise((resolve) => setTimeout(resolve, 100))
+    // Only a focus request moves focus into the tree, and none is left.
+    await afterFrames()
+    expect(folderUiStore.getState().focusRequest).toBeNull()
     expect(document.activeElement).toBe(search)
     await user.keyboard('n')
     expect((search as HTMLInputElement).value).toBe('sprn')
@@ -205,7 +208,8 @@ describe('the folder column', () => {
     await user.click(screen.getByRole('button', { name: 'Clear search' }))
     expect(await screen.findByRole('tree', { name: 'Folders' })).toBeTruthy()
     expect((search as HTMLInputElement).value).toBe('')
-    await new Promise((resolve) => setTimeout(resolve, 100))
+    await afterFrames()
+    expect(folderUiStore.getState().focusRequest).toBeNull()
     expect(document.activeElement).toBe(search)
   })
 
@@ -491,7 +495,8 @@ describe('details', () => {
     await screen.findByText('No folders match “zzz”.')
     act(() => folderUiStore.setState({ search: '' }))
     await within(tree()).findByRole('treeitem', { name: /^Crew/ })
-    await new Promise((resolve) => setTimeout(resolve, 150))
+    // A replay would start in the row's effect and the frame after it.
+    await afterFrames()
     expect(row(/^Crew/).hasAttribute('data-flash')).toBe(false)
   })
 })

@@ -23,6 +23,7 @@ import { bootstrapFor, type MockContext } from '../../mocks/context'
 import { startFakeLibrary, stopFakeLibrary } from '../../test/fakeLibrary'
 import { mockNetwork } from '../../test/msw'
 import { renderWithProviders } from '../../test/renderWithProviders'
+import { gate, nextTask } from '../../test/settle'
 import { bridgeStore } from './bridge'
 import { InspectorPanel, register } from './index'
 import { inspectorStore } from './store'
@@ -97,6 +98,22 @@ function countPatches(): { count: number } {
   return patches
 }
 
+/** Holds the first PATCH until released; the fake library then answers it. */
+function holdFirstPatch(): { release(): void } {
+  const first = gate()
+  let patches = 0
+  mockNetwork.use(
+    http.patch('*/api/library/items/:id', async () => {
+      patches += 1
+      if (patches === 1) {
+        await first.held
+      }
+      return undefined
+    }),
+  )
+  return first
+}
+
 /** Records the toasts shown. */
 function recordToasts(): string[] {
   const shown: string[] = []
@@ -107,11 +124,6 @@ function recordToasts(): string[] {
     hide: () => {},
   })
   return shown
-}
-
-/** Lets pending responses and their handlers run. */
-function settle(ms = 100): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms))
 }
 
 beforeEach(() => {
@@ -372,8 +384,9 @@ describe('autosave', () => {
 
   it('Esc while saving drops the typing since, and a blur then sends nothing more', async () => {
     const user = userEvent.setup()
-    start('normal', 400)
+    start()
     const patches = countPatches()
+    const save = holdFirstPatch()
     select(1001)
     renderInspector()
     const title = await titleField()
@@ -388,8 +401,11 @@ describe('autosave', () => {
     expect(fieldStatus('title')).toBe('Saving…')
 
     act(() => title.blur())
+    save.release()
+    // A commit after the save would mark the field saving again at once.
     await waitFor(() => expect(fieldStatus('title')).toBe('Saved'))
-    await settle()
+    await nextTask()
+    expect(fieldStatus('title')).toBe('Saved')
     expect(title.value).toBe('detail-oisin-conolly-330 two')
     expect(mock.library.item(1001)?.title).toBe('detail-oisin-conolly-330 two')
     expect(patches.count).toBe(1)
@@ -432,6 +448,32 @@ describe('autosave', () => {
     await waitFor(async () =>
       expect((await titleField()).value).toBe('workspace-davide-ragusa-687'),
     )
+  })
+
+  it('saves typing done while saving when the selection moves before the save ends', async () => {
+    const user = userEvent.setup()
+    start()
+    const patches = countPatches()
+    const save = holdFirstPatch()
+    select(1001)
+    renderInspector()
+    const title = await titleField()
+    await user.type(title, ' two')
+    act(() => title.blur())
+    await waitFor(() => expect(fieldStatus('title')).toBe('Saving…'))
+    await user.type(title, ' more')
+
+    select(1002)
+    await waitFor(async () =>
+      expect((await titleField()).value).toBe('workspace-davide-ragusa-687'),
+    )
+    save.release()
+    await waitFor(() =>
+      expect(mock.library.item(1001)?.title).toBe(
+        'detail-oisin-conolly-330 two more',
+      ),
+    )
+    expect(patches.count).toBe(2)
   })
 
   it('tells the user with a toast when a save fails after they moved on', async () => {
@@ -618,7 +660,8 @@ describe('logout', () => {
         )?.title,
       ).toBe('detail-oisin-conolly-330'),
     )
-    await settle()
+    // The rest of the save's promise chain runs in microtasks.
+    await nextTask()
     unsubscribe()
     expect(inspectorStore.getState().fields).toEqual({})
     expect(shown).toHaveLength(0)
