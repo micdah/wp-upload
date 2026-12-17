@@ -1,7 +1,5 @@
 # 0004 — The client holds the whole ordered collection and hydrates what's visible
 
-Status: Accepted
-
 ## Context
 
 The grid is justified: each row's height depends on the aspect ratios of the items in it, so laying out row

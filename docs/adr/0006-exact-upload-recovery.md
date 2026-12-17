@@ -1,7 +1,5 @@
 # 0006 — Uploads go through the server and are recovered exactly, never guessed
 
-Status: Accepted
-
 ## Context
 
 Users upload dozens of large photos at once, often from an iPad. WordPress creates the attachment first and

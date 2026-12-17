@@ -1,7 +1,5 @@
 # 0015 — Focus and selection are separate; clicks focus, modifiers select
 
-Status: Accepted
-
 ## Context
 
 The app is used with a keyboard, a mouse, a trackpad and touch, on desktops and an iPad. Users look through

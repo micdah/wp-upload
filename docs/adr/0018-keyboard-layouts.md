@@ -1,7 +1,5 @@
 # 0018 — Keyboard shortcuts work on US and Danish layouts
 
-Status: Accepted
-
 ## Context
 
 The app is meant to be driven from the keyboard: around forty shortcuts, many of them single keys. Its users

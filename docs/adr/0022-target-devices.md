@@ -1,7 +1,5 @@
 # 0022 — Target devices
 
-Status: Accepted
-
 ## Context
 
 The app is used on desktop browsers and on an iPad Pro with a Magic Keyboard and trackpad, and sometimes on a

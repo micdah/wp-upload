@@ -1,7 +1,5 @@
 # 0019 — Accessibility target: WCAG 2.2 AA
 
-Status: Accepted
-
 ## Context
 
 The app replaces WordPress's media library for its users, so it must be usable with a keyboard alone, a

@@ -1,7 +1,5 @@
 # 0012 — Server security posture
 
-Status: Accepted
-
 ## Context
 
 The server holds a WordPress Application Password that can change and delete a site's media, and it may be
