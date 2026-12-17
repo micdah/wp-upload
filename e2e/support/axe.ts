@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright'
 import type { Page, TestInfo } from '@playwright/test'
+import { animationsFinished } from './animations.ts'
 import { expect } from './fixtures.ts'
 
 // Axe for the e2e suites: every screen is checked in both colour schemes.
@@ -82,22 +83,24 @@ async function withReducedMotion<T>(
   }
 }
 
-// The fade or transition the last step started, and the theme switch, need
-// this long to finish so axe measures final colours.
-const SETTLE_MS = 400
-
-// Axe in each scheme, then back to light, the scheme every flow runs in.
+// Axe in each scheme, then back to light, the scheme every flow runs in. The
+// fade or transition the last step started, and the theme switch, finish
+// first, so axe measures final colours.
 export async function expectNoAxeViolationsInBothSchemes(
   page: Page,
   testInfo: TestInfo,
   options: Omit<AxeOptions, 'colorScheme'> = {},
 ): Promise<void> {
   await withReducedMotion(page, async () => {
-    await page.waitForTimeout(SETTLE_MS)
+    await animationsFinished(page)
     for (const colorScheme of COLOR_SCHEMES) {
       if (colorScheme !== 'light') {
         await page.emulateMedia({ colorScheme })
-        await page.waitForTimeout(SETTLE_MS)
+        await expect(page.locator('html')).toHaveAttribute(
+          'data-mantine-color-scheme',
+          colorScheme,
+        )
+        await animationsFinished(page)
       }
       await expectNoAxeViolations(page, testInfo, { ...options, colorScheme })
     }

@@ -1,4 +1,5 @@
 import { devices, type Locator, type Page } from '@playwright/test'
+import { animationsFinished } from '../support/animations.ts'
 import { expect, test } from '../support/fixtures.ts'
 
 // Responsive layouts on touch screens in WebKit, against the mock build like
@@ -152,7 +153,7 @@ test.describe('iPhone', () => {
     const handle = sheet.getByRole('button', { name: 'Hide info' })
     await expect(handle).toBeVisible()
     // Once it has slid up.
-    await page.waitForTimeout(400)
+    await animationsFinished(page)
     const box = await handle.boundingBox()
     if (!box) throw new Error('no handle')
     const x = box.x + box.width / 2
@@ -162,8 +163,8 @@ test.describe('iPhone', () => {
     await page.mouse.move(x, y + 30, { steps: 10 })
     await page.mouse.up()
     await expect(app(page)).toHaveAttribute('data-inspector', 'open')
-    // Back up (150 ms) before the next press.
-    await page.waitForTimeout(300)
+    // Back up before the next press.
+    await animationsFinished(page)
     await page.mouse.move(x, y)
     await page.mouse.down()
     await page.mouse.move(x, y + 300, { steps: 10 })
