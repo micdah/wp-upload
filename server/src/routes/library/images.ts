@@ -74,7 +74,7 @@ function fieldsOnly(
 ): void {
   for (const key of Object.keys(object)) {
     if (!allowed.includes(key)) {
-      throw invalidRequest(`${param}.${key}`, `Unknown field "${key}".`)
+      throw invalidRequest(`${param}.${key}`, `Unknown field: ${key}.`)
     }
   }
 }

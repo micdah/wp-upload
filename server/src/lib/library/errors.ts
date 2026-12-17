@@ -470,7 +470,7 @@ export function rejectUnknownFields(
 ): void {
   for (const key of Object.keys(body)) {
     if (!allowed.includes(key)) {
-      throw invalidRequest(key, `Unknown field "${key}".`)
+      throw invalidRequest(key, `Unknown field: ${key}.`)
     }
   }
 }
