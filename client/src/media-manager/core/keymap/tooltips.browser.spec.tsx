@@ -21,7 +21,7 @@ import { failOnReactWarnings } from '../../test/consoleErrors'
 import { renderLibrary } from '../../test/renderLibrary'
 import { coreStore } from '../state'
 
-// D74: with a hover tooltip showing, Esc hides it and still does its normal
+// With a hover tooltip showing, Esc hides it and still does its normal
 // job in the same press. floating-ui's dismiss stops the Esc's propagation
 // either on the tooltip's trigger (when it has focus) or on the document
 // (when focus is elsewhere); both paths are covered, with synthetic events
@@ -97,7 +97,7 @@ function detailGone() {
   )
 }
 
-describe('Esc with a hover tooltip showing (D74)', () => {
+describe('Esc with a hover tooltip showing', () => {
   it('hides "Back to grid (Esc)" and closes detail in one press', async () => {
     const { user, detail } = await openDetail(userEvent.setup())
     const back = within(detail).getByRole('button', { name: 'Back to grid' })

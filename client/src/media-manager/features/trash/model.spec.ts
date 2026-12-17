@@ -24,7 +24,7 @@ import {
   type UsageInput,
 } from './model'
 
-// The pure Delete, Trash and download rules (system.md §2).
+// The pure Delete, Trash and download rules.
 
 function context(overrides: Partial<DeleteContext>): DeleteContext {
   return {
@@ -36,7 +36,7 @@ function context(overrides: Partial<DeleteContext>): DeleteContext {
   }
 }
 
-describe('deleteModeFor (system.md §2’s table, D93)', () => {
+describe('deleteModeFor', () => {
   it.each([
     // Delete: to the Trash when it's on, in a folder or not.
     [{ folder: 'all', trashEnabled: true }, 'trash'],
@@ -75,7 +75,7 @@ describe('deleteModeFor (system.md §2’s table, D93)', () => {
   })
 })
 
-describe('deleteRefusal (D93)', () => {
+describe('deleteRefusal', () => {
   it('explains the two modes that delete nothing, pointing at Shift+Delete', () => {
     expect(deleteRefusal('trash-off')).toBe(
       'Trash is off — use Shift+Delete to delete permanently',
@@ -93,7 +93,7 @@ describe('deleteRefusal (D93)', () => {
 })
 
 describe('deleteKeyHints', () => {
-  it('names ⌫ on a Mac (D81), Del elsewhere', () => {
+  it('names ⌫ on a Mac, Del elsewhere', () => {
     expect(deleteKeyHints(true)).toEqual({ trash: '⌫', permanent: '⇧⌫' })
     expect(deleteKeyHints(false)).toEqual({
       trash: 'Del',
@@ -153,7 +153,7 @@ describe('wording', () => {
     )
   })
 
-  it('hiddenText: how many the filters hide (D33), or nothing', () => {
+  it('hiddenText: how many the filters hide, or nothing', () => {
     expect(hiddenText(0)).toBe('')
     expect(hiddenText(-1)).toBe('')
     expect(hiddenText(1)).toBe(' (1 of them is hidden by the filters)')

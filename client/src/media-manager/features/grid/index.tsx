@@ -1,9 +1,7 @@
-// The `grid` feature: the justified/square grid, tiles and selection
-// (interaction-spec §2). Built in M2 as the vertical slice and extended by
-// track A1 in wave A: badges, non-image cards, the upload state, the "just
-// changed" flash, the check circle, the selection bar, the layout and
-// density controls, and the empty states.
-// The shell imports these exports directly: keep their names.
+// The `grid` feature: the justified/square grid and its tiles (badges,
+// non-image cards, the upload state, the "just changed" flash, the check
+// circle), selection, the selection bar, the layout and density controls,
+// and the empty states.
 
 import { implementCommand } from '../../core/commands/registry'
 import { registerToolbarItem } from '../../shell/slots'

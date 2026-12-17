@@ -1,7 +1,6 @@
-// One permission check in front of every mutation (interaction-spec §13.2,
-// system.md §9 request 5): can(action, item?) → ok, or a code and a sentence
-// for the disabled control's tooltip. partition() splits a mixed selection
-// (an Author's own media vs other people's).
+// One permission check in front of every mutation: can(action, item?) → ok,
+// or a code and a sentence for the disabled control's tooltip. partition()
+// splits a mixed selection (an Author's own media vs other people's).
 //
 // It is fed by the bootstrap (WordPress caps, FileBird mode and Pro, trash,
 // image editor, the plugin's features[]), the connectivity state, and each
@@ -89,7 +88,7 @@ function deny(code: DenyCode, reason: string): CanResult {
   return { ok: false, code, reason }
 }
 
-/** The plugin feature each action's routes need (plugin-api.md §2.2). */
+/** The plugin feature each action's routes need (`docs/plugin-api.md`, "`features[]`"). */
 const FEATURE_OF: Partial<Record<PermAction, PluginFeature>> = {
   'edit-meta': 'media-batch',
   attach: 'media-batch',
@@ -120,7 +119,7 @@ const FOLDER_ACTIONS: ReadonlySet<PermAction> = new Set([
   'folder-sort',
 ])
 
-/** Folder mutations FileBird's per-user mode refuses (D25). */
+/** Folder mutations FileBird's per-user mode refuses: it shows the user's own folders read-only. */
 const PER_USER_REFUSED = FOLDER_ACTIONS
 
 const PRO_ACTIONS: ReadonlySet<PermAction> = new Set([
@@ -199,7 +198,7 @@ function itemDenial(
     )
   }
   if (IMAGE_ACTIONS.has(action)) {
-    // The plugin regenerates a PDF's preview too (plugin-api §5.14).
+    // The plugin regenerates a PDF's preview too.
     const pdfPreview =
       action === 'regenerate' && item.mime === 'application/pdf'
     const editable =

@@ -1,8 +1,7 @@
-// The grid's empty states (interaction-spec §2, system.md §3; screens.md S8
-// and S14–S15): no media matches the filters (Clear filters), an empty
-// folder, and an empty library. Those that offer Upload are drop zones
-// (dashed art); the Upload action is B2's `upload.pick`. A lazy chunk
-// (GridView.tsx).
+// The grid's empty states: no media matches the filters (Clear filters), an
+// empty folder, and an empty library. Those that offer Upload are drop zones
+// (dashed art); the Upload action is the upload feature's `upload.pick`. A
+// lazy chunk (GridView.tsx).
 
 import { Button } from '@mantine/core'
 import type { ReactNode } from 'react'
@@ -30,7 +29,7 @@ export function clearFilters(): void {
   })
 }
 
-/** The Upload action of the empty states (B2 implements `upload.pick`). */
+/** The empty states' Upload action: the upload feature's `upload.pick`. */
 function UploadButton({ label }: { label: string }) {
   const upload = useCommand('upload.pick')
   return (

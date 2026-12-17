@@ -1,4 +1,4 @@
-// GET /info (plugin-api.md §3).
+// GET /info.
 import { afterAll, describe, expect, it } from 'vitest'
 import { PluginIdentitySchema } from '../../../shared/library-api.schema.ts'
 import { PLUGIN_FEATURES } from '../../../shared/library-api.ts'
@@ -31,7 +31,7 @@ describe('GET /info', () => {
     expect(body.wpVersion).toMatch(/^[0-9]+\.[0-9]+/)
   })
 
-  it('lists P1 features, in PLUGIN_FEATURES order, without unknown names', async () => {
+  it('lists the read features, in PLUGIN_FEATURES order, without unknown names', async () => {
     const { features } = await info()
     for (const feature of ['collection', 'facets', 'folders', 'maintenance']) {
       expect(features).toContain(feature)

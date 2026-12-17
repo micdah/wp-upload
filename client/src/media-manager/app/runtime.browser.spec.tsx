@@ -170,7 +170,7 @@ describe('undo.last (C-17)', () => {
   })
 })
 
-describe('panels.toggle-folders without FileBird (folders.md §9, A3 CR-7)', () => {
+describe('panels.toggle-folders without FileBird', () => {
   it('explains in a toast instead of doing nothing', () => {
     const shown: string[] = []
     setToastBackendForTesting({

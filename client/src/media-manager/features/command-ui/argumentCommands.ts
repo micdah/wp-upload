@@ -1,4 +1,4 @@
-// Commands are the palette's contract (M4-wave-B, "Overlaps"): it lists every
+// Commands are the palette's contract: it lists every
 // implemented command that is available and runs it without arguments. The
 // ones that can't run without arguments are listed here, each saying how the
 // palette offers it:
@@ -9,7 +9,7 @@
 //   stepping, a tile's Retry).
 //
 // The record's type is every declared command whose argument is required, so
-// a track that declares one (module augmentation of CommandMap) and doesn't
+// a feature that declares one (module augmentation of CommandMap) and doesn't
 // list it here fails the typecheck; commands.browser.spec.tsx checks the
 // implemented commands at run time as well.
 

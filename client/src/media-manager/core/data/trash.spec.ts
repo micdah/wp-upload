@@ -31,7 +31,7 @@ import {
 // The three removals (move to the Trash, delete for good, restore) against
 // the fake, with requests held or answered by MSW handlers in front of it:
 // the optimistic change, the rollback of a failed or partial run, and the
-// chunks of 100 (D24).
+// chunks of 100.
 
 let test: DataTestContext
 let restoreFetch: (() => void) | null = null
@@ -239,7 +239,7 @@ describe('trashItems', () => {
     expect(cachedTree().counts.all).toBe(countAll - 1)
   })
 
-  it('sends 100 ids per request with progress (D24)', async () => {
+  it('sends 100 ids per request with progress', async () => {
     test = startDataTest('large,trash', { settings: { largeCount: 250 } })
     const ids = allIds(await load(ALL))
     expect(ids).toHaveLength(250)
@@ -441,7 +441,7 @@ describe('restoreItems', () => {
     expect(tile(1017)?.trash).not.toBeNull()
   })
 
-  it('sends 100 ids per request with progress (D24)', async () => {
+  it('sends 100 ids per request with progress', async () => {
     test = startDataTest('large,trash', { settings: { largeCount: 150 } })
     const ids = allIds(await load(ALL))
     network()

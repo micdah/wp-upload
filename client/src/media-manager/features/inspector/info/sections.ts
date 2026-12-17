@@ -1,5 +1,5 @@
-// Which of the Info panel's collapsible sections are open (inspector.md §2:
-// "state remembered for the session; Sizes starts collapsed"). One state for
+// Which of the Info panel's collapsible sections are open: remembered for
+// the session, Sizes starts collapsed. One state for
 // every item, kept in sessionStorage so a reload keeps it. When storage is
 // unavailable (private mode, blocked, quota), the in-memory copy still holds
 // it for this page.

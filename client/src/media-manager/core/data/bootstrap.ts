@@ -1,4 +1,4 @@
-// `bootstrap` (server-api.md §7.1): the first call after login, always 200.
+// `bootstrap`: the first call after login, always 200.
 // It decides which screen the app shows, and sets the client's baseline
 // library revision. Re-running it ("Check again", or after a 409
 // `plugin_missing`/`plugin_incompatible`, see client.ts) picks up a new rev

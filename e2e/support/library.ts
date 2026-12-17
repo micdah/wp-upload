@@ -1,6 +1,6 @@
 import type { Locator, Page } from '@playwright/test'
-import { mediaTiles, openLibrary } from './b3.ts'
 import { expect } from './fixtures.ts'
+import { mediaTiles, openLibrary } from './trash.ts'
 
 // Locators and steps the live variant specs share, by role and accessible
 // name, so a renamed control means one edit here.

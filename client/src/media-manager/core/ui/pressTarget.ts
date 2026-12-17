@@ -4,7 +4,7 @@
 // element rather than the one under the finger (seen in WebKit's iPad
 // profile: a tap on a filmstrip picture clicked its check circle). The
 // pointerdown still has the element that was touched, so the check circles
-// (D75) ask that instead of the click's target. It also has the pointer
+// ask that instead of the click's target. It also has the pointer
 // type: WebKit's click after a tap says "mouse" (seen in its iPad profile).
 
 interface ClickLike {

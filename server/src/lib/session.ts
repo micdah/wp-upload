@@ -74,7 +74,7 @@ export function verifySessionToken(
   return issuedAt
 }
 
-// Every value of our cookie in a Cookie header. A request can carry more
+// Every value of the session cookie in a Cookie header. A request can carry more
 // than one - one per cookie path, e.g. from instances of this app mounted at
 // both `/` and `/wp-upload/` on one host - so callers try them all.
 export function sessionTokensFromCookieHeader(
@@ -146,7 +146,7 @@ function hash(value: string): Buffer {
   return crypto.createHash('sha256').update(value).digest()
 }
 
-// Hashing both sides to a fixed length first lets us use timingSafeEqual
+// Hashing both sides to a fixed length first allows timingSafeEqual
 // (which throws on mismatched lengths) without leaking the real
 // username/password length through an early length-check branch.
 function safeEqual(a: string, b: string): boolean {

@@ -1,5 +1,4 @@
-/* The stage's media per kind (interaction-spec §5, prototype components.css
-   `.stage__media`, `.stage__video`, `.player`, `.stage__pdf`). */
+/* The stage's media per kind. */
 
 .picture {
   display: block;
@@ -98,7 +97,7 @@
   color: rgb(255 255 255 / 0.6);
 }
 
-/* Decorative icons only (iPad lesson): never the button itself. */
+/* Decorative icons only, never the button itself (core/ui/noSelect.ts). */
 .playButton svg {
   -webkit-user-select: none;
   user-select: none;

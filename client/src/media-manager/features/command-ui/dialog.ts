@@ -1,5 +1,5 @@
 // Focus return for the sheet and the palette. Closing unmounts the Modal at
-// once, so Mantine's own returnFocus never runs (spike C4); as in the Move to…
+// once, so Mantine's own returnFocus never runs; as in the Move to…
 // dialog, focus goes back to what had it before the dialog opened, in the
 // next frame, unless something else took it meanwhile.
 

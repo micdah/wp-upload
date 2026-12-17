@@ -1,4 +1,4 @@
-// The command registry (plan §4 "Foundation APIs").
+// The command registry.
 //
 // - CommandMap declares every cross-feature command up front, with its
 //   argument type (`undefined` = none). Features add their own commands through
@@ -11,8 +11,8 @@
 // - The owning feature implements a command with implementCommand(), usually
 //   in its register(). Everything else runs it by name (keymap, palette,
 //   menus, buttons) through runCommand() or useCommand().
-// - A declared command nobody implements yet is "Not available yet": it
-//   renders disabled and never runs.
+// - A declared command with no implementation (before its component mounts,
+//   or in a spec) is "Not available": it renders disabled and never runs.
 
 import type { InspectorTab } from '../state/store'
 import type { TileKey } from '../uploads/tileState'
@@ -53,7 +53,7 @@ export interface CoreCommandMap {
   'panels.toggle-inspector': undefined
   'inspector.open-tab': { tab: InspectorTab }
   // Edit
-  /** `ids`: the item(s) to edit instead of the targets (detail's More menu, D54). */
+  /** `ids`: the item(s) to edit instead of the targets (detail's More menu). */
   'inspector.edit-image': { ids?: number[] } | undefined
   'inspector.focus-alt': undefined
   /** The selection bar's Edit details: Info tab, first field focused. */
@@ -61,7 +61,7 @@ export interface CoreCommandMap {
   // Folders
   'folders.create': undefined
   'folders.rename': undefined
-  /** `ids`: move these instead of the targets (detail's More menu, D54). */
+  /** `ids`: move these instead of the targets (detail's More menu). */
   'folders.move-to': { ids?: number[] } | undefined
   'folders.context-menu': undefined
   // Files
@@ -70,7 +70,7 @@ export interface CoreCommandMap {
   'upload.retry': { key: TileKey }
   /**
    * `Delete`: move to the Trash; `permanent` (`Shift+Delete`): delete
-   * permanently (D93). `ids`: those items instead of the targets.
+   * permanently. `ids`: those items instead of the targets.
    */
   'items.delete': { permanent?: boolean; ids?: number[] } | undefined
   'items.download': undefined
@@ -106,7 +106,7 @@ export const AVAILABLE: Availability = Object.freeze({ ok: true })
 export const NOT_IMPLEMENTED: Availability = Object.freeze({
   ok: false,
   code: 'not-implemented',
-  reason: 'Not available yet',
+  reason: 'Not available',
 })
 
 export interface CommandImpl<K extends CommandName> {

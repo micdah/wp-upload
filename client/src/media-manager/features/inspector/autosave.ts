@@ -1,5 +1,4 @@
-// The autosave state machine of one inspector field (inspector.md §3), as
-// pure functions over its entry. The feature store keeps one entry per
+// The autosave state machine of one inspector field, as pure functions over its entry. The feature store keeps one entry per
 // `<item id>:<field>`; no entry means the field is clean (it shows the
 // item's own value).
 //
@@ -186,5 +185,5 @@ export function expireSaved(entry: Entry): Entry {
   return entry?.phase === 'saved' ? undefined : entry
 }
 
-/** How long "✓ Saved" stays (inspector.md §3). */
+/** How long "✓ Saved" stays. */
 export const SAVED_VISIBLE_MS = 1800

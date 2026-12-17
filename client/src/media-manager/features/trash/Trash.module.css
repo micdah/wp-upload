@@ -1,7 +1,6 @@
-/* The Trash view (prototype system.css `.mm-trash`, screens.md S13). It
-   fills the shell's grid layer; the tiles reuse the grid's rings and check
-   circle (Grid.module.css), square and desaturated until hovered or
-   selected. */
+/* The Trash view. It fills the shell's grid layer; the tiles reuse the
+   grid's rings and check circle (Grid.module.css), square and desaturated
+   until hovered or selected. */
 
 .view {
   position: relative;
@@ -134,8 +133,7 @@
   font-weight: var(--fw-semibold);
 }
 
-/* The scroller ends at its edges and is the tiles' positioned ancestor
-   (M3 iPad lessons). */
+/* The scroller ends at its edges and is the tiles' positioned ancestor. */
 .scroller {
   position: relative;
   flex: 1;
@@ -300,7 +298,8 @@
   color: var(--text-on-danger);
 }
 
-/* Rings, as the grid's: selection, the quiet focus (D72), keyboard focus. */
+/* Rings, as the grid's: selection, the quiet focus while the keyboard is
+   elsewhere, keyboard focus. */
 .tile::after {
   content: "";
   position: absolute;

@@ -1,6 +1,6 @@
-// The post picker for Attach / Change… (inspector.md §5): a menu-styled
-// popover under the button, with a search field and a list of published
-// posts (core search, D21; empty search = the most recent ones).
+// The post picker for Attach / Change…: a menu-styled popover under the
+// button, with a search field and a list of published posts (core search,
+// which finds no drafts; empty search = the most recent ones).
 //
 // Keys: type to search (debounced), ArrowUp/ArrowDown move, Enter picks,
 // Esc closes; picking and Esc return focus to the button. The search field
@@ -136,7 +136,7 @@ export function PostPicker({
   }, [opened])
 
   // A plain dropdown rather than Mantine's Popover: in this lazy chunk,
-  // Popover pulled 2.5 kB gzip into the initial chunk (D31 budget).
+  // Popover pulled 2.5 kB gzip into the initial chunk, which has a budget.
   return (
     <div ref={anchor} className={classes.pickerAnchor}>
       <Button

@@ -1,14 +1,11 @@
 <?php
 /**
  * Wires every component of the plugin. Each class registers its own hooks
- * and routes in register(); this list is pre-wired by the M0 scaffold so
- * tracks P1 and P2 only fill in their own classes (implementation plan §2.5).
+ * and routes in register().
  *
- * Also owns the install and lifecycle rules of plugin-api.md §9: upgrade
- * detection, the deactivation stale mark and uninstall, and the `features[]`
- * list of /info (§2.2).
- *
- * Owned by track P1.
+ * Also owns the install and lifecycle rules (docs/plugin-api.md, "Install
+ * modes, schema and deactivation"): upgrade detection, the deactivation stale
+ * mark and uninstall, and the `features[]` list of /info.
  *
  * @package WpUpload\Companion
  */
@@ -16,7 +13,7 @@
 namespace WpUpload\Companion;
 
 use WpUpload\Companion\Index\MediaIndex;
-use WpUpload\Companion\Index\UsageBridge;
+use WpUpload\Companion\Index\UsageIndex;
 
 final class Plugin {
 
@@ -42,9 +39,12 @@ final class Plugin {
 
 	public const OPTION_INSTALLED_VERSION = 'wpu_installed_version';
 
-	/** @var list<class-string> Components, each with a static register(). */
+	/**
+	 * @var list<class-string> Components, each with a static register(). WpuField
+	 * comes before the components that add field providers, because a provider
+	 * added later takes over the keys it declares.
+	 */
 	private const COMPONENTS = array(
-		// Track P1.
 		Rev::class,
 		FileBird\Adapter::class,
 		Index\MediaIndex::class,
@@ -53,17 +53,15 @@ final class Plugin {
 		Rest\CollectionController::class,
 		Rest\FoldersController::class,
 		Rest\MaintenanceController::class,
-		// Track P2.
 		Index\UsageIndex::class,
 		Rest\MediaController::class,
 		Rest\TrashController::class,
 		Rest\UsageController::class,
 		Rest\ImagesController::class,
-		// M4 integration (D92).
 		Rest\UploadTokenController::class,
 	);
 
-	/** Tables dropped on uninstall (§9.4). */
+	/** Tables dropped on uninstall. */
 	private const TABLES = array( 'wpu_media_index', 'wpu_usage', 'wpu_usage_sources' );
 
 	/** @var array<string, true> Features provided by the registered components. */
@@ -97,7 +95,7 @@ final class Plugin {
 
 	/**
 	 * Called by a component's register() for every optional capability it
-	 * implements (§2.2). The build reads these calls to write plugin.json, so
+	 * implements. The build reads these calls to write plugin.json, so
 	 * pass a string literal.
 	 */
 	public static function provide_feature( string $feature ): void {
@@ -116,7 +114,7 @@ final class Plugin {
 	}
 
 	/**
-	 * 'mu-plugin' when this file lives in WPMU_PLUGIN_DIR, else 'plugin' (§9.1).
+	 * 'mu-plugin' when this file lives in WPMU_PLUGIN_DIR, else 'plugin'.
 	 */
 	public static function install_mode(): string {
 		if ( ! defined( 'WPMU_PLUGIN_DIR' ) ) {
@@ -129,7 +127,7 @@ final class Plugin {
 
 	/**
 	 * A new WPU_VERSION ran for the first time: upgrade steps (none yet in
-	 * 1.0) and a rev bump (§9.2).
+	 * 1.0) and a rev bump.
 	 */
 	private static function maybe_upgrade(): void {
 		if ( get_option( self::OPTION_INSTALLED_VERSION ) === WPU_VERSION ) {
@@ -142,11 +140,11 @@ final class Plugin {
 
 	/**
 	 * Regular plugin only: while the plugin is off no hook runs, so both
-	 * indexes are marked stale and reconciled after reactivation (§9.3).
+	 * indexes are marked stale and reconciled after reactivation.
 	 */
 	public static function deactivate(): void {
 		MediaIndex::mark_stale();
-		UsageBridge::mark_stale();
+		UsageIndex::mark_stale();
 		Rev::bump();
 	}
 

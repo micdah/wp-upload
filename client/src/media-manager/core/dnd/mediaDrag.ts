@@ -1,10 +1,10 @@
-// Media drag and drop over Pragmatic drag-and-drop (plan §3):
+// Media drag and drop over Pragmatic drag-and-drop:
 //
 // - useMediaDraggable(ref, id) makes a tile (or filmstrip cell) draggable.
 //   Dragging a selected tile drags the whole selection; an unselected tile
-//   drags only itself (interaction-spec §2).
+//   drags only itself.
 // - The native drag image is turned off; <MediaDragPreview/> follows the
-//   pointer instead ("Move N items · to X", folders.md §6). Drop targets
+//   pointer instead ("Move N items · to X"). Drop targets
 //   (the folder tree) name themselves with setMediaDropTarget().
 // - Drop targets recognise our payload with isMediaDragData().
 

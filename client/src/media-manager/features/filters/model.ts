@@ -1,7 +1,6 @@
-// The filter bar's rules (interaction-spec §3), as pure functions: labels,
-// which chips show, the active extra filters, and the summary. The URL is
-// the only state: every filter is a query parameter (§1), written with
-// replace (D16).
+// The filter bar's rules, as pure functions: labels, which chips show, the
+// active extra filters, and the summary. The URL is the only state: every
+// filter is a query parameter, written with replace.
 
 import {
   type FacetCounts,
@@ -19,7 +18,7 @@ import {
 import type { UrlState } from '../../core/url/codec'
 import type { UrlPatch } from '../../core/url/history'
 
-/** The sort menu (prototype `SORT_LABELS`). */
+/** The sort menu's labels. */
 export const SORT_LABELS: Record<SortKey, string> = {
   'date-desc': 'Newest',
   'date-asc': 'Oldest',
@@ -85,7 +84,7 @@ export function formatBytes(bytes: number): string {
 }
 
 /**
- * The counts the filter controls show: D67's faceted `controls` (each with
+ * The counts the filter controls show: the faceted `controls` (each with
  * every other filter applied), or for an older plugin the folder alone.
  * Sizes and orientations have no fallback count.
  */
@@ -195,7 +194,7 @@ export const CLEAR_FILTERS = {
   month: null,
 } as const satisfies UrlPatch
 
-/** What search matches (server-api.md §6 "Search"). */
+/** What search matches (`docs/server-api.md`, "The collection query"). */
 export const SEARCH_HINT =
   'Every word must match, each in any of the title, caption, description, ' +
   'alt text, file name, path, or EXIF title, caption or keywords.'

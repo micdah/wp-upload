@@ -11,8 +11,8 @@ import {
   renderLibrary,
 } from '../../test/renderLibrary'
 
-// The `?` sheet and the Mod+K palette (system.md §4) in Chromium, through the
-// whole app over the fake library (the prototype's 93 items and 16 folders):
+// The `?` sheet and the Mod+K palette in Chromium, through the
+// whole app over the fake library (93 items and 16 folders):
 // keys go through the real keymap, choices through the real commands.
 
 failOnReactWarnings()
@@ -112,7 +112,7 @@ describe('the ? sheet', () => {
     expect(kbds(back)).toEqual(['Esc', 'G'])
     // Ctrl off a Mac (the browser here is on Linux).
     expect(kbds(sheetRow(sheet, 'Command palette'))).toEqual(['Ctrl', 'K'])
-    // B3 registers D81's Backspace aliases: they join the Delete rows (D93).
+    // The trash feature's Backspace aliases join the Delete rows.
     expect(kbds(sheetRow(sheet, 'Move to Trash'))).toEqual(['Del', 'Backspace'])
     expect(kbds(sheetRow(sheet, 'Delete permanently…'))).toEqual([
       'Shift',
@@ -329,7 +329,7 @@ describe('the Mod+K palette', () => {
     expect(input.hasAttribute('aria-activedescendant')).toBe(false)
   })
 
-  it('offers Move to Trash and Delete permanently… only with a target; Remove from folder stays (D93)', async () => {
+  it('offers Move to Trash and Delete permanently… only with a target; Remove from folder stays', async () => {
     const user = userEvent.setup()
     await renderLibrary({ scenario: 'trash', search: '?folder=7' })
     const isDelete = (text: string) =>
@@ -352,7 +352,7 @@ describe('the Mod+K palette', () => {
     expect(offered('Remove from folder')).toBe(true)
   })
 
-  it('with the Trash off, offers Delete permanently… but not Move to Trash (D93)', async () => {
+  it('with the Trash off, offers Delete permanently… but not Move to Trash', async () => {
     const user = userEvent.setup()
     await renderLibrary()
     await user.click(firstTile())

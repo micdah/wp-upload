@@ -13,7 +13,7 @@ import { cleanupLibrary, renderLibrary } from '../../test/renderLibrary'
 import { downloadError } from './download'
 import { formatBytes } from './model'
 
-// Download (system.md §2 "Download", D43) through the real app: one file
+// Download through the real app: one file
 // at once in a hidden frame, several one by one when asked, and the
 // server's JSON error read back from the frame.
 
@@ -125,7 +125,7 @@ describe('Download', () => {
     await waitFor(() => expect(requested).toHaveLength(3))
   })
 
-  it('D43: a JSON error instead of the file says what the server said', async () => {
+  it('a JSON error instead of the file says what the server said', async () => {
     const library = await renderLibrary()
     recordDownloads(() =>
       HttpResponse.json(

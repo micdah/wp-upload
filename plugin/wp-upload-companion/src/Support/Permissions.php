@@ -2,10 +2,7 @@
 /**
  * Permission callbacks. They always return a WP_Error with status 403 instead
  * of `false`, because WordPress turns `false` into 401 for logged-out requests,
- * and a 401 must only ever mean "WordPress rejected the Application Password"
- * (plugin-api.md §1.4).
- *
- * Shared by tracks P1 and P2. Owned by track P1.
+ * and a 401 must only ever mean "WordPress rejected the Application Password".
  *
  * @package WpUpload\Companion
  */
@@ -15,7 +12,7 @@ namespace WpUpload\Companion\Support;
 final class Permissions {
 
 	/**
-	 * The baseline for every route (plugin-api.md §1.3).
+	 * The baseline for every route.
 	 *
 	 * @return true|\WP_Error
 	 */
@@ -27,7 +24,7 @@ final class Permissions {
 	}
 
 	/**
-	 * `GET /info`: the 403 still identifies the plugin (plugin-api.md §3.3).
+	 * `GET /info`: the 403 still identifies the plugin.
 	 *
 	 * @return true|\WP_Error
 	 */

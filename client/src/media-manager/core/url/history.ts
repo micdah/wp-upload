@@ -1,11 +1,11 @@
-// The URL store and its history policy (interaction-spec §1, D16).
+// The URL store and its history policy.
 //
 // - Entering detail mode (no `item` -> an `item`) pushes a history entry.
 // - Everything else replaces the current entry: stepping between items,
-//   filter and sort changes, and folder changes (D16).
+//   filter and sort changes, and folder changes.
 // - Leaving detail calls `history.back()` when we pushed the detail entry, so
-//   Back never lands on a detail entry the user already left. (The prototype
-//   replaced instead, which left a duplicate grid entry behind.) If the grid
+//   Back never lands on a detail entry the user already left. (Replacing
+//   instead would leave a duplicate grid entry behind.) If the grid
 //   state changed while in detail, the entry we land on is then replaced with
 //   the new state.
 //

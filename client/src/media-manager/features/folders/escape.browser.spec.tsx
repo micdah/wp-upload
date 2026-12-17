@@ -9,9 +9,9 @@ import { renderLibrary } from '../../test/renderLibrary'
 import { folderUiStore } from './store'
 import { cleanupFolders } from './test/cleanup'
 
-// Esc in the folder tree (D62): focus goes back to the grid's focused tile
-// and nothing else changes; the next Esc reaches the grid, where D68's order
-// applies (the selection first, then the focused item). With no focused
+// Esc in the folder tree: focus goes back to the grid's focused tile and
+// nothing else changes; the next Esc reaches the grid, which clears the
+// selection first, then the focused item. With no focused
 // item, the grid scroller takes focus, so no tile does. Below 900 px the
 // drawer closes instead and gives focus back to its opener.
 
@@ -48,7 +48,7 @@ async function renderColumn(search = '') {
   return library
 }
 
-describe('Esc in the folder tree (D62)', () => {
+describe('Esc in the folder tree', () => {
   it('returns focus to the focused tile; the next Escs clear the selection, then the focus', async () => {
     await renderColumn()
     const user = userEvent.setup()

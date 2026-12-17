@@ -14,7 +14,7 @@ import { queue, resetUploads } from './runtime'
 
 // The upload feature in Chromium over the mock library: drops, pending
 // tiles, the tray (rows, Retry, duplicates, the parallel-uploads setting),
-// rejections and the folder count (system.md §1, D63, D76, D77, D84).
+// rejections and the folder count.
 
 failOnReactWarnings()
 afterEach(async () => {

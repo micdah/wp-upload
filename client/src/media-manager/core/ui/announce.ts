@@ -1,4 +1,4 @@
-// One polite live region for the whole app (interaction-spec §10): selection
+// One polite live region for the whole app: selection
 // counts, mode changes, saves and toasts all go through announce(). The
 // region itself is <LiveRegion/> (liveRegion.tsx), mounted once by the app.
 

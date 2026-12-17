@@ -48,7 +48,7 @@ function fake(scenario = 'normal', clock?: () => number): MockContext {
 }
 
 describe('collection query', () => {
-  it('lists the prototype library newest first, without trashed items', () => {
+  it('lists the sample library newest first, without trashed items', () => {
     const { library } = fake('trash')
     const all = ids(library)
     expect(all).toHaveLength(library.itemCount - 2)
@@ -109,7 +109,7 @@ describe('collection query', () => {
     )
   })
 
-  it('counts D67 controls with every other filter but not their own', () => {
+  it('counts faceted controls with every other filter but not their own', () => {
     const { library } = fake()
     const query = { type: 'image', alt: 'missing', q: 'a' } as const
     const controls = library.facets({ ...ALL, ...query }).controls

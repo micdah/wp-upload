@@ -3,8 +3,8 @@
 // lists the gesture, wheel, touch and pointer events over detail's stage,
 // and every change of the page's own zoom (visualViewport.scale).
 //
-// It shows what a device really sends for a pinch (M3 feel review: a
-// trackpad pinch on the iPad didn't zoom the stage). Each line has the
+// It shows what a device really sends for a pinch, e.g. when a
+// trackpad pinch on an iPad doesn't zoom the stage. Each line has the
 // event's type, Safari's `scale`, `ctrlKey`, `metaKey` and `deltaY` (ctrl+wheel),
 // `pointerType` and the number of touches, and whether the app cancelled it.
 // A run of the same event type is one line with a count, so a pinch's
@@ -65,7 +65,7 @@ const EVENT_TYPES = [
 function createPanel(): HTMLElement {
   const panel = document.createElement('div')
   panel.id = PANEL_ID
-  // The slice's axe checks skip the mock's own dev UI.
+  // The e2e axe checks skip the mock's own dev UI.
   panel.dataset.mockDevtools = ''
   panel.setAttribute('aria-hidden', 'true')
   Object.assign(panel.style, {

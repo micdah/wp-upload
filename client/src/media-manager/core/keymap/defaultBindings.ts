@@ -1,7 +1,6 @@
-// The app's keymap from interaction-spec §8, declared in one place so the
-// `?` sheet is complete from day one. Each binding runs a CommandMap command;
-// whichever feature implements that command makes the key work, and until
-// then the key does nothing (its command is "Not available yet").
+// The app's keymap, declared in one place so the `?` sheet lists every key.
+// Each binding runs a CommandMap command, and works once the owning feature
+// implements that command.
 //
 // Feature-local keys (folder tree, alt field, image editor, menus) are not
 // here: those components handle them under [data-mm-local-keys].

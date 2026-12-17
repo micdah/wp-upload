@@ -1,6 +1,14 @@
 import type { Page } from '@playwright/test'
 import { expectNoAxeViolationsInBothSchemes } from '../support/axe.ts'
-import { expectDone, pickFiles, png } from '../support/b2-upload.ts'
+import { expect, test } from '../support/fixtures.ts'
+import {
+  infoPanel,
+  inspector,
+  openLibraryAt,
+  SLOW_MS,
+} from '../support/library.ts'
+import { logIn } from '../support/session.ts'
+import { banner } from '../support/system.ts'
 import {
   confirmDialog,
   ctrlClick,
@@ -11,16 +19,8 @@ import {
   toast,
   trashTileById,
   trashView,
-} from '../support/b3.ts'
-import { banner } from '../support/b4-system.ts'
-import { expect, test } from '../support/fixtures.ts'
-import {
-  infoPanel,
-  inspector,
-  openLibraryAt,
-  SLOW_MS,
-} from '../support/library.ts'
-import { logIn } from '../support/session.ts'
+} from '../support/trash.ts'
+import { expectDone, pickFiles, png } from '../support/upload.ts'
 import {
   DEFAULT_VARIANT,
   switchVariant,

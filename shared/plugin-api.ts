@@ -1,7 +1,7 @@
 // Wire types of the companion plugin's `wp-upload/v1` REST namespace that the
 // server's plugin client and the plugin contract tests need.
 //
-// The contract itself is docs/media-manager/contracts/plugin-api.md. Where a
+// The contract itself is docs/plugin-api.md. Where a
 // plugin response is identical to the server's (collection, facets, folders,
 // usage, trash summary, …), it is not repeated here: import it from
 // library-api.ts. Same runtime rule as library-api.ts: dependency-free, types
@@ -130,10 +130,10 @@ export interface PluginImageOpResponse {
   restorable: boolean
 }
 
-/** The multipart field that carries an upload's token to `POST /wp/v2/media` (D92). */
+/** The multipart field that carries an upload's token to `POST /wp/v2/media`. */
 export const UPLOAD_TOKEN_FIELD = 'meta[_wpu_upload_token]'
 
-/** `GET /media/by-upload-token/{token}` (feature `upload-token`, D92). */
+/** `GET /media/by-upload-token/{token}` (feature `upload-token`). */
 export interface PluginUploadTokenMatch {
   id: number
   /** the item's post status, e.g. `inherit`, or `trash` */
@@ -193,25 +193,25 @@ export interface WpuField {
   usageCount: number | null
 }
 
-/** Keys of the `wpu` field and the track whose provider fills them. */
+/** Keys of the `wpu` field, in order, and the plugin's provider that fills each. */
 export const WPU_FIELD_PROVIDERS = {
-  kind: 'P1',
-  width: 'P1',
-  height: 'P1',
-  filesize: 'P1',
-  folder: 'P1',
-  perms: 'P1',
-  trashedAt: 'P1',
-  duration: 'P1',
-  pages: 'P1',
-  poster: 'P1',
-  original: 'P1',
-  raw: 'P1',
-  author: 'P1',
-  edited: 'P2',
-  editedAt: 'P2',
-  undoable: 'P2',
-  restorable: 'P2',
-  sizesPending: 'P2',
-  usageCount: 'P2',
-} as const satisfies Record<keyof WpuField, 'P1' | 'P2'>
+  kind: 'core',
+  width: 'core',
+  height: 'core',
+  filesize: 'core',
+  folder: 'core',
+  perms: 'core',
+  trashedAt: 'core',
+  duration: 'core',
+  pages: 'core',
+  poster: 'core',
+  original: 'core',
+  raw: 'core',
+  author: 'core',
+  edited: 'editState',
+  editedAt: 'editState',
+  undoable: 'editState',
+  restorable: 'editState',
+  sizesPending: 'editState',
+  usageCount: 'usageCount',
+} as const satisfies Record<keyof WpuField, 'core' | 'editState' | 'usageCount'>

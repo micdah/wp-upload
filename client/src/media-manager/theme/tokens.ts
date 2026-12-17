@@ -1,8 +1,5 @@
-// The design tokens of the media manager ("Neutral + neon"), copied from
-// docs/media-manager/design/prototype/css/tokens.css and the layout block of
-// prototype/css/base.css. The names and values match those files exactly
-// (tokens.spec.ts checks it), except the font stacks, which name the
-// self-hosted variable fonts (see fonts.ts).
+// The design tokens of the media manager ("Neutral + neon"). The font stacks
+// name the self-hosted variable fonts first (see fonts.ts).
 //
 // Components read these as CSS variables (`var(--surface-panel)`, or
 // `cssVar('surface-panel')`); the resolver in resolver.ts puts them on :root
@@ -52,7 +49,7 @@ export const typographyTokens = {
     "'Geist Variable', Geist, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif",
   '--font-display': monoStack,
   '--font-mono': monoStack,
-  // The wordmark only. Not self-hosted yet (see the F3 handoff note).
+  // The wordmark only (fonts.ts).
   '--font-brand': 'Orbitron, var(--font-ui)',
   '--fs-11': '11px',
   '--fs-12': '12px',

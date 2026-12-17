@@ -1,7 +1,6 @@
-/* The shell layout (interaction-spec §6, prototype css/layout.css).
-   Surfaces, lines, z-indices and the layout dimensions (--toolbar-h,
-   --rail-w, --folders-w, --inspector-panel-w) are the theme's tokens
-   (track F3). The shell sets --folders-w inline to the remembered width. */
+/* The shell layout. Surfaces, lines, z-indices and the layout dimensions
+   (--toolbar-h, --rail-w, --folders-w, --inspector-panel-w) are the theme's
+   tokens. The shell sets --folders-w inline to the remembered width. */
 
 .app {
   --mm-folders-current: var(--folders-w);
@@ -75,7 +74,7 @@
   display: none;
 }
 
-/* D94's plugin update icon: in the accent, so it reads as news. */
+/* The plugin update icon: in the accent, so it reads as news. */
 .updateIcon {
   color: var(--text-accent);
 }
@@ -87,7 +86,7 @@
   min-width: 0;
 }
 
-/* The folder breadcrumb (D91) gets only what the centre's controls leave;
+/* The folder breadcrumb gets only what the centre's controls leave;
    below 1200 px it gets the wordmark's room too (900 px left it ~60 px). */
 @media (width >= 600px) {
   .toolbarCenter {
@@ -157,8 +156,7 @@
   inset: 0;
   display: flex;
   flex-direction: column;
-  /* Own stacking context, so tile rings never paint above detail mode
-     (inspector.md §11 request 1). */
+  /* Own stacking context, so tile rings never paint above detail mode. */
   isolation: isolate;
   z-index: var(--z-grid, 0);
 }
@@ -240,7 +238,7 @@
   touch-action: manipulation;
 }
 
-/* The editor (inspector.md §6): the chrome around the canvas fades and is
+/* The editor: the chrome around the canvas fades and is
    inert (Shell.tsx); the inspector stays live. */
 .app[data-overlay="editor"] :is(.toolbar, .folders, .filters) {
   opacity: 0.45;
@@ -286,7 +284,7 @@
   }
 }
 
-/* < 600 px (system.md §5): no rail; the inspector is a bottom sheet with a
+/* < 600 px: no rail; the inspector is a bottom sheet with a
    grab handle (features/phone) and its tabs along the top; detail and the
    editor are full screen under the scrim and sheet. */
 @media (width < 600px) {

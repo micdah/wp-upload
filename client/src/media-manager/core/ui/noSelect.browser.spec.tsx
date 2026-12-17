@@ -12,12 +12,12 @@ import {
 // synthetic events), so the browser itself selects a word on a double-click
 // and dispatches `selectstart` first. The guard must stop that over the
 // chrome without `user-select: none`, which cut the iPad off from its
-// keyboard (mm/m2-keys).
+// keyboard.
 //
 // The iPad also selects without `selectstart`: a trackpad drag or a quick
-// double-click is a UIKit gesture, and WebKit sets the selection directly
-// (mm/m2-select). Those are simulated here with the Selection API, which
-// doesn't dispatch `selectstart` either.
+// double-click is a UIKit gesture, and WebKit sets the selection directly.
+// Those are simulated here with the Selection API, which doesn't dispatch
+// `selectstart` either.
 
 let uninstall: () => void = () => {}
 

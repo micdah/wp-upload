@@ -1,5 +1,5 @@
 // Drives Pragmatic drag and drop with synthetic native drag events, for
-// browser tests (spike C3; A3 can reuse it for the folder column).
+// browser tests.
 //
 // Pragmatic listens on `window` for dragstart / dragenter / dragover / drop /
 // dragend and reads `event.target`, `clientX/Y` and `dataTransfer`, so

@@ -1,14 +1,14 @@
-// The Trash view (system.md §2 "Trash view", screens.md S13), in place of
-// the grid at `?folder=trash`: its own bar, the purge notice, and square,
-// desaturated tiles with "N days left", virtualised by rows.
+// The Trash view, in place of the grid at `?folder=trash`: its own bar, the
+// purge notice, and square, desaturated tiles with "N days left", virtualised
+// by rows.
 //
-// Selection follows D75 (D80): a click or tap focuses; Cmd/Ctrl-click, `X`
-// and Shift-click select; the check circles show on the focused tile, and on
-// all while anything is selected (and on hover with a mouse). Core's
-// `grid.move-focus` needs the grid's controller, so the arrows, Home/End and
-// PageUp/PageDown are claimed here with preventDefault(); Shift+arrows,
-// Mod+A, `X` and Esc's first step are core's. Space peeks at the focused
-// item (D88; peek has no actions, so it stays read-only); Enter and a
+// Selection follows the grid's click model: a click or tap focuses;
+// Cmd/Ctrl-click, `X` and Shift-click select; the check circles show on the
+// focused tile, and on all while anything is selected (and on hover with a
+// mouse). Core's `grid.move-focus` needs the grid's controller, so the arrows,
+// Home/End and PageUp/PageDown are claimed here with preventDefault();
+// Shift+arrows, Mod+A, `X` and Esc's first step are core's. Space peeks at the
+// focused item (peek has no actions, so it stays read-only); Enter and a
 // double-click open nothing, as detail is the library's.
 // Esc with nothing selected leaves for the folder you came from.
 
@@ -76,7 +76,7 @@ const CHECK_SELECTOR = '[data-mm-check]'
 export default function TrashView() {
   const collection = useCollection()
   const queryClient = useQueryClient()
-  // Esc clears the selection first, then leaves the Trash (system.md §2).
+  // Esc clears the selection first, then leaves the Trash.
   // One layer for the whole view, so its place under sheets and drawers
   // opened later never changes.
   useKeyLayer('trash', () => {
@@ -148,7 +148,7 @@ function BarButton({
   primary = false,
 }: {
   command: BarCommand
-  /** `items.delete`'s permanent variant (D93) */
+  /** `items.delete`'s permanent variant */
   permanent?: boolean
   icon: ReactNode
   label: string
@@ -330,7 +330,7 @@ function TrashGrid({ ids }: { ids: readonly number[] }) {
     paddingEnd: PADDING,
     overscan: 2,
   })
-  // Rows change height with the width: measure again (as the grid, C1).
+  // Rows change height with the width: measure again (as the grid does).
   const measuredHeight = useRef(rowHeight)
   useLayoutEffect(() => {
     if (measuredHeight.current !== rowHeight) {
@@ -385,8 +385,8 @@ function TrashGrid({ ids }: { ids: readonly number[] }) {
   )
   const focusDomRef = useRef(false)
   // A tile that moves to another row (other columns, a removal above it) is
-  // a new element: the focused one is gone, so focus it again (the grid's
-  // C1 rule 3).
+  // a new element: the focused one is gone, so focus it again (as the grid
+  // does).
   const shapeRef = useRef({ columns: grid.columns, ids })
   useLayoutEffect(() => {
     const before = shapeRef.current
@@ -495,7 +495,7 @@ function TrashGrid({ ids }: { ids: readonly number[] }) {
     return () => document.removeEventListener('keydown', onKeyDown)
   }, [])
 
-  // --- Pointer selection (D75 via D80) ----------------------------------------
+  // --- Pointer selection ----------------------------------------
   const focusAtPressRef = useRef<number | null | undefined>(undefined)
   const onTileClick = useCallback(
     (id: number, event: MouseEvent) => {
@@ -532,7 +532,7 @@ function TrashGrid({ ids }: { ids: readonly number[] }) {
 
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: an empty-space click; keys are on the document
-    // biome-ignore lint/a11y/useKeyWithClickEvents: Esc does the same from the keyboard (D68)
+    // biome-ignore lint/a11y/useKeyWithClickEvents: Esc does the same from the keyboard
     <div
       ref={scrollRef}
       className={classes.scroller}

@@ -96,7 +96,7 @@ describe('rank', () => {
     ])
   })
 
-  it('has the caps of system.md §4', () => {
+  it('caps each group', () => {
     expect(CAPS).toEqual({ actions: 8, folders: 5, media: 6 })
   })
 })

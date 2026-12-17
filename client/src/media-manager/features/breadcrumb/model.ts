@@ -1,4 +1,4 @@
-// The folder breadcrumb's pure parts (D91): the current folder's trail and
+// The folder breadcrumb's pure parts: the current folder's trail and
 // which of its segments collapse into "…". The toolbar's breadcrumb
 // (Breadcrumb.tsx) and the phone's (features/phone) both read the trail.
 

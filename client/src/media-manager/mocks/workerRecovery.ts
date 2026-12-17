@@ -48,7 +48,7 @@ function showNotice(options: NoticeOptions): HTMLElement {
   document.getElementById(NOTICE_ID)?.remove()
   const notice = document.createElement('div')
   notice.id = NOTICE_ID
-  // The slice's axe checks skip the mock's own dev UI.
+  // The e2e axe checks skip the mock's own dev UI.
   notice.dataset.mockDevtools = ''
   notice.dataset.mockWorkerNotice = options.error ? 'error' : 'info'
   notice.setAttribute('role', options.error ? 'alert' : 'status')

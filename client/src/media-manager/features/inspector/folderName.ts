@@ -1,6 +1,6 @@
 // The name the inspector gives a folder: "All files", "Uncategorized", or
-// the path "Blog / 2026" (inspector.md §2: the summary heading, the alt-text
-// coverage and the alt pass's toasts).
+// the path "Blog / 2026" (the summary heading, the alt-text coverage and the
+// alt pass's toasts).
 
 import type { QueryClient } from '@tanstack/react-query'
 import type { FolderRef, FolderTree } from '../../../../../shared/library-api'

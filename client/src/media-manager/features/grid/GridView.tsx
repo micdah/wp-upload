@@ -1,7 +1,7 @@
-// The justified, virtualised grid (interaction-spec §2), driven by the URL's
+// The justified, virtualised grid, driven by the URL's
 // folder, filters, sort, layout and density through useCollection().
 //
-// Built on spike C1's layout and wiring, keeping its rules:
+// Its layout and scrolling keep these rules:
 // 1. `virtualizer.measure()` after every re-layout;
 // 2. an explicit scroll event after restoring `scrollTop` (Chromium fires
 //    none when the content height changes in the same frame);
@@ -9,7 +9,7 @@
 // 4. a native passive scroll listener keeps the scroll anchor;
 // plus `scrollbar-gutter: stable` on the scroller.
 //
-// And spike C2's, for the morph: while detail is open the inert grid follows
+// For detail's morph: while detail is open the inert grid follows
 // the current item (its row is revealed whenever focus moves), and
 // `revealItem` renders a far-away tile synchronously (flushSync plus a
 // direct scrollTop), never waiting for a frame.
@@ -18,7 +18,7 @@
 // flush synchronously. Everything else that scrolls the grid from a layout
 // effect tells the virtualiser with notifyScrollSoon(): the virtualiser
 // answers a scroll event with flushSync, which React refuses (and warns
-// about) inside a lifecycle (iPad feel review).
+// about) inside a lifecycle.
 
 import { Button } from '@mantine/core'
 import { useQueryClient } from '@tanstack/react-query'
@@ -73,7 +73,7 @@ import {
 } from './justifiedLayout'
 import { CHECK_SELECTOR, PendingTile, Tile } from './Tile'
 
-/** Space around the grid inside the scroller, in px (prototype `.grid`). */
+/** Space around the grid inside the scroller, in px. */
 const PADDING_X = 16
 const PADDING_TOP = 8
 const PADDING_BOTTOM = 32
@@ -87,7 +87,7 @@ function onCheckCircle(event: MouseEvent): boolean {
 }
 
 /**
- * Whether the tile's check circle was showing when it was pressed (D75):
+ * Whether the tile's check circle was showing when it was pressed:
  * on the focused tile, and on every tile while anything is selected
  * (Grid.module.css). With a mouse it also shows on hover, so it always is.
  * `focusAtPress`: pressing a tile focuses it before the click arrives, so
@@ -114,7 +114,7 @@ function pointerTypeOf(event: MouseEvent): string {
   })
 }
 
-/** Pending uploads this view will contain (D76), laid out before the first row. */
+/** Pending uploads this view will contain, laid out before the first row. */
 function usePendingInView(): readonly PendingRow[] {
   const rows = usePendingRows()
   const folder = useUrlState((state) => state.folder)
@@ -199,7 +199,7 @@ function GridError() {
 }
 
 /**
- * The empty states are a lazy chunk (D31: they are rare, and their art and
+ * The empty states are a lazy chunk (they are rare, and their art and
  * copy would weigh on the initial chunk). It is fetched when the browser is
  * idle, like detail; until it is there the centre stays blank, which
  * an empty grid is anyway.
@@ -234,7 +234,7 @@ function usePrefetchGridParts(): void {
 }
 
 /**
- * Tells the virtualiser the scroller moved (C1 rule 2), synchronously. Only
+ * Tells the virtualiser the scroller moved (rule 2 above), synchronously. Only
  * outside React's render and commit: it re-renders with flushSync.
  */
 function notifyScroll(element: HTMLElement): void {
@@ -289,7 +289,7 @@ function JustifiedGrid({
   const focus = useCore((state) => state.focus)
   const selectionSize = useCore((state) => state.selection.size)
   const selection = useCore((state) => state.selection)
-  // Tiles drag onto folders, so only while FileBird is there (A3).
+  // Tiles drag onto folders, so only while FileBird is there.
   const folderDrops = useCore((state) =>
     Boolean(state.bootstrap?.site?.filebird?.active),
   )
@@ -325,7 +325,7 @@ function JustifiedGrid({
       }),
     [rows, width, targetHeight, layoutMode],
   )
-  // Pending uploads (D63, D76): their own rows above the collection's, in
+  // Pending uploads: their own rows above the collection's, in
   // the same layout, outside the ARIA grid, selection and focus. The
   // collection starts below them (`start`, the top of its row 0).
   const pendingLayout = useMemo(
@@ -376,7 +376,7 @@ function JustifiedGrid({
     rangeExtractor,
   })
 
-  // --- Scroll anchoring across re-layouts (C1 rules 1, 2 and 4) ----------
+  // --- Scroll anchoring across re-layouts (rules 1, 2 and 4 above) -------
   const anchorRef = useRef<ScrollAnchor | null>(null)
   const shownLayoutRef = useRef<JustifiedLayout>(layout)
   const focusIndexRef = useRef(focusIndex)
@@ -416,13 +416,13 @@ function JustifiedGrid({
     return () => element.removeEventListener('scroll', onScroll)
   }, [updateAnchor, virtualizer])
 
-  // The anchor follows focus too (spike C1), so a density or layout change
+  // The anchor follows focus too, so a density or layout change
   // right after a click keeps the focused tile where it is.
   useLayoutEffect(() => {
     if (focusIndex >= 0) updateAnchor()
   }, [focusIndex, updateAnchor])
 
-  // C1 rule 3: tiles are re-created when a re-layout moves them to another
+  // Rule 3 above: tiles are re-created when a re-layout moves them to another
   // row; give focus back to the focused tile once it is rendered again.
   const restoreFocusRef = useRef(false)
 
@@ -467,7 +467,7 @@ function JustifiedGrid({
     notifyScrollSoon(element)
   }, [start])
 
-  // --- Following focus (keyboard moves, detail stepping: C2) -------------
+  // --- Following focus (keyboard moves, detail stepping) -----------------
   const focusDomRef = useRef(false)
   const revealRow = useCallback(
     (row: number) => {
@@ -642,7 +642,7 @@ function JustifiedGrid({
   )
   const hydrated = useItemChunks(chunks, 'tile')
 
-  // --- Pointer selection (D75) ------------------------------------------
+  // --- Pointer selection ------------------------------------------------
   // A plain click or tap moves the focus only; Cmd/Ctrl+click and the check
   // circle toggle; Shift+click ranges from the item focused before the
   // press (pressing a tile focuses it before the click arrives).
@@ -718,7 +718,7 @@ function JustifiedGrid({
     focusIndex >= 0 ? focusIndex : (layout.rowStart[firstVisibleRow] ?? 0)
   tabStopRef.current = tabStopIndex
 
-  // A cleared focus (the second Esc, D68) takes the focus ring with it: DOM
+  // A cleared focus (the second Esc) takes the focus ring with it: DOM
   // focus moves from the tile to the scroller, so keys still reach the grid.
   useLayoutEffect(() => {
     if (focus !== null) return
@@ -736,7 +736,7 @@ function JustifiedGrid({
 
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: an empty-space click; keys go through the keymap
-    // biome-ignore lint/a11y/useKeyWithClickEvents: Esc does the same from the keyboard (D68)
+    // biome-ignore lint/a11y/useKeyWithClickEvents: Esc does the same from the keyboard
     <div
       ref={scrollRef}
       className={classes.scroller}
@@ -750,7 +750,7 @@ function JustifiedGrid({
       }}
       onClick={(event) => {
         // Empty grid space (between or below the tiles) clears the
-        // selection and the focused item (D68).
+        // selection and the focused item.
         if (
           event.target instanceof Element &&
           !event.target.closest('[data-mm-tile], [data-mm-pending-rows]') &&
@@ -838,7 +838,7 @@ function JustifiedGrid({
 }
 
 /**
- * The pending upload tiles (D76): visual only, outside the ARIA grid (the
+ * The pending upload tiles: visual only, outside the ARIA grid (the
  * tray is their keyboard surface and the live region speaks for them).
  * Only the rows near the viewport render.
  */

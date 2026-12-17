@@ -4,8 +4,6 @@ import { renderWithProviders } from '../../test/renderWithProviders'
 import { MediaDragPreview } from './MediaDragPreview'
 import { mediaDragStore, setMediaDropTarget } from './mediaDrag'
 
-// The media drag preview (folders.md §6, A3 CR-3).
-
 afterEach(() => {
   act(() => mediaDragStore.setState({ active: null }))
 })

@@ -1,7 +1,6 @@
-/* The grid (interaction-spec §2, prototype components.css `.grid`/`.tile`).
-   Tiles are absolutely positioned from the justified layout; rows are the
-   virtualiser's items. No `content-visibility` on rows or tiles: the morph
-   must be able to capture a freshly mounted tile (spike C2). */
+/* The grid. Tiles are absolutely positioned from the justified layout; rows
+   are the virtualiser's items. No `content-visibility` on rows or tiles: the
+   morph must be able to capture a freshly mounted tile. */
 
 .scroller {
   /* Own stacking context, so tile rings never show through detail mode. */
@@ -11,7 +10,7 @@
   min-height: 0;
   overflow-x: hidden;
   overflow-y: auto;
-  /* A scrollbar appearing never changes the width the layout fills (C1). */
+  /* A scrollbar appearing never changes the width the layout fills. */
   scrollbar-gutter: stable;
   /* Its scroll ends at its edges, never moving the page. */
   overscroll-behavior: contain;
@@ -51,9 +50,9 @@
   -webkit-tap-highlight-color: transparent;
   /* Tiles are draggable (to folders), and browsers' UA sheets make
      draggable="true" elements user-select: none, which on iPadOS stops a
-     trackpad click from handing the page the keyboard (M3-wave-A iPad
-     lessons). The grid is a data-mm-no-select region, so the selection
-     guard keeps text selections out anyway. */
+     trackpad click from handing the page the keyboard. The grid is a
+     data-mm-no-select region, so the selection guard keeps text selections
+     out anyway. */
   -webkit-user-select: text;
   user-select: text;
 }
@@ -175,7 +174,7 @@
     background var(--dur-1) var(--ease-out);
 }
 
-/* D75: also on the focused tile (a tap focuses, a tap on its circle selects),
+/* Also on the focused tile (a tap focuses, a tap on its circle selects),
    and on every tile while anything is selected, so it's easy to add more. */
 :where(.scroller:not([data-mm-pointer="touch"])) .tile:hover .check,
 .tile[data-focused] .check,
@@ -192,7 +191,7 @@
 }
 
 /* A touch screen: a 44 px target (the circle is how you select without a
-   keyboard, D75). */
+   keyboard). */
 @media (any-pointer: coarse) {
   .check {
     touch-action: manipulation;
@@ -284,7 +283,7 @@
   border-radius: var(--radius-tile-selected);
 }
 
-/* The focused item while the keyboard is elsewhere (D72): a quiet, thinner
+/* The focused item while the keyboard is elsewhere: a quiet, thinner
    ring, so you can see what the inspector and "current item" commands use.
    The full ring below replaces it when the grid has the keyboard. */
 .tile[data-focused] {
@@ -372,7 +371,7 @@
   color: var(--text-on-danger);
 }
 
-/* An upload in progress (system.md §1): dimmed while queued or uploading,
+/* An upload in progress: dimmed while queued or uploading,
    less so while processing; a failure gets the danger ring. */
 .tile[data-upload="queued"] .media,
 .tile[data-upload="uploading"] .media,
@@ -534,7 +533,7 @@
   }
 }
 
-/* Pending upload tiles (D63, D76) sit above the collection's rows, centred
+/* Pending upload tiles sit above the collection's rows, centred
    like the grid, and above its (transparent) top so their Retry is
    reachable. */
 .pending {

@@ -1,15 +1,15 @@
 // One grid tile: a `gridcell` (not a button, so Enter and Space reach the
-// app's keymap, spike C4) with a roving tabindex, `aria-selected`, and the
+// app's keymap) with a roving tabindex, `aria-selected`, and the
 // picture faded in over a placeholder of the tile's own reserved size, so
-// nothing shifts when it loads (interaction-spec §2).
+// nothing shifts when it loads.
 //
 // At rest a tile shows only its picture and its badges (Alt missing,
 // duration, PDF pages). Mouse hover shows the check circle and the file
 // name; the circle also shows on the focused tile and on every tile while
-// anything is selected (D75, Grid.module.css).
+// anything is selected (Grid.module.css).
 // Non-images are neutral cards with a type icon; SVG and PNG sit on a
 // checkerboard. An upload in progress renders natively from the tile upload
-// state (interaction-spec §13.1): dimmed with a progress ring, then
+// state: dimmed with a progress ring, then
 // "Processing", then a one-off accent flash; a failure gets the danger ring,
 // a "Failed" badge and Retry.
 
@@ -55,7 +55,7 @@ export interface TileProps {
   width: number
   height: number
   selected: boolean
-  /** The core focus (D72: a quiet ring while the keyboard is elsewhere). */
+  /** The core focus (a quiet ring while the keyboard is elsewhere). */
   focused: boolean
   /** The roving tabindex stop. */
   tabStop: boolean
@@ -194,7 +194,8 @@ function RetryButton({ id }: { id: TileKey }) {
         retry.run()
       }}
       onDoubleClick={(event) => event.stopPropagation()}
-      // A pending tile is never focused (D76); neither is its Retry.
+      // A pending tile is never focused (the upload tray is its keyboard
+      // surface); neither is its Retry.
       onMouseDown={
         typeof id === 'string' ? (event) => event.preventDefault() : undefined
       }
@@ -241,7 +242,7 @@ function describe(badges: TileBadge[], upload: UploadLook | null): string {
 
 /**
  * Flashes the tile when its upload finishes, or when its item changes
- * while it is on screen, unless the change is the user's own save (D64).
+ * while it is on screen, unless the change is the user's own save.
  */
 function useJustChangedFlash(
   id: number,
@@ -366,7 +367,7 @@ function TileView({
 export const Tile = memo(TileView)
 
 /**
- * A pending upload's tile (D63, D76): the local picture or the type card,
+ * A pending upload's tile: the local picture or the type card,
  * and the upload state (ring, progress, Retry). Visual only: no focus, no
  * selection, no drag, outside the ARIA grid.
  */

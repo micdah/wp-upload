@@ -195,7 +195,7 @@ describe('core store', () => {
     expect(nextZoomStep('fit', -1)).toBe('fit')
   })
 
-  it('a plain click moves the focus only; Shift ranges from the focus before the press (D75)', () => {
+  it('a plain click moves the focus only; Shift ranges from the focus before the press', () => {
     const store = createCoreStore({ storage: null })
     const order = [1, 2, 3, 4, 5]
     store.getState().toggleSelected(1)
@@ -229,7 +229,7 @@ describe('core store', () => {
   })
 })
 
-describe('the second Esc (D71)', () => {
+describe('the second Esc', () => {
   it('remembers the item it unfocused until something is focused again', () => {
     const core = createCoreStore({ storage: null })
     core.getState().selectOnly(7)
@@ -276,7 +276,7 @@ describe('URL ↔ core sync', () => {
     expect(core.getState().selection.size).toBe(1)
   })
 
-  it('a deep link focuses its item without selecting it (D68)', () => {
+  it('a deep link focuses its item without selecting it', () => {
     const env = createMemoryHistory('https://example.com/?item=42')
     const core = createCoreStore({ storage: null })
     installCoreSync(createUrlStore(env), core)
@@ -284,7 +284,7 @@ describe('URL ↔ core sync', () => {
     expect(core.getState().selection.size).toBe(0)
   })
 
-  it('entering, stepping and leaving detail never change the selection (D68, D75)', () => {
+  it('entering, stepping and leaving detail never change the selection', () => {
     const { env, url, core } = setup()
     core.getState().selectOnly(3)
     url.openItem(3)
@@ -300,7 +300,7 @@ describe('URL ↔ core sync', () => {
     expect(core.getState().focus).toBe(5)
   })
 
-  it('leaving detail with nothing selected selects nothing (D75)', () => {
+  it('leaving detail with nothing selected selects nothing', () => {
     const { url, core } = setup()
     url.openItem(4)
     url.openItem(5)
@@ -309,7 +309,7 @@ describe('URL ↔ core sync', () => {
     expect(core.getState().focus).toBe(5)
   })
 
-  it('stepping keeps a selection of two or more, also when leaving (D68)', () => {
+  it('stepping keeps a selection of two or more, also when leaving', () => {
     const { url, core } = setup()
     core.getState().selectAll([1, 2, 3])
     core.getState().setFocus(3)

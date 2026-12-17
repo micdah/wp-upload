@@ -1,10 +1,10 @@
-// Mantine's notifications container, in its own lazy chunk (plan §9's
-// initial-chunk budget): its component, transitions and styles are about
+// Mantine's notifications container, in its own lazy chunk (the
+// initial chunk has a size budget): its component, transitions and styles are about
 // 10 kB gzip and are only needed once a toast shows. `toast()` talks to
 // Mantine's notifications store, which is tiny and loaded with core/ui; a
 // toast raised before this chunk arrives is shown once it mounts.
 //
-// On a phone (system.md §5) toasts span the width (less Mantine's margins).
+// On a phone toasts span the width (less Mantine's margins).
 // The width comes from a media query. Toasts stack above the upload tray
 // (NotificationsHost.module.css).
 

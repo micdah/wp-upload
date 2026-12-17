@@ -1,13 +1,10 @@
 <?php
 /**
  * The `edited`, `editedAt`, `undoable`, `restorable` and `sizesPending`
- * keys of the `wpu` field (contract §7.1).
+ * keys of the `wpu` field.
  *
- * Implements P1's provider interface (`Field\Provider`, contract §7.2):
  * `prime()` loads every item's post meta in one query, so `value()` reads
  * only the cache.
- *
- * Owned by track P2.
  *
  * @package WpUpload\Companion
  */

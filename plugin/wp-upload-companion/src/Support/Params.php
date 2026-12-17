@@ -1,13 +1,11 @@
 <?php
 /**
- * Validation helpers for request bodies and query strings (plugin-api.md §1.2,
- * §11): JSON bodies are objects with known keys only, numbers are real JSON
- * integers, id lists are bounded.
+ * Validation helpers for request bodies and query strings: JSON bodies are
+ * objects with known keys only, numbers are real JSON integers, id lists are
+ * bounded.
  *
  * Each helper returns the value or a WP_Error (400 `wpu_invalid_param` /
  * `wpu_too_many_items`); callers return the error as is.
- *
- * Shared by tracks P1 and P2. Owned by track P1.
  *
  * @package WpUpload\Companion
  */
@@ -38,6 +36,32 @@ final class Params {
 			}
 		}
 		return $body;
+	}
+
+	/**
+	 * The first key of an object that isn't allowed, or null.
+	 *
+	 * @param array<mixed> $value
+	 * @param list<string> $allowed_keys
+	 */
+	public static function unknown_key( array $value, array $allowed_keys ): ?string {
+		foreach ( array_keys( $value ) as $key ) {
+			if ( ! in_array( (string) $key, $allowed_keys, true ) ) {
+				return (string) $key;
+			}
+		}
+		return null;
+	}
+
+	/**
+	 * True for a JSON object decoded as an array (`{}` decodes to an empty
+	 * array, which is accepted too).
+	 *
+	 * @param mixed $value
+	 * @phpstan-assert-if-true array<mixed> $value
+	 */
+	public static function is_object( $value ): bool {
+		return is_array( $value ) && ( array() === $value || ! self::is_list( $value ) );
 	}
 
 	/**

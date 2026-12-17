@@ -1,6 +1,5 @@
 /* The Info panel's File / Camera / Sizes sections, Copy controls and the
-   actions row (inspector.md §2), from the prototype's
-   features/inspector.css and components.css. Tokens only. Lazy chunk.
+   actions row. Tokens only. Lazy chunk.
    Values stay selectable (they are copied from here); only decorative icons
    inside buttons drop user-select. */
 

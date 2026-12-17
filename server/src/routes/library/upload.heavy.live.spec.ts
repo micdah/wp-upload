@@ -19,7 +19,7 @@ import { libraryApp, resetLibrary } from '../../lib/library/specSupport.ts'
 import { resumePolicy } from '../../lib/uploadResume.ts'
 import { maintenanceIdle } from './bootstrap.ts'
 
-// The perf tier's one real heavy upload (D95): a 24 MP (6000×4000) camera-like
+// The perf tier's one real heavy upload: a 24 MP (6000×4000) camera-like
 // JPEG through the app's upload route, whose real sub-size work outlasts PHP's
 // time limit. The dev mu-plugin's X-WPU-Dev-Time-Limit header lowers
 // max_execution_time to 2 s for the create, the way such photos die after 30 s

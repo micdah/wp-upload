@@ -1,12 +1,12 @@
 # shellcheck shell=bash
-# Test suites for `dev/run test <suite>` (plan §5.2). Every suite runs inside `runner` (or the
+# Test suites for `dev/run test <suite>`. Every suite runs inside `runner` (or the
 # PHP services), always in a `test` mode project, so local runs and CI are identical.
 # Output goes to test-results/<suite>/.
 #
-# The three tiers (D95, test-speed.md §6):
-# - `changed`: while a track works, only the suites and specs its diff can affect
+# The three tiers:
+# - `changed`: while working, only the suites and specs the diff can affect
 #   (dev/lib/changed.sh);
-# - `all`: the full gate once at the end of a track, in parallel (suite_all);
+# - `all`: the full gate once at the end of a change, in parallel (suite_all);
 # - `perf-tier`: opt-in, when performance-relevant code changed (suite_perf_tier).
 
 # What `dev/run test all` runs: everything except perf, perf-tier, version-bump and audit
@@ -36,13 +36,10 @@ build_runner_image() {
   compose build runner
 }
 
-# Why: the browsers in the runner image must match @playwright/test exactly (plan §5.3).
-# Checked on every run once the e2e workspace exists.
+# Why: the browsers in the runner image must match @playwright/test exactly. Checked on every
+# run.
 check_playwright_pin() {
   local e2e_manifest="$REPO_ROOT/e2e/package.json"
-  if [ ! -f "$e2e_manifest" ]; then
-    return 0
-  fi
   local pinned_version
   pinned_version="$(sed -n 's/.*"@playwright\/test": *"\([^"]*\)".*/\1/p' "$e2e_manifest" | head -n 1)"
   if [ -z "$pinned_version" ]; then
@@ -109,9 +106,6 @@ ensure_plugin_built() {
   if [ "$PLUGIN_BUILT" = "true" ]; then
     return 0
   fi
-  if [ ! -f "$PLUGIN_BUILD_SCRIPT" ]; then
-    return 0
-  fi
   build_plugin "$suite" "$results_subdirectory"
   PLUGIN_BUILT=true
 }
@@ -153,9 +147,6 @@ plugin_build_is_current() {
 ensure_plugin_build_current() {
   local suite="$1"
   if [ "$PLUGIN_BUILT" = "true" ]; then
-    return 0
-  fi
-  if [ ! -f "$PLUGIN_BUILD_SCRIPT" ]; then
     return 0
   fi
   if plugin_build_is_current; then
@@ -248,25 +239,23 @@ suite_typecheck() {
 }
 
 # The server tests read client/dist, so build first (as ci.yml does). dev/run's own tests
-# (dev/tests/*.sh, dev/perf/*.test.mjs) run here too: they need no stack.
+# (dev/tests/*.sh, dev/perf/*.test.mjs) and the scripts/ tests run here too: they need no stack.
 suite_unit() {
   run_in_runner unit '
     for dev_test in dev/tests/*.sh; do
       bash "$dev_test"
     done
-    node --test "dev/perf/*.test.mjs"
+    node --test "dev/perf/*.test.mjs" "scripts/*.test.mjs"
     npm run build
     npm run test -w server
-    if node -e "process.exit(require(\"./client/package.json\").scripts?.test ? 0 : 1)"; then
-      npm run test -w client
-    fi
+    npm run test -w client
   '
 }
 
 # ---- plugin-static ---------------------------------------------------------------------------
 
-# Builds the plugin with P1's build script (plugin/scripts/build.mjs) in the runner, and checks
-# that the single file D30 names exists.
+# Builds the plugin with its build script (plugin/scripts/build.mjs) in the runner, and checks
+# that the single file (installable as a plugin or in mu-plugins) exists.
 build_plugin() {
   local suite="$1"
   local results_subdirectory="${2:-}"
@@ -275,7 +264,7 @@ build_plugin() {
   inputs_hash="$(plugin_build_inputs_hash)"
   run_in_runner "$suite" 'node plugin/scripts/build.mjs' "$results_subdirectory"
   if [ ! -f "$PLUGIN_DIST_FILE" ]; then
-    die "plugin/scripts/build.mjs didn't produce ${PLUGIN_DIST_FILE#"$REPO_ROOT"/} (D30)."
+    die "plugin/scripts/build.mjs didn't produce ${PLUGIN_DIST_FILE#"$REPO_ROOT"/}."
   fi
   printf '%s\n' "$inputs_hash" > "$PLUGIN_BUILD_STAMP_FILE"
 }
@@ -298,7 +287,7 @@ lint_plugin_php() {
 
 # php -l on PHP 7.4 over the shipped files only (the source and the built single file). The
 # file can be dropped into mu-plugins, where WordPress doesn't check `Requires PHP`, so it must
-# parse on old PHP for its minimum check to run and log (P1 handoff §2, CR-4). Tests and
+# parse on old PHP for its minimum check to run and log. Tests and
 # dev-only files may use newer syntax.
 lint_shipped_plugin_php74() {
   local results_dir="$1"
@@ -313,75 +302,42 @@ lint_shipped_plugin_php74() {
   compose_run php74 sh -c "$lint_script" 2>&1 | tee "$results_dir/php74-lint.log"
 }
 
-# PHPStan config files PHPStan itself picks up from plugin/.
-plugin_phpstan_config() {
-  local config_name
-  for config_name in phpstan.neon phpstan.neon.dist phpstan.dist.neon; do
-    if [ -f "$REPO_ROOT/plugin/$config_name" ]; then
-      printf '%s' "$config_name"
-      return 0
-    fi
-  done
-  return 1
-}
-
-# PHPStan with WordPress stubs (D30): composer installs plugin/composer.lock from the pinned
+# PHPStan with WordPress stubs: composer installs plugin/composer.lock from the pinned
 # composer image into the plugin_vendor volume, then PHPStan runs on PHP 8.4.
 run_plugin_phpstan() {
   local results_dir="$1"
-  local config_name="$2"
   # The named volume starts out root-owned; composer runs as the host user.
   compose_run --user 0 --entrypoint chown composer "$WPU_UID:$WPU_GID" "$REPO_ROOT/plugin/vendor" >/dev/null
 
   log_step "plugin-static: composer install (plugin/composer.lock)"
   compose_run composer install --no-progress --prefer-dist 2>&1 | tee "$results_dir/composer.log"
 
-  log_step "plugin-static: PHPStan ($config_name) on php84"
+  log_step "plugin-static: PHPStan on php84"
   compose_run \
     --workdir "$REPO_ROOT/plugin" \
     php84 php -d memory_limit=1G vendor/bin/phpstan analyse \
-    --configuration="$config_name" \
+    --configuration=phpstan.neon.dist \
     --no-progress \
     --no-interaction \
     2>&1 | tee "$results_dir/phpstan.log"
 }
 
-# plan §6: the single-file build and zip, `php -l` on PHP 8.1 and 8.4 (including the built
-# file; the shipped files also on 7.4), and PHPStan. Everything that can run does; then a missing piece reports "not
-# available yet", so the gate never passes without it.
+# The single-file build and zip, `php -l` on PHP 8.1 and 8.4 (including the built file; the
+# shipped files also on 7.4), and PHPStan.
 suite_plugin_static() {
-  if [ ! -d "$PLUGIN_SOURCE_DIR" ]; then
-    not_available "plugin-static: plugin/wp-upload-companion/ doesn't exist yet (track P1)."
-  fi
   local results_dir
   results_dir="$(suite_results_dir plugin-static)"
   mkdir -p "$results_dir"
-  local missing=""
 
-  if [ -f "$PLUGIN_BUILD_SCRIPT" ]; then
-    ensure_plugin_built plugin-static
-    lint_shipped_plugin_php74 "$results_dir"
-  else
-    missing="$missing plugin/scripts/build.mjs (track P1);"
-  fi
+  ensure_plugin_built plugin-static
+  lint_shipped_plugin_php74 "$results_dir"
 
   local php_service
   for php_service in php81 php84; do
     lint_plugin_php "$php_service" "$results_dir"
   done
 
-  local config_name=""
-  if [ ! -f "$REPO_ROOT/plugin/composer.lock" ]; then
-    missing="$missing plugin/composer.json + composer.lock for PHPStan (track P1);"
-  elif ! config_name="$(plugin_phpstan_config)"; then
-    missing="$missing plugin/phpstan.neon(.dist) for PHPStan (track P1);"
-  else
-    run_plugin_phpstan "$results_dir" "$config_name"
-  fi
-
-  if [ -n "$missing" ]; then
-    not_available "plugin-static: missing${missing%;}."
-  fi
+  run_plugin_phpstan "$results_dir"
 }
 
 # ---- plugin-contract -------------------------------------------------------------------------
@@ -389,7 +345,7 @@ suite_plugin_static() {
 # The plugin API level the server requires (PLUGIN_API_REQUIRED in
 # server/src/routes/library/bootstrap.ts), printed as "<major> <minMinor>". Why read the
 # source: it is the one place the level is declared, so the oldest supported plugin follows
-# it without a second number to keep in step (D48(4)).
+# it without a second number to keep in step.
 server_required_plugin_api() {
   local declaration major min_minor
   declaration="$(grep -E 'PLUGIN_API_REQUIRED *= *\{' "$SERVER_PLUGIN_API_FILE" | head -n 1 || true)"
@@ -411,7 +367,7 @@ plugin_api_at_ref() {
 }
 
 # True when a "major.minor" API level meets the server's required major and minMinor
-# (contract §2.4: the same major, and at least that minor).
+# (the same major, and at least that minor).
 plugin_api_is_supported() {
   local api="$1"
   local required_major="$2"
@@ -425,7 +381,7 @@ plugin_api_is_supported() {
 }
 
 # The git ref of the oldest supported plugin release: the oldest `plugin-v*` tag whose WPU_API
-# meets the server's PLUGIN_API_REQUIRED (D48(4)). Nothing before the first release, or when no
+# meets the server's PLUGIN_API_REQUIRED. Nothing before the first release, or when no
 # release meets it (then the current build is the oldest). WPU_PLUGIN_OLDEST_REF overrides it
 # with any git ref (for testing). Release tags are plain semver, so version order is enough.
 oldest_supported_plugin_ref() {
@@ -465,8 +421,7 @@ build_plugin_at_ref() {
   fi
 }
 
-# Puts the restored `small` stack into one of the three installs the contract tests run on
-# (plan §2.6, D30):
+# Puts the restored `small` stack into one of the three installs the contract tests run on:
 #   plugin     the current build as a regular plugin (what every restore sets up)
 #   oldest     the oldest supported build as a regular plugin, on a site without plugin state
 #   mu-plugin  the current single file in mu-plugins/, on a site without plugin state
@@ -495,7 +450,7 @@ install_companion_for_contract_run() {
 }
 
 # The installs plugin-contract runs on: WPU_CONTRACT_INSTALLS (space-separated), default all
-# three. Targeted runs while a track works use `WPU_CONTRACT_INSTALLS=plugin` (test-speed.md §6a).
+# three. Targeted runs while working use `WPU_CONTRACT_INSTALLS=plugin`.
 CONTRACT_INSTALL_NAMES="plugin oldest mu-plugin"
 
 contract_installs() {
@@ -568,9 +523,10 @@ prepare_oldest_plugin_build() {
   fi
 }
 
-# plan §6 and contract §2.4: the contract tests (P1's plugin/vitest.config.ts, run from
-# plugin/) against the current build as a regular plugin and against the oldest supported
-# build (every spec), and the install-sensitive subset with the current build in mu-plugins/. The plugin is built first, so the integration job needs no plugin-static run.
+# The contract tests (plugin/vitest.config.ts, run from plugin/) against the current build as
+# a regular plugin and against the oldest supported build (every spec), and the
+# install-sensitive subset with the current build in mu-plugins/. The plugin is built first,
+# so CI's contract job needs no plugin-static run.
 # Every install runs even after a failure; the main stack ends on the regular install again.
 #
 # The installs run at once, each on its own stack (WPU_CONTRACT_PARALLEL=false: one after
@@ -654,12 +610,6 @@ run_contract_installs_in_parallel() {
 }
 
 suite_plugin_contract() {
-  if [ ! -f "$REPO_ROOT/plugin/vitest.config.ts" ]; then
-    not_available "plugin-contract: plugin/vitest.config.ts and plugin/tests/contract/ don't exist yet (track P1)."
-  fi
-  if [ ! -f "$PLUGIN_BUILD_SCRIPT" ]; then
-    not_available "plugin-contract: plugin/scripts/build.mjs doesn't exist yet (track P1)."
-  fi
   local installs
   installs="$(contract_installs)"
   plan_extra_stacks_by_memory plugin-contract
@@ -697,19 +647,9 @@ suite_plugin_contract() {
 # Vitest (e.g. one spec file, relative to server/). The heavy upload spec
 # (*.heavy.live.spec.ts) only runs with WPU_PERF=1, which the perf tier sets.
 suite_server_live() {
-  if [ ! -f "$REPO_ROOT/server/vitest.live.config.ts" ]; then
-    not_available "server-live: server/vitest.live.config.ts doesn't exist yet (track S1)."
-  fi
   prepare_live_stack
   run_in_runner server-live "cd server && npx vitest run --config vitest.live.config.ts $(quoted_extra_args)"
   collect_stack_logs
-}
-
-require_e2e_workspace() {
-  local suite="$1"
-  if [ ! -f "$REPO_ROOT/e2e/package.json" ] || [ ! -f "$REPO_ROOT/e2e/playwright.config.ts" ]; then
-    not_available "$suite: the e2e/ workspace or e2e/playwright.config.ts doesn't exist yet."
-  fi
 }
 
 # Arguments after `--` on the dev/run command line, shell-quoted for a runner script.
@@ -722,9 +662,8 @@ quoted_extra_args() {
   printf '%s' "$quoted"
 }
 
-# The VITE_MOCK build the proxy serves under /wp-upload-mock/ (CR-6 in the M0 handoff).
-# Track F2's client/vite.mock.config.ts makes it (MSW and its worker included) and writes it
-# to dev/.build/mock-dist/ (F2's CR-F2-6). Vite empties that directory but keeps it, so the
+# The VITE_MOCK build the proxy serves under /wp-upload-mock/. client/vite.mock.config.ts
+# makes it (MSW and its worker included) and writes it to dev/.build/mock-dist/. Vite empties that directory but keeps it, so the
 # proxy's mount stays valid.
 mock_build_script() {
   printf '%s\n' 'npm run build:mock -w client'
@@ -737,10 +676,9 @@ mock_build_script() {
 #
 # WPU_E2E_MOCK_SHARD=<i>/<n> runs only shard i of n (Playwright's --shard, dev/lib/shards.sh),
 # so CI can split the suite over runners. Arguments after `--` (a targeted run, the perf tier's
-# a1-perf) win over it.
+# grid-perf) win over it.
 suite_e2e_mock() {
   local shard selection status
-  require_e2e_workspace e2e-mock
   ensure_test_stack_running
   shard="$(e2e_mock_shard)"
   selection="$(quoted_extra_args)"
@@ -773,7 +711,6 @@ suite_e2e_mock() {
 E2E_LIVE_FIRST_STACK=1
 
 suite_e2e_live() {
-  require_e2e_workspace e2e-live
   local shard_count
   if [ "${#SUITE_EXTRA_ARGS[@]}" -gt 0 ]; then
     shard_count=1
@@ -903,11 +840,11 @@ run_e2e_live_sharded() {
   fi
 }
 
-# plan §9 and spike X4: times the plugin's /collection, /facets and Uncategorized query (p95
+# Times the plugin's /collection, /facets and Uncategorized query (p95
 # over 20 runs, budget 300 ms) on the `large` seed, plus core REST and FileBird's own queries
 # as a baseline (dev/perf/measure.mjs). Seeds `large` first when there is no snapshot. The
 # current plugin build is installed, so it measures this worktree's code.
-# D46: a run over budget fails, unless WPU_PERF_REPORT_ONLY=true (the `[perf]` CI job: GitHub's
+# A run over budget fails, unless WPU_PERF_REPORT_ONLY=true (the `[perf]` CI job: GitHub's
 # runners are slower than the reference machine), which records and reports it only.
 suite_perf() {
   ensure_plugin_built perf build
@@ -934,14 +871,11 @@ suite_perf() {
   collect_stack_logs
 }
 
-# Compares shipped plugin source against a base commit (plan §2.6). The base comes from
-# --base <sha> (CI passes github.event.before). An empty or all-zero base (a branch's first
+# Compares shipped plugin source against a base commit, so every shipped change bumps the
+# version. The base comes from --base <sha> (CI passes github.event.before). An empty or all-zero base (a branch's first
 # push) falls back to the merge base with origin/master.
 suite_version_bump() {
   local base_commit="${1:-}"
-  if [ ! -f "$REPO_ROOT/plugin/scripts/check-version-bump.mjs" ]; then
-    not_available "version-bump: plugin/scripts/check-version-bump.mjs doesn't exist yet (orchestrator)."
-  fi
   if [ -z "$base_commit" ] || [ -z "${base_commit//0/}" ]; then
     base_commit="$(git -C "$REPO_ROOT" merge-base HEAD origin/master)"
     log_info "No base commit given; using the merge base with origin/master ($base_commit)."
@@ -974,7 +908,7 @@ suite_audit() {
 #    browser specs failed at load 40 with plugin-contract's image work beside them).
 # Shared things are prepared before anything runs in parallel: the runner image and volumes,
 # `npm ci`, and the plugin build. Every suite runs even after a failure; the run fails when any
-# suite (or the stack step) failed or isn't available yet.
+# suite (or the stack step) failed.
 
 run_static_lane() {
   run_timed_step lint run_suite lint
@@ -1046,7 +980,7 @@ suite_all() {
   print_all_summary "$all_steps"
   # shellcheck disable=SC2086
   print_failed_step_tails $all_steps
-  # A step that failed, didn't run, or isn't available yet fails the gate.
+  # A step that failed or didn't run fails the gate.
   # shellcheck disable=SC2086
   if ! all_steps_passed $all_steps; then
     return 1
@@ -1059,7 +993,7 @@ suite_all() {
 # run one after another on a quiet machine, because timing budgets only hold when a check runs
 # alone. The tier sets WPU_TIMING_BUDGETS=enforce for them, the only place that does:
 #   client-timing  the client's timing specs alone (--maxWorkers=1)
-#   a1-perf        e2e-mock's 50k flow alone (WPU_PERF=1 lets the @perf-tagged spec run)
+#   grid-perf      e2e-mock's 50k flow alone (WPU_PERF=1 lets the @perf-tagged spec run)
 #   heavy-upload   one real 24 MP upload that outlasts PHP's time limit (server-live, WPU_PERF=1)
 #   perf           seed large (from the seed cache when it matches), then the `perf` suite
 #   first-tiles    the production image on the large seed: navigation to the first picture,
@@ -1071,7 +1005,7 @@ suite_all() {
 # test-results/perf-tier/timings.md.
 
 PERF_TIER_CLIENT_TIMING_SPECS="src/media-manager/features/grid/perf.browser.spec.tsx"
-PERF_TIER_A1_PERF_SPEC="mock/a1-perf.spec.ts"
+PERF_TIER_GRID_PERF_SPEC="mock/grid.perf.spec.ts"
 PERF_TIER_HEAVY_UPLOAD_SPEC="src/routes/library/upload.heavy.live.spec.ts"
 PERF_TIER_FIRST_TILES_SPEC="live/first-tiles.perf.spec.ts"
 
@@ -1081,9 +1015,9 @@ perf_tier_client_timing() {
     client-timing
 }
 
-perf_tier_a1_perf() {
+perf_tier_grid_perf() {
   export WPU_PERF=1
-  SUITE_EXTRA_ARGS=("$PERF_TIER_A1_PERF_SPEC" --workers=1)
+  SUITE_EXTRA_ARGS=("$PERF_TIER_GRID_PERF_SPEC" --workers=1)
   suite_e2e_mock
 }
 
@@ -1121,7 +1055,7 @@ perf_tier_first_tiles() {
     first-tiles
 }
 
-# `enforce` locally; `report` in the report-only `[perf]` CI job (D46).
+# `enforce` locally; `report` in the report-only `[perf]` CI job.
 perf_tier_timing_budgets() {
   if [ "${WPU_PERF_REPORT_ONLY:-false}" = "true" ]; then
     printf 'report'
@@ -1130,7 +1064,7 @@ perf_tier_timing_budgets() {
   fi
 }
 
-# The timing lines of client-timing, a1-perf and first-tiles in one file, also printed, so a
+# The timing lines of client-timing, grid-perf and first-tiles in one file, also printed, so a
 # report-only run shows its numbers (and any overrun) in the job log and in test-results/.
 # shellcheck disable=SC2016
 report_perf_tier_timings() {
@@ -1138,10 +1072,10 @@ report_perf_tier_timings() {
   timings_file="$(suite_results_dir perf-tier)/timings.md"
   {
     printf '# perf-tier timings (budgets: %s)\n\n```text\n' "$WPU_TIMING_BUDGETS"
-    cat "$(parallel_log_file client-timing)" "$(parallel_log_file a1-perf)" \
+    cat "$(parallel_log_file client-timing)" "$(parallel_log_file grid-perf)" \
       "$(parallel_log_file first-tiles)" 2>/dev/null \
       | sed 's/\x1b\[[0-9;]*m//g' \
-      | grep -E '\[(A1 perf|timing budgets|first tiles)\]' \
+      | grep -E '\[(grid perf|timing budgets|first tiles)\]' \
       || true
     printf '```\n'
   } > "$timings_file"
@@ -1150,7 +1084,7 @@ report_perf_tier_timings() {
 }
 
 suite_perf_tier() {
-  local tier_steps="client-timing a1-perf heavy-upload perf first-tiles"
+  local tier_steps="client-timing grid-perf heavy-upload perf first-tiles"
   export WPU_TIMING_BUDGETS
   WPU_TIMING_BUDGETS="$(perf_tier_timing_budgets)"
   parallel_begin "$(suite_results_dir perf-tier)/steps"
@@ -1159,7 +1093,7 @@ suite_perf_tier() {
   ensure_plugin_built perf-tier build
 
   run_timed_step client-timing perf_tier_client_timing
-  run_timed_step a1-perf perf_tier_a1_perf
+  run_timed_step grid-perf perf_tier_grid_perf
   run_timed_step heavy-upload perf_tier_heavy_upload
   run_timed_step perf perf_tier_perf
   run_timed_step first-tiles perf_tier_first_tiles

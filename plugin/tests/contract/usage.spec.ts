@@ -1,8 +1,7 @@
-// Contract tests for GET|POST /usage and the usage index (plugin-api.md §5.10, §8.2), track P2.
+// Contract tests for GET|POST /usage and the usage index.
 //
 // The index is kept current by hooks, so most checks don't need a backfill. `complete`
-// and the Visual Portfolio re-scan need P1's POST /maintenance/step; those parts are
-// skipped while it answers 501.
+// and the Visual Portfolio re-scan need POST /maintenance/step.
 
 import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { UsageResponseSchema } from '../../../shared/library-api.schema.ts'
@@ -18,7 +17,7 @@ import {
   upload,
   variant,
   wpUrl,
-} from './support/p2.ts'
+} from './support/rest.ts'
 import { wpEvalAvailable, wpEvalJson } from './support/variants.ts'
 
 // Uploads and image operations wait for WordPress to make every sub-size.
@@ -26,16 +25,16 @@ vi.setConfig({ testTimeout: 120_000, hookTimeout: 120_000 })
 
 const ready = wpUrl !== '' && editor.user !== ''
 
-/** Runs P1's maintenance step until nothing is left; false while the route isn't built. */
-async function driveMaintenance(): Promise<boolean> {
+/** Runs the maintenance step until nothing is left. */
+async function driveMaintenance(): Promise<void> {
   for (let step = 0; step < 200; step++) {
     const reply = await plugin('POST', '/maintenance/step', {
       body: { budgetMs: 5000 },
     })
-    if (reply.status !== 200) return false
-    if (!reply.json.more && !reply.json.locked) return true
+    expect(reply.status, JSON.stringify(reply.json)).toBe(200)
+    if (!reply.json.more && !reply.json.locked) return
   }
-  return false
+  throw new Error('Maintenance did not finish')
 }
 
 async function usageOf(
@@ -62,7 +61,7 @@ describe.skipIf(!ready)('GET|POST /usage', () => {
   beforeAll(async () => {
     for (let index = 0; index < 5; index++) {
       media.push(
-        await upload(`p2-usage-${index}.png`, makePng(400, 300), 'image/png'),
+        await upload(`test-usage-${index}.png`, makePng(400, 300), 'image/png'),
       )
     }
     const [a, b, c, d] = media
@@ -75,7 +74,7 @@ describe.skipIf(!ready)('GET|POST /usage', () => {
     ].join('\n\n')
     const created = await rest('POST', '/wp/v2/posts', {
       body: {
-        title: 'P2 usage post',
+        title: 'Test usage post',
         status: 'publish',
         content,
         featured_media: a.id,
@@ -113,7 +112,7 @@ describe.skipIf(!ready)('GET|POST /usage', () => {
       postId: post,
       postType: 'post',
       postTypeLabel: 'Post',
-      title: 'P2 usage post',
+      title: 'Test usage post',
       status: 'publish',
     })
     expect(ref.editUrl).toContain(`post=${post}`)
@@ -129,11 +128,27 @@ describe.skipIf(!ready)('GET|POST /usage', () => {
     expect(post.json.items.map((item: Json) => item.id)).toEqual(ids)
   })
 
+  it('reads a JSON object body whatever its content type', async () => {
+    const ids = [media[3].id, media[0].id]
+    const json = await plugin('POST', '/usage', { body: { ids } })
+    const plain = await fetch(`${wpUrl}/wp-json/wp-upload/v1/usage`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Basic ${Buffer.from(`${editor.user}:${editor.password}`).toString('base64')}`,
+        'Content-Type': 'text/plain',
+      },
+      body: JSON.stringify({ ids }),
+    })
+    expect(json.status).toBe(200)
+    expect(plain.status).toBe(200)
+    expect(await plain.json()).toEqual(json.json)
+  })
+
   it('follows post edits, and moves rev only when usage changed', async () => {
     const [a, b] = media
     const before = await plugin('GET', `/usage?ids=${a.id}`)
     await rest('POST', `/wp/v2/posts/${post}`, {
-      body: { title: 'P2 usage post (renamed)' },
+      body: { title: 'Test usage post (renamed)' },
     })
     const renamed = await plugin('GET', `/usage?ids=${a.id}`)
     expect(renamed.json.rev).toBe(before.json.rev)
@@ -154,7 +169,7 @@ describe.skipIf(!ready)('GET|POST /usage', () => {
   it('drops the refs of a trashed post', async () => {
     const extra = await rest('POST', '/wp/v2/posts', {
       body: {
-        title: 'P2 trashed user',
+        title: 'Test trashed user',
         status: 'publish',
         content: imageBlock(media[4]),
       },
@@ -201,8 +216,12 @@ describe.skipIf(!ready)('GET|POST /usage', () => {
     expect(reply.json.code).toBe('wpu_invalid_param')
   })
 
-  it('reads ids like every other route: integers only, duplicates answered once (§1.2, P-10)', async () => {
-    const item = await upload('p2-usage-ids.png', makePng(20, 20), 'image/png')
+  it('reads ids like every other route: integers only, duplicates answered once', async () => {
+    const item = await upload(
+      'test-usage-ids.png',
+      makePng(20, 20),
+      'image/png',
+    )
     const get = await plugin('GET', `/usage?ids=${item.id},${item.id}`)
     expect(get.status).toBe(200)
     expect(get.json.items.map((entry: Json) => entry.id)).toEqual([item.id])
@@ -237,7 +256,7 @@ describe.skipIf(!ready)('GET|POST /usage', () => {
   })
 
   it('reports complete once the maintenance step has scanned everything', async () => {
-    if (!(await driveMaintenance())) return // P1's /maintenance/step isn't built yet.
+    await driveMaintenance()
     const reply = await plugin('GET', `/usage?ids=${media[0].id}`)
     expect(reply.json.complete).toBe(true)
   })
@@ -245,20 +264,20 @@ describe.skipIf(!ready)('GET|POST /usage', () => {
   describe.skipIf(author === null)('as the Author', () => {
     it('only counts another user’s private post', async () => {
       const image = await upload(
-        'p2-usage-private.png',
+        'test-usage-private.png',
         makePng(64, 64),
         'image/png',
       )
       const created = await rest('POST', '/wp/v2/posts', {
         body: {
-          title: 'P2 private user',
+          title: 'Test private user',
           status: 'private',
           content: imageBlock(image),
         },
       })
       expect(created.status).toBe(201)
       const asEditor = await usageOf([image.id])
-      expect(asEditor.get(image.id).refs[0].title).toBe('P2 private user')
+      expect(asEditor.get(image.id).refs[0].title).toBe('Test private user')
       const asAuthor = await usageOf([image.id], author)
       expect(asAuthor.get(image.id)).toEqual({
         id: image.id,
@@ -270,7 +289,7 @@ describe.skipIf(!ready)('GET|POST /usage', () => {
   })
 })
 
-describe.skipIf(!ready)('Visual Portfolio usage (D22)', () => {
+describe.skipIf(!ready)('Visual Portfolio usage', () => {
   let active = false
   const media: Json[] = []
   let post: number
@@ -279,12 +298,12 @@ describe.skipIf(!ready)('Visual Portfolio usage (D22)', () => {
     active = (await rest('GET', '/wp/v2/types/vp_lists')).status !== 404
     for (let index = 0; index < 3; index++) {
       media.push(
-        await upload(`p2-vp-${index}.png`, makePng(64, 64), 'image/png'),
+        await upload(`test-vp-${index}.png`, makePng(64, 64), 'image/png'),
       )
     }
     const [a, b, c] = media
     const block = {
-      block_id: 'p2test01',
+      block_id: 'vptest01',
       content_source: 'images',
       images: [
         { id: a.id, imgUrl: a.source_url },
@@ -292,7 +311,7 @@ describe.skipIf(!ready)('Visual Portfolio usage (D22)', () => {
       ],
     }
     const loop = {
-      block_id: 'p2test02',
+      block_id: 'vptest02',
       queryType: 'images',
       imagesQuery: { images: [{ id: b.id }, { id: c.id }] },
     }
@@ -301,7 +320,7 @@ describe.skipIf(!ready)('Visual Portfolio usage (D22)', () => {
       `<!-- wp:visual-portfolio/loop ${JSON.stringify(loop)} -->\n<div class="wp-block-visual-portfolio-loop"></div>\n<!-- /wp:visual-portfolio/loop -->`,
     ].join('\n\n')
     const created = await rest('POST', '/wp/v2/posts', {
-      body: { title: 'P2 VP post', status: 'publish', content },
+      body: { title: 'Test VP post', status: 'publish', content },
     })
     post = created.json.id
   })
@@ -333,7 +352,7 @@ describe.skipIf(!ready)('Visual Portfolio usage (D22)', () => {
       'GET',
       '/wp/v2/posts?search=saved%20layouts&_fields=id,title',
     )
-    if (layoutImages.size === 0 || embeds.json.length === 0) return // No seeded saved layouts (track D's seed).
+    if (layoutImages.size === 0 || embeds.json.length === 0) return // No seeded saved layouts.
     for (const embed of embeds.json) {
       expect([...(byPost.get(embed.id) ?? [])].sort()).toEqual(
         [...layoutImages].sort(),
@@ -352,12 +371,7 @@ describe.skipIf(!ready)('Visual Portfolio usage (D22)', () => {
       } finally {
         toggleVisualPortfolio(true)
       }
-      if (!(await driveMaintenance())) {
-        // Without P1's maintenance step, a save rescans the post.
-        await rest('POST', `/wp/v2/posts/${post}`, {
-          body: { title: 'P2 VP post (rescanned)' },
-        })
-      }
+      await driveMaintenance()
       const on = await usageOf([media[0].id])
       expect(contextsIn(on.get(media[0].id), post)).toEqual([
         'visual-portfolio',
@@ -366,7 +380,7 @@ describe.skipIf(!ready)('Visual Portfolio usage (D22)', () => {
   )
 })
 
-describe.skipIf(!ready)('[gallery] without ids (D40)', () => {
+describe.skipIf(!ready)('[gallery] without ids', () => {
   let post: number
   let other: number
   const images: Json[] = []
@@ -393,18 +407,18 @@ describe.skipIf(!ready)('[gallery] without ids (D40)', () => {
     // gallery shows the first post's attached images minus one.
     const created = await rest('POST', '/wp/v2/posts', {
       body: {
-        title: 'P2 attached gallery',
+        title: 'Test attached gallery',
         status: 'publish',
         content: 'Our photos:\n\n[gallery columns="2"]',
       },
     })
     expect(created.status).toBe(201)
     post = created.json.id
-    images.push(await uploadAttached('p2-attached-0.png', post))
-    images.push(await uploadAttached('p2-attached-1.png', post))
+    images.push(await uploadAttached('test-attached-0.png', post))
+    images.push(await uploadAttached('test-attached-1.png', post))
     const elsewhere = await rest('POST', '/wp/v2/posts', {
       body: {
-        title: 'P2 gallery of another post',
+        title: 'Test gallery of another post',
         status: 'draft',
         content: `<!-- wp:shortcode -->\n[gallery id="${post}" exclude="${images[1].id}"]\n<!-- /wp:shortcode -->`,
       },
@@ -522,7 +536,7 @@ describe.skipIf(!ready)('[gallery] without ids (D40)', () => {
     },
   )
   it('adds a new upload attached to the post at once', async () => {
-    const late = await uploadAttached('p2-attached-late.png', post)
+    const late = await uploadAttached('test-attached-late.png', post)
     expect(await galleryOf(late.id, post)).toEqual(['shortcode-gallery'])
     await rest('DELETE', `/wp/v2/media/${late.id}?force=true`)
   })
@@ -541,7 +555,7 @@ describe.skipIf(!ready || !wpEvalAvailable)(
       )
 
     it('is incomplete after an update with a new parser, until every post is rescanned', async () => {
-      expect(await driveMaintenance()).toBe(true)
+      await driveMaintenance()
       expect(await complete()).toBe(true)
       // What an index built by the previous release (parser 2) looks like.
       wpEvalJson(`
@@ -554,13 +568,13 @@ describe.skipIf(!ready || !wpEvalAvailable)(
       `)
       expect(await complete()).toBe(false)
       expect(outdatedRows()).toBeGreaterThan(0)
-      expect(await driveMaintenance()).toBe(true)
+      await driveMaintenance()
       expect(await complete()).toBe(true)
       expect(outdatedRows()).toBe(0)
     })
 
     it('is incomplete while posts left for the maintenance step wait', async () => {
-      expect(await driveMaintenance()).toBe(true)
+      await driveMaintenance()
       // A rescan that deferred a post (row_version 0), then the /info consistency check.
       wpEvalJson(`
         global $wpdb;
@@ -569,7 +583,7 @@ describe.skipIf(!ready || !wpEvalAvailable)(
         echo 'true';
       `)
       expect(await complete()).toBe(false)
-      expect(await driveMaintenance()).toBe(true)
+      await driveMaintenance()
       expect(await complete()).toBe(true)
       expect(outdatedRows()).toBe(0)
     })
@@ -577,7 +591,7 @@ describe.skipIf(!ready || !wpEvalAvailable)(
 )
 
 describe.skipIf(!ready || !wpEvalAvailable)(
-  'Visual Portfolio’s placeholder image (D44)',
+  'Visual Portfolio’s placeholder image',
   () => {
     let placeholder = 0
 
@@ -608,7 +622,7 @@ describe.skipIf(!ready || !wpEvalAvailable)(
     it('follows the option, and Visual Portfolio being switched off and on', async () => {
       if (placeholder <= 0) return
       const other = await upload(
-        'p2-vp-placeholder.png',
+        'test-vp-placeholder.png',
         makePng(16, 16),
         'image/png',
       )
@@ -635,13 +649,13 @@ describe.skipIf(!ready || !wpEvalAvailable)(
       } finally {
         toggleVisualPortfolio(true)
       }
-      expect(await driveMaintenance()).toBe(true)
+      await driveMaintenance()
       expect((await usageOf([placeholder])).get(placeholder).count).toBe(1)
     })
   },
 )
 
-/** Track D's `vp=` variant (hides Visual Portfolio without deactivating it). */
+/** The dev stack's `vp=` variant (hides Visual Portfolio without deactivating it). */
 function toggleVisualPortfolio(on: boolean): void {
   variant(`vp=${on ? 'on' : 'off'}`)
 }

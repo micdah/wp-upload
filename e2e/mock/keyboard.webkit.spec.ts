@@ -1,14 +1,14 @@
 import { devices, type Locator, type Page } from '@playwright/test'
 import { expect, test } from '../support/fixtures.ts'
 
-// The slice's keyboard flow in WebKit (mm/m2-keys), against the mock build:
-// an iPad with a hardware keyboard (touch, `tap()`), and a WebKit desktop
-// with a mouse. On the owner's iPad no shortcut worked after the feel-review
-// fixes; this keeps the WebKit side of the flow covered: focus after a tap
+// The core flow's keyboard path in WebKit, against the mock build: an iPad
+// with a hardware keyboard (touch, `tap()`), and a WebKit desktop with a
+// mouse. Shortcuts can stop working on an iPad without anything failing in
+// Chromium, so this covers the WebKit side of the flow: focus after a tap
 // or click, keys that land on <body>, detail's ←/→ after a tap on Next, and
 // focus returning to the right tile after Esc.
 //
-// And the selection side (mm/m2-select): no text selection from a drag
+// And the selection side: no text selection from a drag
 // over the grid or rapid clicks on Next, and a selection that a gesture
 // sets without `selectstart` (what iPadOS's trackpad gestures do) is
 // dropped again, with focus and keys intact.
@@ -120,7 +120,7 @@ function defineKeyboardFlow(press: Press): void {
     await expect.poll(() => focusedTile(page)).toBe(first)
     await page.keyboard.press('ArrowRight')
     await expect.poll(() => focusedTile(page)).toBe(second)
-    // D68: arrows move the focus only.
+    // Arrows move the focus only.
     expect(await selectedTiles(page)).toEqual([])
     await expectPanelKeys(page)
   })
@@ -134,7 +134,7 @@ function defineKeyboardFlow(press: Press): void {
     )
     await press(tiles(page).nth(1))
     await expect.poll(() => focusedTile(page)).toBe(ids[0])
-    // A tap or click focuses only (D75); X selects.
+    // A tap or click focuses only; X selects.
     await expect(tiles(page).nth(1)).toHaveAttribute('aria-selected', 'false')
     await page.keyboard.press('x')
     await expect(tiles(page).nth(1)).toHaveAttribute('aria-selected', 'true')
@@ -166,7 +166,7 @@ function defineKeyboardFlow(press: Press): void {
     await page.keyboard.press('Escape')
     await expect(detail(page)).toBeHidden()
     await expect.poll(() => focusedTile(page)).toBe(ids[1])
-    // Leaving changed nothing (D75): the selection is the tapped tile.
+    // Leaving changed nothing: the selection is the tapped tile.
     expect(await selectedTiles(page)).toEqual([ids[0]])
     await page.keyboard.press('ArrowRight')
     await expect.poll(() => focusedTile(page)).toBe(ids[2])
@@ -205,7 +205,7 @@ function defineKeyboardFlow(press: Press): void {
     await page.keyboard.press('ArrowRight')
     await expect.poll(() => itemInUrl(page)).toBe(ids[1])
     // No waiting for the morph back: the arrow moves on from the returned
-    // tile; arrows don't select (D68), and neither does leaving (D75).
+    // tile; arrows don't select, and neither does leaving.
     await page.keyboard.press('Escape')
     await page.keyboard.press('ArrowRight')
     await expect.poll(() => focusedTile(page)).toBe(ids[2])
@@ -284,7 +284,8 @@ test.describe('desktop (mouse)', () => {
     await page.keyboard.press('Enter')
     await expect(detail(page)).toBeVisible()
     // WebKit selects the word under a double-click unless the selection
-    // guard cancels it (no user-select: none any more, mm/m2-keys).
+    // guard cancels it (`user-select: none` would cut the iPad off from its
+    // keyboard).
     await detail(page).getByRole('heading').dblclick()
     expect(await page.evaluate(() => getSelection()?.toString() ?? '')).toBe('')
     const next = detail(page).getByRole('button', { name: 'Next item' })

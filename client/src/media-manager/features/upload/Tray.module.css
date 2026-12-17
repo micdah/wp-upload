@@ -1,7 +1,6 @@
-/* The upload tray (prototype components.css `.tray`, system.css `.mm-tray`).
-   Bottom right, above the grid and below dialogs; below 600 px it spans the
-   width. Its list scrolls on its own (position: relative keeps .srOnly text
-   inside it, m3f-click-handoff §11). */
+/* The upload tray. Bottom right, above the grid and below dialogs; below
+   600 px it spans the width. Its list scrolls on its own (position: relative
+   keeps .srOnly text inside it, so it can't make the page scrollable). */
 
 .tray {
   position: fixed;

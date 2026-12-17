@@ -5,11 +5,10 @@ import { describe, expect, it } from 'vitest'
 import { renderWithProviders } from '../../test/renderWithProviders'
 import { type FocusContext, readFocusContext } from './dispatch'
 
-// readFocusContext against real Mantine components in Chromium (M2 glue 11):
+// readFocusContext against real Mantine components in Chromium:
 // what the dispatcher sees for each kind of focus target. The pure rules are
 // covered in Node (dispatcher.spec.ts); this checks the DOM Mantine really
-// renders (roles, aria-modal, aria-expanded) still matches them. It replaces
-// the C4 harness's context scenarios.
+// renders (roles, aria-modal, aria-expanded) still matches them.
 
 function contextOf(element: Element | null): FocusContext {
   return readFocusContext(element)
@@ -93,7 +92,7 @@ describe('readFocusContext with Mantine', () => {
     await user.click(trigger)
     const item = await screen.findByRole('menuitem', { name: 'Copy URL' })
     expect(contextOf(item).popup).toBe(true)
-    // An expanded Menu button doesn't handle Esc itself (spike C4).
+    // An expanded Menu button doesn't handle Esc itself.
     expect(contextOf(trigger).popup).toBe(false)
     expect(contextOf(trigger).control).toBe(true)
   })

@@ -1,7 +1,8 @@
-// One typed function per `api/library/*` route (server-api.md §10). They
+// One typed function per `api/library/*` route (`docs/server-api.md`,
+// "Route summary"). They
 // return the response body; use `http.request` directly when you need the
-// headers. Upload *transfers* (with byte progress) belong to core/uploads
-// (track F1); this file has the upload routes that are plain JSON.
+// headers. Upload *transfers* (with byte progress) belong to core/uploads;
+// this file has the upload routes that are plain JSON.
 
 import type {
   BatchRequest,

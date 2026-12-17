@@ -73,7 +73,7 @@ describe('can()', () => {
     })
   })
 
-  it('denies mutations while WordPress rejects the app password (M2 glue 3)', () => {
+  it('denies mutations while WordPress rejects the app password', () => {
     const result = evaluate(
       {
         bootstrap: bootstrapOk,
@@ -155,7 +155,7 @@ describe('can()', () => {
         check(bootstrapOk, 'regenerate', { ...editable, sizesPending: true }),
       ),
     ).toBe('processing')
-    // A PDF's preview regenerates (plugin-api §5.14); it isn't editable.
+    // A PDF's preview regenerates; it isn't editable.
     const pdf = {
       ...editable,
       kind: 'document',

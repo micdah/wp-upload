@@ -34,7 +34,7 @@ describe('rowsOf', () => {
     expect(rows.kindAt(0)).toBe('other')
   })
 
-  it('finds neighbours, with no wrap-around (D34)', () => {
+  it('finds neighbours, with no wrap-around', () => {
     const rows = rowsOf(parseCollection(collectionAll))
     expect(neighbourOf(rows, 1029, 1)).toBe(1090)
     expect(neighbourOf(rows, 1029, -1)).toBeNull()
@@ -48,7 +48,7 @@ describe('rowsOf', () => {
   })
 })
 
-describe('stepFrom (detail stepping, D34)', () => {
+describe('stepFrom (detail stepping)', () => {
   const key = queryKeyOf({ folder: 'all', alt: 'missing' })
   const rows = rowsOf(
     parseCollection({

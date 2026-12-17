@@ -3,8 +3,8 @@ import { Banner } from './Banner'
 import classes from './Banners.module.css'
 
 /**
- * The Author banner (system.md §3 `author`, D9): the user can't edit
- * others' media. Dismissed for the browser session (D83).
+ * The Author banner: the user can't edit others' media. Dismissed for the
+ * browser session.
  */
 export function AuthorBanner({ onDismiss }: { onDismiss: () => void }) {
   return (

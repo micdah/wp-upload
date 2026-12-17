@@ -1,7 +1,7 @@
 import { MEDIA_KINDS, ROW_STRIDE } from '../../../../../shared/library-api'
 
 // A deterministic, realistic-looking `CollectionResponse.rows` for the layout
-// specs (from spike C1): mostly photos in common camera ratios, some
+// specs: mostly photos in common camera ratios, some
 // portraits, panoramas and odd sizes, a share of non-image kinds, and a few
 // items with unknown sizes (0). Seeded, so every run lays out the same rows.
 

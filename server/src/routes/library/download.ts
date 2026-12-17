@@ -25,7 +25,7 @@ import {
 } from '../../lib/library/normalise/download.ts'
 import { fetchMedia } from '../../lib/library/normalise/items.ts'
 
-// GET items/:id/download (server-api.md §7.16): streams an item's file
+// GET items/:id/download: streams an item's file
 // through the server, so the browser saves it under its real name (`<a
 // download>` is ignored cross-origin). Never cached, never compressed.
 
@@ -168,7 +168,7 @@ function isHttpUrl(url: string): boolean {
   }
 }
 
-/** A failed file fetch: WordPress couldn't serve it (§7.16's errors). */
+/** A failed file fetch: WordPress couldn't serve it. */
 function fileFetchError(err: unknown): LibraryError {
   if (axios.isAxiosError(err)) {
     if (err.code === 'ECONNABORTED' || err.code === 'ETIMEDOUT') {
@@ -302,7 +302,7 @@ downloadRouter.get(
     res.status(200)
 
     pipeline(upstream.data, res, (err) => {
-      // Headers are out: all we can do is cut the connection.
+      // Headers are out: the only option left is to cut the connection.
       if (err && !res.destroyed) res.destroy(err)
     })
   }),

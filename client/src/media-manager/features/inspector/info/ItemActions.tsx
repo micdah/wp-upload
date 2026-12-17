@@ -1,7 +1,6 @@
-// The Info panel's actions row (inspector.md §2 "One item" item 6 and
-// "Several items"): buttons bound to commands other features implement.
-// A command nobody implements yet, or one that can't run now, renders
-// disabled with its reason.
+// The Info panel's actions row, for one item and for several: buttons bound
+// to commands other features implement. A command no feature implements, or
+// one that can't run now, renders disabled with its reason.
 //
 // Disabled is `aria-disabled`, not the `disabled` attribute (as in
 // shell/CommandButton.tsx): the button stays focusable, so its tooltip and
@@ -115,7 +114,7 @@ function Icon({ of: Of }: { of: typeof CropIcon }) {
 }
 
 /**
- * Delete through B3's DeleteButton: a menu inside a folder (Move to Trash or
+ * Delete through the trash feature's DeleteButton: a menu inside a folder (Move to Trash or
  * Delete permanently…, and Remove from folder), straight to the first elsewhere.
  */
 function DeleteAction() {
@@ -162,7 +161,7 @@ function DeleteAction() {
   )
 }
 
-/** D79: a trashed item (or batch) only offers Restore and Delete permanently. */
+/** A trashed item (or batch) only offers Restore and Delete permanently. */
 function TrashActions({ ids, testId }: { ids?: number[]; testId: string }) {
   return (
     <div className={classes.actions} data-testid={testId} {...noSelectProps}>
@@ -190,7 +189,7 @@ export interface ItemActionsProps {
 /**
  * One item: Edit image `E` (raster images), Download, Delete (hidden when
  * the user may not delete the item). In the Trash: Restore and Delete
- * permanently (D79).
+ * permanently.
  */
 export function ItemActions({ item }: ItemActionsProps) {
   const editImage = useCan('edit-image', item)
@@ -227,7 +226,7 @@ export function ItemActions({ item }: ItemActionsProps) {
 export interface BatchActionsProps {
   /** Show Delete: false when the user may delete none of the items. */
   deletable?: boolean
-  /** The items are in the Trash: Restore and Delete permanently (D79). */
+  /** The items are in the Trash: Restore and Delete permanently. */
   trashed?: boolean
 }
 

@@ -1,12 +1,12 @@
 // The two Delete confirms, through core's confirm().
 //
-// Move to Trash (D93): small and undoable, so focus starts on its button.
+// Move to Trash: small and undoable, so focus starts on its button.
 //
-// Delete permanently (system.md §2): a rich body. Thumbnails of up to five items, why it can't be undone, and where
-// the items are used: the places add up from the items' `usageCount` (the
-// first `usage?ids=` answer wins for its items), the listed posts come from
-// that `usage` answer for the first 100 items. 25 or more items need the
-// count typed.
+// Delete permanently: a rich body. Thumbnails of up to five items, why it
+// can't be undone, and where the items are used: the places add up from the
+// items' `usageCount` (the first `usage?ids=` answer wins for its items), the
+// listed posts come from that `usage` answer for the first 100 items. 25 or
+// more items need the count typed.
 
 import { LIMITS } from '../../../../../shared/library-api'
 import { pictureFor } from '../../core/collection/renditions'
@@ -39,7 +39,7 @@ export interface PermanentDeleteOptions {
   fromTrash: boolean
   /** Empty trash */
   emptying?: boolean
-  /** D33: of `ids`, hidden by the filters */
+  /** of `ids`, hidden by the filters */
   hidden: number
   /** an Author's foreign items, left out */
   skipped: number
@@ -69,9 +69,9 @@ export interface MoveToTrashOptions {
   title: string | null
   /** days until the Trash purges (`EMPTY_TRASH_DAYS`); 0: never */
   days: number
-  /** D33: hidden by the filters */
+  /** hidden by the filters */
   hidden: number
-  /** D9: an Author's foreign items, left out */
+  /** an Author's foreign items, left out */
   skipped: number
 }
 
@@ -103,7 +103,7 @@ export function confirmMoveToTrash(
   })
 }
 
-/** D33's and D9's lines, shared by both confirms. */
+/** The hidden-by-filters and skipped lines, shared by both confirms. */
 function HiddenAndSkipped({
   hidden,
   skipped,

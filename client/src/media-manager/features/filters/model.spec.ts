@@ -52,7 +52,7 @@ const CONTROLS = {
 }
 
 describe('controlCounts', () => {
-  it('reads D67 controls, with All as the sum of the types', () => {
+  it('reads the faceted controls, with All as the sum of the types', () => {
     expect(controlCounts({ ...FACETS, controls: CONTROLS })).toEqual({
       faceted: true,
       all: 4,

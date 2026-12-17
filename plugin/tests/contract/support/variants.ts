@@ -3,7 +3,7 @@
 //
 // - Variants: on the host through `dev/run variant` (needs Docker); inside the runner
 //   (`dev/run test plugin-contract`), which has no Docker, through the dev mu-plugin's
-//   `wpu-dev/v1/variant` REST route as the app user (P1 CR-1, CR-P2-2).
+//   `wpu-dev/v1/variant` REST route as the app user.
 // - PHP (`wpEval`): through the dev mu-plugin's admin-only `wpu-dev/v1/eval` route whenever the
 //   stack gives an administrator app password (WPU_ADMIN_APP_PASSWORD), on the host and in the
 //   runner alike, so both run the same way; `dev/run wp eval` is the fallback on the host.
@@ -210,7 +210,7 @@ export function wpEvalJson(php: string): unknown {
 export const authorAvailable = env.author !== null || variantsAvailable
 
 /**
- * Runs `test` as an Author: the stack's separate Author user (D26) when there
+ * Runs `test` as an Author: the stack's separate Author user when there
  * is one, else the app user switched to the author role and back.
  */
 export async function asAuthor<T>(

@@ -2,7 +2,7 @@ import type { PostRef } from '../../../../../shared/library-api.ts'
 import { capitalise, type PostTypeInfo } from '../pluginClient.ts'
 import { decodeHtml, editPostUrl } from './items.ts'
 
-// WordPress core search results → PostRef (server-api.md §7.10, §8.3).
+// WordPress core search results → PostRef.
 
 /** One result of `GET /wp/v2/search?type=post` (`_fields` below). */
 export interface WpSearchResult {

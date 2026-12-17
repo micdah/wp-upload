@@ -10,7 +10,7 @@ import {
 } from './confirm'
 import { blocksSelectionAt } from './noSelect'
 
-// The dialog is a lazy chunk (the initial chunk's budget, D31): <ConfirmHost/>
+// The dialog is a lazy chunk (the initial chunk has a size budget): <ConfirmHost/>
 // still shows it, and its buttons answer.
 
 afterEach(() => {

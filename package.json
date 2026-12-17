@@ -22,7 +22,7 @@
     "format:check": "biome format .",
     "lint": "biome lint .",
     "lint:fix": "biome lint --write .",
-    "check": "biome ci .",
+    "check": "biome ci . && node scripts/check-process-references.mjs",
     "check:fix": "biome check --write .",
     "audit:deps": "node scripts/audit-dependencies.mjs",
     "prepare": "husky || true"

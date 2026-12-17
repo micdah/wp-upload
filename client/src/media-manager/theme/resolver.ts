@@ -3,7 +3,7 @@ import { darkTokens, lightTokens, sharedTokens } from './tokens'
 
 // Puts the design tokens on :root (the semantic ones per colour scheme), and
 // points Mantine's own colour variables at them, so Mantine components and
-// our custom ones share one source. Mantine merges this over its default
+// the app's own share one source. Mantine merges this over its default
 // resolver, so only the variables listed here change.
 
 /** Mantine variables that read a semantic token, the same in both schemes. */

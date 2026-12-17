@@ -1,8 +1,7 @@
-// The mouse's Delete (system.md §2 "Mouse", D93): inside a folder, the
-// selection bar's and the inspector's Delete open a small menu, "Move to
-// Trash" (Del) or, with the Trash off, "Delete permanently…" (Shift+Del), and
-// "Remove from “Spring campaign”" (no key); outside a folder it does the
-// first at once. The caller renders its own button through `children`.
+// The mouse's Delete: inside a folder, the selection bar's and the
+// inspector's Delete open a small menu, "Move to Trash" (Del) or, with the
+// Trash off, "Delete permanently…" (Shift+Del), and "Remove from “Spring
+// campaign”" (no key); outside a folder it does the first at once. The caller renders its own button through `children`.
 //
 // Only lazy chunks import this file (SelectionActions, the inspector), so
 // the menu never reaches the initial chunk. Import it directly, not through
@@ -110,7 +109,7 @@ function DeleteMenu({
   const name = tree?.folders.find((entry) => entry.id === folder)?.name
   const enabled = trigger.enabled
   const [opened, setOpened] = useState(false)
-  // Esc while focus is still on the trigger closes the menu (A2's deviation).
+  // Esc while focus is still on the trigger closes only the menu.
   useKeyLayer('delete-menu', () => setOpened(false), opened)
   const keys = deleteKeyHints(isMacPlatform())
   return (

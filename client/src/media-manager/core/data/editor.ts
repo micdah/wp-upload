@@ -1,10 +1,10 @@
-// The image editor's data layer (track B1): image jobs (edit, undo, restore,
-// replace, regenerate; server-api.md §7.12–7.13), polled until they settle,
+// The image editor's data layer: image jobs (edit, undo, restore, replace,
+// regenerate), polled until they settle,
 // and the replacement upload with byte progress.
 //
 // - Every job records its write with beginItemWrite() when the request
 //   starts and ends it when the job settles, before the caller applies the
-//   result (D64): the user's own change doesn't flash, and a read in flight
+//   result: the user's own change doesn't flash, and a read in flight
 //   can't put the old item back.
 // - No client timeout: WordPress may take minutes to make the sub-sizes.
 //   Polling goes on until the job settles, the server forgets it (a restart:
@@ -31,7 +31,7 @@ import { beginItemWrite } from './itemWrites'
 import { sendMultipart } from './multipartSend'
 import { applyJobItem } from './results'
 
-/** server-api.md §7.13: image jobs are polled every 1.5 s. */
+/** Image jobs are polled every 1.5 s. */
 export const JOB_POLL_MS = 1500
 /** Polls that fail (the network, our server) back off up to this. */
 const MAX_POLL_BACKOFF_MS = 10_000
@@ -105,7 +105,7 @@ export type ImageJobOutcome =
   | { kind: 'succeeded'; result: ImageJobResult }
   /** The image changed elsewhere (`wpu_stale`). */
   | { kind: 'stale'; error: ApiError }
-  /** It happened, but reading the item back failed (D48): refetch, never retry. */
+  /** It happened, but reading the item back failed: refetch, never retry. */
   | { kind: 'applied'; error: ApiError }
   /** The server forgot the job (a restart): it may or may not have happened. */
   | { kind: 'lost' }
@@ -214,7 +214,7 @@ export interface RegenerateOptions {
 }
 
 /**
- * Regenerates any number of items: one job per 1000 ids (D24), one after
+ * Regenerates any number of items: one job per 1000 ids, one after
  * another, each recorded as a write of its items until it settles. Rejects
  * only on an abort; what was done stays done.
  */

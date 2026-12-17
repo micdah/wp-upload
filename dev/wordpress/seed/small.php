@@ -1,6 +1,6 @@
 <?php
 /**
- * The `small` seed profile (implementation plan §5.4). Run by `dev/run seed small` through
+ * The `small` seed profile. Run by `dev/run seed small` through
  * `wp eval-file`, always on top of the freshly restored `base` snapshot. Never shipped.
  *
  * What it creates, deterministically (a fixed random seed with its own generator, fixed dates):
@@ -9,13 +9,13 @@
  *   a thumbnail, and repeated file names;
  * - the committed fixtures from dev/fixtures (mp4, mp3, pdf, svg), several times each;
  * - 15 nested FileBird folders, created and filled only through FileBird's own PHP functions
- *   (D17), with about 80 % of the files assigned;
+ *   (so its hooks fire), with about 80 % of the files assigned;
  * - 30 posts and pages that use media in every usage context: featured image, image block,
  *   gallery block (nested and legacy), file block, cover, media-text, classic `wp-image-N`,
  *   the `[gallery]` shortcode, plus the site logo and site icon;
- * - media and two posts owned by the Author user (D26), for per-item permission checks;
- * - Visual Portfolio galleries and saved layouts in every form the usage index reads (D22,
- *   spike X10; seed/visual-portfolio.php).
+ * - media and two posts owned by the Author user, for per-item permission checks;
+ * - Visual Portfolio galleries and saved layouts in every form the usage index reads
+ *   (seed/visual-portfolio.php).
  *
  * The last two are added after everything that draws from the random generator and draw
  * nothing themselves, so every earlier row is the same as before they existed.
@@ -363,7 +363,7 @@ function wpu_seed_insert_media( array $spec, $bytes ) {
 }
 
 // ---------------------------------------------------------------------------------------------
-// Folders, through FileBird's own functions only (D17).
+// Folders, through FileBird's own functions only, so its hooks fire.
 // ---------------------------------------------------------------------------------------------
 
 /**
@@ -671,7 +671,7 @@ function wpu_seed_fix_modified_dates( array $ids ) {
 }
 
 // ---------------------------------------------------------------------------------------------
-// The Author user's content (D26).
+// The Author user's content, for per-item permission checks.
 // ---------------------------------------------------------------------------------------------
 
 /**

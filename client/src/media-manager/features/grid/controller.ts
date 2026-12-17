@@ -94,7 +94,7 @@ export function moveFocusAvailability(): Availability {
 
 /**
  * Runs `grid.move-focus`: moves the focus only, unless `mode` extends the
- * selection (Shift) or selects (D68).
+ * selection (Shift) or selects.
  */
 export function moveFocus(
   to: MoveDirection,
@@ -107,7 +107,7 @@ export function moveFocus(
   const layout = grid.layout()
   const rows = grid.rows()
   const store = coreStore.getState()
-  // After the second Esc, movement resumes from the item it unfocused (D71).
+  // After the second Esc, movement resumes from the item it unfocused.
   const from = store.focus ?? store.focusBeforeEscape
   const current = from === null ? -1 : rows.indexOf(from)
   const index = targetIndex(

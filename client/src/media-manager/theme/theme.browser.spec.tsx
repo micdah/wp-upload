@@ -4,10 +4,9 @@ import { describe, expect, it } from 'vitest'
 import { MediaManagerThemeProvider } from './MediaManagerThemeProvider'
 
 // Renders the theme in real Chromium, in both schemes, and measures what the
-// browser actually resolves: the same neutrality and contrast pairs as
-// docs/media-manager/design/scripts/token-report.mjs, each against its
-// minimum and against the ratio the design system documents (§2), so a
-// change that lowers contrast fails here.
+// browser actually resolves: neutral surfaces and contrast pairs, each
+// against its WCAG minimum and against the ratio the palette was designed
+// with, so a change that lowers contrast fails here.
 
 type Scheme = 'dark' | 'light'
 type Rgb = [number, number, number]

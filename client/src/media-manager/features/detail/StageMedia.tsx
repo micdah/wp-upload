@@ -1,5 +1,4 @@
-// What the stage shows for each kind of item (interaction-spec §5, screens
-// S5–S6, prototype detail.js `stageMedia`):
+// What the stage shows for each kind of item:
 //
 // - image: the picture, fitted, upgraded to the sub-size that fits;
 // - SVG: the same, on a checkerboard;
@@ -9,9 +8,9 @@
 //   and Download;
 // - other documents, archives and anything else: a card with Download.
 //
-// The element in `mediaRef` is the morph's target on the stage (spike C2),
-// so it is the box that matches the tile's picture: the image, the video
-// frame, the sheet or the card.
+// The element in `mediaRef` is the morph's target on the stage, so it is
+// the box that matches the tile's picture: the image, the video frame, the
+// sheet or the card.
 
 import { Button } from '@mantine/core'
 import {
@@ -53,7 +52,7 @@ export function pixelRatio(): number {
   return window.devicePixelRatio || 1
 }
 
-/** Kinds the stage can zoom (interaction-spec §5: images and SVG). */
+/** Kinds the stage can zoom: images and SVG. */
 export function canZoom(item: AnyItem | null): boolean {
   return item?.kind === 'image' || item?.kind === 'svg'
 }
@@ -251,7 +250,7 @@ function AudioMedia({ item, title, mediaRef }: StageMediaProps) {
   )
 }
 
-/** The A4-ish page a PDF preview of unknown size is shown as. */
+/** The ISO paper shape (1 : √2) a PDF preview of unknown size is shown as. */
 const PAGE = { width: 1000, height: 1414 }
 /** Room the PDF's meta column takes beside the sheet (or below it). */
 const PDF_META_WIDTH = 300

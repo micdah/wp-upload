@@ -7,8 +7,7 @@ import {
   resetLibrary,
 } from '../../lib/library/specSupport.ts'
 
-// Every route of the server API contract is registered from the start (the
-// M0 scaffold), so tracks only ever replace handlers. A route that answers
+// Every route of the server API contract is registered. A route that answers
 // 404 has been dropped or renamed by mistake.
 const contractRoutes: Array<['get' | 'post' | 'patch' | 'delete', string]> = [
   ['get', '/bootstrap'],

@@ -1,9 +1,6 @@
 <?php
 /**
- * `GET /usage` and `POST /usage`: where items are used
- * (docs/media-manager/contracts/plugin-api.md §5.10).
- *
- * Owned by track P2.
+ * `GET /usage` and `POST /usage`: where items are used.
  *
  * @package WpUpload\Companion
  */
@@ -11,16 +8,17 @@
 namespace WpUpload\Companion\Rest;
 
 use WpUpload\Companion\Index\UsageIndex;
-use WpUpload\Companion\Mutation\Api;
-use WpUpload\Companion\Mutation\Rev;
-use WpUpload\Companion\Plugin;
+use WpUpload\Companion\Rev;
+use WpUpload\Companion\Support\Errors;
+use WpUpload\Companion\Support\Format;
 use WpUpload\Companion\Support\Params;
+use WpUpload\Companion\Support\Routes;
 
 final class UsageController {
 
 	public const MAX_IDS = 100;
 
-	/** Refs returned per item; `count` is always the full number (§5.10). */
+	/** Refs returned per item; `count` is always the full number. */
 	public const MAX_REFS = 200;
 
 	public static function register(): void {
@@ -28,22 +26,8 @@ final class UsageController {
 	}
 
 	public static function register_routes(): void {
-		register_rest_route(
-			Plugin::REST_NAMESPACE,
-			'/usage',
-			array(
-				array(
-					'methods'             => 'GET',
-					'callback'            => Api::guarded( array( self::class, 'get_usage' ) ),
-					'permission_callback' => array( Api::class, 'can_upload' ),
-				),
-				array(
-					'methods'             => 'POST',
-					'callback'            => Api::guarded( array( self::class, 'post_usage' ) ),
-					'permission_callback' => array( Api::class, 'can_upload' ),
-				),
-			)
-		);
+		Routes::add( '/usage', 'GET', array( self::class, 'get_usage' ) );
+		Routes::add( '/usage', 'POST', array( self::class, 'post_usage' ) );
 	}
 
 	/**
@@ -52,7 +36,7 @@ final class UsageController {
 	public static function get_usage( \WP_REST_Request $request ) {
 		$raw = $request->get_param( 'ids' );
 		if ( ! is_string( $raw ) || '' === trim( $raw ) ) {
-			return Api::invalid( 'ids', '"ids" must be a comma-separated list of ids.' );
+			return Errors::invalid_param( 'ids', '"ids" must be a comma-separated list of ids.' );
 		}
 		$values = array();
 		foreach ( explode( ',', $raw ) as $part ) {
@@ -67,7 +51,7 @@ final class UsageController {
 	 * @return array<string, mixed>|\WP_Error
 	 */
 	public static function post_usage( \WP_REST_Request $request ) {
-		$body = Api::json_body( $request, array( 'ids' ) );
+		$body = Params::body( $request, array( 'ids' ), true );
 		if ( is_wp_error( $body ) ) {
 			return $body;
 		}
@@ -148,7 +132,7 @@ final class UsageController {
 			'postId'        => $post->ID,
 			'postType'      => $post->post_type,
 			'postTypeLabel' => $type ? (string) $type->labels->singular_name : $post->post_type,
-			'title'         => Api::plain_text( $post->post_title ),
+			'title'         => Format::plain_text( $post->post_title ),
 			'status'        => $post->post_status,
 			'editUrl'       => current_user_can( 'edit_post', $post->ID ) ? ( get_edit_post_link( $post->ID, 'raw' ) ?: null ) : null,
 			'viewUrl'       => is_post_publicly_viewable( $post ) ? ( get_permalink( $post ) ?: null ) : null,
@@ -157,8 +141,8 @@ final class UsageController {
 	}
 
 	/**
-	 * A site-level use: the logo or the icon (§5.10), or Visual Portfolio's
-	 * "no image" placeholder (D44), which links to Visual Portfolio's settings.
+	 * A site-level use: the logo or the icon, or Visual Portfolio's "no image"
+	 * placeholder, which links to Visual Portfolio's settings.
 	 *
 	 * @return array<string, mixed>
 	 */
@@ -205,7 +189,7 @@ final class UsageController {
 	}
 
 	/**
-	 * Site-level refs first, then refs with `featured`, then by title (§5.10).
+	 * Site-level refs first, then refs with `featured`, then by title.
 	 *
 	 * @param array<string, mixed> $a
 	 * @param array<string, mixed> $b

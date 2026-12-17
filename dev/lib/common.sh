@@ -11,26 +11,26 @@ RESULTS_DIR="$REPO_ROOT/test-results"
 ENV_WP_FILE="$DEV_DIR/.env.wp"
 PLUGIN_SOURCE_DIR="$REPO_ROOT/plugin/wp-upload-companion"
 PLUGIN_DIST_DIR="$REPO_ROOT/plugin/dist/wp-upload-companion"
-# D30: the build's single file, installed as a regular plugin or dropped into mu-plugins.
+# The build's single file, installed as a regular plugin or dropped into mu-plugins.
 PLUGIN_DIST_FILE="$PLUGIN_DIST_DIR/wp-upload-companion.php"
 PLUGIN_BUILD_SCRIPT="$REPO_ROOT/plugin/scripts/build.mjs"
 OLDEST_PLUGIN_BUILD_ROOT="$DEV_DIR/.build/plugin-oldest"
 
 # ---- Pins --------------------------------------------------------------------------------
-# Why: local runs and CI must use exactly the same software (plan §5.3). Container images are
+# Why: local runs and CI must use exactly the same software . Container images are
 # pinned in dev/compose*.yml; these are the pins dev/run itself needs.
 EXPECTED_WORDPRESS_VERSION="7.1.5"
 # wordpress.org plugins by slug and version. Their files are verified against wordpress.org's
 # per-file checksums for that version (download_verified_plugin_zip in dev/lib/wordpress.sh).
 FILEBIRD_VERSION="6.5.9"
-# D22: the usage index reads Visual Portfolio galleries; spike X10 confirms where they live.
+# The usage index reads Visual Portfolio galleries, so the stack runs the plugin.
 VISUAL_PORTFOLIO_VERSION="3.11.0"
-# The oldest companion-plugin release the app must still work with (plan §2.6) isn't pinned
-# here: plugin-contract derives it from the server's PLUGIN_API_REQUIRED (D48(4), see
+# The oldest companion-plugin release the app must still work with isn't pinned
+# here: plugin-contract derives it from the server's PLUGIN_API_REQUIRED (see
 # oldest_supported_plugin_ref in dev/lib/suites.sh), so raising minMinor raises it too.
 SERVER_PLUGIN_API_FILE="$REPO_ROOT/server/src/routes/library/bootstrap.ts"
 PLUGIN_ENTRY_PATH="plugin/wp-upload-companion/wp-upload-companion.php"
-# Must match @playwright/test once the e2e workspace pins it (change request in the D handoff).
+# Must match the e2e workspace's @playwright/test (check_playwright_pin checks it).
 PLAYWRIGHT_VERSION="1.65.1"
 PLAYWRIGHT_IMAGE="mcr.microsoft.com/playwright:v1.65.1-noble@sha256:1507cbfc550a63a6b7396791ca4f00df17beb56342d2447b3f106c306f525579"
 NODE_IMAGE="node:24.22.3-bookworm-slim@sha256:dc26ae92c9fb15cf6b1d63e20f0944b2efe0f115b20e00be48fb23fceb061c54"
@@ -41,15 +41,11 @@ NODE_IMAGE="node:24.22.3-bookworm-slim@sha256:dc26ae92c9fb15cf6b1d63e20f0944b2ef
 ADMIN_USER="admin"
 ADMIN_PASSWORD="admin"
 APP_USER_LOGIN="wpu-app"
-# D26: a separate Author user, so tests can check per-item permissions in one run.
+# A separate Author user, so tests can check per-item permissions in one run.
 AUTHOR_USER_LOGIN="wpu-author"
 LOGIN_USER="dev"
 LOGIN_PASSWORD="dev-password"
 SESSION_SECRET="wp-upload-dev-stack-session-secret-not-for-production"
-
-# Exit status for "this suite or command can't work yet". `dev/run test all` tells it apart
-# from a failure in its summary; both make the run fail.
-EXIT_NOT_AVAILABLE=3
 
 # ---- Output ------------------------------------------------------------------------------
 
@@ -70,15 +66,9 @@ die() {
   exit 1
 }
 
-# Why: suites whose files don't exist yet must say so clearly and fail, never pass silently.
-not_available() {
-  printf 'not available yet: %s\n' "$*" >&2
-  exit "$EXIT_NOT_AVAILABLE"
-}
-
 require_docker() {
   if ! command -v docker >/dev/null 2>&1; then
-    die "Docker is required (plan §5). Install Docker with the compose plugin."
+    die "Docker is required. Install Docker with the compose plugin."
   fi
   if ! docker compose version >/dev/null 2>&1; then
     die "The Docker compose plugin is required ('docker compose version' failed)."

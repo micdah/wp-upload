@@ -1,5 +1,5 @@
-/* The phone chrome (system.md §5, prototype features/system.css): the
-   toolbar's brand mark and breadcrumb, the More menu, the sheet's handle.
+/* The phone chrome: the toolbar's brand mark and breadcrumb, the More
+   menu, the sheet's handle.
    Lazy, with chrome.tsx. */
 
 .crumb {

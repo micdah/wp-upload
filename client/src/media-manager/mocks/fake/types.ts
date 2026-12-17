@@ -3,7 +3,7 @@
 // DTOs per request, for the current viewer and scenario.
 //
 // Files under mocks/fake/ import with `.ts` extensions so plain Node can run
-// them (spike C5's measurement script, server-live's contract suite).
+// them without Vite.
 
 import type {
   ExifInfo,
@@ -54,7 +54,7 @@ export interface FakeItem {
   pristine: { width: number; height: number } | null
   /** where it is used (posts, site logo, …) */
   usage: FakeUsage[]
-  /** stable seed for placeholder images (a picsum id for prototype items) */
+  /** stable seed for placeholder images (a picsum id for sample items) */
   imageSeed: string
   /** bytes of an uploaded file, served back by the media route (an edit renders asynchronously) */
   blob?: Blob | Promise<Blob>

@@ -1,15 +1,11 @@
 <?php
 /**
- * In-place image operations: edit, undo, restore, regenerate and replace
- * (docs/media-manager/contracts/plugin-api.md §5.11–5.15, §8.3; spikes X2 and
- * X3, decisions D19 and D20).
+ * In-place image operations: edit, undo, restore, regenerate and replace.
  *
  * The rule behind all of them: a file is never written in place. New content
  * is saved under a temporary name in the same folder and then renamed over
  * the target, so the URL stays the same while a hard link (or copy) made
  * before the rename keeps the old content for Undo and Restore.
- *
- * Owned by track P2.
  *
  * @package WpUpload\Companion
  */
@@ -17,7 +13,8 @@
 namespace WpUpload\Companion\Images;
 
 use WpUpload\Companion\Index\MediaIndex;
-use WpUpload\Companion\Mutation\Api;
+use WpUpload\Companion\Support\Errors;
+use WpUpload\Companion\Support\Format;
 
 final class Engine {
 
@@ -28,12 +25,12 @@ final class Engine {
 
 	/**
 	 * Marks the `_wp_attachment_backup_sizes` keys of sub-size files a replace
-	 * kept (D38, §5.15): `<size>-wpu-kept-<token>`.
+	 * kept: `<size>-wpu-kept-<token>`.
 	 */
 	private const KEPT_KEY = '-wpu-kept-';
 
 	/**
-	 * Loads the admin includes, raises limits (§1.6) and pins the output
+	 * Loads the admin includes, raises limits and pins the output
 	 * format so a configured conversion (e.g. JPEG → WebP) never changes a
 	 * file's type or name.
 	 */
@@ -58,7 +55,7 @@ final class Engine {
 	}
 
 	// -------------------------------------------------------------------------
-	// Edit (§5.11)
+	// Edit
 	// -------------------------------------------------------------------------
 
 	/**
@@ -176,8 +173,8 @@ final class Engine {
 	}
 
 	/**
-	 * Validates the recipe against the image's size as it changes (§5.11
-	 * `wpu_invalid_edit`), before any pixel is touched.
+	 * Validates the recipe against the image's size as it changes
+	 * (`wpu_invalid_edit`), before any pixel is touched.
 	 *
 	 * @param list<array<string, mixed>>          $ops
 	 * @param array{width: int, height: int}|null $scale
@@ -215,7 +212,7 @@ final class Engine {
 
 	/**
 	 * Clockwise angles and on-screen flips, mapped to WP_Image_Editor's
-	 * counter-clockwise rotate() and axis-named flip() (spike X2).
+	 * counter-clockwise rotate() and axis-named flip().
 	 *
 	 * @param list<array<string, mixed>>          $ops
 	 * @param array{width: int, height: int}|null $scale
@@ -255,7 +252,7 @@ final class Engine {
 	/**
 	 * Records the item's current files as the original in WordPress's
 	 * `_wp_attachment_backup_sizes` (`full-orig`, `<size>-orig`), so
-	 * wp-admin's "Restore image" keeps working (§8.3).
+	 * wp-admin's "Restore image" keeps working.
 	 *
 	 * Files this edit replaces by rename get a hard link (the rename gives the
 	 * live name a new inode, so the link keeps the original bytes); files that
@@ -282,7 +279,7 @@ final class Engine {
 			}
 			$copy = Files::tagged( $name, self::ORIG_TAG . $token );
 			if ( ! Files::preserve( $dir, $name, $copy, isset( $replaced[ $name ] ) ) ) {
-				return Api::error( 'wpu_io_error', 'Could not keep a copy of the original image.', 500 );
+				return Errors::make( 'wpu_io_error', 'Could not keep a copy of the original image.', 500 );
 			}
 			$entry['origFiles'][ $key ] = $copy;
 			$entry['orig'][ $key ]      = $backup_sizes[ $key ] ?? null;
@@ -313,7 +310,7 @@ final class Engine {
 	}
 
 	// -------------------------------------------------------------------------
-	// Undo and restore (§5.12, §5.13)
+	// Undo and restore
 	// -------------------------------------------------------------------------
 
 	/**
@@ -329,11 +326,11 @@ final class Engine {
 		[ , $dir, , $meta ] = $item;
 		$stack              = EditStack::get( $id );
 		if ( ! EditStack::is_current( $id, $stack, $meta ) ) {
-			return Api::error( 'wpu_nothing_to_undo', 'There is no edit to undo.', 409 );
+			return Errors::make( 'wpu_nothing_to_undo', 'There is no edit to undo.', 409 );
 		}
 		$entry = array_pop( $stack );
 		if ( null === $entry ) {
-			return Api::error( 'wpu_nothing_to_undo', 'There is no edit to undo.', 409 );
+			return Errors::make( 'wpu_nothing_to_undo', 'There is no edit to undo.', 409 );
 		}
 		$meta = self::revert( $id, $dir, $meta, $entry, $stack );
 		if ( is_wp_error( $meta ) ) {
@@ -360,7 +357,7 @@ final class Engine {
 		$stack                        = EditStack::get( $id );
 		$ours                         = EditStack::is_current( $id, $stack, $meta );
 		if ( ! $ours && ! self::has_admin_original( $id, $main ) ) {
-			return Api::error( 'wpu_not_edited', 'There is no original image to restore.', 409 );
+			return Errors::make( 'wpu_not_edited', 'There is no original image to restore.', 409 );
 		}
 		if ( $ours ) {
 			while ( array() !== $stack ) {
@@ -378,7 +375,7 @@ final class Engine {
 		if ( self::has_admin_original( $id, $main ) ) {
 			$message = wp_restore_image( $id );
 			if ( ! empty( $message->error ) ) {
-				return Api::error( 'wpu_image_error', 'WordPress could not restore the original image.', 500, array( 'reason' => Api::without_paths( (string) $message->error ) ) );
+				return Errors::make( 'wpu_image_error', 'WordPress could not restore the original image.', 500, array( 'reason' => Errors::without_paths( (string) $message->error ) ) );
 			}
 			$url_changed = get_attached_file( $id ) !== $file;
 			self::touch_modified( $id );
@@ -406,12 +403,12 @@ final class Engine {
 	private static function revert( int $id, string $dir, array $meta, array $entry, array $stack ) {
 		foreach ( $entry['saved'] as $backup ) {
 			if ( ! Files::exists( $dir, (string) $backup ) ) {
-				return Api::error( 'wpu_io_error', 'A backup of this edit is missing on the server; it can’t be undone.', 500 );
+				return Errors::make( 'wpu_io_error', 'A backup of this edit is missing on the server; it can’t be undone.', 500 );
 			}
 		}
 		foreach ( $entry['saved'] as $name => $backup ) {
 			if ( ! Files::replace( $dir, (string) $backup, (string) $name ) ) {
-				return Api::error( 'wpu_io_error', 'Could not put a backed-up file back.', 500 );
+				return Errors::make( 'wpu_io_error', 'Could not put a backed-up file back.', 500 );
 			}
 		}
 		$backup_sizes = self::backup_sizes( $id );
@@ -470,7 +467,7 @@ final class Engine {
 	}
 
 	// -------------------------------------------------------------------------
-	// Regenerate (§5.14)
+	// Regenerate
 	// -------------------------------------------------------------------------
 
 	/**
@@ -546,7 +543,7 @@ final class Engine {
 			}
 			$backup = Files::tagged( $target, self::BACKUP_TAG . $stack[ $top ]['token'] . 'r' );
 			if ( ! Files::preserve( $dir, $target, $backup ) ) {
-				return Api::error( 'wpu_io_error', 'Could not back up a file before overwriting it.', 500 );
+				return Errors::make( 'wpu_io_error', 'Could not back up a file before overwriting it.', 500 );
 			}
 			$stack[ $top ]['saved'][ $target ] = $backup;
 		}
@@ -600,7 +597,7 @@ final class Engine {
 		foreach ( $renames as $temp => $target ) {
 			if ( ! Files::replace( $dir, (string) $temp, $target ) ) {
 				self::discard( $dir, array_map( 'strval', array_keys( $renames ) ) );
-				return Api::error( 'wpu_io_error', 'Could not write a file into place.', 500 );
+				return Errors::make( 'wpu_io_error', 'Could not write a file into place.', 500 );
 			}
 		}
 		return true;
@@ -616,7 +613,7 @@ final class Engine {
 	 */
 	private static function regenerate_pdf( int $id, string $file, string $dir, array $meta ) {
 		if ( ! wp_image_editor_supports( array( 'mime_type' => 'application/pdf' ) ) ) {
-			return Api::error( 'wpu_unsupported_type', 'This site can’t render PDF previews.', 415, array( 'mime' => 'application/pdf' ) );
+			return Errors::make( 'wpu_unsupported_type', 'This site can’t render PDF previews.', 415, array( 'mime' => 'application/pdf' ) );
 		}
 		$editor = self::editor( $file, false );
 		if ( is_wp_error( $editor ) ) {
@@ -691,14 +688,14 @@ final class Engine {
 	}
 
 	// -------------------------------------------------------------------------
-	// Replace (§5.15, spike X3)
+	// Replace
 	// -------------------------------------------------------------------------
 
 	/**
 	 * Swaps in a new file under the item's existing name and rebuilds its
 	 * metadata. `$upload` is the already validated file in the uploads folder.
 	 * The undo stack and the original this plugin recorded describe the old
-	 * image, so they go (§5.15), but only once the new file is in place: a
+	 * image, so they go, but only once the new file is in place: a
 	 * failure before that leaves the item, its undo stack and its original as
 	 * they were.
 	 *
@@ -724,8 +721,8 @@ final class Engine {
 			self::drop_recorded_original( $id, $stack );
 			$current = wp_get_attachment_metadata( $id );
 			$current = is_array( $current ) ? $current : array();
-			// D38 for edited items too: sub-sizes from before an edit that posts made then
-			// still embed survive the stack.
+			// Edited items too: sub-sizes from before an edit that posts made then still
+			// embed survive the stack.
 			self::keep_stack_sizes( $id, $dir, $current, $stack );
 			self::drop_stack( $id, $dir, $current, $stack );
 		}
@@ -735,7 +732,7 @@ final class Engine {
 	/**
 	 * Before a replace drops the undo stack, the sub-size files of its
 	 * earlier states that still exist and aren't current sizes are kept
-	 * like the replaced image's own (D38, keep_dropped_sizes()): a post
+	 * like the replaced image's own (keep_dropped_sizes()): a post
 	 * made before an edit may embed one of them.
 	 *
 	 * @param array<string, mixed>       $meta  the metadata after the replace
@@ -774,7 +771,7 @@ final class Engine {
 		$imagesize = wp_getimagesize( $upload );
 		if ( empty( $imagesize ) ) {
 			wp_delete_file( $upload );
-			return Api::error( 'wpu_image_error', 'The new file is not a readable image.', 500, array( 'reason' => 'wp_getimagesize failed' ) );
+			return Errors::make( 'wpu_image_error', 'The new file is not a readable image.', 500, array( 'reason' => 'wp_getimagesize failed' ) );
 		}
 		$exif      = wp_read_image_metadata( $upload );
 		$threshold = (int) apply_filters( 'big_image_size_threshold', 2560, $imagesize, $file, $id );
@@ -793,7 +790,7 @@ final class Engine {
 		$upload_temp = Files::tagged( $main, self::NEW_TAG . $token . 'u' );
 		if ( ! Files::move( $upload, Files::path( $dir, $upload_temp ) ) ) {
 			wp_delete_file( $upload );
-			return Api::error( 'wpu_io_error', 'Could not move the new file into place.', 500 );
+			return Errors::make( 'wpu_io_error', 'Could not move the new file into place.', 500 );
 		}
 		$main_temp = Files::tagged( $main, self::NEW_TAG . $token );
 		$new_main  = $upload_temp;
@@ -860,7 +857,7 @@ final class Engine {
 	}
 
 	/**
-	 * D38: a replace keeps the old sub-size files whose names the new image
+	 * A replace keeps the old sub-size files whose names the new image
 	 * doesn't produce (another aspect ratio, or a size the new image is too
 	 * small for), so a post that embedded one keeps showing an image. They
 	 * are recorded in `_wp_attachment_backup_sizes` under `<size>-wpu-kept-<token>`
@@ -893,7 +890,7 @@ final class Engine {
 	}
 
 	/**
-	 * Kept sub-sizes (D38) whose file is a current size again (a later
+	 * Kept sub-sizes whose file is a current size again (a later
 	 * replace or regenerate made a size of that name) are no longer kept.
 	 *
 	 * @param array<string, mixed> $backup_sizes
@@ -912,7 +909,7 @@ final class Engine {
 	}
 
 	/**
-	 * The backup sizes without the kept sub-sizes (D38): those never stop a
+	 * The backup sizes without the kept sub-sizes: those never stop a
 	 * new size of the same name from being written.
 	 *
 	 * @param array<string, mixed> $backup_sizes
@@ -944,7 +941,7 @@ final class Engine {
 		if ( ! Files::move( $upload, Files::path( $dir, $temp ) ) || ! Files::replace( $dir, $temp, wp_basename( $file ) ) ) {
 			wp_delete_file( $upload );
 			self::discard( $dir, array( $temp ) );
-			return Api::error( 'wpu_io_error', 'Could not write the new file.', 500 );
+			return Errors::make( 'wpu_io_error', 'Could not write the new file.', 500 );
 		}
 		if ( 'application/pdf' === $mime && wp_image_editor_supports( array( 'mime_type' => 'application/pdf' ) ) ) {
 			return self::regenerate_pdf( $id, $file, $dir, $meta );
@@ -996,7 +993,7 @@ final class Engine {
 	// -------------------------------------------------------------------------
 
 	/**
-	 * `edited`, `editedAt`, `undoable` and `restorable` (§7.1). Reads only
+	 * `edited`, `editedAt`, `undoable` and `restorable`. Reads only
 	 * post meta, so a primed meta cache answers it without queries.
 	 *
 	 * @return array{edited: bool, editedAt: string|null, undoable: bool, restorable: bool}
@@ -1011,10 +1008,10 @@ final class Engine {
 
 		$edited_at = null;
 		if ( $ours ) {
-			$edited_at = Api::iso_from_unix( (int) $stack[ count( $stack ) - 1 ]['at'] );
+			$edited_at = Format::iso_from_unix( (int) $stack[ count( $stack ) - 1 ]['at'] );
 		} elseif ( $admin && preg_match( '/-e(\d{10})\d{3}(?:\.|-)/', $main . '.', $match ) ) {
 			// wp-admin names edits `-e<time><3 random digits>`.
-			$edited_at = Api::iso_from_unix( (int) $match[1] );
+			$edited_at = Format::iso_from_unix( (int) $match[1] );
 		}
 		return array(
 			'edited'     => $ours || $admin,
@@ -1048,8 +1045,8 @@ final class Engine {
 	}
 
 	/**
-	 * Deleting an attachment deletes the files only the undo stack kept
-	 * (§8.3). WordPress deletes the rest, including the backup sizes.
+	 * Deleting an attachment deletes the files only the undo stack kept.
+	 * WordPress deletes the rest, including the backup sizes.
 	 */
 	public static function on_delete_attachment( int $id ): void {
 		$stack = EditStack::get( $id );
@@ -1078,10 +1075,10 @@ final class Engine {
 		self::prepare();
 		$file = get_attached_file( $id, true );
 		if ( ! $file || ! is_file( $file ) ) {
-			return Api::error( 'wpu_io_error', 'The item’s file is missing on the server.', 500 );
+			return Errors::make( 'wpu_io_error', 'The item’s file is missing on the server.', 500 );
 		}
 		if ( ! Files::in_uploads( $file ) ) {
-			return Api::error( 'wpu_io_error', 'The item’s file is outside the uploads folder.', 500 );
+			return Errors::make( 'wpu_io_error', 'The item’s file is outside the uploads folder.', 500 );
 		}
 		$meta = wp_get_attachment_metadata( $id, true );
 		return array( $file, dirname( $file ), wp_basename( $file ), is_array( $meta ) ? $meta : array() );
@@ -1123,7 +1120,7 @@ final class Engine {
 		if ( wp_basename( (string) $saved['path'] ) !== $name ) {
 			// A filter changed the name or format: never let that change the URL.
 			Files::delete( $dir, wp_basename( (string) $saved['path'] ) );
-			return Api::error( 'wpu_image_error', 'The image editor saved the image under another name or format.', 500, array( 'reason' => 'unexpected output file' ) );
+			return Errors::make( 'wpu_image_error', 'The image editor saved the image under another name or format.', 500, array( 'reason' => 'unexpected output file' ) );
 		}
 		return array(
 			'width'    => (int) $saved['width'],
@@ -1183,7 +1180,7 @@ final class Engine {
 		$dir  = dirname( $source );
 		$work = Files::tagged( wp_basename( $source ), self::NEW_TAG . Files::token() . 's' );
 		if ( ! Files::preserve( $dir, wp_basename( $source ), $work ) ) {
-			return Api::error( 'wpu_io_error', 'Could not prepare the image for its sub-sizes.', 500 );
+			return Errors::make( 'wpu_io_error', 'Could not prepare the image for its sub-sizes.', 500 );
 		}
 		$editor = self::editor( Files::path( $dir, $work ), $exif_rotate );
 		if ( is_wp_error( $editor ) ) {
@@ -1218,7 +1215,7 @@ final class Engine {
 			$temp = Files::tagged( $target, self::NEW_TAG . Files::token() );
 			if ( ! Files::replace( $dir, (string) $result['file'], $temp ) ) {
 				Files::delete( $dir, (string) $result['file'] );
-				$failure = Api::error( 'wpu_io_error', 'Could not write a sub-size file.', 500 );
+				$failure = Errors::make( 'wpu_io_error', 'Could not write a sub-size file.', 500 );
 				break;
 			}
 			$targets[ $target ] = $temp;
@@ -1250,7 +1247,7 @@ final class Engine {
 				$backup = Files::tagged( $target, self::BACKUP_TAG . $token );
 				if ( ! Files::preserve( $dir, $target, $backup ) ) {
 					self::discard( $dir, array_merge( array_keys( $staged ), array_values( $saved ) ) );
-					return Api::error( 'wpu_io_error', 'Could not back up a file before overwriting it.', 500 );
+					return Errors::make( 'wpu_io_error', 'Could not back up a file before overwriting it.', 500 );
 				}
 				$saved[ $target ] = $backup;
 			}
@@ -1264,7 +1261,7 @@ final class Engine {
 					}
 				}
 				self::discard( $dir, array_merge( array_keys( $staged ), array_values( $saved ) ) );
-				return Api::error( 'wpu_io_error', 'Could not write the edited image.', 500 );
+				return Errors::make( 'wpu_io_error', 'Could not write the edited image.', 500 );
 			}
 			$done[] = $target;
 		}
@@ -1273,7 +1270,7 @@ final class Engine {
 
 	/**
 	 * Saves the metadata, the undo stack, the backup sizes and `post_modified`
-	 * (so `expectedModified` detects concurrent edits, §5.11).
+	 * (so `expectedModified` detects concurrent edits).
 	 *
 	 * @param array<string, mixed>       $meta
 	 * @param list<array<string, mixed>> $stack
@@ -1302,7 +1299,7 @@ final class Engine {
 	 * the content filters over the item's text as the current user. No core
 	 * hook fires for this write (and none for metadata saved unchanged), so
 	 * the media index row is re-read here: it records `post_modified_gmt`,
-	 * and a row behind it would make the index look stale (§9.3).
+	 * and a row behind it would make the index look stale.
 	 */
 	public static function touch_modified( int $id ): void {
 		global $wpdb;
@@ -1356,10 +1353,10 @@ final class Engine {
 	}
 
 	private static function invalid_edit( string $reason ): \WP_Error {
-		return Api::error( 'wpu_invalid_edit', $reason, 400, array( 'reason' => $reason ) );
+		return Errors::make( 'wpu_invalid_edit', $reason, 400, array( 'reason' => $reason ) );
 	}
 
 	private static function image_error( \WP_Error $error ): \WP_Error {
-		return Api::error( 'wpu_image_error', 'The image editor failed.', 500, array( 'reason' => Api::without_paths( $error->get_error_message() ) ) );
+		return Errors::make( 'wpu_image_error', 'The image editor failed.', 500, array( 'reason' => Errors::without_paths( $error->get_error_message() ) ) );
 	}
 }

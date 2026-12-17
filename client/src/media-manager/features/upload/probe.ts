@@ -1,5 +1,5 @@
 // Reads an image's real size from its object URL, so its pending tile
-// reserves the right box and the grid doesn't jump (system.md §1). The tile
+// reserves the right box and the grid doesn't jump. The tile
 // must appear at once, so callers wait at most PROBE_WAIT_MS for it.
 
 export const PROBE_WAIT_MS = 200

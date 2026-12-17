@@ -1,6 +1,5 @@
-// The `filters` feature (track A1): search and sort in the toolbar, and the
-// filter bar above the grid (interaction-spec §3). All of it is URL state.
-// The shell imports these exports directly: keep their names.
+// The `filters` feature: search and sort in the toolbar, and the filter bar
+// above the grid. All of it is URL state.
 
 import { registerToolbarItem } from '../../shell/slots'
 import { SearchBox } from './SearchBox'

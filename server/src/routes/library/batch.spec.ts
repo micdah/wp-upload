@@ -160,7 +160,7 @@ describe('POST items/batch', () => {
     expect(callsTo(spy, MEDIA_BATCH)).toHaveLength(0)
   })
 
-  it('maps request-level plugin errors (§2.3)', async () => {
+  it('maps request-level plugin errors', async () => {
     fakeLibrary({
       [MEDIA_BATCH]: () => {
         throw wpErrorResponse(400, 'wpu_too_many_items', 'Too many.', {

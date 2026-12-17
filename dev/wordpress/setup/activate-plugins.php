@@ -8,7 +8,7 @@
  *
  * Why a script instead of `wp plugin activate`: one wp-cli call for every plugin keeps
  * `dev/run reset` fast, and a plugin that a variant hides (`filebird=off`, `vp=off`) must not be
- * activated for real, because that would run its activation hook (D17: FileBird's options are
+ * activated for real, because that would run its activation hook (FileBird's options are
  * never written by the stack).
  */
 
