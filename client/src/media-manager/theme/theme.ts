@@ -2,6 +2,7 @@ import {
   createTheme,
   defaultVariantColorsResolver,
   type MantineColorsTuple,
+  TextInput,
   type VariantColorsResolver,
 } from '@mantine/core'
 import { cyanPrimitives, grayPrimitives } from './tokens'
@@ -187,4 +188,12 @@ export const mediaManagerTheme = createTheme({
   },
   focusRing: 'auto',
   respectReducedMotion: true,
+  components: {
+    // Mantine's own default ('none') never reaches the CSS, so the icon over
+    // a field's left edge caught taps. On an iPad a light trackpad tap there
+    // then focused the field without letting it take typing.
+    TextInput: TextInput.extend({
+      defaultProps: { leftSectionPointerEvents: 'none' },
+    }),
+  },
 })

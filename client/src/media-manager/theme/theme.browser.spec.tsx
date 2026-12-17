@@ -181,6 +181,18 @@ describe.each(['dark', 'light'] as const)('the %s scheme', (scheme) => {
 })
 
 describe('Mantine controls (iPad)', () => {
+  it('let a text field’s left icon pass taps through to the field', () => {
+    const { getByLabelText } = render(
+      <MediaManagerThemeProvider forceColorScheme='dark'>
+        <TextInput aria-label='Search' leftSection={<span>Q</span>} />
+      </MediaManagerThemeProvider>,
+    )
+    const section = getByLabelText('Search')
+      .closest('.mantine-Input-wrapper')
+      ?.querySelector('[data-position="left"]') as HTMLElement
+    expect(getComputedStyle(section).pointerEvents).toBe('none')
+  })
+
   it('are never user-select: none', () => {
     const { getByTestId, getByRole } = render(
       <MediaManagerThemeProvider forceColorScheme='light'>

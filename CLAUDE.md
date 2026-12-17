@@ -76,7 +76,8 @@ server on port 3001. `npm run dev:mock -w client` runs the UI against the fake l
   `, . - + ?`, named keys, `Ctrl/Cmd` with a letter or `Enter`); never `[ ] { } \ | @ $ ~`, F-keys, Alt or
   AltGr. Global keys go through `registerBindings`, Esc through `useKeyLayer`.
 - **iPad:** never `user-select: none` on anything clickable or focusable (mark chrome with `noSelectProps`);
-  take the pointer type from the press (`pressTarget`); the page never scrolls vertically. Reasons in
+  take the pointer type from the press (`pressTarget`); nothing decorative over a text field takes pointer
+  events; the page never scrolls vertically. Reasons in
   `docs/behaviour.md`, "iPad".
 - **Plugin:** never modify FileBird (its tables, options or schema); folder changes only through its PHP
   functions. Plugin API changes are additive within a major, and shipped plugin source never changes
