@@ -167,7 +167,10 @@ describe('a tablet (600–899 px)', () => {
     // Leaving an empty box collapses it too.
     await user.click(toggle)
     await user.clear(input)
-    await user.click(tiles()[0] as HTMLElement)
+    // The grid's scroller, not a tile: the cleared query reaches the URL after
+    // the debounce and replaces the tiles, and a detached tile takes no focus.
+    const scroller = document.querySelector('[data-mm-grid-scroll]')
+    await user.click(scroller as HTMLElement)
     expect(visible(input)).toBe(false)
   })
 
