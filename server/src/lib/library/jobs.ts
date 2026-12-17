@@ -20,9 +20,9 @@ import {
   type UploadJobResult,
 } from '../../../../shared/library-api.ts'
 import { env } from '../../config/env.ts'
-import { acquireSlot, releaseSlot } from '../uploadJobs.ts'
-import { multipartFilename } from '../wpUpload.ts'
+import { acquireSlot, releaseSlot } from './concurrency.ts'
 import { LibraryError, toLibraryError } from './errors.ts'
+import { multipartFilename } from './fileNames.ts'
 import { hydrateItems } from './normalise/items.ts'
 import type { MultipartBody } from './pluginClient.ts'
 
@@ -30,7 +30,7 @@ import type { MultipartBody } from './pluginClient.ts'
 // long image operations run as in-memory background jobs that the client
 // polls with `jobs` and `upload/jobs`. A job waits in `queued` for a slot of
 // the server's WordPress concurrency budget (acquireSlot/releaseSlot in
-// uploadJobs.ts). Most jobs hold that slot until they finish; a long job of
+// concurrency.ts). Most jobs hold that slot until they finish; a long job of
 // many small steps (regenerate) takes it per step instead, so uploads
 // interleave. Finished jobs stay readable for
 // LIMITS.finishedJobTtlMs; a restart forgets every job.
@@ -398,7 +398,7 @@ export interface TempFile {
  *
  * Multipart rather than a raw body: PHP spools a multipart file to disk but
  * reads a raw body whole into memory, and a part header carries a UTF-8 file
- * name intact (multipartFilename in wpUpload.ts), which WordPress also uses,
+ * name intact (multipartFilename in fileNames.ts), which WordPress also uses,
  * minus its extension, as the default title. Field names and values must
  * not contain CR, LF or `"`: callers pass only validated values.
  */

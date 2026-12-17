@@ -29,6 +29,7 @@ import type {
   FolderAssignResponse,
 } from '../../../../shared/library-api.ts'
 import { env } from '../../config/env.ts'
+import { activeSlotCount } from '../../lib/library/concurrency.ts'
 import { LibraryError } from '../../lib/library/errors.ts'
 import {
   jobsSettled,
@@ -48,7 +49,6 @@ import {
   wpErrorResponse,
   wpMediaFor,
 } from '../../lib/library/specSupport.ts'
-import { getActiveUploadCount } from '../../lib/uploadJobs.ts'
 import {
   resetUploadResumeForTests,
   resumePolicy,
@@ -214,6 +214,22 @@ describe('POST upload', () => {
     })
   })
 
+  it('reports a generic reason when filing fails unexpectedly', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    fakeLibrary({
+      [CREATE]: create,
+      [ASSIGN]: () => ({ rev: assigned.rev }),
+      'GET /wp-json/wp/v2/media': media,
+    })
+    const job = await settled(await upload({ folder: '14' }))
+    expect(job.state).toBe('succeeded')
+    expect(job.result?.folder).toEqual({
+      id: 14,
+      assigned: false,
+      message: 'Could not file the upload into the FileBird folder.',
+    })
+  })
+
   it('skips filing in FileBird’s per-user mode', async () => {
     const spy = fakeLibrary({
       [plugin('GET', '/info')]: info({
@@ -354,7 +370,7 @@ describe('POST upload', () => {
       .map(([config]) => config)
       .find((config) => routeKey(config) === ASSIGN)
     expect(filingConfig?.signal?.aborted ?? false).toBe(false)
-    expect(getActiveUploadCount()).toBe(0)
+    expect(activeSlotCount()).toBe(0)
     const poll = await request(libraryApp()).get(`/upload/jobs?ids=${jobId}`)
     expect(poll.body.jobs[0]).toEqual({ id: jobId, state: 'not_found' })
   })

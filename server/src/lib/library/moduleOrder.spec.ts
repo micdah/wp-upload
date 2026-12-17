@@ -3,13 +3,13 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 
-// The library modules import each other in a loop (cache → pluginClient →
-// errors → wpUpload). That is only safe while no module touches a binding of
-// another one at load time before it is initialised. Which module loads first
-// decides the order, so each one is loaded as the entry of a fresh Node
-// process: the live specs start from pluginClient.ts, the server from
-// index.ts. (A cycle through wpUpload.ts once threw "Cannot access
-// 'revObserver' before initialization" when pluginClient.ts came first.)
+// The library modules import each other (cache → pluginClient → errors, jobs
+// → errors). A cycle among them is only safe while no module touches a
+// binding of another one at load time before it is initialised, or loading
+// throws e.g. "Cannot access 'revObserver' before initialization". Which
+// module loads first decides the order, so each one is loaded as the entry of
+// a fresh Node process: the live specs start from pluginClient.ts, the server
+// from index.ts.
 
 const serverDir = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -21,7 +21,6 @@ const ENTRIES = [
   'src/lib/library/cache.ts',
   'src/lib/library/errors.ts',
   'src/lib/library/jobs.ts',
-  'src/lib/wpUpload.ts',
   'src/routes/library/index.ts',
   'src/app.ts',
 ]
