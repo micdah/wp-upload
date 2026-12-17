@@ -1,7 +1,5 @@
 # 0003 — One library revision for caching and change detection
 
-Status: Accepted
-
 ## Context
 
 The library changes from many places: the app, wp-admin, other plugins, other users. The server caches

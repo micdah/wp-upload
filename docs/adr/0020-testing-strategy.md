@@ -1,7 +1,5 @@
 # 0020 — Testing strategy; local Docker equals CI
 
-Status: Accepted
-
 ## Context
 
 The app spans a React client, an Express server and a PHP plugin over WordPress and FileBird, and it must work

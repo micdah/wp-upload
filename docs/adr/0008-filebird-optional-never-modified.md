@@ -1,7 +1,5 @@
 # 0008 — FileBird is optional and never modified
 
-Status: Accepted
-
 ## Context
 
 Many sites organise media with FileBird, a third-party folders plugin; its free edition is Lite, and Pro adds

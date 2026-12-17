@@ -1,7 +1,5 @@
 # 0021 — CI and releases
 
-Status: Accepted
-
 ## Context
 
 The repository ships two artifacts: the app's Docker image and the companion plugin, which is bundled in the

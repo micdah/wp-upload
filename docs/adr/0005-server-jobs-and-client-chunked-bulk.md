@@ -1,7 +1,5 @@
 # 0005 — Long operations are server jobs; bulk operations are chunked by the client
 
-Status: Accepted
-
 ## Context
 
 Some WordPress operations take minutes: generating an image's smaller sizes after an upload, an edit, a

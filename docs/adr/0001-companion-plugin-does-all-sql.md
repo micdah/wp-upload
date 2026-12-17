@@ -1,7 +1,5 @@
 # 0001 — A required companion plugin does all SQL
 
-Status: Accepted
-
 ## Context
 
 The app is a media manager for one WordPress site: browse tens of thousands of items in a stable order,

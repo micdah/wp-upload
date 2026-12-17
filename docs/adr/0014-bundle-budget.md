@@ -1,7 +1,5 @@
 # 0014 — Initial bundle budget and lazy loading
 
-Status: Accepted
-
 ## Context
 
 The first load decides how fast the library feels, on a desktop and on an iPad over Wi-Fi. Most sessions open

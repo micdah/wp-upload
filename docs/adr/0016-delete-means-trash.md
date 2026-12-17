@@ -1,7 +1,5 @@
 # 0016 — Delete means Trash; permanent delete is explicit
 
-Status: Accepted
-
 ## Context
 
 WordPress deletes media permanently unless the site defines `MEDIA_TRASH`, and a deleted image breaks every

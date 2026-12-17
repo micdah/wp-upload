@@ -1,7 +1,5 @@
 # 0010 — Plugin packaging, versioning and compatibility
 
-Status: Accepted
-
 ## Context
 
 The app requires its companion plugin (ADR 0001), but site owners install plugin updates by hand, and the app

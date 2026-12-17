@@ -1,7 +1,5 @@
 # 0009 — Where-used index scope and conservative counting
 
-Status: Accepted
-
 ## Context
 
 Before deleting or replacing an item, users need to know where it is used, and an "unused" filter helps clean

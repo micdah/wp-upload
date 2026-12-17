@@ -1,7 +1,5 @@
 # 0002 — A thin, stateless server without a database
 
-Status: Accepted
-
 ## Context
 
 The browser can't talk to WordPress directly: the Application Password must never reach it, and the app

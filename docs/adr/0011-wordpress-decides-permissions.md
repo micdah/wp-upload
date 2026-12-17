@@ -1,7 +1,5 @@
 # 0011 — WordPress decides permissions; unreadable posts are only counted
 
-Status: Accepted
-
 ## Context
 
 The app acts as one WordPress user, through that user's Application Password. Editors may change any media;

@@ -1,7 +1,5 @@
 # 0007 — Image edits happen in place and keep the id and URL
 
-Status: Accepted
-
 ## Context
 
 An image in the library is usually embedded in posts by its URL. Users crop, rotate, flip and scale images,

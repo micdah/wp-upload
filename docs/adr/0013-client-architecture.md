@@ -1,7 +1,5 @@
 # 0013 — Client architecture and state ownership
 
-Status: Accepted
-
 ## Context
 
 The client is a large, keyboard-driven single-page app that must work at `/` and under any sub-path behind a
