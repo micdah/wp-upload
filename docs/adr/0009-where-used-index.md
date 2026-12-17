@@ -29,10 +29,10 @@ lead to deleting an image a page still shows.
   this size.
 - **Trusting Visual Portfolio's own layout index.** Rejected: it can lag behind the content; parsing is the
   single source of truth.
-- **Detecting page builders and other plugins.** Each stores references differently; left out of 1.0 rather
+- **Detecting page builders and other plugins.** Each stores references differently; left out rather
   than half-supported.
 - **Remembering which posts have id-less `[gallery]` shortcodes,** so attaching an image doesn't rescan
-  content. A design change not worth making for 1.0: the rescan is one unindexed query per request.
+  content. Not worth the design change: the rescan is one unindexed query per request.
 
 ## Consequences
 

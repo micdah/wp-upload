@@ -15,8 +15,8 @@ forward Delete. Keys must also never fire while the user types in a field.
 - **One dispatcher** routes global keys. It ignores IME composition, text fields (except `Esc` and
   `Ctrl/Cmd+Enter`), open modals, menus and listboxes, and components that claim their own keys.
 - **`Esc` closes layers** innermost first, through one layer stack; a hover tooltip isn't a layer.
-- **Single-key shortcuts work page-wide** and can't be turned off for 1.0. This is an accepted exception to
-  WCAG 2.1.4 (ADR 0019); a switch to turn them off is the intended fix.
+- **Single-key shortcuts work page-wide** and can't be turned off. This is an accepted exception to
+  WCAG 2.1.4 (ADR 0019); a setting to turn them off would close it.
 
 ## Alternatives considered
 
@@ -24,7 +24,8 @@ forward Delete. Keys must also never fire while the user types in a field.
 - **Common bracket and symbol shortcuts.** Unreachable without AltGr on a Danish keyboard.
 - **`Cmd+Backspace` for delete.** Breaks the "modifier only with a letter or `Enter`" rule; `Backspace` aliases
   `Delete` instead (ADR 0016).
-- **A setting to turn single-key shortcuts off, for 1.0.** Deferred; recorded as a known gap.
+- **A setting to turn single-key shortcuts off.** Not built; its absence is the accepted 2.1.4 exception
+  above.
 
 ## Consequences
 
