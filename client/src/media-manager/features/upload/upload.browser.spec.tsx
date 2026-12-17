@@ -1,5 +1,6 @@
 import { act, screen, waitFor, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
+import { http } from 'msw'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { page } from 'vitest/browser'
 import { runCommand } from '../../core/commands/registry'
@@ -9,12 +10,13 @@ import { getPendingRows } from '../../core/uploads/pending'
 import { getTileUploadState } from '../../core/uploads/tileState'
 import { failOnReactWarnings } from '../../test/consoleErrors'
 import { cleanupLibrary, renderLibrary } from '../../test/renderLibrary'
+import { afterFrames } from '../../test/settle'
 import { CONCURRENCY_KEY } from './queue/model'
 import { queue, resetUploads } from './runtime'
 
 // The upload feature in Chromium over the mock library: drops, pending
 // tiles, the tray (rows, Retry, duplicates, the parallel-uploads setting),
-// rejections and the folder count.
+// rejections, and the counts (uploads shown apart from the totals).
 
 failOnReactWarnings()
 afterEach(async () => {
@@ -82,14 +84,33 @@ function pendingTiles(): HTMLElement[] {
 }
 
 describe('upload', () => {
-  it('drops files into the open folder: pending tiles, the count, the tray, then real tiles', async () => {
+  it('drops files into the open folder: pending tiles, the counts, the tray, then real tiles', async () => {
+    let release: () => void = () => {}
+    const held = new Promise<void>((resolve) => {
+      release = resolve
+    })
     const { mock } = await renderLibrary({
       search: '?folder=7',
       settings: { jobSpeed: 1 },
+      handlers: [
+        http.post('*/api/library/upload', async () => {
+          await held
+          return undefined
+        }),
+      ],
     })
     const before =
       mock.library.folderTree().folders.find((folder) => folder.id === 7)
         ?.count ?? 0
+    const summary = document.querySelector('[data-mm-summary]') as HTMLElement
+    await waitFor(() => expect(summary.textContent).toMatch(/^\d+ items/))
+    const items = Number(summary.textContent?.match(/^(\d+) items/)?.[1])
+    // The folder tree loads on its own; the count checks below need it.
+    await waitFor(() =>
+      expect(folderRow(/^Spring campaign/).textContent).toContain(
+        String(before),
+      ),
+    )
     const files = [await png('alpha.png', 90, 30), await png('beta.png')]
     drop(files)
     await waitFor(() => expect(pendingTiles()).toHaveLength(2))
@@ -109,13 +130,19 @@ describe('upload', () => {
       expect(tile.closest('[aria-hidden="true"]')).not.toBeNull()
       expect(tile.tabIndex).toBe(-1)
     }
-    // The folder's count goes up at once, before WordPress has the files.
+    // The totals show the uploads apart; the folder's count waits for
+    // WordPress to have the files.
     await waitFor(() =>
-      expect(folderRow(/^Spring campaign/).textContent).toContain(
-        String(before + 2),
+      expect(summary.textContent).toMatch(
+        new RegExp(`^${items} items · .* · 2 uploading$`),
       ),
     )
+    expect(folderRow(/^Spring campaign/).textContent).toContain(String(before))
+    expect(folderRow(/^Spring campaign/).textContent).not.toContain(
+      String(before + 2),
+    )
     expect(tray()).toBeVisible()
+    release()
     await waitFor(
       () => expect(tray().textContent).toContain('Done · 2 uploaded'),
       {
@@ -123,6 +150,15 @@ describe('upload', () => {
       },
     )
     await waitFor(() => expect(pendingTiles()).toHaveLength(0))
+    await waitFor(() =>
+      expect(folderRow(/^Spring campaign/).textContent).toContain(
+        String(before + 2),
+      ),
+    )
+    await waitFor(() =>
+      expect(summary.textContent).toMatch(new RegExp(`^${items + 2} items`)),
+    )
+    expect(summary.textContent).not.toContain('uploading')
     const created = queue
       .getSnapshot()
       .entries.map((entry) => entry.itemId as number)
@@ -238,7 +274,7 @@ describe('upload', () => {
     remove.focus()
     // Tab past the page's last control goes to the browser's own UI.
     await userEvent.keyboard('{Tab}')
-    await new Promise((resolve) => setTimeout(resolve, 100))
+    await afterFrames()
     expect(tray().contains(document.activeElement)).toBe(false)
   })
 

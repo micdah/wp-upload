@@ -13,6 +13,7 @@ import {
   libraryApp,
   plugin,
   resetLibrary,
+  timeoutError,
   wpErrorResponse,
 } from '../../lib/library/specSupport.ts'
 
@@ -95,6 +96,32 @@ describe('POST items/batch', () => {
     ).toEqual([1010, 1000])
     expect(res.body.results.map((result: { id: number }) => result.id)).toEqual(
       [1002, 1010, 1000],
+    )
+  })
+
+  it('keeps applied results when the re-send of remaining ids fails', async () => {
+    const firstRound = pluginBatch([1010, 1000])
+    let round = 0
+    fakeLibrary({
+      [MEDIA_BATCH]: (call) => {
+        round += 1
+        if (round === 2) throw timeoutError()
+        return firstRound(call)
+      },
+    })
+    const res = await request(libraryApp())
+      .post('/items/batch')
+      .send({ ids: [1002, 1010, 1000], set: { caption: 'Summer party 2025' } })
+    expect(res.status).toBe(200)
+    const body = BatchResponseSchema.parse(res.body)
+    expect(body.rev).toBe(batchCaption.rev)
+    expect(body.results[0]).toEqual(batchCaption.results[0])
+    expect(body.results.slice(1)).toEqual(
+      [1010, 1000].map((id) => ({
+        id,
+        ok: false,
+        error: { code: 'wp_timeout', message: expect.any(String) },
+      })),
     )
   })
 

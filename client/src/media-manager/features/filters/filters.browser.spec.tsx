@@ -1,13 +1,20 @@
-import { act, screen, waitFor, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
-import { delay, http } from 'msw'
+import { http } from 'msw'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { page } from 'vitest/browser'
 import type { CollectionQuery } from '../../../../../shared/library-api'
 import { coreStore } from '../../core/state'
 import { urlStore } from '../../core/url/useUrlState'
 import type { MockContext } from '../../mocks/context'
 import { failOnReactWarnings } from '../../test/consoleErrors'
-import { cleanupLibrary, renderLibrary } from '../../test/renderLibrary'
+import {
+  cleanupLibrary,
+  queriesIdle,
+  renderLibrary,
+} from '../../test/renderLibrary'
+import { gate } from '../../test/settle'
+import { Count } from './Count'
 
 // The filter bar, search and sort in Chromium over the mock library (93
 // items; 19 images without alt). Every filter is URL state written with
@@ -15,7 +22,11 @@ import { cleanupLibrary, renderLibrary } from '../../test/renderLibrary'
 // folder's for an older plugin (`no-facets-controls`).
 
 failOnReactWarnings()
-afterEach(cleanupLibrary)
+afterEach(async () => {
+  // A filter or sort changed last still has its refetch on the way.
+  await queriesIdle()
+  cleanupLibrary()
+})
 
 vi.mock('../inspector', () => ({
   InspectorPanel: () => null,
@@ -188,11 +199,12 @@ describe('the filter bar', () => {
   })
 
   it('shows skeletons, not stale counts, while another folder’s counts load', async () => {
+    const counts = gate()
     const { mock } = await renderLibrary({
       handlers: [
         http.get('*/api/library/facets', async ({ request }) => {
           if (new URL(request.url).searchParams.get('folder')) {
-            await delay(400)
+            await counts.held
           }
           return undefined
         }),
@@ -204,7 +216,8 @@ describe('the filter bar', () => {
     await waitFor(() =>
       expect(within(bar()).queryByRole('radiogroup')).toBeNull(),
     )
-    await waitFor(() => expect(segment(/^All/)).toBeTruthy(), { timeout: 2000 })
+    counts.release()
+    await waitFor(() => expect(segment(/^All/)).toBeTruthy())
   })
 })
 
@@ -238,11 +251,12 @@ describe('faceted counts', () => {
 
   it('keep the chips with count skeletons while this query’s counts load', async () => {
     const user = userEvent.setup()
+    const counts = gate()
     const { mock } = await renderLibrary({
       handlers: [
         http.get('*/api/library/facets', async ({ request }) => {
           if (new URL(request.url).searchParams.get('type') === 'video') {
-            await delay(400)
+            await counts.held
           }
           return undefined
         }),
@@ -256,7 +270,8 @@ describe('faceted counts', () => {
     expect(within(types()).getAllByRole('radio')).toHaveLength(5)
     expect(segment(/^Images/).textContent).toBe('Images')
     expect(chip(/^Missing alt/).textContent).toBe('Missing alt')
-    await waitFor(() => expect(skeletons()).toBe(0), { timeout: 2000 })
+    counts.release()
+    await waitFor(() => expect(skeletons()).toBe(0))
     const { controls } = mock.library.facets({ ...ALL, type: 'video' })
     expect(countOf(segment(/^Images/))).toBe(controls?.types.image)
     expect(countOf(chip(/^Missing alt/))).toBe(0)
@@ -289,13 +304,15 @@ describe('faceted counts', () => {
 
   it('fall back to the folder’s counts without controls (an older plugin)', async () => {
     const user = userEvent.setup()
+    // The video query's counts stay loading for the whole test.
+    const counts = gate()
     const { mock } = await renderLibrary({
       scenario: 'no-facets-controls',
       search: '?alt=missing',
       handlers: [
         http.get('*/api/library/facets', async ({ request }) => {
           if (new URL(request.url).searchParams.get('type') === 'video') {
-            await delay(400)
+            await counts.held
           }
           return undefined
         }),
@@ -321,6 +338,7 @@ describe('faceted counts', () => {
     expect(within(menu).getAllByRole('menuitem').slice(5)).toHaveLength(
       facets.months.length,
     )
+    counts.release()
   })
 })
 
@@ -480,5 +498,69 @@ describe('sort', () => {
     expect(search()).toContain('sort=date-asc')
     expect(history.entries().searches).toHaveLength(entries)
     expect(screen.getByRole('button', { name: 'Sort: Oldest' })).toBeTruthy()
+  })
+})
+
+describe('a crowded bar', () => {
+  afterEach(async () => {
+    await page.viewport(1280, 800)
+  })
+
+  it('lets the summary give way, and fades the side where chips are scrolled out of view', async () => {
+    await page.viewport(720, 800)
+    await renderLibrary({
+      search: '?size=gt1&orient=landscape&month=2026-11',
+    })
+    const chips = types().parentElement as HTMLElement
+    const summary = document.querySelector('[data-mm-summary]') as HTMLElement
+    await waitFor(() => expect(summary.textContent).toMatch(/item/))
+    // The chips' box is clipped only once the summary can't shrink further.
+    await waitFor(() =>
+      expect(chips.scrollWidth).toBeGreaterThan(chips.clientWidth),
+    )
+    expect(summary.scrollWidth).toBeGreaterThan(summary.clientWidth)
+    expect(getComputedStyle(summary).textOverflow).toBe('ellipsis')
+    await waitFor(() => expect(chips.dataset.clipped).toBe('end'))
+    expect(getComputedStyle(chips).maskImage).toContain('linear-gradient')
+
+    act(() => {
+      chips.scrollLeft = chips.scrollWidth
+    })
+    await waitFor(() => expect(chips.dataset.clipped).toBe('start'))
+
+    // Focus brings a clipped chip into view, and the fade follows.
+    act(() => segment(/^All/).focus())
+    await waitFor(() => expect(chips.dataset.clipped).toBe('end'))
+
+    // Room for every chip: no fade.
+    act(() => urlStore().navigate({ size: null, orient: null, month: null }))
+    await page.viewport(1600, 800)
+    await waitFor(() => expect(chips.dataset.clipped).toBeUndefined())
+    expect(chips.scrollWidth).toBe(chips.clientWidth)
+    expect(getComputedStyle(chips).maskImage).toBe('none')
+  })
+})
+
+describe('chip counts', () => {
+  it('shortens counts from 10,000 up, keeping the exact count in the name and tooltip', () => {
+    render(
+      <button type='button'>
+        Missing alt <Count value={48_213} compact />
+      </button>,
+    )
+    const button = screen.getByRole('button', { name: 'Missing alt 48,213' })
+    const count = button.querySelector('[data-mm-count]') as HTMLElement
+    expect(count.title).toBe('48,213')
+    expect(button.querySelector('[aria-hidden]')?.textContent).toBe('48.2k')
+  })
+
+  it('keeps counts below 10,000 as they are', () => {
+    render(
+      <button type='button'>
+        Images <Count value={9_999} compact />
+      </button>,
+    )
+    expect(screen.getByRole('button', { name: 'Images 9,999' })).toBeTruthy()
+    expect(document.querySelector('[data-mm-count]')?.textContent).toBe('9,999')
   })
 })

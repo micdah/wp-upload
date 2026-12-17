@@ -110,7 +110,10 @@ test.beforeEach(() => {
   data = new TestData()
 })
 
-test.afterEach(async () => {
+test.afterEach(async ({ page }) => {
+  // Leave the app first: it would refetch what is being deleted, and the
+  // browser logs the 404s as console errors.
+  await page.goto('about:blank')
   await data.remove()
 })
 

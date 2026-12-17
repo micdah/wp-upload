@@ -1,4 +1,5 @@
 import type { Locator, Page } from '@playwright/test'
+import { animationsFinished } from '../support/animations.ts'
 import { expect, test } from '../support/fixtures.ts'
 import { walkTabOrder } from '../support/focus.ts'
 
@@ -302,11 +303,11 @@ async function loadOpenAndLeaveDetail(page: Page): Promise<void> {
   await page.keyboard.press('ArrowRight')
   await page.keyboard.press('Enter')
   await expect(detail).toBeVisible()
-  // The sampler needs the morph's frames (260 ms) to have run either way.
-  await page.waitForTimeout(500)
+  // The sampler needs the morph's frames to have run either way.
+  await animationsFinished(page)
   await page.keyboard.press('Escape')
   await expect(detail).toBeHidden()
-  await page.waitForTimeout(500)
+  await animationsFinished(page)
 }
 
 test.describe('motion', () => {

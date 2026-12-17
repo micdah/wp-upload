@@ -2,7 +2,7 @@ import type { AxiosRequestConfig } from 'axios'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { pluginInfo } from '../../../../shared/fixtures/index.ts'
 import { wpAxios } from '../../config/wpClient.ts'
-import { LibraryError } from './errors.ts'
+import { LibraryError, MESSAGES } from './errors.ts'
 import {
   pluginClient,
   postTypes,
@@ -15,6 +15,7 @@ import {
   httpError,
   okResponse,
   recordedCall,
+  timeoutError,
   wpErrorResponse,
 } from './specSupport.ts'
 
@@ -165,6 +166,36 @@ describe('sendUntilDone', () => {
         { id: 2, ok: true },
       ],
     })
+  })
+
+  it('keeps applied results and fails only the unsent ids when a later round fails', async () => {
+    const send = vi
+      .fn()
+      .mockResolvedValueOnce({
+        rev: '5',
+        results: [{ id: 3, ok: true }],
+        remaining: [1, 2],
+      })
+      .mockRejectedValueOnce(timeoutError())
+
+    const answer = await sendUntilDone([3, 1, 2], (id) => id, send)
+
+    const error = { code: 'wp_timeout', message: MESSAGES.timeout }
+    expect(answer).toEqual({
+      rev: '5',
+      results: [
+        { id: 3, ok: true },
+        { id: 1, ok: false, error },
+        { id: 2, ok: false, error },
+      ],
+    })
+  })
+
+  it('fails the request when the first round fails', async () => {
+    const send = vi.fn().mockRejectedValue(new Error('boom'))
+    await expect(sendUntilDone([1, 2], (id) => id, send)).rejects.toThrow(
+      'boom',
+    )
   })
 
   it('gives up after three rounds in a row without progress', async () => {

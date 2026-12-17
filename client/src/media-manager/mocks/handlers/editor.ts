@@ -5,7 +5,8 @@
 // A fault is queued for the next image job of a route (or of any), and is
 // used up by it:
 //
-// - `stale`: the job fails with `wpu_stale` (the image changed elsewhere);
+// - `stale`: someone else edits the image, and the job fails with
+//   `wpu_stale`;
 // - `error`: the job fails with `wp_unreachable` (WordPress didn't respond);
 // - `lost`: the job reads `not_found` (a server restart), nothing changes;
 // - `lost-applied`: the change happens, then the job reads `not_found`;
@@ -170,6 +171,10 @@ function startSynthetic(
 ): Response {
   synthetic += 1
   const id = `fault-${synthetic.toString(16).padStart(4, '0')}`
+  if (fault === 'stale' && itemId !== null) {
+    // A real conflict: the editor rebases over metadata-only changes.
+    library.externalImageEdit(itemId)
+  }
   const error: ApiError | null =
     fault === 'stale'
       ? {

@@ -20,6 +20,7 @@ import {
   queryParams,
   toLibraryError,
 } from '../../lib/library/errors.ts'
+import { filenameToSlug } from '../../lib/library/fileNames.ts'
 import {
   cancelUploadJob,
   type JobContext,
@@ -40,12 +41,10 @@ import {
   wpCall,
   wpGet,
 } from '../../lib/library/pluginClient.ts'
-import { type FileInto, fileIntoFolder } from '../../lib/uploadJobs.ts'
 import {
   createAttachment,
   UnfinishedUploadError,
 } from '../../lib/uploadResume.ts'
-import { filenameToSlug } from '../../lib/wpUpload.ts'
 import { jobsResponse } from './jobs.ts'
 
 // Uploads. The browser's request ends as soon as the
@@ -74,9 +73,12 @@ export function parseFolderField(raw: unknown): number | null {
 /**
  * Files a new item through the plugin's `POST /folders/assign` (not
  * FileBird's `?fbv=`, which files into folders that don't exist). Throws a
- * `{status, code, message}` error that fileIntoFolder() reports.
+ * LibraryError that says why it couldn't.
  */
-const fileIntoViaPlugin: FileInto = async (mediaId, folderId) => {
+async function fileIntoViaPlugin(
+  mediaId: number,
+  folderId: number,
+): Promise<void> {
   let answer: Awaited<ReturnType<typeof pluginClient.assignFolder>>
   try {
     answer = await pluginClient.assignFolder({
@@ -97,6 +99,9 @@ const fileIntoViaPlugin: FileInto = async (mediaId, folderId) => {
  * Whether to file into `folderId` at all, from the last `/info`: without
  * active FileBird the field is ignored (null), and in per-user mode filing
  * is skipped and reported as not assigned.
+ *
+ * The item already exists, so a filing failure must not fail the upload
+ * (retrying would create a duplicate): it is reported in the result instead.
  */
 async function fileUpload(
   mediaId: number,
@@ -113,10 +118,19 @@ async function fileUpload(
         'FileBird is in per-user mode, where the app can’t file uploads into folders.',
     }
   }
-  const outcome = await fileIntoFolder(mediaId, folderId, fileIntoViaPlugin)
-  return outcome.assigned
-    ? { id: folderId, assigned: true, message: null }
-    : { id: folderId, assigned: false, message: outcome.message }
+  try {
+    await fileIntoViaPlugin(mediaId, folderId)
+    return { id: folderId, assigned: true, message: null }
+  } catch (folderError) {
+    const message =
+      folderError instanceof LibraryError
+        ? folderError.message
+        : 'Could not file the upload into the FileBird folder.'
+    console.error(
+      `Uploaded media ${mediaId} but could not file it into FileBird folder ${folderId}: ${message}`,
+    )
+    return { id: folderId, assigned: false, message }
+  }
 }
 
 /**

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   beginSave,
   canRevert,
+  commitsOnLeave,
   displayValue,
   type Entry,
   edit,
@@ -114,6 +115,23 @@ describe('autosave state machine', () => {
       kind: 'send',
       value: 'Newer',
     })
+  })
+
+  it('leaving the item commits unsaved text and typing done while saving', () => {
+    expect(commitsOnLeave(undefined)).toBe(false)
+    expect(commitsOnLeave(typed('New'))).toBe(true)
+    const { entry, value } = sending('New')
+    expect(commitsOnLeave(entry)).toBe(false)
+    const typedOn = edit(entry, 'Newer', CURRENT)
+    expect(commitsOnLeave(typedOn)).toBe(true)
+    // The commit is queued, so the newer text is sent after the save.
+    const queued = beginSave(typedOn, CURRENT)
+    expect(queued.kind).toBe('queued')
+    expect(saveSucceeded(queued.entry, value)).toMatchObject({
+      phase: 'dirty',
+      queued: true,
+    })
+    expect(commitsOnLeave(saveFailed(typedOn, value, 'down'))).toBe(false)
   })
 
   it('failure after typing on keeps the newest text', () => {

@@ -24,6 +24,33 @@ const LIBRARY = './'
 /** Spring campaign: a FileBird folder of the sample data's tree. */
 const SPRING = 7
 
+/** Tray rows holding a slot of the parallel-uploads setting. */
+const BUSY =
+  '[data-status="uploading"], [data-status="waiting"], [data-status="processing"]'
+
+/** Records the most busy tray rows at any one time, from every change on. */
+async function recordMostBusy(page: Page): Promise<void> {
+  await page.evaluate((busy) => {
+    const record = { most: 0 }
+    Reflect.set(window, '__mostBusy', record)
+    new MutationObserver(() => {
+      const now = document.querySelectorAll(busy).length
+      record.most = Math.max(record.most, now)
+    }).observe(document.body, {
+      subtree: true,
+      childList: true,
+      attributes: true,
+      attributeFilter: ['data-status'],
+    })
+  }, BUSY)
+}
+
+async function mostBusy(page: Page): Promise<number> {
+  return page.evaluate(
+    () => (Reflect.get(window, '__mostBusy') as { most: number }).most,
+  )
+}
+
 async function openLibrary(page: Page, query = ''): Promise<void> {
   await page.goto(`${LIBRARY}?${query.replace(/^&/, '')}`)
   await expect(page.getByRole('gridcell').first()).toBeVisible({
@@ -97,21 +124,19 @@ test.describe('upload', () => {
       localStorage.setItem('wp-upload.concurrency', '1'),
     )
     await openLibrary(page, '&mock-job-speed=2')
+    await recordMostBusy(page)
     await dropFiles(page, [
       png('upload-one.png'),
       png('upload-two.png'),
       png('upload-three.png'),
     ])
     await expect(tray(page)).toBeVisible()
-    const busy = tray(page).locator(
-      '[data-status="uploading"], [data-status="waiting"], [data-status="processing"]',
-    )
-    let most = 0
-    for (let sample = 0; sample < 20; sample++) {
-      most = Math.max(most, await busy.count())
-      await page.waitForTimeout(150)
-    }
-    expect(most).toBe(1)
+    // Through the first hand-over: one upload done, the next one running.
+    await expect(tray(page).locator('[data-status="success"]')).toHaveCount(1, {
+      timeout: 30_000,
+    })
+    await expect(tray(page).locator(BUSY)).toHaveCount(1)
+    expect(await mostBusy(page)).toBe(1)
     await tray(page).getByRole('button', { name: 'Upload settings' }).click()
     await expect(page.getByRole('menu')).toContainText('Parallel uploads: 1')
     await expect(page.getByRole('menu')).toContainText(

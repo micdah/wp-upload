@@ -40,7 +40,7 @@ installing anything on their site.
   or image operations. See ADR 0002.
 - **Design for the plugin but degrade without it,** hiding what's missing. Rejected: every feature would need
   two code paths and tests for both, for a site that can install one file.
-- **Keeping the old upload page as a fallback for sites without the plugin.** Initially planned. Rejected:
+- **Keeping the old upload page as a fallback for sites without the plugin.** Rejected:
   two UIs to maintain, and the media manager's own upload and phone layout cover what the old page did.
 
 ## Consequences

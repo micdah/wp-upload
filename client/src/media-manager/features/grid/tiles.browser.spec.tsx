@@ -1,8 +1,9 @@
 import { act, screen, waitFor } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { userEvent as browserUserEvent } from 'vitest/browser'
 import { coreStore } from '../../core/state'
+import { DOUBLE_TAP_MS } from '../../core/ui/taps'
 import {
   setTileUploadState,
   type TileUploadState,
@@ -175,6 +176,18 @@ describe('the check circle', () => {
 })
 
 describe('the check circle on a touch screen', () => {
+  // The taps' time, as their events' timeStamp: two taps are a double tap
+  // by that (core/ui/taps.ts), so later() moves it on instead of waiting.
+  let clock = 0
+  beforeEach(() => {
+    clock = performance.now()
+  })
+
+  function at<E extends Event>(event: E): E {
+    Object.defineProperty(event, 'timeStamp', { value: clock })
+    return event
+  }
+
   /**
    * A finger tap as WebKit sends it: a touch pointerdown where the finger
    * is, the press focusing the tile (before the click, as a real press
@@ -187,32 +200,36 @@ describe('the check circle on a touch screen', () => {
   ): void {
     act(() => {
       target.dispatchEvent(
-        new PointerEvent('pointerdown', {
-          bubbles: true,
-          pointerType,
-          isPrimary: true,
-        }),
+        at(
+          new PointerEvent('pointerdown', {
+            bubbles: true,
+            pointerType,
+            isPrimary: true,
+          }),
+        ),
       )
       target
         .closest<HTMLElement>('[data-mm-tile]')
         ?.focus({ preventScroll: true })
       target.dispatchEvent(
-        new PointerEvent('pointerup', { bubbles: true, pointerType }),
+        at(new PointerEvent('pointerup', { bubbles: true, pointerType })),
       )
       clickOn.dispatchEvent(
-        new PointerEvent('click', {
-          bubbles: true,
-          cancelable: true,
-          pointerType: 'mouse',
-          detail: 1,
-        }),
+        at(
+          new PointerEvent('click', {
+            bubbles: true,
+            cancelable: true,
+            pointerType: 'mouse',
+            detail: 1,
+          }),
+        ),
       )
     })
   }
 
-  /** Longer than a double tap, which opens detail (core/ui/taps.ts). */
-  function later(): Promise<void> {
-    return new Promise((resolve) => setTimeout(resolve, 400))
+  /** Longer than a double tap, which opens detail. */
+  function later(): void {
+    clock += DOUBLE_TAP_MS + 100
   }
 
   function checkOf(tile: HTMLElement): HTMLElement {
@@ -235,7 +252,7 @@ describe('the check circle on a touch screen', () => {
     expect(opacityOf(first)).toBe('0')
     // Now it shows: a later tap on it selects only that tile (two quick
     // taps would open detail).
-    await later()
+    later()
     tap(checkOf(second))
     expect([...coreStore.getState().selection]).toEqual([idOf(second)])
     expect(urlStore().get().item).toBeNull()
@@ -250,7 +267,7 @@ describe('the check circle on a touch screen', () => {
       HTMLElement,
     ]
     tap(first)
-    await later()
+    later()
     tap(checkOf(first))
     expect([...coreStore.getState().selection]).toEqual([idOf(first)])
     await waitFor(() => expect(opacityOf(third)).toBe('1'))

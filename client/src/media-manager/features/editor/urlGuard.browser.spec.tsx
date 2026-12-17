@@ -7,6 +7,7 @@ import { answerPendingConfirm, pendingConfirm } from '../../core/ui/confirm'
 import { urlStore } from '../../core/url/useUrlState'
 import { failOnReactWarnings } from '../../test/consoleErrors'
 import { cleanupLibrary, renderLibrary } from '../../test/renderLibrary'
+import { afterFrames } from '../../test/settle'
 import { openFolder } from '../folders/actions'
 import { folderUiStore } from '../folders/store'
 import { editorStore } from './store'
@@ -52,7 +53,7 @@ async function makeEdit(user: ReturnType<typeof userEvent.setup>) {
 async function closedForGood(): Promise<void> {
   await waitFor(() => expect(coreStore.getState().overlay).toBeNull())
   // The canvas hands focus back to the item's tile a frame later.
-  await new Promise((resolve) => setTimeout(resolve, 100))
+  await afterFrames()
   expect(coreStore.getState().overlay).toBeNull()
   expect(coreStore.getState().panels.inspectorTab).toBe('info')
   expect(editorStore.getState().session).toBeNull()

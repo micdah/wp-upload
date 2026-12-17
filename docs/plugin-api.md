@@ -83,7 +83,7 @@ complete contract between the two.
 A `permission_callback` that returns `false` makes WordPress answer 401 `rest_forbidden` for a logged-out
 request. The plugin's callbacks therefore always return a `WP_Error` with **status 403** instead. A 401 from
 WordPress means core rejected the Application Password, and the server maps it to `wp_auth_failed`
-([server-api.md, “Mapping upstream errors”](server-api.md#mapping-upstream-errors-tolibraryerror)).
+([server-api.md, “Mapping upstream errors”](server-api.md#mapping-upstream-errors)).
 
 ### Per-item results
 
@@ -130,9 +130,8 @@ may query FileBird's tables read-only. Details in [FileBird integration](#filebi
 | `WPU_VERSION` | the plugin header's `Version:` and the constant | semver, e.g. `1.0.0` | the release |
 | `WPU_API` | constant | `major.minor`, e.g. `1.0` | the contract level of this document |
 
-Both live in the entry file `plugin/wp-upload-companion/wp-upload-companion.php`. This document describes
-**API 1.2** (1.0 plus `facets-controls` in 1.1 and `upload-token` in 1.2), the level of the first release,
-`1.0.0`.
+This document describes **API 1.2** (1.0 plus `facets-controls` in 1.1 and `upload-token` in 1.2), the
+level of the first release, `1.0.0`.
 
 **Minimum versions:** the header declares `Requires at least: 7.0` (the REST `filename` field and the
 6.9 `wp:attached-to` link the server relies on) and `Requires PHP: 8.1` (CI lints 8.1 and 8.4, and the
@@ -163,7 +162,7 @@ server reports `plugin.state: "missing"` and onboarding names the minimums.
 | `upload-token` | The `_wpu_upload_token` attachment meta and [`GET /media/by-upload-token/{token}`](#get-mediaby-upload-tokentoken); the server requires it (API 1.2) |
 
 A build lists the features it implements; a complete API 1.0 build lists the first twelve, API 1.1 adds
-`facets-controls`, API 1.2 `upload-token`, and later builds append theirs. `/info` and `/rev` are not
+`facets-controls`, API 1.2 `upload-token`, and newer builds append theirs. `/info` and `/rev` are not
 features: every build has them. A feature name is never removed or renamed within a major.
 
 ### Additive-only policy
@@ -259,14 +258,13 @@ interface PluginInfo {
 }
 ```
 
-(Fixture `pluginInfo` in `shared/fixtures/plugin.ts`.)
+(Fixture `pluginInfo`.)
 
 - `mimes` keys come from `get_allowed_mime_types()`'s `jpg|jpeg|jpe` patterns, split and lowercased;
   tokens that aren't `[a-z0-9]+` (core's `x-wav`) are dropped, and so are entries left with no
   extensions.
 - `index.media.total` is the number of attachments (any status but `auto-draft`); `index.usage.total` is the
-  number of indexable posts ([`wpu_usage` and `wpu_usage_sources`
-  (`UsageIndex`)](#wpu_usage-and-wpu_usage_sources-usageindex)).
+  number of indexable posts ([`wpu_usage` and `wpu_usage_sources`](#wpu_usage-and-wpu_usage_sources)).
 
 ### Response 403 (identifiable)
 
@@ -313,7 +311,7 @@ keys are listed per code; the server passes them on as `details`.
 | `wpu_upload_token_conflict` | 409 | Several of this user's items carry the upload token ([`GET /media/by-upload-token/{token}`](#get-mediaby-upload-tokentoken)) | — |
 | `wpu_image_error` | 500 | `WP_Image_Editor` failed (load, edit, save) | `reason` (WordPress's message, without server paths) |
 | `wpu_io_error` | 500 | A file couldn't be written, moved or deleted | — |
-| `wpu_time_budget` | 503 | Reserved: a single item couldn't start within the budget (not used in 1.0) | — |
+| `wpu_time_budget` | 503 | Reserved: a single item couldn't start within the budget. The plugin doesn't send it | — |
 | `wpu_not_implemented` | 501 | The installed FileBird lacks the method an operation needs ([Which FileBird code each mutation uses](#which-filebird-code-each-mutation-uses)) | — |
 | `wpu_internal` | 500 | Any other failure (a caught `Throwable`), with the message "The plugin hit an unexpected error. Details are in the PHP error log." | — |
 
@@ -394,8 +392,8 @@ query”](server-api.md#the-collection-query), which has the full semantics):
   `month` and `sort` are ignored and echoed as null / `date-desc`.
 - **`q`:** split on whitespace; each term must match (AND) case-insensitively as a substring of `post_title`,
   `post_excerpt`, `post_content`, the alt text, the original file name, `_wp_attached_file`, or the EXIF
-  title, caption and keywords (`search_extra` in [`wpu_media_index`
-  (`MediaIndex`)](#wpu_media_index-mediaindex)). LIKE wildcards in terms are escaped (`$wpdb->esc_like`).
+  title, caption and keywords (`search_extra` in [`wpu_media_index`](#wpu_media_index)). LIKE wildcards in
+  terms are escaped (`$wpdb->esc_like`).
 - **`type`:** by kind (`image` → image, svg; `document` → document, archive, other).
 - **`alt=missing`:** kind image or svg, and alt text empty after trimming.
 - **`size`:** filesize > 1 000 000 (`gt1`) / 5 000 000 (`gt5`); unknown sizes never match.
@@ -413,7 +411,7 @@ query”](server-api.md#the-collection-query), which has the full semantics):
 other than `all`/`trash` without active FileBird); 422 `wpu_collection_too_large`.
 
 **Performance:** served from `wpu_media_index` joined to `wp_posts` by primary key; folder filters use the
-denormalised `folder_id` in shared mode ([`wpu_media_index` (`MediaIndex`)](#wpu_media_index-mediaindex)) and
+denormalised `folder_id` in shared mode ([`wpu_media_index`](#wpu_media_index)) and
 never scan FileBird's relation table. p95 ≤ 300 ms at 50k.
 
 ### `GET /facets`
@@ -649,10 +647,9 @@ fields):
 }
 ```
 
-- Source: `wpu_usage` ([`wpu_usage` and `wpu_usage_sources`
-  (`UsageIndex`)](#wpu_usage-and-wpu_usage_sources-usageindex)). One ref per using post (or site-level slot),
-  with every context it was found in, at most 200 refs per item (`count` is the full number); site-level refs
-  first, then refs with `featured`, then by title.
+- Source: `wpu_usage` ([`wpu_usage` and `wpu_usage_sources`](#wpu_usage-and-wpu_usage_sources)). One ref
+  per using post (or site-level slot), with every context it was found in, at most 200 refs per item
+  (`count` is the full number); site-level refs first, then refs with `featured`, then by title.
 - `postTypeLabel` = the post type's `labels->singular_name`. `editUrl` = `get_edit_post_link($id, 'raw')`
   when the user can `edit_post` it, else null. `viewUrl` = `get_permalink()` when the post is publicly
   viewable (`is_post_publicly_viewable`), else null.
@@ -660,9 +657,9 @@ fields):
   listed: `unreadable` is their number, and `count` includes them. Nothing else about them is sent.
 - Site-level uses: `postId: null`, `postType: "site"`, `postTypeLabel: "Site"`, title "Site logo" / "Site
   icon", `editUrl` = the Site Editor or Customizer when the user has `edit_theme_options`; and Visual
-  Portfolio's placeholder ([`wpu_usage` and `wpu_usage_sources`
-  (`UsageIndex`)](#wpu_usage-and-wpu_usage_sources-usageindex)): title "Visual Portfolio placeholder image",
-  `viewUrl` null, `editUrl` = Visual Portfolio's settings when the user has `manage_options`.
+  Portfolio's placeholder ([`wpu_usage` and `wpu_usage_sources`](#wpu_usage-and-wpu_usage_sources)): title
+  "Visual Portfolio placeholder image", `viewUrl` null, `editUrl` = Visual Portfolio's settings when the user
+  has `manage_options`.
 - `complete` = `index.usage.state` is `ready`. Unknown ids get `count: 0`.
 
 **Errors:** 400 `wpu_invalid_param`, `wpu_too_many_items`.
@@ -965,7 +962,7 @@ anything visible (index rows, usage rows, folder column).
    over. If it can't, it answers at once with `locked: true`.
 2. Ensures the schemas are current ([Schema creation and upgrades](#schema-creation-and-upgrades)).
 3. **Media index:** indexes attachments without a row, or whose row was computed from a different
-   `post_modified_gmt` (its `modified_gmt`, [`wpu_media_index` (`MediaIndex`)](#wpu_media_index-mediaindex))
+   `post_modified_gmt` (its `modified_gmt`, [`wpu_media_index`](#wpu_media_index))
    or has an older row format, in batches of 200 by ascending id. After a stale mark ([Deactivation and
    reactivation](#deactivation-and-reactivation)) it reconciles every row once (new, changed and deleted
    attachments). Within a batch it works in small sub-batches, checking the budget and saving its cursor after
@@ -974,7 +971,7 @@ anything visible (index rows, usage rows, folder column).
 4. **Folder column:** in shared mode, compares `folder_id` with FileBird's relation table (read-only)
    for a batch of rows and fixes differences (FileBird changes made while the plugin was off, or through
    code paths without hooks).
-5. **Usage index:** scans posts not yet scanned, or modified since, in batches of 50 (`UsageIndex`), then
+5. **Usage index:** scans posts not yet scanned, or modified since, in batches of 50, then
    the site logo and icon.
 6. Releases the lock.
 
@@ -1046,7 +1043,7 @@ any change that could alter any route's answer bumps it.
   responses report the rev after their changes.
 - Consumers compare revs for equality only.
 
-**What bumps it** (hooks registered by `Plugin.php`'s `Rev` component; attachments only where noted):
+**What bumps it** (hooks; attachments only where noted):
 
 | Source | Hooks |
 |---|---|
@@ -1054,7 +1051,7 @@ any change that could alter any route's answer bumps it.
 | Trash | `trashed_post`, `untrashed_post` (attachments) |
 | Metadata and files | `added_post_meta`, `updated_post_meta`, `deleted_post_meta` for `_wp_attachment_image_alt`, `_wp_attachment_metadata`, `_wp_attached_file`, `_wp_attachment_backup_sizes`, `_thumbnail_id` (any post), `_wp_trash_meta_time`; `wp_update_attachment_metadata` (filter, pass-through) |
 | FileBird | `fbv_after_set_folder`, `fbv_after_assign_folder`, `fbv_after_folder_created`, `fbv_after_folder_renamed`, `fbv_after_folder_deleted`, `fbv_after_parent_updated`, `fbv_folder_parent_updated`, `fbv_after_delete_all`; `{add,update,delete}_option_fbv_folder_colors`, `{add,update,delete}_option_njt_fbv_folder_per_user` (`update_option()` on a missing option only fires `add_option_*`); FileBird activated or deactivated (`activated_plugin`, `deactivated_plugin`) |
-| Usage | `UsageIndex` bumps only when a post's set of usage rows **actually changed** (on `save_post`, `deleted_post`, `trashed_post`, `untrashed_post` of indexable posts), and on `{add,update,delete}_option_site_logo` / `…_site_icon` |
+| Usage | The usage index bumps only when a post's set of usage rows **actually changed** (on `save_post`, `deleted_post`, `trashed_post`, `untrashed_post` of indexable posts), and on `{add,update,delete}_option_site_logo` / `…_site_icon` |
 | The plugin itself | every successful mutation route (via the hooks above, plus an explicit bump), schema upgrades, the deactivation stale mark ([Deactivation and reactivation](#deactivation-and-reactivation)), and maintenance steps that changed visible data |
 
 Post saves that don't change usage never bump rev, so editing posts doesn't invalidate the media
@@ -1069,26 +1066,26 @@ computed when requested (WordPress skips unrequested fields under `_fields`).
 
 ### Shape (`WpuField`)
 
-| Key | Type | Meaning | Provider |
-|---|---|---|---|
-| `kind` | `MediaKind` | [server-api.md, “Media kinds”](server-api.md#media-kinds) | `CoreProvider` (`MediaIndex`) |
-| `width`, `height` | number | Exactly the collection row's numbers (0 = unknown) | `CoreProvider` (`MediaIndex`) |
-| `filesize` | number \| null | Bytes of the attached file | `CoreProvider` (`MediaIndex`) |
-| `folder` | number \| null | FileBird folder (0 = Uncategorized); null without active FileBird. Per-user mode: this user's folder | `CoreProvider` (`FileBird\Adapter`) |
-| `perms` | `{edit, delete}` | `current_user_can('edit_post' \| 'delete_post', id)` | `CoreProvider` |
-| `trashedAt` | string \| null | `_wp_trash_meta_time` while trashed | `CoreProvider` |
-| `duration` | number \| null | Seconds (`length` in the metadata), video and audio | `CoreProvider` (`MediaIndex`) |
-| `pages` | number \| null | PDF page count when known (best effort, counted at index time; a PDF over 2 MB is read only in its first and last MB, so its count can be null) | `CoreProvider` (`MediaIndex`) |
-| `poster` | `{url, width, height}` \| null | The `featured_media` image of a video or audio item, `medium_large` size (else full) | `CoreProvider` |
-| `original` | `{url, width, height, filename}` \| null | `wp_get_original_image_path()` / `original_image` when the attached file is a scaled or rotated copy | `CoreProvider` |
-| `raw` | `{title, caption, description}` | Raw `post_title` (entity-decoded), `post_excerpt`, `post_content`, in every context | `CoreProvider` |
-| `author` | `{id, name}` | `post_author` and its `display_name`; `{id: 0, name: ""}` for an attachment without an author (Visual Portfolio's placeholder image has `post_author` 0) | `CoreProvider` |
-| `edited` | boolean | Edited in place (by the plugin or wp-admin's editor) | `EditStateProvider` |
-| `editedAt` | string \| null | When it was last edited in place (the plugin records it; for wp-admin edits, the time of the newest backup in `_wp_attachment_backup_sizes` when known, else null) | `EditStateProvider` |
-| `undoable` | boolean | `edit/undo` would succeed | `EditStateProvider` |
-| `restorable` | boolean | `restore` would succeed | `EditStateProvider` |
-| `sizesPending` | boolean | A registered size that applies to this item has no generated file yet (core's `missing_image_sizes` logic, counting only sizes the attached file itself is large enough for, so an edited `-scaled` item isn't pending for sizes only its unscaled original allows) | `EditStateProvider` |
-| `usageCount` | number \| null | Refs in `wpu_usage`; null while the usage index hasn't scanned enough to know | `UsageCountProvider` (`UsageIndex`) |
+| Key | Type | Meaning |
+|---|---|---|
+| `kind` | `MediaKind` | [server-api.md, “Media kinds”](server-api.md#media-kinds) |
+| `width`, `height` | number | Exactly the collection row's numbers (0 = unknown) |
+| `filesize` | number \| null | Bytes of the attached file |
+| `folder` | number \| null | FileBird folder (0 = Uncategorized); null without active FileBird. Per-user mode: this user's folder |
+| `perms` | `{edit, delete}` | `current_user_can('edit_post' \| 'delete_post', id)` |
+| `trashedAt` | string \| null | `_wp_trash_meta_time` while trashed |
+| `duration` | number \| null | Seconds (`length` in the metadata), video and audio |
+| `pages` | number \| null | PDF page count when known (best effort, counted at index time; a PDF over 2 MB is read only in its first and last MB, so its count can be null) |
+| `poster` | `{url, width, height}` \| null | The `featured_media` image of a video or audio item, `medium_large` size (else full) |
+| `original` | `{url, width, height, filename}` \| null | `wp_get_original_image_path()` / `original_image` when the attached file is a scaled or rotated copy |
+| `raw` | `{title, caption, description}` | Raw `post_title` (entity-decoded), `post_excerpt`, `post_content`, in every context |
+| `author` | `{id, name}` | `post_author` and its `display_name`; `{id: 0, name: ""}` for an attachment without an author (Visual Portfolio's placeholder image has `post_author` 0) |
+| `edited` | boolean | Edited in place (by the plugin or wp-admin's editor) |
+| `editedAt` | string \| null | When it was last edited in place (the plugin records it; for wp-admin edits, the time of the newest backup in `_wp_attachment_backup_sizes` when known, else null) |
+| `undoable` | boolean | `edit/undo` would succeed |
+| `restorable` | boolean | `restore` would succeed |
+| `sizesPending` | boolean | A registered size that applies to this item has no generated file yet (core's `missing_image_sizes` logic, counting only sizes the attached file itself is large enough for, so an edited `-scaled` item isn't pending for sizes only its unscaled original allows) |
+| `usageCount` | number \| null | Refs in `wpu_usage`; null while the usage index hasn't scanned enough to know |
 
 Example (item 1009; fixture `wpuFieldEdited`):
 
@@ -1105,10 +1102,9 @@ Example (item 1009; fixture `wpuFieldEdited`):
 
 ### The provider model
 
-- The field is assembled from **providers**, one per key group, registered in `Plugin.php`. Each
-  provider implements `Field\Provider`: `keys(): array` (the `wpu` keys it fills), `prime(array $ids): void`
-  (load everything for a page of items in a few queries) and `value(int $id): array` (that item's values by
-  key; a missing key reads as null).
+- The field is assembled from **providers**, one per key group. A provider names the `wpu` keys it fills,
+  loads everything for a page of items in a few queries, and then answers each item's values (a missing key
+  reads as null).
 - The field primes every provider once per REST response, for all attachment ids of that response (it
   collects them from the query results, e.g. through `the_posts` during a REST request), so a 100-item
   page costs a fixed number of queries, not 100 × N.
@@ -1118,11 +1114,10 @@ Example (item 1009; fixture `wpuFieldEdited`):
 ## Tables and options
 
 The plugin's own tables (`$wpdb->prefix` + name). Created and upgraded with `dbDelta()` ([Schema creation and
-upgrades](#schema-creation-and-upgrades)). Each index class owns its tables and its schema-version option.
-Columns and indexes below are those of 1.0; they are internal, so indexes may be added without a contract
-change.
+upgrades](#schema-creation-and-upgrades)). Each index owns its tables and its schema-version option.
+Columns and indexes are internal, so indexes may be added without a contract change.
 
-### `wpu_media_index` (`MediaIndex`)
+### `wpu_media_index`
 
 One row per attachment (any status except `auto-draft`). Kept current by hooks (`add_attachment`,
 `attachment_updated`, `wp_update_attachment_metadata`, alt meta changes, `trashed_post`/`untrashed_post`,
@@ -1159,7 +1154,7 @@ month)`, `KEY status_size (status, filesize)`, `KEY status_pixels (status, pixel
 Title and MIME sorts join `wp_posts` by primary key. In per-user mode, folder filters read FileBird's
 relation table directly (read-only), because `folder_id` mirrors the shared tree only.
 
-### `wpu_usage` and `wpu_usage_sources` (`UsageIndex`)
+### `wpu_usage` and `wpu_usage_sources`
 
 `wpu_usage`: one row per (attachment, using post or site slot, context).
 
@@ -1212,22 +1207,22 @@ Upload tokens live in post meta `_wpu_upload_token`
 
 ### Options
 
-| Option | Autoload | Owner | Holds |
-|---|---|---|---|
-| `wpu_rev` | no (read with a direct `SELECT`, [The library revision (`wpu_rev`)](#the-library-revision-wpu_rev)) | `Rev` | [The library revision (`wpu_rev`)](#the-library-revision-wpu_rev) |
-| `wpu_media_index_db_version` | yes | `MediaIndex` | `MediaIndex` schema version |
-| `wpu_usage_index_db_version` | yes | `UsageIndex` | `UsageIndex` schema version |
-| `wpu_media_index_state` | yes | `MediaIndex` | `{state, done, total, staleSince}` for `/info` and `/rev` |
-| `wpu_usage_index_state` | yes | `UsageIndex` | same, for usage |
-| `wpu_maintenance_lock` | no | `MaintenanceController` | lock expiry timestamp |
-| `wpu_installed_version` | yes | `Plugin` | last `WPU_VERSION` that ran (upgrade detection) |
+| Option | Autoload | Holds |
+|---|---|---|
+| `wpu_rev` | no (read with a direct `SELECT`, [The library revision (`wpu_rev`)](#the-library-revision-wpu_rev)) | [The library revision (`wpu_rev`)](#the-library-revision-wpu_rev) |
+| `wpu_media_index_db_version` | yes | Media index schema version |
+| `wpu_usage_index_db_version` | yes | Usage index schema version |
+| `wpu_media_index_state` | yes | `{state, done, total, staleSince}` for `/info` and `/rev` |
+| `wpu_usage_index_state` | yes | same, for usage |
+| `wpu_maintenance_lock` | no | lock expiry timestamp |
+| `wpu_installed_version` | yes | last `WPU_VERSION` that ran (upgrade detection) |
 
 ## Install modes, schema and deactivation
 
 ### One file, two modes
 
-The build (`plugin/scripts/build.mjs`) produces **one** PHP file, `wp-upload-companion.php`, plus a zip
-and the sidecars `plugin.json` (`{version, api, features}`) and `changelog.json`. The same file works:
+The build produces **one** PHP file, `wp-upload-companion.php`, plus a zip and the sidecars `plugin.json`
+(`{version, api, features}`) and `changelog.json`. The same file works:
 
 - as a **regular plugin** (`wp-content/plugins/wp-upload-companion/wp-upload-companion.php`, installed
   from wp-admin with Plugins → Add New → Upload): `install: "plugin"`;
@@ -1274,7 +1269,7 @@ later install reuses them.
 ### Multisite
 
 Tables use `$wpdb->prefix`, so per-site activation works. Network activation and network-wide behaviour
-are untested in v1.
+are not tested.
 
 ## FileBird integration
 
@@ -1287,7 +1282,7 @@ are untested in v1.
 - **Reads** may query `{prefix}fbv` and `{prefix}fbv_attachment_folder` read-only, and read the
   `fbv_folder_colors` and `njt_fbv_folder_per_user` options.
 - FileBird's REST routes (`filebird/v1`, `filebird/public/v1`) are not used.
-- `FileBird\Adapter` feature-detects FileBird's classes and methods and is the only code that touches
+- One adapter feature-detects FileBird's classes and methods and is the only code that touches
   FileBird. Contract tests are pinned to FileBird Lite 6.5.9.
 
 ### Detection (`/info.filebird`)
@@ -1307,10 +1302,10 @@ When `active` is false, folder routes answer 409 `wpu_filebird_inactive` and `wp
 | Plugin route | FileBird code (6.5.9) | Notes |
 |---|---|---|
 | `POST /folders` | `FolderModel::newUniqueFolder()` (what its public API uses), else `newOrGet()` plus our own suffix check | Auto-suffix "(1)…(15)" |
-| `PATCH` name | The model method behind FileBird's `update-folder` (`Folder.php:392-433`) | FileBird refuses duplicates; the adapter picks the first free "Name (N)" first, reading siblings read-only |
-| `PATCH` parent / position | The move/reorder logic behind `update-folder-ord` (`FolderController.php:146-353`), called in PHP with a `WP_REST_Request` it builds (`dropPosition` as an integer) | Its cycle check (`isSelfOrDescendant`) is mirrored by ours first, for a clean 409 |
-| `PATCH` color | The logic behind `update-folder-color` (`FolderController.php:59-89`), which stores `fbv_folder_colors` | Pro detected only |
-| `DELETE` | `FolderModel::delete([$id])` (what FileBird's own UI calls; fires `fbv_after_folder_deleted` per folder), else `FolderModel::deleteFolderAndItsChildren()` (`Folder.php:647-680`) | Recursive |
+| `PATCH` name | The model method behind FileBird's `update-folder` | FileBird refuses duplicates; the adapter picks the first free "Name (N)" first, reading siblings read-only |
+| `PATCH` parent / position | The move/reorder logic behind `update-folder-ord`, called in PHP with a `WP_REST_Request` it builds (`dropPosition` as an integer) | Its cycle check (`isSelfOrDescendant`) is mirrored by ours first, for a clean 409 |
+| `PATCH` color | The logic behind `update-folder-color`, which stores `fbv_folder_colors` | Pro detected only |
+| `DELETE` | `FolderModel::delete([$id])` (what FileBird's own UI calls; fires `fbv_after_folder_deleted` per folder), else `FolderModel::deleteFolderAndItsChildren()` | Recursive |
 | `POST /folders/assign` | `FolderModel::assignFolder()` (FileBird's UI path: one `DELETE` plus one `INSERT`), else `FolderModel::setFoldersForPosts($ids, $folder)` (documented) | One call for all allowed ids |
 
 If a method is missing in a FileBird version, the adapter returns 501 `wpu_not_implemented` for that

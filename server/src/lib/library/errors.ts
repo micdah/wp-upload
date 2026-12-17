@@ -9,7 +9,6 @@ import type {
 import multer from 'multer'
 import type { ApiError, ItemError } from '../../../../shared/library-api.ts'
 import { invalidateConnection } from '../../config/wpClient.ts'
-import { normaliseWpError } from '../wpUpload.ts'
 
 // Error handling for /api/library/* (`docs/server-api.md`, "Errors"). Every
 // non-2xx JSON answer has the `ApiError` envelope, and every upstream
@@ -145,6 +144,69 @@ function readWpErrorBody(data: unknown): UpstreamJson | null {
   return { code: body.code, message: body.message, data: extra }
 }
 
+export interface WpError {
+  status: number
+  code: string
+  message: string
+}
+
+/** The status, code and message of a failed WordPress call, for people to read. */
+export function normaliseWpError(err: unknown): WpError {
+  if (axios.isAxiosError(err)) {
+    if (err.code === 'ECONNABORTED') {
+      return {
+        status: 504,
+        code: 'wp_timeout',
+        message:
+          'WordPress did not respond in time. The upload was aborted so it would not block others.',
+      }
+    }
+
+    if (err.response) {
+      const { status, data, headers } = err.response
+      // Requests to WordPress don't follow redirects (maxRedirects: 0), so a
+      // redirect means WP_URL doesn't point at where the site actually
+      // lives - e.g. http:// for an https:// site.
+      if (status >= 300 && status < 400) {
+        const location = headers?.location
+        return {
+          status: 502,
+          code: 'wp_redirect',
+          message:
+            `WordPress redirected the request (HTTP ${status}` +
+            (location ? ` to ${location}` : '') +
+            '). Set WP_URL to the address WordPress redirects to.',
+        }
+      }
+      // WordPress normally returns JSON like { code, message }, but a WAF,
+      // maintenance mode, or a PHP fatal can return an HTML page instead.
+      if (data && typeof data === 'object' && data.message) {
+        return { status, code: data.code || 'wp_error', message: data.message }
+      }
+      return {
+        status,
+        code: 'wp_unexpected_response',
+        message:
+          `WordPress returned an unexpected response (HTTP ${status}). ` +
+          'This can happen if the host has a size limit, WAF rule, or maintenance mode enabled.',
+      }
+    }
+
+    return {
+      status: 502,
+      code: 'wp_unreachable',
+      message: `Could not reach WordPress (${err.code || err.message}).`,
+    }
+  }
+
+  const message = err instanceof Error ? err.message : String(err)
+  return {
+    status: 502,
+    code: 'wp_unreachable',
+    message: `Could not reach WordPress (${message}).`,
+  }
+}
+
 function mapUpstream(upstream: Upstream): MappedError {
   // Rows 1–3: no usable answer at all.
   if (upstream.kind === 'timeout') {
@@ -169,7 +231,7 @@ function mapUpstream(upstream: Upstream): MappedError {
     return error(502, 'wp_auth_failed', MESSAGES.authFailed, upstreamDetails)
   }
 
-  // Everything below needs a WordPress JSON error body (row 12 otherwise).
+  // Row 5: everything below needs a WordPress JSON error body.
   // A 403 without one is a WAF or host block, not a capability answer.
   if (!json) {
     return error(502, 'wp_unexpected_response', upstream.unexpectedMessage, {
@@ -177,7 +239,7 @@ function mapUpstream(upstream: Upstream): MappedError {
     })
   }
 
-  // Row 5.
+  // Row 6.
   if (status === 403) {
     return error(
       403,
@@ -186,19 +248,19 @@ function mapUpstream(upstream: Upstream): MappedError {
       upstreamDetails,
     )
   }
-  // Row 6.
+  // Row 7.
   if (status === 404 && json.code === 'rest_no_route') {
     return error(409, 'plugin_missing', MESSAGES.pluginMissing, upstreamDetails)
   }
-  // Row 7: the plugin's own codes pass through unchanged.
+  // Row 8: the plugin's own codes pass through unchanged.
   if (json.code.startsWith('wpu_') && status >= 400 && status <= 599) {
     return error(status, json.code, json.message, dataWithoutStatus(json.data))
   }
-  // Row 8.
+  // Row 9.
   if (status === 409 || status === 413 || status === 415) {
     return error(status, json.code, json.message, dataWithoutStatus(json.data))
   }
-  // Row 9.
+  // Row 10.
   if (status === 400) {
     const params = json.data?.params
     return error(400, 'invalid_request', json.message, {
@@ -206,11 +268,11 @@ function mapUpstream(upstream: Upstream): MappedError {
       ...(params !== undefined ? { params } : {}),
     })
   }
-  // Row 10.
+  // Row 11.
   if (status === 404) {
     return error(404, 'not_found', json.message, upstreamDetails)
   }
-  // Row 11.
+  // Row 12.
   if (status >= 500) {
     return error(
       502,
@@ -219,7 +281,7 @@ function mapUpstream(upstream: Upstream): MappedError {
       upstreamDetails,
     )
   }
-  // Not in the table (e.g. 405, 410, 429): an error of WordPress the app can't
+  // Row 13 (e.g. 405, 410, 429): an error of WordPress the app can't
   // act on, reported like a 5xx.
   return error(
     502,

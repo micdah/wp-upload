@@ -35,6 +35,7 @@ import {
   beginSession,
   editorStore,
   endTask,
+  imageVersion,
   startTask,
   updateTask,
 } from './store'
@@ -206,24 +207,23 @@ export async function saveEdits(queryClient: QueryClient): Promise<void> {
     toast({ message: `Can’t save: ${verdict.reason}.`, tone: 'warning' })
     return
   }
-  const request = toEditRequest(session, state.base)
+  let request = toEditRequest(session, state.base)
   const current = () => editorStore.getState().token === token
   editorStore.setState({ status: 'saving', progress: null, error: null })
   announce('Saving edits')
   let outcome: ImageJobOutcome
   try {
-    outcome = await runImageJob({
-      queryClient,
-      itemId,
-      signal: signal(),
-      start: (abort) =>
-        libraryApi.editImage(itemId, request, { signal: abort }),
-      onProgress: (progress) => {
-        if (current() && progress && progress.total > 0) {
-          editorStore.setState({ progress: progress.done / progress.total })
-        }
-      },
-    })
+    outcome = await runEdit(queryClient, itemId, request, current)
+    if (outcome.kind === 'stale') {
+      // A metadata save (ours or anyone's) moves `modifiedAt` too; only a
+      // change of the image itself is a conflict.
+      const now = await refetchFull(queryClient, itemId)
+      if (now && current() && imageVersion(now) === state.image) {
+        editorStore.setState({ base: now.modifiedAt })
+        request = toEditRequest(session, now.modifiedAt)
+        outcome = await runEdit(queryClient, itemId, request, current)
+      }
+    }
   } catch (error) {
     if (isAbortError(error)) {
       return
@@ -268,7 +268,7 @@ export async function saveEdits(queryClient: QueryClient): Promise<void> {
     case 'lost': {
       // The image as it is now tells whether the edit happened.
       const after = await refetchFull(queryClient, itemId)
-      if (after && after.modifiedAt !== state.base) {
+      if (after && imageVersion(after) !== state.image) {
         closeAfterSave(current())
         toast({
           message: thumbnailOnly ? 'Thumbnail saved' : 'Saved',
@@ -302,6 +302,25 @@ export async function saveEdits(queryClient: QueryClient): Promise<void> {
       })
       return
   }
+}
+
+function runEdit(
+  queryClient: QueryClient,
+  itemId: number,
+  request: ReturnType<typeof toEditRequest>,
+  current: () => boolean,
+): Promise<ImageJobOutcome> {
+  return runImageJob({
+    queryClient,
+    itemId,
+    signal: signal(),
+    start: (abort) => libraryApi.editImage(itemId, request, { signal: abort }),
+    onProgress: (progress) => {
+      if (current() && progress && progress.total > 0) {
+        editorStore.setState({ progress: progress.done / progress.total })
+      }
+    },
+  })
 }
 
 function closeAfterSave(stillOpen: boolean): void {

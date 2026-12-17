@@ -16,6 +16,7 @@ import { coreStore } from '../../core/state'
 import { recordAttribute } from '../../test/attributeLog'
 import { failOnReactWarnings } from '../../test/consoleErrors'
 import { cleanupLibrary, renderLibrary } from '../../test/renderLibrary'
+import { afterFrames } from '../../test/settle'
 import { settleZoom } from './gestures'
 import {
   detailRegion,
@@ -56,10 +57,6 @@ vi.mock('../inspector', () => ({
   InspectorPanel: () => null,
   register: () => {},
 }))
-
-function pause(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms))
-}
 
 /** Opens detail on the first item of a kind through a deep link. */
 async function openKind(
@@ -839,7 +836,7 @@ describe('pinch claims the gesture from the page', () => {
     pinch()
     tap()
     pinch()
-    await new Promise((resolve) => setTimeout(resolve, 50))
+    await afterFrames()
     expect(coreStore.getState().zoom).toBe('fit')
   })
 })
@@ -874,12 +871,11 @@ describe('swipe to step on touch', () => {
   it('a short swipe snaps back; a vertical one does nothing', async () => {
     const { search, rows } = await openSecond()
     const media = await findStageMedia()
-    // Slowly, so it isn't a flick (synthetic events can't set timeStamp).
-    pointer(media, 'pointerdown', { x: 600, y: 400 })
-    await pause(150)
-    pointer(media, 'pointermove', { x: 570, y: 400 })
-    await pause(150)
-    pointer(media, 'pointerup', { x: 570, y: 400 })
+    // Slowly, so it isn't a flick.
+    const t = performance.now()
+    pointer(media, 'pointerdown', { x: 600, y: 400, t })
+    pointer(media, 'pointermove', { x: 570, y: 400, t: t + 150 })
+    pointer(media, 'pointerup', { x: 570, y: 400, t: t + 300 })
     expect(search()).toContain(`item=${rows[1]?.id}`)
     expect(media.parentElement?.style.transform).toBe('')
     pointer(media, 'pointerdown', { x: 600, y: 300 })
@@ -942,24 +938,30 @@ describe('swipe to step on touch', () => {
   it('after a swipe that snapped back, a tap plays and Enter on Play works', async () => {
     const { detail, video } = await openPlayableVideo()
     const play = vi.spyOn(video, 'play')
-    // Slowly and short: it snaps back and stays on this video.
-    pointer(video, 'pointerdown', { x: 600, y: 300 })
-    await pause(150)
-    pointer(video, 'pointermove', { x: 570, y: 300 })
-    await pause(150)
-    pointer(video, 'pointerup', { x: 570, y: 300 })
-    // A keyboard activation right away is not the drag's click.
-    const button = within(detail).getByRole('button', { name: 'Play' })
-    act(() => button.focus())
-    await browserUserEvent.keyboard('{Enter}')
-    await waitFor(() => expect(play).toHaveBeenCalledTimes(1))
-    video.pause()
-    // And the suppression doesn't outlive the drag: a later tap plays.
-    await pause(400)
-    video.dispatchEvent(
-      new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1 }),
-    )
-    await waitFor(() => expect(play).toHaveBeenCalledTimes(2))
-    video.pause()
+    // The drag's click suppression ends on a timer: a fake one, advanced
+    // below instead of waited for (vi.waitFor keeps real timers).
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    try {
+      // Slowly and short: it snaps back and stays on this video.
+      const t = performance.now()
+      pointer(video, 'pointerdown', { x: 600, y: 300, t })
+      pointer(video, 'pointermove', { x: 570, y: 300, t: t + 150 })
+      pointer(video, 'pointerup', { x: 570, y: 300, t: t + 300 })
+      // A keyboard activation right away is not the drag's click.
+      const button = within(detail).getByRole('button', { name: 'Play' })
+      act(() => button.focus())
+      await browserUserEvent.keyboard('{Enter}')
+      await vi.waitFor(() => expect(play).toHaveBeenCalledTimes(1))
+      video.pause()
+      // And the suppression doesn't outlive the drag: a later tap plays.
+      act(() => vi.advanceTimersByTime(1000))
+      video.dispatchEvent(
+        new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1 }),
+      )
+      await vi.waitFor(() => expect(play).toHaveBeenCalledTimes(2))
+      video.pause()
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })

@@ -1,10 +1,11 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
-import { delay, HttpResponse, http } from 'msw'
+import { HttpResponse, http } from 'msw'
 import { afterEach, describe, expect, it } from 'vitest'
 import { bootstrapPluginMissing } from '../../../../../shared/fixtures/bootstrap'
 import { failOnReactWarnings } from '../../test/consoleErrors'
 import { cleanupLibrary, renderLibrary } from '../../test/renderLibrary'
+import { gate } from '../../test/settle'
 
 // The blocking plugin states over the mock backend: the onboarding
 // (`missing`) and the `outdated`, `too-new` and `forbidden` screens, with
@@ -73,12 +74,18 @@ describe('onboarding (plugin missing)', () => {
   })
 
   it('Check again says when it checked and that the plugin is still missing', async () => {
+    // The first bootstrap answers at once; Check again's waits for release.
+    const check = gate()
+    let requests = 0
     await renderLibrary({
       scenario: 'no-plugin',
       waitForGrid: false,
       handlers: [
         http.get('*/api/library/bootstrap', async () => {
-          await delay(150)
+          requests += 1
+          if (requests > 1) {
+            await check.held
+          }
           return HttpResponse.json(bootstrapPluginMissing)
         }),
       ],
@@ -90,6 +97,7 @@ describe('onboarding (plugin missing)', () => {
     expect(button.textContent).toBe('Checking…')
     expect(button.getAttribute('aria-disabled')).toBe('true')
     expect(document.activeElement).toBe(button)
+    check.release()
     await waitFor(() => expect(button.textContent).toBe('Check again'))
     const status = document.querySelector('[data-mm-check-status]')
     expect(status?.textContent).toMatch(

@@ -6,6 +6,7 @@ import {
   commit,
   createSession,
   cropSize,
+  cropSizeText,
   flip,
   isDirty,
   oriented,
@@ -439,6 +440,15 @@ describe('the request', () => {
     expect(toEditRequest(session, MODIFIED).ops).toEqual([
       { op: 'crop', x: 50, y: 0, width: 50, height: 100 },
     ])
+  })
+
+  it('labels a crop with the size the W and H fields show', () => {
+    const session = createSession(1000, 800)
+    // Rounding the width alone would say 100; the edges round to 0 and 101.
+    const rect = { x: 0.4, y: 10.4, w: 100.4, h: 50.4 }
+    expect(cropSizeText(session, rect)).toBe('101 × 51')
+    expect(cropSize(setCrop(session, rect))).toEqual({ w: 101, h: 51 })
+    expect(cropSizeText(setCrop(session, rect))).toBe('101 × 51')
   })
 
   it('carries "apply to" (nothumb for all sizes except the thumbnail) and the base version', () => {
