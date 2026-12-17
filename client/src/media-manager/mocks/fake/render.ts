@@ -1,4 +1,4 @@
-// Applies an image edit (rotate/flip → crop → scale, server-api.md §7.11) to
+// Applies an image edit (rotate/flip → crop → scale) to
 // an uploaded file's bytes, so an edited upload looks edited in the mock.
 // Browser only (createImageBitmap, OffscreenCanvas); elsewhere, and for a
 // file the browser can't decode, the bytes stay as they are.

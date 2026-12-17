@@ -5,7 +5,7 @@
 // items sit in a `group` named by the heading.
 //
 // MenuChoice: one choice: a check on the current one,
-// an optional count, and the URL patch it writes (replace, D16). Mantine's
+// an optional count, and the URL patch it writes (replace). Mantine's
 // items are always `menuitem`, so the current one says so with
 // `aria-current` (aria-checked isn't allowed on a menuitem).
 

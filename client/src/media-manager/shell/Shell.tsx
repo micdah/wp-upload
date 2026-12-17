@@ -1,4 +1,4 @@
-// The app shell (interaction-spec §6): "stable chrome, changing centre".
+// The app shell: stable chrome, changing centre.
 //
 //   toolbar ─────────────────────────────────────────────
 //   banners (system feature) ────────────────────────────
@@ -8,7 +8,7 @@
 //   collapse│   peek, detail; the editor's layer     │
 //           │   covers the filter bar too           │
 //
-// Breakpoints (system.md §5): ≥ 1200 everything; 900–1199 the inspector
+// Breakpoints: ≥ 1200 everything; 900–1199 the inspector
 // starts collapsed; < 900 the folder column becomes a drawer and the
 // inspector an overlay sheet, both over a tap-to-close scrim, so neither
 // re-lays the grid; < 600 the inspector is a bottom sheet with a grab handle
@@ -16,7 +16,7 @@
 //
 // While the editor is open (`data-overlay="editor"`), the toolbar, the folder
 // column, the filter bar and detail fade and go inert; the inspector stays
-// live, because the tools are there (inspector.md §6).
+// live, because the tools are there.
 //
 // The feature components come from features/*/index.tsx; each decides for
 // itself whether it renders (e.g. DetailOverlay when `?item=` is set).

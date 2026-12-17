@@ -1,6 +1,6 @@
 // What happens to a file before it is queued: its kind, whether the site
 // takes it (bootstrap's `site.upload`), and the box its pending tile
-// reserves (system.md §1).
+// reserves.
 
 import type {
   FolderRef,
@@ -49,7 +49,7 @@ function trim(value: number): string {
     : String(Number(value.toFixed(1)))
 }
 
-/** Why the site won't take this file, or null (system.md §1 "Rejected"). */
+/** Why the site won't take this file, or null. */
 export function rejectionOf(
   file: File,
   config: UploadConfig | null,
@@ -130,7 +130,7 @@ export const FALLBACK_IMAGE_BOX = { width: 1500, height: 1000 }
 /**
  * Where files added now will go (#38: taken when they are added): the open
  * FileBird folder, else Uncategorized. A drop in the Trash view uploads to
- * Uncategorized (D76).
+ * Uncategorized.
  */
 export function destinationOf(
   folder: FolderRef,

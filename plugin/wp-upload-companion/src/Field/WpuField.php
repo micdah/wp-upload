@@ -1,6 +1,6 @@
 <?php
 /**
- * The read-only `wpu` REST field on `/wp/v2/media` (plugin-api.md §7),
+ * The read-only `wpu` REST field on `/wp/v2/media`,
  * assembled from providers (`Provider`), one per key group.
  *
  * - Every provider is primed once per REST response, with all attachment ids
@@ -8,8 +8,6 @@
  *   100-item page costs a fixed number of queries.
  * - WordPress skips the field when `_fields` doesn't ask for it.
  * - `null` for users without `upload_files`.
- *
- * Owned by track P1. P2 registers its providers with `add_provider()`.
  *
  * @package WpUpload\Companion
  */
@@ -56,7 +54,6 @@ final class WpuField {
 
 	public static function register(): void {
 		self::add_provider( new CoreProvider() );
-		self::add_provider( new StubProvider() );
 		add_action( 'rest_api_init', array( self::class, 'register_field' ) );
 		add_filter( 'the_posts', array( self::class, 'collect_ids' ), 10, 1 );
 	}

@@ -25,9 +25,9 @@ import {
   rowsOf,
 } from './testing'
 
-// Detail mode's edge cases (A2 brief §6) and the top bar's More menu (§4):
-// deep links outside the view or to nothing, items removed while open, and
-// Copy URL / Open in wp-admin / the actions later tracks implement.
+// Detail mode's edge cases and the top bar's More menu: deep links outside
+// the view or to nothing, items removed while open, and Copy URL / Open in
+// wp-admin / the actions other features implement.
 
 failOnReactWarnings()
 afterEach(cleanupLibrary)
@@ -211,7 +211,7 @@ describe('the More menu', () => {
     await user.click(trigger)
     const menu = await screen.findByRole('menu')
     // Keeps the "More" tooltip out of these specs; Esc with a tooltip showing
-    // has its own (core/keymap/tooltips.browser.spec.tsx, D74).
+    // has its own (core/keymap/tooltips.browser.spec.tsx).
     await user.unhover(trigger)
     return { ...rendered, user, menu, id: image.id }
   }
@@ -247,12 +247,12 @@ describe('the More menu', () => {
       const item = within(menu).getByRole('menuitem', { name })
       return item.hasAttribute('disabled') || item.hasAttribute('data-disabled')
     }
-    // Move to folder is A3's (folders.move-to), Delete B3's; the inspector
-    // (Edit image) is mocked out in this file.
+    // Move to folder is the folders feature's (folders.move-to), Delete the
+    // Trash feature's; the inspector (Edit image) is mocked out in this file.
     expect(disabled(/^Move to folder/)).toBe(false)
     expect(disabled(/^Edit image/)).toBe(true)
     expect(disabled(/^Delete permanently…/)).toBe(false)
-    // The Trash is off: Delete is Delete permanently…, Shift+Delete (D93).
+    // The Trash is off: Delete is Delete permanently…, Shift+Delete.
     expect(
       within(menu).getByRole('menuitem', { name: /^Delete permanently…/ })
         .textContent,
@@ -269,7 +269,7 @@ describe('the More menu', () => {
     ).toBeTruthy()
   })
 
-  it('Esc closes the menu first, then detail (spike C4)', async () => {
+  it('Esc closes the menu first, then detail', async () => {
     const { user } = await openMenu()
     await user.keyboard('{Escape}')
     await waitFor(() => expect(screen.queryByRole('menu')).toBeNull())

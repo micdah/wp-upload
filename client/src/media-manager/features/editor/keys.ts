@@ -1,4 +1,4 @@
-// The canvas's keys (inspector.md §6, interaction-spec §8 "Local keys").
+// The canvas's keys.
 //
 // While the canvas is open, a document capture listener runs before the
 // keymap's window bubble listener:

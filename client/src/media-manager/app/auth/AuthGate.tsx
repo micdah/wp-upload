@@ -1,5 +1,4 @@
-// Login, session-expired and logout UI in the media manager's theme (plan
-// §4: F1 owns these; logout must not depend on the old Uploader).
+// Login, session-expired and logout UI in the media manager's theme.
 
 import { useQueryClient } from '@tanstack/react-query'
 import {
@@ -22,7 +21,7 @@ import { useAuthSession } from './useAuthSession'
 
 // The login form and the session dialogs (Mantine's Modal, PasswordInput,
 // Alert) are lazy chunks: a working session never needs them up front, and
-// the initial chunk has a budget (D31).
+// the initial chunk has a size budget.
 const LoginScreen = lazy(() => import('./LoginScreen'))
 const loadSessionDialogs = () => import('./SessionDialogs')
 const SessionDialogs = lazy(loadSessionDialogs)
@@ -69,7 +68,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient()
   // A logout drops the library data and every session-scoped state
   // (selection, feature drafts), so the next login never sees the previous
-  // user's (M2 glue 4). Every logout path (the account menu, the
+  // user's. Every logout path (the account menu, the
   // session.logout command) is this one `logout`.
   const auth = useAuthSession({
     beforeLogout: runBeforeLogoutHooks,

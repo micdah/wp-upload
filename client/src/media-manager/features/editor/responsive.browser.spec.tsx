@@ -5,8 +5,8 @@ import { coreStore } from '../../core/state'
 import { failOnReactWarnings } from '../../test/consoleErrors'
 import { cleanupLibrary, renderLibrary } from '../../test/renderLibrary'
 
-// The editor's canvas in B6's layouts (M4 integration): the chrome around it
-// fades and goes inert, the canvas covers the filter bar (D87), the
+// The editor's canvas in the responsive layouts: the chrome around it
+// fades and goes inert, the canvas covers the filter bar, the
 // inspector stays usable without a scrim, and below 900 px the canvas
 // leaves the sheet its room. The page never scrolls.
 

@@ -1,7 +1,7 @@
 // The inspector's panel (312 px), loaded lazily by index.tsx: header with
 // the tab name and a note ("4 selected", "Unsaved changes"), and the tab's
-// body: Info for 0 / 1 / N targets, the Edit tab (the editor's panel, or
-// its stub), and Usage.
+// body: Info for 0 / 1 / N targets, the Edit tab (the editor's panel), and
+// Usage.
 
 import { useDeferredValue, useEffect, useId, useMemo } from 'react'
 import { useInspectorTargets } from '../../core/collection/hooks'
@@ -37,11 +37,12 @@ const TITLES: Record<InspectorTab, string> = {
 }
 
 export function Panel({ tab }: { tab: InspectorTab }) {
-  // In detail mode the item on stage, even with several selected (D52).
+  // In detail mode the item on stage, even with several selected: batch
+  // editing is for grid mode.
   const current = useInspectorTargets()
   // Several items render in a transition: the batch panel walks the
-  // selection, and on select all at 50k it must not hold up the keypress
-  // (M4). One item shows at once.
+  // selection, and on select all at 50k it must not hold up the keypress.
+  // One item shows at once.
   const deferred = useDeferredValue(current)
   const targets = current.ids.length > 1 ? deferred : current
   const detailMode = useUrlState((state) => state.item !== null)

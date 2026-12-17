@@ -1,6 +1,6 @@
 <?php
 /**
- * Visual Portfolio content for the `small` seed (D22, spike X10). Loaded by seed/small.php after
+ * Visual Portfolio content for the `small` seed. Loaded by seed/small.php after
  * everything that draws from the seed's random generator, so adding it changed none of the
  * earlier rows. It draws nothing random itself: the images are picked at fixed positions.
  * Never shipped.
@@ -21,8 +21,8 @@
  * 4. a post that embeds both layouts with the `visual-portfolio/saved` block (`id` attribute),
  *    and another that embeds both with the `[visual_portfolio id=N]` shortcode.
  *
- * The spike note (docs/media-manager/tracks/D-m1-handoff.md, "Spike X10") records the exact
- * storage for track P2's parser.
+ * These are the storage forms the companion plugin's usage index parses, as Visual Portfolio
+ * itself writes and renders them.
  */
 
 const WPU_SEED_VP_FIRST_POST_UTC = '2026-03-02 10:00:00';
@@ -144,7 +144,7 @@ function wpu_seed_vp_insert_post( $post_type, $title, $content, $position ) {
 }
 
 /**
- * Creates the Visual Portfolio content and returns what it created, for the spike note.
+ * Creates the Visual Portfolio content and returns what it created, for the seed log.
  *
  * @param int[] $image_ids The seeded image ids, in seed order.
  * @return array<string, mixed> Created ids: posts and layouts, and the images in each gallery.

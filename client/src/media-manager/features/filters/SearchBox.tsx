@@ -1,15 +1,15 @@
-// Search in the toolbar (interaction-spec §3): filters as you type, 150 ms
-// after the last keystroke. Every word must match, each in any of the
-// plugin's search fields (server-api.md §6); the placeholder says the
-// first part, the description and a tooltip on the empty focused box the
-// rest. The text is the URL's `q`, written with replace (D16).
+// Search in the toolbar: filters as you type, 150 ms after the last
+// keystroke. Every word must match, each in any of the plugin's search
+// fields; the placeholder says the first part, the description and a
+// tooltip on the empty focused box the rest. The text is the URL's `q`,
+// written with replace.
 //
 // - Enter writes at once; Esc clears the text, and Esc on an empty box
 //   leaves it (the keymap blurs a text field on Esc). The ✕ button clears
 //   too, and keeps focus in the box.
 // - The box follows the URL when `q` changes elsewhere (Clear filters,
 //   Back/Forward), but never while a keystroke is waiting to be written.
-// - Below 900 px (system.md §5) it is a Search button that expands the box
+// - Below 900 px it is a Search button that expands the box
 //   over the toolbar; Close search, Esc or leaving the box empty collapses
 //   it. An active search keeps the button accented. Which of the three
 //   shows is CSS (Filters.module.css), so wider windows never see `open`.
@@ -27,7 +27,7 @@ import { SEARCH_HINT } from './model'
 export const SEARCH_DEBOUNCE_MS = 150
 
 export function SearchBox() {
-  // The Trash ignores search (server-api.md §6).
+  // The Trash ignores search.
   const inTrash = useUrlState((state) => state.folder === 'trash')
   return inTrash ? null : <Search />
 }

@@ -2,7 +2,7 @@
 //
 // In the runner (`dev/run test plugin-contract`) the stack's env vars are set:
 // WPU_WP_URL, WPU_APP_USER, WPU_APP_PASSWORD (the Editor app user),
-// WPU_AUTHOR_USER and WPU_AUTHOR_APP_PASSWORD (D26), and WPU_ADMIN_USER and
+// WPU_AUTHOR_USER and WPU_AUTHOR_APP_PASSWORD, and WPU_ADMIN_USER and
 // WPU_ADMIN_APP_PASSWORD (the dev mu-plugin's admin-only eval route).
 //
 // On the host (`npx vitest run --config plugin/vitest.config.ts`) they fall
@@ -23,7 +23,7 @@ export interface Credentials {
 export interface TestEnv {
   wpUrl: string
   editor: Credentials
-  /** a separate Author app user (D26), when the stack provides one */
+  /** a separate Author app user, when the stack provides one */
   author: Credentials | null
   /** the administrator's app password, for the dev mu-plugin's eval route */
   admin: Credentials | null

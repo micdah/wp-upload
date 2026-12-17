@@ -6,8 +6,8 @@ import {
 } from '@mantine/core'
 import { cyanPrimitives, grayPrimitives } from './tokens'
 
-// The Mantine 9 theme of the media manager, mapped from the design tokens as
-// design-system.md §8 describes. Colours that depend on the scheme come from
+// The Mantine 9 theme of the media manager, mapped from the design tokens.
+// Colours that depend on the scheme come from
 // the semantic CSS variables (resolver.ts), so the theme object only carries
 // the palettes, shapes, spacing and type scale.
 
@@ -176,7 +176,7 @@ export const mediaManagerTheme = createTheme({
     lg: 'var(--shadow-3)',
     xl: 'var(--shadow-3)',
   },
-  // The layout breakpoints of the brief: phone < 600, narrow < 900,
+  // The layout breakpoints: phone < 600, narrow < 900,
   // medium < 1200 px. lg and xl only keep Mantine's order intact.
   breakpoints: {
     xs: '37.5em',

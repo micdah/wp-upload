@@ -7,8 +7,8 @@
 // - the one item the panel shows, so `A` knows its kind when the collection
 //   doesn't (a selected item the filters hide);
 // - whether the Edit panel has unsaved edits (the rail's accent dot), and
-//   the Edit panel's body: the editor feature (track B1) registers it, until
-//   then the inspector shows its own stub;
+//   the Edit panel's body, which the editor feature registers at start-up
+//   (the inspector doesn't import the editor);
 // - the logout reset: register() can't import the panel's autosave store, so
 //   the panel joins the reset through onPanelReset, and a session counter
 //   lets a save that settles after a logout leave everything alone.
@@ -26,7 +26,7 @@ export interface FocusRequest {
   field: FieldName
 }
 
-/** What the Edit tab shows; the editor feature (B1) provides the real one. */
+/** What the Edit tab shows; the editor feature provides it. */
 export type EditPanelComponent = ComponentType<{ ids: readonly number[] }>
 
 export interface BridgeState {
@@ -61,7 +61,7 @@ export function useBridge<T>(selector: (state: BridgeState) => T): T {
 }
 
 /**
- * The editor feature (B1) reports unsaved edits, so the rail's Edit tab
+ * The editor feature reports unsaved edits, so the rail's Edit tab
  * shows its accent dot and the panel header says "Unsaved changes".
  */
 export function setEditUnsaved(unsaved: boolean): void {
@@ -71,7 +71,7 @@ export function setEditUnsaved(unsaved: boolean): void {
 }
 
 /**
- * The editor feature (B1) puts its Edit panel in the inspector's Edit tab.
+ * The editor feature puts its Edit panel in the inspector's Edit tab.
  * Returns the unregister function.
  */
 export function registerEditPanel(component: EditPanelComponent): () => void {

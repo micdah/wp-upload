@@ -1,6 +1,6 @@
 // What the trash commands need outside React: the media manager's
 // QueryClient (bound by TrashRuntime, mounted with the toolbar), and the
-// folder the user came to the Trash from, where leaving it goes (D16).
+// folder the user came to the Trash from, where leaving it goes.
 
 import type { QueryClient } from '@tanstack/react-query'
 import type { FolderRef } from '../../../../../shared/library-api'

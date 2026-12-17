@@ -1,5 +1,4 @@
-// One autosaving text field of the Info panel (inspector.md §3–§4): Title,
-// Alt text, Caption or Description of one item. No Save button: blur and
+// One autosaving text field of the Info panel: Title, Alt text, Caption or Description of one item. No Save button: blur and
 // Ctrl/Cmd+Enter commit; in Title and Alt text Enter saves and moves to the
 // next item (Save & next), Shift+Enter to the previous one. Caption and
 // Description are multi-line, so Enter is a line break there. Esc reverts,
@@ -184,7 +183,7 @@ export function MetaField({
     if (event.key === 'Enter' && !event.altKey) {
       if (mod) {
         // Commit and stay; with the Missing alt filter on, alt text moves
-        // on too (the item would vanish under the cursor, §4).
+        // on too (the item would vanish under the cursor).
         event.preventDefault()
         if (field === 'alt' && urlStore().get().alt === 'missing') {
           step(1)

@@ -27,7 +27,7 @@ import { bridgeStore } from './bridge'
 import { InspectorPanel, register } from './index'
 import { inspectorStore } from './store'
 
-// The inspector of the M2 slice in Chromium, over the fake library: the
+// The inspector in Chromium, over the fake library: the
 // Info panel for 0 / 1 / N targets and the autosaving Title and Alt text.
 // 1001 is Jonas Holm's image without alt text; 1000 belongs to Site Admin.
 
@@ -184,7 +184,7 @@ describe('the Info panel', () => {
     renderInspector()
     const rail = screen.getByRole('navigation', { name: 'Inspector panels' })
     // Chrome: the selection guard covers it, never `user-select: none`
-    // (core/ui/noSelect.ts, mm/m2-keys).
+    // (core/ui/noSelect.ts).
     expect(rail.hasAttribute('data-mm-no-select')).toBe(true)
     expect(getComputedStyle(rail).userSelect).not.toBe('none')
     expect(

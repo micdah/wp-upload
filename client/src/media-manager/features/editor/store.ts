@@ -11,7 +11,7 @@ import { withVersion } from '../../core/collection/renditions'
 import type { InspectorTab } from '../../core/state/store'
 import { createSession, type Session } from './session'
 
-/** The ≤ 1536 px rendition the canvas shows (inspector.md §6). */
+/** The ≤ 1536 px rendition the canvas shows. */
 export const PREVIEW_MAX_PX = 1536
 
 export interface SaveError {
@@ -34,7 +34,7 @@ export interface EditorState {
   /** 0–1 while a save reports progress; null: indeterminate. */
   progress: number | null
   error: SaveError | null
-  /** The GIF warning was confirmed for this session (D78). */
+  /** The GIF warning was confirmed for this session. */
   gifConfirmed: boolean
   /** Where Save and Cancel go back to. */
   returnTab: InspectorTab

@@ -1,9 +1,9 @@
 // No text selection over the chrome, without `user-select: none`.
 //
-// Quick taps on Next (iPad feel review) started a text selection over the
+// Quick taps on Next on an iPad started a text selection over the
 // detail bar: the second tap counts as a double-click, and the browser
 // selects the word under it. `user-select: none` stopped that, but it also
-// cut the iPad off from its keyboard (branch mm/m2-keys):
+// cut the iPad off from its keyboard:
 //
 // - In iPadOS Safari, a hardware keyboard's keys reach the page only while
 //   the web view is the first responder. A finger tap makes it one
@@ -13,11 +13,12 @@
 //   and WebKit refuses to start that where the element under the pointer is
 //   `user-select: none` (WebKit's selectionPositionInformation).
 // - With the toolbar, rail, grid, tiles and detail's bar and stage all
-//   `user-select: none`, nothing the owner clicked made the page the first
-//   responder, so no shortcut reached it: not the arrows, not Esc, F or I.
+//   `user-select: none`, nothing a trackpad click hit made the page the
+//   first responder, so no shortcut reached it: not the arrows, not Esc, F
+//   or I.
 //
 // So the chrome stays selectable as far as the browser is concerned, and
-// this guard keeps selections out of it in two ways (mm/m2-select):
+// this guard keeps selections out of it in two ways:
 //
 // 1. It cancels `selectstart`. Engines dispatch it before a mouse starts a
 //    selection through the page's own event handling (a double-click's

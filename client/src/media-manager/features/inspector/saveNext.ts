@@ -1,19 +1,19 @@
-// "Save & next" (inspector.md §4): Enter in the Title or Alt text field of
+// "Save & next": Enter in the Title or Alt text field of
 // one item saves it and moves selection and focus to the next item in the
 // collection (Shift+Enter: the previous one), with the same field focused
 // and the caret at the end. It walks the same ordered list as the grid and
-// detail mode, and stops at both ends with a nudge (D34).
+// detail mode, and stops at both ends with a nudge.
 //
 // The next item is chosen before the save: with the Missing alt filter on,
 // the saved item leaves the view once the collection refetches, and the
 // cursor must already have moved on. If the item has already left (a save
-// on blur, then Enter), it steps from where it was (stepFrom, M2).
+// on blur, then Enter), it steps from where it was (stepFrom).
 //
 // In grid mode a single selection moves (with nothing selected only the
-// focus, D68) and the grid reveals the tile; in detail mode the stage steps
+// focus) and the grid reveals the tile; in detail mode the stage steps
 // (`?item=` replaced), which moves the focus only. At the end of an
 // alt-text pass, Enter goes back to the nearest earlier image still missing
-// alt text (D56). The save itself runs on; if it fails after we moved on,
+// alt text. The save itself runs on; if it fails after the cursor moved on,
 // controller.ts says so in a toast with Retry.
 
 import type { QueryClient } from '@tanstack/react-query'
@@ -113,11 +113,11 @@ export function moveTo(id: number, field: FieldName): void {
   // The panel focuses the field once it shows the item.
   bridgeStore.getState().requestFocus({ id, field })
   if (detailItem !== null) {
-    // Replaces `?item=`; core sync moves the focus (D68).
+    // Replaces `?item=`; core sync moves the focus.
     urlStore().openItem(id)
   } else {
     const core = coreStore.getState()
-    // The inspector shows the selection, else the focused item (D68).
+    // The inspector shows the selection, else the focused item.
     if (core.selection.size > 0) {
       core.selectOnly(id)
     } else {
@@ -129,7 +129,7 @@ export function moveTo(id: number, field: FieldName): void {
 }
 
 /**
- * D56: the nearest image before `id` in the Missing alt view that still has
+ * The nearest image before `id` in the Missing alt view that still has
  * no alt text (saved ones linger until the view refetches), or null.
  */
 export function earlierMissingAlt(

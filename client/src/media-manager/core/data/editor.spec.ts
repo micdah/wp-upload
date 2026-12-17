@@ -11,7 +11,7 @@ import { isStaleItemRead, itemReadClock } from './itemWrites'
 import { type DataTestContext, startDataTest } from './test-utils'
 
 // The editor's data layer against the fake (jobs settle at once): polling,
-// the write record around a job (D64), outcomes, and regenerate's chunks.
+// the write record around a job, outcomes, and regenerate's chunks.
 
 let test: DataTestContext
 

@@ -1,4 +1,4 @@
-// GET /rev and the library revision (plugin-api.md §5.1, §6).
+// GET /rev and the library revision.
 import { describe, expect, it } from 'vitest'
 import {
   FolderMutationResponseSchema,
@@ -103,8 +103,8 @@ describe('GET /rev', () => {
 describe.skipIf(!wpEvalAvailable)(
   `a missing wpu_rev option (${WP_EVAL_SKIP_REASON})`,
   () => {
-    it('is recreated once, even when a stale options cache claims it exists (P-6)', () => {
-      // add_option() trusts the cache, so the old code recursed forever here.
+    it('is recreated once, even when a stale options cache claims it exists', () => {
+      // add_option() trusts the cache, so recreating through it would recurse forever here.
       const result = wpEvalJson(`
         global $wpdb;
         $old = $wpdb->get_var( "SELECT option_value FROM {$wpdb->options} WHERE option_name = 'wpu_rev'" );

@@ -2,7 +2,7 @@ import type { DownloadVariant } from '../../../../../shared/library-api.ts'
 import type { WpMedia } from './items.ts'
 
 // An item → the file `items/:id/download` streams and the name the browser
-// saves it under (server-api.md §7.16).
+// saves it under.
 
 export interface DownloadSource {
   /** the file URL WordPress reported */

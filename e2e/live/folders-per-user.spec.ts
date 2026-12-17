@@ -1,7 +1,5 @@
 import type { Page, Route } from '@playwright/test'
 import { expectNoAxeViolationsInBothSchemes } from '../support/axe.ts'
-import { expectDone, pickFiles, png, trayRow } from '../support/b2-upload.ts'
-import { folderRow, mediaTiles, tileById, toast } from '../support/b3.ts'
 import { expect, test } from '../support/fixtures.ts'
 import {
   folderRowNames,
@@ -10,6 +8,8 @@ import {
   perUserNotice,
 } from '../support/library.ts'
 import { logIn } from '../support/session.ts'
+import { folderRow, mediaTiles, tileById, toast } from '../support/trash.ts'
+import { expectDone, pickFiles, png, trayRow } from '../support/upload.ts'
 import {
   DEFAULT_VARIANT,
   setVariant,

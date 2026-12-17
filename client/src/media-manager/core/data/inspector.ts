@@ -1,4 +1,4 @@
-// The inspector's mutation: saving one item's metadata (inspector.md §3).
+// The inspector's mutation: saving one item's metadata.
 //
 // Optimistic: the value reaches every cached copy of the item at once (tile,
 // full, every chunk), so the grid and the panel show it while the request
@@ -66,7 +66,7 @@ export function useSaveItemMeta(): (
 }
 
 // ---------------------------------------------------------------------------
-// Batch metadata (inspector.md §2 "Several items", D24)
+// Batch metadata (several items)
 // ---------------------------------------------------------------------------
 
 /** How a batch commit changes the description. */
@@ -235,8 +235,7 @@ function outcomeOf(outcome: BulkOutcome<BatchItemResult>): BatchMetaOutcome {
 }
 
 // ---------------------------------------------------------------------------
-// Usage and attach (inspector.md §5). Written by the usage helper; keep
-// additions below this line.
+// Usage and attach
 // ---------------------------------------------------------------------------
 //
 // - Usage (`GET usage`, ≤ 100 ids a request): one query per chunk of ids,
@@ -392,7 +391,7 @@ export function useUsage(
 /** How many posts the picker lists. */
 export const POST_PICKER_LIMIT = 10
 
-/** `GET posts` for the picker: published posts only (core search, D21). */
+/** `GET posts` for the picker: published posts only (WordPress core search). */
 export function postSearchQueryOptions(search: string) {
   const text = search.trim().slice(0, LIMITS.queryLength)
   return queryOptions({

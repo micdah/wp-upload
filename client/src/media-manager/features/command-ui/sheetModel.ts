@@ -1,12 +1,12 @@
-// The `?` sheet's content (system.md §4, A3 CR-5), as pure functions.
+// The `?` sheet's content, as pure functions.
 //
 // - Rows come from `sheetBindings({ filebird })`: one row per action (group,
 //   label, and whether it is detail-only), in registration order.
 // - A row lists every chord of its action, hidden bindings included: hidden
-//   means "not a row of its own" (→ ↑ ↓ next to ←, G next to Esc, D81's
-//   Backspace next to Delete). A hidden binding joins the row of a visible
-//   binding with the same command and arguments, else one with the same
-//   command and label; with neither, it stays out.
+//   means "not a row of its own" (→ ↑ ↓ next to ←, G next to Esc, the
+//   Backspace aliases next to Delete). A hidden binding joins the row of a
+//   visible binding with the same command and arguments, else one with the
+//   same command and label; with neither, it stays out.
 // - Groups in a fixed order, then any other.
 
 import { type CommandName, commandInfo } from '../../core/commands/registry'
@@ -121,7 +121,7 @@ export interface MouseRow {
   gesture: string
 }
 
-/** The Mouse group, written for D75's click model. */
+/** The Mouse group: clicks focus, modifiers select, double-click opens. */
 export function mouseRows(mac: boolean, filebird: boolean): MouseRow[] {
   return [
     { label: 'Focus an item', gesture: 'Click or tap' },

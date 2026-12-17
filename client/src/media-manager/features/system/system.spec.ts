@@ -122,7 +122,7 @@ describe('plugin wording', () => {
 })
 
 describe('updateKey', () => {
-  it('remembers a dismissal by the bundled version (D83)', () => {
+  it('remembers a dismissal by the bundled version', () => {
     expect(updateKey('1.0.1', '1.0.0')).toBe('1.0.1')
     expect(updateKey('1.0.2', '1.0.0')).not.toBe(updateKey('1.0.1', '1.0.0'))
   })

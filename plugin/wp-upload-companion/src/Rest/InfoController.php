@@ -1,10 +1,8 @@
 <?php
 /**
- * GET /info (plugin-api.md §3): identifies the plugin and describes the site.
+ * GET /info: identifies the plugin and describes the site.
  * Its shape is frozen across every version; fields are only ever added, and
  * the identity (plugin, version, api, features) always comes first.
- *
- * Owned by track P1.
  *
  * @package WpUpload\Companion
  */

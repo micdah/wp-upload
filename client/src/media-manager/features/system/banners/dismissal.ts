@@ -1,7 +1,7 @@
-// What the user dismissed (D83): the "update available" notice until the
-// bundled plugin version changes (localStorage, keyed by that version), the
-// Author banner for the browser session (sessionStorage) or until a logout
-// (D88). Blocked storage just means the banner shows again.
+// What the user dismissed: the "update available" notice until the bundled
+// plugin version changes (localStorage, keyed by that version), the Author
+// banner for the browser session (sessionStorage) or until a logout. Blocked
+// storage just means the banner shows again.
 
 import { onSessionReset } from '../../../core/state/sessionReset'
 
@@ -51,7 +51,7 @@ export function clearAuthorDismissal(): void {
   }
 }
 
-// Registered when this chunk loads, which dismissing needs (D88).
+// Registered when this chunk loads, which dismissing needs.
 onSessionReset(clearAuthorDismissal)
 
 /**

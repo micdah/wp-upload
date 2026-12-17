@@ -3,7 +3,7 @@
 // QueryClient, and the single confirm dialog and live region.
 //
 // The colour scheme follows the OS until the user picks one with the theme
-// toggle; the choice is remembered under `wpu-mm-color-scheme` (D48).
+// toggle; the choice is remembered under `wpu-mm-color-scheme`.
 
 import {
   type MantineColorScheme,

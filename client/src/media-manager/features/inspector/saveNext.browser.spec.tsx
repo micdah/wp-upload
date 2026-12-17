@@ -4,6 +4,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { coreStore } from '../../core/state'
 import { subscribeAnnouncements } from '../../core/ui/announce'
 import { setToastBackendForTesting } from '../../core/ui/toast'
+import { recordAttribute } from '../../test/attributeLog'
 import { failOnReactWarnings } from '../../test/consoleErrors'
 import {
   cleanupLibrary,
@@ -11,7 +12,7 @@ import {
   renderLibrary,
 } from '../../test/renderLibrary'
 
-// Save & next and the alt-text pass (inspector.md §4, D34, D52), and `E`
+// Save & next and the alt-text pass, and `E`
 // through the real keymap: the whole app over the fake library at 1280 px,
 // where the inspector is open beside the grid.
 //
@@ -88,7 +89,7 @@ function selectedIds(): number[] {
   return [...coreStore.getState().selection]
 }
 
-/** Nothing selected; `id` is focused and its tile wears the quiet ring (D72). */
+/** Nothing selected; `id` is focused and its tile wears the quiet ring. */
 function expectFocusedOnly(id: number): void {
   expect(selectedIds()).toEqual([])
   expect(coreStore.getState().focus).toBe(id)
@@ -160,15 +161,17 @@ describe('Save & next in grid mode', () => {
     )) as HTMLInputElement
     await waitFor(() => expect(title.value).toBe(titleOf(library, 1004)))
     await user.click(title)
+    const titleNudges = recordAttribute(title, 'data-nudge')
     await user.keyboard('{Enter}')
-    expect(title.hasAttribute('data-nudge')).toBe(true)
+    expect(titleNudges.values).toEqual(['true'])
+    titleNudges.stop()
     expect(spoken).toContain('Last item in this view')
     expect(selectedIds()).toEqual([1004])
     expect(document.activeElement).toBe(title)
     // The nudge is short.
     await waitFor(() => expect(title.hasAttribute('data-nudge')).toBe(false))
 
-    // A click only focuses (D75): Esc clears 1004, X selects 1083.
+    // A click only focuses: Esc clears 1004, X selects 1083.
     await user.click(tileOf(1083))
     await user.keyboard('{Escape}x')
     const first = (await within(await openPanel()).findByLabelText(
@@ -178,8 +181,10 @@ describe('Save & next in grid mode', () => {
       expect(first.value).toBe(library.mock.library.item(1083)?.alt),
     )
     await user.click(first)
+    const altNudges = recordAttribute(first, 'data-nudge')
     await user.keyboard('{Shift>}{Enter}{/Shift}')
-    expect(first.hasAttribute('data-nudge')).toBe(true)
+    expect(altNudges.values).toEqual(['true'])
+    altNudges.stop()
     expect(spoken).toContain('First image in this view')
     expect(selectedIds()).toEqual([1083])
   })
@@ -240,13 +245,13 @@ describe('Save & next in detail mode', () => {
     )
     await waitFor(() => expect(library.search()).toContain('item=1058'))
     expect(library.history.entries().searches).toHaveLength(entries)
-    // D68: the stage step moves the focus, never the selection; the
+    // The stage step moves the focus, never the selection; the
     // inspector shows the stage item.
     expect(selectedIds()).toEqual([1083])
     expect(coreStore.getState().focus).toBe(1058)
     await expectFocusedField('Alt text', '')
 
-    // D75: leaving keeps the selection; the focus is on the last item viewed.
+    // Leaving keeps the selection; the focus is on the last item viewed.
     act(() => (document.activeElement as HTMLElement | null)?.blur())
     await user.keyboard('{Escape}')
     act(() => library.history.flush())
@@ -258,12 +263,12 @@ describe('Save & next in detail mode', () => {
   })
 })
 
-describe('Save & next with nothing selected (D68)', () => {
+describe('Save & next with nothing selected', () => {
   it('moves the focus, and the inspector follows it', async () => {
     const user = userEvent.setup()
     const library = await renderLibrary({ search: '?folder=14' })
     await waitForTiles([1083, 1058, 1040, 1086, 1014, 1004])
-    // A click only focuses (D75).
+    // A click only focuses.
     await user.click(tileOf(1083))
     expect(selectedIds()).toEqual([])
     expect(coreStore.getState().focus).toBe(1083)
@@ -275,7 +280,7 @@ describe('Save & next with nothing selected (D68)', () => {
     await user.keyboard('{Enter}')
     expectFocusedOnly(1058)
     await expectFocusedField('Title', titleOf(library, 1058))
-    // The grid shows which item the inspector edits (D72).
+    // The grid shows which item the inspector edits.
     expect(tileOf(1083).hasAttribute('data-focused')).toBe(false)
   })
 })
@@ -331,7 +336,7 @@ describe('the alt-text pass', () => {
   })
 })
 
-describe('the end of an alt-text pass (D56)', () => {
+describe('the end of an alt-text pass', () => {
   it('steps back to an earlier image still missing alt text, then finishes once', async () => {
     const user = userEvent.setup()
     const library = await renderLibrary({ search: '?folder=5' })

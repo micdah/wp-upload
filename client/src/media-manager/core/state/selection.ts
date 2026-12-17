@@ -1,4 +1,4 @@
-// The selection model as pure functions (interaction-spec §1–2, D68, D75):
+// The selection model as pure functions:
 // an id set plus an anchor for Shift ranges, and a separate focus (the
 // keyboard position). Arrows and plain clicks move only the focus;
 // Cmd/Ctrl+click and `X` toggle, Shift ranges. Every function takes the
@@ -9,7 +9,7 @@ export interface SelectionState {
   selection: ReadonlySet<number>
   /** Where Shift ranges start. */
   anchor: number | null
-  /** The keyboard position; arrows and plain clicks move it without selecting (D68, D75). */
+  /** The keyboard position; arrows and plain clicks move it without selecting. */
   focus: number | null
 }
 
@@ -25,7 +25,7 @@ export function selectOnly(_state: SelectionState, id: number): SelectionState {
 }
 
 /**
- * A focus-only move (arrows, a plain click or tap, detail stepping; D75).
+ * A focus-only move (arrows, a plain click or tap, detail stepping).
  * The anchor goes with it, so the next Shift range starts at the new focus.
  */
 export function focusOnly(state: SelectionState, id: number): SelectionState {
@@ -92,7 +92,7 @@ export function clearSelection(state: SelectionState): SelectionState {
 }
 
 /**
- * Esc in the grid (D68): the first clears the selection, the next one (or a
+ * Esc in the grid: the first clears the selection, the next one (or a
  * click on empty grid space, which clears both) also clears the focus.
  */
 export function escapeStep(state: SelectionState): SelectionState {
@@ -115,7 +115,7 @@ export function clearAll(state: SelectionState): SelectionState {
 }
 
 /**
- * Keyboard movement (D68, D75): plain arrows, Home/End and PageUp/PageDown
+ * Keyboard movement: plain arrows, Home/End and PageUp/PageDown
  * only move the focus; Shift extends from the anchor. `select` is kept for
  * callers that move and select in one step.
  */
@@ -135,7 +135,7 @@ export function moveFocus(
 }
 
 /**
- * Detail mode showing `id` (opened, stepped to, deep-linked; D68, D75): the
+ * Detail mode showing `id` (opened, stepped to, deep-linked): the
  * focus moves to it, never the selection. The anchor goes too, also when
  * the item was already focused (opened with Enter after a Shift range), so
  * a filmstrip Shift+click ranges from the stage. The inspector shows the
@@ -149,7 +149,7 @@ export function followDetailItem(
 }
 
 /**
- * What the inspector shows (D52): in detail mode always the item on stage,
+ * What the inspector shows: in detail mode always the item on stage,
  * even with several selected (batch editing is a grid-mode feature);
  * otherwise the same targets as actions (targetIds).
  */
@@ -161,7 +161,7 @@ export function inspectorTargetIds(
   return detailItem === null ? targetIds(state, order) : [detailItem]
 }
 
-/** Changing folder clears the selection and focus (interaction-spec §1). */
+/** Changing folder clears the selection and focus. */
 export function resetForFolderChange(): SelectionState {
   return { selection: new Set(), anchor: null, focus: null }
 }

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { targetIndex } from './controller'
 import { computeJustifiedLayout } from './justifiedLayout'
 
-// grid.move-focus's index rule (D68): where focus goes for each direction.
+// grid.move-focus's index rule: where focus goes for each direction.
 
 const layout = computeJustifiedLayout(
   Array.from({ length: 10 }, (_, index) => [index + 1, 300, 200, 0]).flat(),

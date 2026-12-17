@@ -61,7 +61,7 @@ if (hasClientBuild) {
 
 app.use('/api', requireSession)
 
-// The media manager's API (docs/media-manager/contracts/server-api.md).
+// The media manager's API (docs/server-api.md).
 app.use('/api/library', libraryRouter)
 
 // Whether the server can reach WordPress; for health checks, not the app.

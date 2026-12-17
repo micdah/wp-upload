@@ -12,9 +12,8 @@ import { failOnReactWarnings } from '../../test/consoleErrors'
 import { cleanupLibrary, renderLibrary } from '../../test/renderLibrary'
 import { queue, resetUploads } from './runtime'
 
-// Upload in the states around it (system.md §1 "States that block uploads",
-// §7 edge cases; D76): offline, the Trash view, per-user FileBird, filters
-// that hide an upload, and a logout.
+// Upload in the states around it: offline, the Trash view, per-user
+// FileBird, filters that hide an upload, and a logout.
 
 failOnReactWarnings()
 afterEach(() => {
@@ -142,7 +141,7 @@ describe('upload states', () => {
     await renderLibrary({
       settings: { jobSpeed: 0.2 },
       handlers: [
-        // The fake's answer, with the server's §7.15 warning on success.
+        // The fake's answer, with the server's upload warning on success.
         http.get('*/api/library/upload/jobs', async ({ request }) => {
           const response = await getResponse(fakeHandlers, request)
           const body = (await response?.json()) as {

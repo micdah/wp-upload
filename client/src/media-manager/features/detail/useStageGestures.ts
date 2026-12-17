@@ -1,8 +1,8 @@
 // Pointer gestures on the stage:
 //
 // - drag to pan a zoomed picture (mouse, pen and one finger), with the grab
-//   cursor (interaction-spec §5);
-// - swipe to step on touch (system.md §5): the picture follows the finger,
+//   cursor;
+// - swipe to step on touch: the picture follows the finger,
 //   with resistance where there is nothing further, and commits past 64 px
 //   or on a flick;
 // - pinch to zoom: the picture scales live around the pinch, then settles
@@ -83,7 +83,7 @@ export interface StageGestureOptions {
   stepTarget(direction: 1 | -1): StepTarget
   /** Two taps on the stage, close in time and place (client px). */
   onDoubleTap(point: { x: number; y: number }): void
-  /** A swipe asks to step (also at an end: the step nudges there, D34). */
+  /** A swipe asks to step (also at an end: the step nudges there). */
   onSwipe(direction: 1 | -1): void
   /**
    * A pinch settled on `level`. `centre` is the point of the picture it was
@@ -438,7 +438,7 @@ export function useStageGestures(options: StageGestureOptions) {
         endPinch(false)
       }
       if (touch) {
-        // A new touch sequence: fingers whose lift we missed are gone.
+        // A new touch sequence: fingers whose lift went unseen are gone.
         if (event.isPrimary) touches.current.clear()
         touches.current.set(event.pointerId, {
           x: event.clientX,
@@ -498,8 +498,8 @@ export function useStageGestures(options: StageGestureOptions) {
       }
       if (current.kind === 'idle' || current.kind === 'settling') return
       if (event.pointerId !== current.pointerId) return
-      // A mouse released outside the stage before the drag began sends us no
-      // pointerup; without a button down this is hovering, not panning.
+      // A mouse released outside the stage before the drag began sends no pointerup
+      // here; without a button down this is hovering, not panning.
       if (!current.touch && event.buttons === 0) {
         gesture.current = { kind: 'idle' }
         setPanning(false)

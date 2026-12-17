@@ -1,9 +1,9 @@
-// The Info panel for several items (inspector.md §2 "Several items", §7):
-// a strip of up to six thumbnails, "Editing N items", the rule stated once,
+// The Info panel for several items: a strip of up to six thumbnails, "Editing N items", the rule stated once,
 // and the batch fields (batch.ts) — Mixed values with a dashed edge, alt
 // text for image-like items only, Description with Replace | Append. An
 // Author's mixed selection edits their own items only; all foreign: read
-// only. D33: the panel says when filters hide some of the selection.
+// only. The panel says when filters hide some of the selection, because
+// edits reach those items too.
 
 import { Textarea, TextInput, UnstyledButton } from '@mantine/core'
 import { useQueryClient } from '@tanstack/react-query'
@@ -75,7 +75,7 @@ export function BatchPanel({
   const bytes = loaded.reduce((sum, item) => sum + (item.filesize ?? 0), 0)
   // One pass over the selection when it or the items change, and no 50k
   // array past the limit (alt values are only shared below it): select all
-  // must stay under a long task (M4).
+  // must stay under a long task.
   const { imageIds, images, unknownKinds, missingAlt } = useMemo(() => {
     let images = 0
     let unknown = 0
@@ -104,7 +104,7 @@ export function BatchPanel({
   const deletable = over || loaded.some((item) => item.perms.delete)
   const verdict = useCan('edit-meta')
   const allForeign = !over && loaded.length > 0 && foreign === loaded.length
-  // D79: items in the Trash are read-only until restored.
+  // Items in the Trash are read-only until restored.
   const inTrashView = useUrlState((state) => state.folder === 'trash')
   const trashed = inTrashView || loaded.some((item) => item.trash !== null)
   const locked = allForeign || trashed
@@ -378,7 +378,7 @@ function BatchField({
     const mod = event.ctrlKey || event.metaKey
     if (event.key === 'Enter' && !event.altKey) {
       if (mod || isSingleLine(field)) {
-        // Enter in Title / Alt text commits to all (§8); never a newline.
+        // Enter in Title / Alt text commits to all; never a newline.
         event.preventDefault()
         if (!readOnly) {
           commit()

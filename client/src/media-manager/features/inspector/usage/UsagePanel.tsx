@@ -1,4 +1,4 @@
-// The Usage tab's body (inspector.md §5, §7): where the targets are used
+// The Usage tab's body: where the targets are used
 // (from the companion plugin's usage index) and what they are attached to
 // ("Uploaded to" in wp-admin), with attach / detach through the post picker.
 //
@@ -10,7 +10,7 @@
 //   actions apply to those.
 //
 // The index can't see everything (theme files, custom CSS, other plugins'
-// settings) and may still be building (D22); the footnote says both.
+// settings) and may still be building; the footnote says both.
 // Lives in the lazy panel chunk (Panel.tsx imports it).
 
 import { ActionIcon, Button } from '@mantine/core'
@@ -642,7 +642,7 @@ function BatchUsage({ ids, hidden }: { ids: number[]; hidden: number }) {
   })
   const itemsLoaded = !hydrated.pending
 
-  // Who may be changed (D9): own media; others' stay as they are.
+  // Who may be changed: own media; others' stay as they are.
   const allowed: LibraryItemFull[] = []
   const notNow: { item: LibraryItemFull; reason: string }[] = []
   let foreign = 0

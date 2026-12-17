@@ -1,4 +1,4 @@
-// D94: while bootstrap says `update-available`, an icon next to the account
+// While bootstrap says `update-available`, an icon next to the account
 // menu that can't be dismissed. It opens a popover with the banner's content
 // (UpdatePanel, in the lazy `ui` chunk); the phone has it in the More menu.
 

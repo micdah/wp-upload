@@ -1,4 +1,4 @@
-// The `command-ui` feature (track B5, system.md §4): the `?` shortcut sheet and
+// The `command-ui` feature: the `?` shortcut sheet and
 // the Mod+K command palette. The shell renders <CommandLayer/> once. This file
 // only implements the two commands; both dialogs are one lazy chunk
 // (Dialogs.tsx).

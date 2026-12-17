@@ -17,10 +17,9 @@ import {
 } from './justifiedLayout'
 import { syntheticCollectionRows } from './syntheticCollection'
 
-// Spike C1, the pure part: correctness of the ported justified layout and the
-// helpers around it, plus its speed at 50k and 100k items (plan §9: ≤ 50 ms
-// at 50k). Timings are logged for the decision note and only asserted
-// against a generous ceiling, so slower CI hardware doesn't flake.
+// The justified layout and the helpers around it, plus its speed at 50k and
+// 100k items (≤ 50 ms at 50k). Timings are logged and only asserted against a
+// generous ceiling, so slower CI hardware doesn't flake.
 
 const KIND = (name: (typeof MEDIA_KINDS)[number]) => MEDIA_KINDS.indexOf(name)
 
@@ -61,7 +60,7 @@ describe('aspectRatio', () => {
 describe('computeJustifiedLayout', () => {
   const options = { containerWidth: 1000, targetHeight: 200, gap: 2 }
 
-  it('packs rows like the prototype and fits full rows to the width', () => {
+  it('packs rows at the target height and fits full rows to the width', () => {
     // Ratios 1.5 each: 3 tiles at 200 px = 900 + 4 < 1000, the 4th closes it.
     const layout = computeJustifiedLayout(
       rowsOf(Array.from({ length: 10 }, () => [300, 200] as [number, number])),
@@ -183,7 +182,7 @@ describe('lookups and neighbours', () => {
     expect(verticalNeighbour(layout, 9, 1)).toBe(9)
   })
 
-  it('pages ↑/↓ by about a viewport, at least a row, clamped at the ends (D68)', () => {
+  it('pages ↑/↓ by about a viewport, at least a row, clamped at the ends', () => {
     const row = (layout.rowTop[1] as number) - (layout.rowTop[0] as number)
     // A page shorter than a row still moves one row.
     expect(pageNeighbour(layout, 1, 1, 10)).toBe(5)
@@ -286,7 +285,7 @@ describe('lookups and neighbours', () => {
   })
 })
 
-describe('layout speed (logged for docs/media-manager/tracks/spikes/C1.md)', () => {
+describe('layout speed (logged)', () => {
   // Medians of several runs, after a warm-up, so JIT start-up isn't counted.
   function medianMs(run: () => void, repeats = 7): number {
     run()
@@ -321,7 +320,7 @@ describe('layout speed (logged for docs/media-manager/tracks/spikes/C1.md)', () 
           )
         }
       }
-      console.log(`[C1] node layout ${count}: ${results.join(', ')}`)
+      console.log(`[layout speed] node layout ${count}: ${results.join(', ')}`)
       // Budget is 50 ms at 50k; 4× headroom for slow CI machines.
       expect(worst).toBeLessThan(count === 50_000 ? 200 : 400)
     },

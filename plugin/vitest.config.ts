@@ -1,4 +1,4 @@
-// Contract tests of the companion plugin over HTTP (plugin-api.md §2.4),
+// Contract tests of the companion plugin over HTTP,
 // against a running stack: `dev/run test plugin-contract` (test mode, the
 // built plugin) or, from the host, `npx vitest run --config plugin/vitest.config.ts`
 // against this worktree's `dev/run up dev` stack. See tests/contract/support/env.ts.

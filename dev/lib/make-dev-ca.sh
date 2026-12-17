@@ -1,5 +1,5 @@
 #!/bin/sh
-# Creates the `test` mode's dev CA and the proxy's server certificate (plan §5.3).
+# Creates the `test` mode's dev CA and the proxy's server certificate.
 # Runs inside the `ca` one-off service (dev/compose.yml) as the host user, so `dev/run` needs
 # nothing on the host but Docker. The CA is trusted only by containers in the stack.
 #

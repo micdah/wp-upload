@@ -1,13 +1,12 @@
-// The `folders` feature (track A3): the FileBird folder column, drag and drop
-// to folders, Move to… and the folder commands (folders.md, interaction-spec
-// §6–§7).
+// The `folders` feature: the FileBird folder column, drag and drop to
+// folders, Move to… and the folder commands.
 //
 // The shell renders <FolderColumn/> inside its folder <aside> whenever
 // FileBird is active, and calls register() once at start-up.
 //
-// This entry is in the initial chunk (plan §9, D31), so it stays thin: the
-// commands and a wrapper that lazily loads the column. Everything else (the
-// tree, menus, the Move dialog, drag and drop, the operations in
+// This entry is in the initial chunk, which has a size budget, so it stays
+// thin: the commands and a wrapper that lazily loads the column. Everything
+// else (the tree, menus, the Move dialog, drag and drop, the operations in
 // actions.tsx) is a lazy chunk, fetched as soon as the column mounts. A
 // command that runs before then loads it on demand.
 
@@ -25,7 +24,8 @@ declare module '../../core/commands/registry' {
   interface CommandMap {
     /**
      * Inside a folder: the targets (or `ids`) go to Uncategorized. Menus and
-     * the palette only, no key (D93).
+     * the palette only, no key: Delete moves to the Trash, inside a folder
+     * too.
      */
     'folders.remove-from-folder': { ids?: number[] } | undefined
     'folders.expand-all': undefined
@@ -79,7 +79,7 @@ export function register(): void {
 
   // The keys (N, R, M, ContextMenu) are core's DEFAULT_BINDINGS. The
   // commands stay available even when they can't do anything, so a press
-  // always explains itself in a toast (folders.md §9) instead of doing
+  // always explains itself in a toast instead of doing
   // nothing.
   implementCommand('folders.create', {
     run: async () => {
@@ -93,7 +93,7 @@ export function register(): void {
       actions.startRename(viewedFolder())
     },
   })
-  // `ids` (detail's More menu, D54): exactly those items, not the targets.
+  // `ids` (detail's More menu): exactly those items, not the targets.
   implementCommand('folders.move-to', {
     run: async (args) => {
       const actions = await loadActions()

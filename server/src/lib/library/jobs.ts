@@ -26,13 +26,13 @@ import { LibraryError, toLibraryError } from './errors.ts'
 import { hydrateItems } from './normalise/items.ts'
 import type { MultipartBody } from './pluginClient.ts'
 
-// The job registry of /api/library/* (server-api.md §7.13): uploads and the
+// The job registry of /api/library/*: uploads and the
 // long image operations run as in-memory background jobs that the client
 // polls with `jobs` and `upload/jobs`. A job waits in `queued` for a slot of
 // the server's WordPress concurrency budget (acquireSlot/releaseSlot in
 // uploadJobs.ts). Most jobs hold that slot until they finish; a long job of
 // many small steps (regenerate) takes it per step instead, so uploads
-// interleave (D48). Finished jobs stay readable for
+// interleave. Finished jobs stay readable for
 // LIMITS.finishedJobTtlMs; a restart forgets every job.
 //
 // Also here: the streamed multipart bodies the upload and replace jobs send.
@@ -101,7 +101,7 @@ interface JobRecord {
 const jobs = new Map<string, JobRecord>()
 const running = new Set<Promise<void>>()
 
-/** ISO 8601 UTC with whole seconds (server-api.md §1). */
+/** ISO 8601 UTC with whole seconds. */
 export function isoNow(): string {
   return `${new Date().toISOString().slice(0, 19)}Z`
 }

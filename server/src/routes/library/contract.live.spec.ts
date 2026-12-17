@@ -6,7 +6,7 @@ import { app } from '../../app.ts'
 import { env } from '../../config/env.ts'
 import { maintenanceIdle } from './bootstrap.ts'
 
-// Track F2's shared contract suite (CR-F2-5) against the real server: the
+// The shared contract suite against the real server: the
 // same checks the client's fake passes (fake.contract.spec.ts) run here
 // against this server, talking to the live stack's WordPress and plugin, so
 // the mock and the server can't drift apart.
@@ -35,8 +35,8 @@ afterAll(async () => {
   if (!server) return
   await new Promise<void>((resolve) => server?.close(() => resolve()))
   // Let the maintenance loop the suite's bootstrap started settle, but never
-  // wait forever: against a plugin whose usage index is a stub, `more` stays
-  // true and the loop never ends (P1 handoff §3).
+  // wait forever: against a plugin whose maintenance never finishes, `more`
+  // stays true and the loop never ends.
   await Promise.race([
     maintenanceIdle(),
     new Promise((resolve) => setTimeout(resolve, 10_000)),

@@ -1,7 +1,7 @@
 import type { Folder } from '../../../../../../shared/library-api'
 
-// Deterministic synthetic folder lists for spike C3: the `large` seed's 300
-// folders (plan §5) and a 5k stress case. Same shape as the API's
+// Deterministic synthetic folder lists: the `large` seed profile's 300
+// folders and a 5k stress case. Same shape as the API's
 // `FolderTree.folders`: flat, sorted by parent, then ord, then id.
 
 const WORDS = [

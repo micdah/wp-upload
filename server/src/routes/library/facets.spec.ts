@@ -15,7 +15,7 @@ import {
 } from '../../lib/library/specSupport.ts'
 import { isFacetControls } from './facets.ts'
 
-// GET facets with D67's `controls` (server-api.md §7.4).
+// GET facets with `controls`, the counts for the filter controls.
 
 const controls: FacetControls = {
   types: { image: 3, video: 1, audio: 0, document: 2 },
@@ -34,7 +34,7 @@ afterEach(async () => {
   await resetLibrary()
 })
 
-describe('GET facets controls (D67)', () => {
+describe('GET facets controls', () => {
   it('passes the plugin’s controls through', async () => {
     fakeLibrary({ [plugin('GET', '/facets')]: () => withControls })
     const res = await request(libraryApp()).get('/facets?folder=0&alt=missing')

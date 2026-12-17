@@ -1,5 +1,5 @@
-# `test` mode (plan §5.1): WordPress behind a TLS-terminating proxy, the production image under
-# /wp-upload/, and a dev CA that only the containers in this stack trust (§5.3).
+# `test` mode: WordPress behind a TLS-terminating proxy, the production image under
+# /wp-upload/, and a dev CA that only the containers in this stack trust.
 #
 # Hostnames inside the stack (network aliases of `proxy`):
 #   https://wpu.test/wp-upload/       the app (production image), prefix stripped
@@ -31,7 +31,7 @@ services:
       WPU_WP_URL: https://wp.wpu.test
       WPU_APP_USER: ${WPU_APP_USER:-}
       WPU_APP_PASSWORD: ${WPU_APP_PASSWORD:-}
-      # The separate Author user (D26); always an Author, whatever `role=` says.
+      # The separate Author user, for per-item permission tests; always an Author, whatever `role=` says.
       WPU_AUTHOR_USER: ${WPU_AUTHOR_USER:-}
       WPU_AUTHOR_APP_PASSWORD: ${WPU_AUTHOR_APP_PASSWORD:-}
       WPU_ADMIN_USER: ${WPU_ADMIN_USER:-}
@@ -41,10 +41,10 @@ services:
       WPU_ADMIN_APP_PASSWORD: ${WPU_ADMIN_APP_PASSWORD:-}
       WPU_LOGIN_USER: ${WPU_LOGIN_USER:-}
       WPU_LOGIN_PASSWORD: ${WPU_LOGIN_PASSWORD:-}
-      # The perf tier (D95): WPU_PERF=1 lets the @perf e2e specs and the heavy live specs run;
+      # The perf tier: WPU_PERF=1 lets the @perf e2e specs and the heavy live specs run;
       # WPU_PERF_REPORT_ONLY=true (the `[perf]` CI job) asks `perf` to report only.
       # WPU_TIMING_BUDGETS=enforce (the local perf tier only) enforces the client timing specs'
-      # and e2e a1-perf's budgets; otherwise only a frozen UI fails them.
+      # and e2e grid-perf's budgets; otherwise only a frozen UI fails them.
       WPU_PERF: ${WPU_PERF:-}
       WPU_PERF_REPORT_ONLY: ${WPU_PERF_REPORT_ONLY:-}
       WPU_TIMING_BUDGETS: ${WPU_TIMING_BUDGETS:-}

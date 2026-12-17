@@ -1,6 +1,6 @@
 // The confirm dialog itself (see confirm.tsx), a lazy chunk: Mantine's Modal
 // brings ScrollArea, a focus trap and scroll lock, which the initial chunk
-// shouldn't pay for (D31).
+// shouldn't pay for.
 
 import { Button, Group, Modal, Stack, Text, TextInput } from '@mantine/core'
 import { useState } from 'react'

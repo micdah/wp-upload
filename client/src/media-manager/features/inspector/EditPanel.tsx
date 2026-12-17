@@ -1,6 +1,5 @@
-// The Edit tab's body: the image editor's panel (track B1), which the editor
-// feature registers at start-up (`registerEditPanel`, bridge.ts). Empty
-// until it has.
+// The Edit tab's body: the image editor's panel, which the editor feature
+// registers at start-up (`registerEditPanel`, bridge.ts). Empty until it has.
 
 import { useBridge } from './bridge'
 

@@ -1,13 +1,10 @@
 <?php
 /**
- * POST /maintenance/step (plugin-api.md §5.21): one time-budgeted unit of
+ * POST /maintenance/step: one time-budgeted unit of
  * index work, driven by the server instead of WP-Cron.
  *
- * Order: lock → schemas → media index → folder column → usage index (P2,
- * through UsageBridge) → unlock. Bumps the rev only when something visible
- * changed.
- *
- * Owned by track P1.
+ * Order: lock → schemas → media index → folder column → usage index →
+ * unlock. Bumps the rev only when something visible changed.
  *
  * @package WpUpload\Companion
  */
@@ -17,7 +14,7 @@ namespace WpUpload\Companion\Rest;
 use WpUpload\Companion\FileBird\Adapter;
 use WpUpload\Companion\Index\IndexStatus;
 use WpUpload\Companion\Index\MediaIndex;
-use WpUpload\Companion\Index\UsageBridge;
+use WpUpload\Companion\Index\UsageIndex;
 use WpUpload\Companion\Mutation\OptionLock;
 use WpUpload\Companion\Plugin;
 use WpUpload\Companion\Rev;
@@ -72,7 +69,7 @@ final class MaintenanceController {
 		$changed = false;
 		try {
 			MediaIndex::ensure_schema();
-			UsageBridge::ensure_schema();
+			UsageIndex::ensure_schema();
 
 			$media        = MediaIndex::step( $deadline );
 			$did['media'] = $media['did'];
@@ -84,7 +81,7 @@ final class MaintenanceController {
 			}
 
 			if ( microtime( true ) < $deadline ) {
-				$usage        = UsageBridge::step( $deadline );
+				$usage        = UsageIndex::step( $deadline );
 				$did['usage'] = $usage['did'];
 				$changed      = $changed || $usage['changed'];
 			}

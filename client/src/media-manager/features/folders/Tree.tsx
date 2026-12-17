@@ -1,6 +1,5 @@
-// The folder tree (folders.md §2–§3, §6): a custom flattened ARIA tree,
-// virtualised with TanStack Virtual, with Pragmatic drag and drop (plan §3,
-// spike C3).
+// The folder tree: a custom flattened ARIA tree, virtualised with TanStack
+// Virtual, with Pragmatic drag and drop.
 //
 // - Rows come from buildEntries() (entries.ts) and are absolutely positioned
 //   by the virtualiser; aria-level / posinset / setsize carry the hierarchy,
@@ -110,7 +109,7 @@ const NAME_TIP_DELAY_MS = 500
  */
 let lastPlayedFlash = 0
 
-/** Hover time before a closed folder opens during a drag (folders.md §6). */
+/** Hover time before a closed folder opens during a drag. */
 export const AUTO_EXPAND_MS = 700
 
 const ROW_HEIGHT = 30
@@ -492,7 +491,7 @@ export function Tree({
     [rowElement, indexOfRef, virtualizer],
   )
 
-  // ---- Keyboard (folders.md §3) ------------------------------------------------
+  // ---- Keyboard ------------------------------------------------------------------
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     const target = event.target as HTMLElement

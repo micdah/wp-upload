@@ -15,11 +15,10 @@ import { failOnReactWarnings } from '../../test/consoleErrors'
 import { cleanupLibrary, renderLibrary } from '../../test/renderLibrary'
 import { detailRegion, findStageMedia, probeLibrary, rowsOf } from './testing'
 
-// The filmstrip (interaction-spec §5): the collection in a virtual strip,
-// the current item outlined and centred, selection rings, clicks that match
-// the grid (D75: a plain click steps without selecting), keyboard focus
-// follows ←/→ (which move the focus, not the selection, D68), and the tile
-// upload state.
+// The filmstrip: the collection in a virtual strip, the current item
+// outlined and centred, selection rings, clicks that match the grid (a plain
+// click steps without selecting), keyboard focus follows ←/→ (which move the
+// focus, not the selection), and the tile upload state.
 
 failOnReactWarnings()
 afterEach(cleanupLibrary)
@@ -93,7 +92,7 @@ describe('the filmstrip', () => {
     expect(picture(other)).toBeLessThan(1)
   })
 
-  it('cells drag onto folders and stay selectable as far as CSS goes (A3 CR-2)', async () => {
+  it('cells drag onto folders and stay selectable as far as CSS goes', async () => {
     const { id } = await openAt(20)
     const cell = cellOf(id)
     await waitFor(() => expect(cell.getAttribute('draggable')).toBe('true'))
@@ -103,7 +102,7 @@ describe('the filmstrip', () => {
     expect(style.getPropertyValue('-webkit-user-select')).not.toBe('none')
   })
 
-  it('a click steps there, replacing the history entry, and selects nothing (D75)', async () => {
+  it('a click steps there, replacing the history entry, and selects nothing', async () => {
     const user = userEvent.setup()
     const { rows, search, history } = await openAt(5)
     act(() =>
@@ -134,7 +133,7 @@ describe('the filmstrip', () => {
     expect(history.entries().searches).toHaveLength(entries)
   })
 
-  it('the check circle shows on the stage cell, and on all while anything is selected (D75)', async () => {
+  it('the check circle shows on the stage cell, and on all while anything is selected', async () => {
     const { rows, search, id } = await openAt(5)
     const other = (rows[7] as { id: number }).id
     const third = (rows[8] as { id: number }).id
@@ -192,7 +191,7 @@ describe('the filmstrip', () => {
     await user.keyboard('{/Control}')
     expect(search()).toContain(`item=${id}`)
     expect(coreStore.getState().selection.has(other)).toBe(true)
-    // The focus stays on the item on stage (D68), so X still toggles it.
+    // The focus stays on the item on stage, so X still toggles it.
     expect(coreStore.getState().focus).toBe(id)
     // Selected cells keep the ring and check (aria-selected).
     await waitFor(() =>
@@ -207,7 +206,7 @@ describe('the filmstrip', () => {
     expect(coreStore.getState().focus).toBe(id)
   })
 
-  it('Shift+click selects the range from the item on stage in collection order, without stepping (D75)', async () => {
+  it('Shift+click selects the range from the item on stage in collection order, without stepping', async () => {
     const user = userEvent.setup()
     const { rows, search } = await openAt(5)
     const idAt = (index: number) => (rows[index] as { id: number }).id
@@ -240,7 +239,7 @@ describe('the filmstrip', () => {
     expect(search()).toContain(`item=${idAt(6)}`)
   })
 
-  it('Shift+click after a grid range and Enter ranges from the stage, not the grid’s anchor (D75)', async () => {
+  it('Shift+click after a grid range and Enter ranges from the stage, not the grid’s anchor', async () => {
     const user = userEvent.setup()
     await renderLibrary()
     const grid = screen.getByRole('grid', { name: 'Media' })
@@ -267,7 +266,7 @@ describe('the filmstrip', () => {
     )
   })
 
-  it('a click WebKit aims at a cell’s check from a tap on its picture steps there (D75)', async () => {
+  it('a click WebKit aims at a cell’s check from a tap on its picture steps there', async () => {
     const { rows, search } = await openAt(5)
     const target = (rows[7] as { id: number }).id
     const cell = cellOf(target)
@@ -330,7 +329,7 @@ describe('the filmstrip', () => {
     expect(search()).toContain(`item=${next}`)
     await waitFor(() => expect(document.activeElement).toBe(cellOf(next)))
     expect(cellOf(next).tabIndex).toBe(0)
-    // Stepping moves the focus, never the selection (D68).
+    // Stepping moves the focus, never the selection.
     expect(coreStore.getState().focus).toBe(next)
     expect(coreStore.getState().selection.size).toBe(0)
     // X toggles the current item's selection from there too.
@@ -369,7 +368,7 @@ describe('the filmstrip', () => {
     act(() => setTileUploadState(id, null))
   })
 
-  it('is chrome: no text selection, and no user-select: none (iPad lesson)', async () => {
+  it('is chrome: no text selection, and no user-select: none', async () => {
     const { id } = await openAt(1)
     const cell = cellOf(id)
     expect(cell.closest('[data-mm-no-select]')).not.toBeNull()

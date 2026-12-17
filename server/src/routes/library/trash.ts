@@ -18,7 +18,7 @@ import {
 import { pluginClient, sendUntilDone } from '../../lib/library/pluginClient.ts'
 import { requireFeature } from './bootstrap.ts'
 
-// The Trash (server-api.md §7.14). The routes work whether or not trash is
+// The Trash. The routes work whether or not trash is
 // enabled: items trashed before MEDIA_TRASH was turned off can still be
 // restored or deleted.
 
@@ -53,7 +53,7 @@ trashRouter.post(
   }),
 )
 
-/** No body, or an empty JSON object (server-api.md §7.14). */
+/** No body, or an empty JSON object. */
 function requireEmptyBody(body: unknown): void {
   if (body === undefined || body === null) return
   if (typeof body !== 'object' || Array.isArray(body)) {

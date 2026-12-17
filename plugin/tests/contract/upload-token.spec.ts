@@ -1,4 +1,4 @@
-// Contract tests for upload tokens (plugin-api.md §5.22, feature `upload-token`, D92): every
+// Contract tests for upload tokens (feature `upload-token`): every
 // `POST /wp/v2/media` from the app carries `meta[_wpu_upload_token]`, stored before the
 // sub-sizes, and `GET /media/by-upload-token/{token}` finds exactly that item, also after PHP
 // died making the sub-sizes.
@@ -16,7 +16,7 @@ import {
   plugin,
   rest,
   wpUrl,
-} from './support/p2.ts'
+} from './support/rest.ts'
 import {
   WP_EVAL_SKIP_REASON,
   wpEval,

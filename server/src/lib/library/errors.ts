@@ -11,10 +11,10 @@ import type { ApiError, ItemError } from '../../../../shared/library-api.ts'
 import { invalidateConnection } from '../../config/wpClient.ts'
 import { normaliseWpError } from '../wpUpload.ts'
 
-// Error handling for /api/library/* (server-api.md §2). Every non-2xx JSON
-// answer has the `ApiError` envelope, and every upstream (WordPress or
-// companion plugin) failure goes through toLibraryError(), which applies the
-// mapping table of server-api.md §2.3 top-down.
+// Error handling for /api/library/* (`docs/server-api.md`, "Errors"). Every
+// non-2xx JSON answer has the `ApiError` envelope, and every upstream
+// (WordPress or companion plugin) failure goes through toLibraryError(), which
+// applies the mapping table ("Mapping upstream errors") top-down.
 
 /** An error the library routes answer with as-is. */
 export class LibraryError extends Error {
@@ -88,7 +88,7 @@ const TIMEOUT_CODES = new Set(['ECONNABORTED', 'ETIMEDOUT', 'ERR_CANCELED'])
 
 /**
  * Maps any error from a library route or a WordPress/plugin call to the
- * status and `ApiError` body the browser gets (server-api.md §2.3). Also
+ * status and `ApiError` body the browser gets. Also
  * marks the WordPress connection down when WordPress answered 401.
  *
  * Accepts `LibraryError`s (answered as they are) and axios errors from
@@ -219,7 +219,7 @@ function mapUpstream(upstream: Upstream): MappedError {
       upstreamDetails,
     )
   }
-  // Not in the table (e.g. 405, 410, 429): an error of WordPress we can't
+  // Not in the table (e.g. 405, 410, 429): an error of WordPress the app can't
   // act on, reported like a 5xx.
   return error(
     502,
@@ -250,7 +250,7 @@ function error(
   }
 }
 
-// HTTP status of each plugin error code (plugin-api.md §4), for per-item
+// HTTP status of each plugin error code, for per-item
 // failures that become the error of a whole request (PATCH items/:id).
 const PLUGIN_ERROR_STATUS: Record<string, number> = {
   wpu_forbidden: 403,
@@ -332,7 +332,7 @@ export function sendLibraryError(res: Response, err: unknown): void {
 /**
  * The error handler of `libraryRouter`. Body-parser and multer errors are
  * left to the app's own `errorHandler`, which already answers them with the
- * codes server-api.md §2.2 lists (`invalid_json`, `file_too_large`, …).
+ * library codes (`invalid_json`, `file_too_large`, …).
  */
 export const libraryErrorHandler: ErrorRequestHandler = (
   err,
@@ -353,13 +353,13 @@ export const libraryErrorHandler: ErrorRequestHandler = (
 }
 
 // ---------------------------------------------------------------------------
-// Request validation helpers (server-api.md §1, §4.1)
+// Request validation helpers
 // ---------------------------------------------------------------------------
 
 /**
  * The query parameters of a request, as plain strings. Rejects parameters
  * the route doesn't know (so typos surface) and repeated ones; an empty
- * value counts as absent (server-api.md §1, §6).
+ * value counts as absent.
  */
 export function queryParams(
   req: Request,
@@ -380,7 +380,7 @@ export function queryParams(
 
 /**
  * Characters as WordPress counts them: code points, not UTF-16 units, so an
- * emoji counts once (the length limits of server-api.md §4.1).
+ * emoji counts once in the length limits.
  */
 export function characters(text: string): number {
   let count = 0
@@ -470,7 +470,7 @@ export function rejectUnknownFields(
 ): void {
   for (const key of Object.keys(body)) {
     if (!allowed.includes(key)) {
-      throw invalidRequest(key, `Unknown field "${key}".`)
+      throw invalidRequest(key, `Unknown field: ${key}.`)
     }
   }
 }

@@ -14,7 +14,7 @@ import { failOnReactWarnings } from '../../test/consoleErrors'
 import { cleanupLibrary, renderLibrary } from '../../test/renderLibrary'
 import { editorStore, tasksStore } from './store'
 
-// File maintenance in the Edit panel (inspector.md §6): Restore original,
+// File maintenance in the Edit panel: Restore original,
 // Regenerate (one, several), Replace file; the other states (Trash, still
 // processing); the palette commands; the logout reset. 1009 was edited in
 // place; 1029 is still processing; 1088 is a PDF.
@@ -220,7 +220,7 @@ describe('file maintenance', () => {
 })
 
 describe('states', () => {
-  it('says editing is unavailable in the Trash (D79), with no canvas', async () => {
+  it('says editing is unavailable in the Trash, with no canvas', async () => {
     await renderLibrary({ scenario: 'trash' })
     act(() => {
       const core = coreStore.getState()

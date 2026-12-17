@@ -9,7 +9,7 @@ import { asyncRoute, queryParams } from '../../lib/library/errors.ts'
 import { TIMEOUTS } from '../../lib/library/pluginClient.ts'
 import { triggerMaintenance } from './bootstrap.ts'
 
-// GET rev (server-api.md §7.2): cheap change detection. Shares the server's
+// GET rev: cheap change detection. Shares the server's
 // 2-second `/rev` refresh, so many polling clients cost one plugin call.
 
 export const revRouter = Router()

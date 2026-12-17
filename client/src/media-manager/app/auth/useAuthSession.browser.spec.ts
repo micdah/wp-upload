@@ -71,7 +71,7 @@ describe('useAuthSession and the session gate', () => {
     expect(sessionGate.state).toBe('active')
   })
 
-  it('calls onLoggedOut once the server confirmed the logout (M2 glue 4)', async () => {
+  it('calls onLoggedOut once the server confirmed the logout', async () => {
     answerSession(() => true)
     let loggedOut = 0
     const { result } = renderHook(() =>

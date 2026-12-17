@@ -118,12 +118,12 @@ install_pinned_plugin() {
   wpcli plugin install "/cache/downloads/$plugin_slug.$plugin_version.zip" --force
 }
 
-# FileBird Lite at the pinned version. Never touches its data (D17).
+# FileBird Lite at the pinned version. Never touches its data: FileBird is never modified.
 install_filebird() {
   install_pinned_plugin filebird "FileBird Lite" "$FILEBIRD_VERSION"
 }
 
-# Visual Portfolio (D22), active by default; `dev/run variant vp=off` hides it.
+# Visual Portfolio, active by default; `dev/run variant vp=off` hides it.
 install_visual_portfolio() {
   install_pinned_plugin visual-portfolio "Visual Portfolio" "$VISUAL_PORTFOLIO_VERSION"
 }
@@ -148,7 +148,7 @@ activate_plugin() {
 # bind-mounting plugin/dist/:
 # - a rebuild that replaces plugin/dist/ would leave a bind mount pointing at a deleted
 #   directory, while a copy taken before each suite is always the current build;
-# - plugin-contract can swap in the oldest supported build, or the mu-plugins install (D30),
+# - plugin-contract can swap in the oldest supported build, or the mu-plugins install,
 #   without recreating containers.
 #   install_as=plugin     plugins/wp-upload-companion/ (a regular plugin; activate it after)
 #   install_as=mu-plugin  mu-plugins/wp-upload-companion.php (the single file only)
@@ -177,7 +177,7 @@ remove_companion_build() {
   wpcli_shell 'rm -rf /var/www/html/wp-content/plugins/wp-upload-companion /var/www/html/wp-content/mu-plugins/wp-upload-companion.php'
 }
 
-# The companion plugin (track P1), when it exists: in dev mode its source is mounted
+# The companion plugin: in dev mode its source is mounted
 # (compose.plugin-source.yml), in test mode the current build is copied in first.
 activate_companion_plugin_if_present() {
   local plugin_dir="$PLUGIN_SOURCE_DIR"
@@ -199,7 +199,7 @@ activate_companion_plugin_if_present() {
   fi
 }
 
-# Creates the app user (Editor) and the Author user (D26) with their app passwords, and an app
+# Creates the app user (Editor) and the Author user with their app passwords, and an app
 # password for the administrator (the dev mu-plugin's admin-only eval route), keeping passwords
 # that still work. One wp-cli call for all three, because it also runs after every snapshot
 # restore.
@@ -327,7 +327,7 @@ import_snapshot_from_file() {
     wpcli sh /opt/wpu/snapshot.sh import "$profile" "/transfer/$(basename "$host_file")"
 }
 
-# A snapshot can predate the companion plugin (track P1 adds it later), Visual Portfolio or the
+# A snapshot can predate the companion plugin, Visual Portfolio or the
 # Author user, so activate the plugins and check the users after every restore. Variants come
 # back as they were when the snapshot was taken: the defaults.
 after_restore() {
@@ -413,7 +413,7 @@ seed_small_from_scratch() {
   take_snapshot small
 }
 
-# The perf profile (plan §5.4, spike X4): 50k attachments, 300 folders, 5k posts. The wp-cli
+# The perf profile: 50k attachments, 300 folders, 5k posts. The wp-cli
 # image's PHP has a 128 MB memory limit; the seed gets more headroom. It ends by running the
 # companion plugin's maintenance until its index is complete, so the snapshot holds it.
 seed_large_from_scratch() {

@@ -21,8 +21,7 @@
 // re-render before the event bubbles to us, which would otherwise make the
 // same Esc also close detail mode. The top Esc layer is snapshotted there
 // too: when Mantine closes a Popover that registered a layer, React removes
-// the layer before the bubble listener runs. See spike C4
-// (tracks/spikes/C4.md).
+// the layer before the bubble listener runs.
 
 import { commandAvailability, runCommand } from '../commands/registry'
 import { returnFocusToCenter } from '../ui/focusCenter'
@@ -222,7 +221,7 @@ function openModal(doc: Document): boolean {
 /**
  * What Enter and Space activate natively. Grid tiles are `gridcell`s and
  * folder tree rows are `treeitem`s, so neither matches. (The tree claims its
- * own keys with preventDefault(), not [data-mm-local-keys]; A3 handoff §3.)
+ * own keys with preventDefault(), not [data-mm-local-keys].)
  */
 export const CONTROL_SELECTOR = [
   'button',
@@ -249,7 +248,7 @@ export const CONTROL_SELECTOR = [
 /**
  * An expanded trigger whose own keydown closes its popup on Esc: a combobox
  * input (Mantine Select, Autocomplete, Combobox) or a listbox trigger. A
- * Menu or Popover button doesn't handle Esc, so it isn't one (spike C4).
+ * Menu or Popover button doesn't handle Esc, so it isn't one.
  */
 export function isExpandedComboboxTrigger(
   attribute: (name: string) => string | null,
@@ -374,7 +373,7 @@ export interface InstallOptions {
   /** The current mode: `detail` while `?item=` is set. */
   getMode(): KeyMode
   win?: Window
-  /** Called for every decision (spikes and debugging). */
+  /** Called for every decision (tests and debugging). */
   onDecision?(decision: KeyDecision, event: KeyboardEvent): void
 }
 
@@ -389,7 +388,7 @@ function tooltipMounted(doc: Document): boolean {
 }
 
 /**
- * D74: a hover tooltip hides on Esc (WCAG 1.4.13) through floating-ui's
+ * A hover tooltip hides on Esc (WCAG 1.4.13) through floating-ui's
  * useDismiss, which also stops the Esc's propagation, so the bubble listener
  * would never see it. Esc should still do its normal job in the same press:
  * once the handler that stopped it has returned, run the bubble step. The

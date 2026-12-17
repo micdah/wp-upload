@@ -1,5 +1,5 @@
-// The inspector tab that was open before Edit: Save and Cancel go back to it
-// (inspector.md §6, usually Info).
+// The inspector tab that was open before Edit (usually Info): Save and
+// Cancel go back to it.
 
 import { coreStore } from '../../core/state'
 import type { InspectorTab } from '../../core/state/store'

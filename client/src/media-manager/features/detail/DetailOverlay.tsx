@@ -1,6 +1,6 @@
-// Detail mode (interaction-spec §5): an overlay over the centre, opened by
-// `?item=` (Enter, double-click, or a deep link). The grid stays mounted and
-// inert underneath, so scroll position and selection survive the round trip.
+// Detail mode: an overlay over the centre, opened by `?item=` (Enter,
+// double-click, or a deep link). The grid stays mounted and inert
+// underneath, so scroll position and selection survive the round trip.
 //
 // It is the top bar (DetailBar), the stage (Stage, StageMedia, Player) and
 // the filmstrip (Filmstrip), all walking the same collection as the grid.
@@ -13,9 +13,8 @@
 //   there is no such place the step buttons hide;
 // - the item on stage is removed while open (deleted, trashed, removed from
 //   or moved out of the folder on view, restored from the Trash view;
-//   removal.ts): the item that took
-//   its place shows, and detail returns to the grid when nothing is left
-//   (system.md §4 "After any removal"); a deep link to a missing item shows
+//   removal.ts): the item that took its place shows, and detail returns to
+//   the grid when nothing is left; a deep link to a missing item shows
 //   "Item not found".
 
 import { useCallback, useEffect, useLayoutEffect, useRef } from 'react'
@@ -48,8 +47,8 @@ export function DetailOverlay() {
 
 /**
  * What a step button or swipe reaches. In the view: the neighbour, or the
- * end (D34). Outside it: whatever core's detail.step can do from the place
- * the item had, or nothing.
+ * end (stepping doesn't wrap around). Outside it: whatever core's
+ * detail.step can do from the place the item had, or nothing.
  */
 function stepTarget(
   index: number,
@@ -72,8 +71,7 @@ interface SeenAt {
 
 /**
  * When the item on stage is removed from the view (removal.ts), shows the
- * item that took its place, or returns to the grid when the view is empty
- * (system.md §4, folders.md §11).
+ * item that took its place, or returns to the grid when the view is empty.
  */
 function useStepAwayFromRemoved(
   id: number,

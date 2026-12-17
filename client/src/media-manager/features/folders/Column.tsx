@@ -1,6 +1,6 @@
-// The folder column (folders.md §2, lazily loaded by index.tsx): the header
+// The folder column (lazily loaded by index.tsx): the header
 // (FOLDERS, New folder, options ⋯, Hide), the Find folder box, the per-user
-// notice, and the tree with All files, Uncategorized, the Trash stub and the
+// notice, and the tree with All files, Uncategorized, the Trash row and the
 // folders. It also hosts the column's menus, the Move to… dialog, and the
 // drag sources on the grid's tiles.
 //
@@ -152,7 +152,7 @@ export function Column() {
     }
   }, [list.entries])
 
-  // The match count, spoken politely once typing pauses (folders.md §8).
+  // The match count, spoken politely once typing pauses.
   useEffect(() => {
     if (!list.searching) return
     const timer = setTimeout(() => {
@@ -333,7 +333,7 @@ export function Column() {
   )
 }
 
-/** Find folder (folders.md §8): Esc clears, then leaves; ↓ enters the tree. */
+/** Find folder: Esc clears, then leaves; ↓ enters the tree. */
 function SearchBox({
   value,
   treeRendered,

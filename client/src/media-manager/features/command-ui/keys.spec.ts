@@ -37,7 +37,7 @@ describe('chordParts', () => {
     expect(label('PageUp')).toEqual(['PgUp'])
     expect(label('Home')).toEqual(['Home'])
     expect(label('Enter')).toEqual(['Enter'])
-    // D81's Backspace: ⌫ on a Mac keyboard.
+    // Backspace (the Delete alias): ⌫ on a Mac keyboard.
     expect(label('Backspace')).toEqual(['Backspace'])
     expect(label('Backspace', true)).toEqual(['⌫'])
   })

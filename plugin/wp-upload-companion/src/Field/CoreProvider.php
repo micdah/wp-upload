@@ -1,14 +1,12 @@
 <?php
 /**
- * The `wpu` keys track P1 owns (plugin-api.md §7.1): kind, size and duration
+ * The core `wpu` keys: kind, size and duration
  * from the media index, the FileBird folder, permissions, trash time, poster,
  * original file, raw text and author.
  *
  * Width and height are exactly the collection row's numbers: an item without
  * an index row reports 0 × 0 and a kind derived from its MIME type, as
  * /collection does.
- *
- * Owned by track P1.
  *
  * @package WpUpload\Companion
  */

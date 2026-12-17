@@ -1,6 +1,6 @@
-// The collection query (server-api.md §6) as the client holds it.
+// The collection query as the client holds it.
 //
-// URL values (interaction-spec §1) go in as loose strings; out comes a
+// URL values go in as loose strings; out comes a
 // normalised `CollectionQuery`, the same shape the server echoes. It is the
 // query key of `collection` and `facets`, so equivalent URLs share one cache
 // entry, and it turns back into the query string with defaults left out.
@@ -92,7 +92,7 @@ export function normaliseSearch(
 /**
  * Loose URL values → the canonical query. Invalid values fall back to their
  * default (a hand-edited URL shouldn't break the page). In the Trash every
- * other filter and the sort are ignored (server-api.md §6), so they are
+ * other filter and the sort are ignored by the server, so they are
  * dropped here too.
  */
 export function normaliseCollectionQuery(

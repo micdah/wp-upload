@@ -1,5 +1,5 @@
-// Pending upload tiles (D63, D76): files the upload feature (B2) has taken
-// but WordPress doesn't have yet. The grid lays them out before its first
+// Pending upload tiles: files the upload feature has taken but WordPress
+// doesn't have yet. The grid lays them out before its first
 // row, outside the collection, the selection and focus; their look (ring,
 // progress, Retry) comes from the tile upload state under the same key.
 //

@@ -1,4 +1,4 @@
-// Our own item writes versus item reads that overlap them (the M3 race).
+// Our own item writes versus item reads that overlap them.
 //
 // `optimistic()` cancels the item reads in flight when a write starts, but a
 // read can still overlap the write: one that starts while the PATCH is on
@@ -35,7 +35,7 @@ interface WriteState {
   endedAtMs: Map<number, number>
 }
 
-/** How long after our own write a change of the item counts as ours (D64). */
+/** How long after our own write a change of the item counts as ours. */
 export const OWN_WRITE_WINDOW_MS = 10_000
 
 const states = new WeakMap<QueryClient, WriteState>()
@@ -111,7 +111,7 @@ export function isStaleItemRead(
 }
 
 /**
- * Whether a change of `id` is probably our own write's (D64: the "just
+ * Whether a change of `id` is probably our own write's (the "just
  * changed" flash skips those): one is in flight, or one ended within
  * OWN_WRITE_WINDOW_MS (its rev refetch may bring the change a bit later).
  */

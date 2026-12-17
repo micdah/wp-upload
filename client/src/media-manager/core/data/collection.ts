@@ -1,8 +1,8 @@
-// The ordered collection (server-api.md §7.3): the single source of order for
+// The ordered collection: the single source of order for
 // the grid, filmstrip, detail stepping, peek and Save & next.
 //
 // The response's flat `rows` (`[id, width, height, kindCode] × total`) is
-// kept as a `Uint32Array` (spike C5: half the memory of a number[] and a
+// kept as a `Uint32Array` (half the memory of a number[] and a
 // cheap copy at 50k), with accessors by index and a lazily built id → index
 // map. Snapshots are immutable: optimistic edits make new ones.
 
@@ -56,7 +56,7 @@ export function rowHeight(snapshot: CollectionSnapshot, index: number): number {
   return snapshot.rows[index * ROW_STRIDE + 2] ?? 0
 }
 
-/** Unknown codes (from a newer plugin) read as `other` (server-api.md §5). */
+/** Unknown codes (from a newer plugin) read as `other`. */
 export function rowKind(
   snapshot: CollectionSnapshot,
   index: number,
@@ -167,7 +167,8 @@ export interface UseCollectionRowsOptions {
 
 /**
  * The ordered rows of the collection for these URL params (loose values are
- * normalised; see params.ts). F1's `useCollection()` builds on this.
+ * normalised; see params.ts). core/collection's `useCollection()` builds on
+ * this.
  */
 export function useCollectionRows(
   params: CollectionParams | CollectionQuery,

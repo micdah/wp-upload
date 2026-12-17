@@ -1,4 +1,4 @@
-// The fake job registry (server-api.md §7.13). A job's state is a function of
+// The fake job registry. A job's state is a function of
 // time: queued → running → (processing, uploads only) → final, with phase
 // lengths set when it starts. The outcome is computed once, when the job
 // first reaches its end (`settle`), and that is when it changes the library.

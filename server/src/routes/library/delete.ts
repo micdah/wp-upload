@@ -18,7 +18,7 @@ import {
 import { pluginClient, sendUntilDone } from '../../lib/library/pluginClient.ts'
 import { requireFeature } from './bootstrap.ts'
 
-// POST items/delete (server-api.md §7.8): move to the Trash, or delete for
+// POST items/delete: move to the Trash, or delete for
 // good. 409 `wpu_trash_disabled` from the plugin fails the whole request.
 
 export const deleteRouter = Router()

@@ -1,6 +1,6 @@
 <?php
 /**
- * The `large` seed profile (implementation plan §5.4, spike X4). Run by `dev/run seed large`
+ * The `large` seed profile. Run by `dev/run seed large`
  * through `wp eval-file`, always on top of the freshly restored `base` snapshot. Only the `perf`
  * suite uses it. Never shipped.
  *
@@ -13,7 +13,7 @@
  *   with their own titles, dates from 2019 to mid-2026, alt text, captions, owners and parents;
  * - 300 FileBird folders (up to four levels deep), created through FileBird's own
  *   `Folder::newFolder()`, with about 70 % of the attachments assigned through
- *   `Folder::setFoldersForPosts()`, so FileBird's hooks fire (D17);
+ *   `Folder::setFoldersForPosts()`, so FileBird's hooks fire;
  * - 5 000 posts and pages, inserted with SQL, using the images in image blocks, galleries,
  *   classic `wp-image-N` markup and featured images.
  *
@@ -368,7 +368,7 @@ function wpu_large_create_synthetic_attachments( array $real_by_kind, $first_id,
 }
 
 // ---------------------------------------------------------------------------------------------
-// Folders, through FileBird's own functions only (D17).
+// Folders, through FileBird's own functions only, so its hooks fire.
 // ---------------------------------------------------------------------------------------------
 
 /**
@@ -532,7 +532,7 @@ function wpu_large_create_posts( $first_id, array $image_ids, array $owners ) {
 // ---------------------------------------------------------------------------------------------
 
 /**
- * Runs the companion plugin's maintenance step (contract §5.21) until it reports no more work,
+ * Runs the companion plugin's maintenance step (`docs/plugin-api.md`, "POST /maintenance/step") until it reports no more work,
  * when the plugin is active. Returns the number of steps, or null without the plugin.
  */
 function wpu_large_build_companion_index() {
