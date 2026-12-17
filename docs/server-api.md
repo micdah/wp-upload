@@ -582,7 +582,7 @@ inspector and detail mode ask for `view=full`.
 
 Autosave of one item's metadata from the inspector, and attach/detach.
 
-**Body:** `ItemPatch`, at least one field. Unknown fields → 400.
+**Body:** `ItemPatch`, at least one field. Unknown fields → 400 ("Unknown field: x.").
 
 ```ts
 interface ItemPatch {
