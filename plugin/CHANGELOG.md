@@ -6,20 +6,21 @@ major version only add to the API, and updates are rare because site owners inst
 
 Release headings read `## 1.0.0 (2026-12-01)` (or `## 1.0.0 - 2026-12-01`), with `- ` items written for site
 owners: `plugin/scripts/build.mjs` turns those sections into the zip's `changelog.json`, which the app shows
-on its update screens. Sections without a date, such as "Unreleased", are skipped.
+on its update screens as plain text, so items use no Markdown. Sections without a date, such as
+"Unreleased", are skipped.
 
-## 1.0.0 (draft: the date is set at release)
+## 1.0.0 (2026-12-17)
 
 - The first release of the companion plugin for the WordPress Media Uploader app. The app needs it: it
-  adds the routes the app's media manager uses, under `wp-json/wp-upload/v1`.
+  adds the REST routes the app's media manager uses.
 - Requires WordPress 7.0 or later and PHP 8.1 or later. On an older site it registers nothing and logs why.
 - Install it from the app's setup screen: download the zip and upload it under Plugins → Add New → Upload
-  Plugin, or copy the single file `wp-upload-companion.php` into `wp-content/mu-plugins/`.
+  Plugin, or copy the single file wp-upload-companion.php into wp-content/mu-plugins/.
 - Lists your whole media library, or one folder, in a stable order, and sorts and filters it by date, title,
   file name, file size, dimensions, type, month, orientation and missing alt text. Search covers alt text,
   file names and photo metadata too.
 - Edits titles, alt text, captions and descriptions of many items at once, and attaches or detaches media.
-- Moves media to the Trash and restores it (when the site has `MEDIA_TRASH` on), and deletes permanently.
+- Moves media to the Trash and restores it (when the site has MEDIA_TRASH on), and deletes permanently.
 - Shows where each item is used: featured images, blocks, classic content, galleries, the site logo and
   icon, and Visual Portfolio galleries. Places in posts you can't read are only counted.
 - Crops, rotates, flips and scales images in place, keeping their address, with undo and Restore original;
