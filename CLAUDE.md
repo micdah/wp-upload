@@ -1,56 +1,96 @@
 # wp-upload
 
-Web app for uploading many media files to a WordPress site in parallel via the WordPress REST API.
+A self-hosted media manager for a WordPress site: a React client, an Express server that proxies to the
+WordPress REST API, and a companion WordPress plugin that the app requires. Docs:
+[architecture](docs/architecture.md), [behaviour](docs/behaviour.md), [development](docs/development.md),
+[server API](docs/server-api.md), [plugin API](docs/plugin-api.md), [decisions](docs/adr/README.md).
+
+## Decisions
+
+- `docs/adr/` records *why* the app works as it does. Read the relevant ADR before changing behaviour it
+  covers, and follow the coherence rule in `docs/adr/README.md`.
+- Don't work around an ADR. Reversing or narrowing one needs the owner's agreement and an amended or new ADR
+  in the same change.
+- `docs/architecture.md` and `docs/behaviour.md` say *what*, and link to ADRs for *why*.
 
 ## Layout
 
-npm workspaces:
+npm workspaces (`server`, `client`, `e2e`, `plugin`) plus:
 
-- `server/` — Express 4 on Node 24, running `.ts` files directly (no build step). Proxies to the WordPress
-  REST API and the optional FileBird API, and serves the built client from `client/dist` with an SPA
-  fallback. A login page sets a signed session cookie (`server/src/lib/session.ts`) that every `/api` route
-  requires. The page shell, static assets and `/healthz` are public. There is no HTTP Basic Auth, and nothing
-  may send a `WWW-Authenticate` challenge, because that makes browsers show their own login prompt.
-- `client/` — Vite 8 + React 19 + Mantine 9. Talks to the server only through its `/api` routes and the
-  `session` endpoint (log in, log out, current user).
+- `server/` — Express 4 on Node 24, running `.ts` files directly (no build step). `src/routes/library/` has
+  one router per area under `/api/library`; `src/lib/library/` the plugin client, rev-keyed cache, error
+  mapping, jobs and normalisers. It serves the built client from `client/dist` with an SPA fallback. A login
+  page sets a signed session cookie (`src/lib/session.ts`) that every `/api` route requires. The page shell,
+  static assets and `/healthz` are public. There is no HTTP Basic Auth, and nothing may send a
+  `WWW-Authenticate` challenge, because that makes browsers show their own login prompt.
+- `client/` — Vite 8, React 19, Mantine 9. `src/media-manager/` holds the app: `app/` (boot, auth, screens),
+  `shell/`, `core/` (state, url, data, collection, commands, keymap, perms, ui, dnd, uploads), `features/`
+  (one directory per area), `theme/`, `mocks/` (the fake library for the mock build and tests). It talks to
+  the server only through `api/library/...` and the `session` endpoint.
+- `shared/` — wire types shared by server and client (`library-api.ts`, `plugin-api.ts`), zod schemas and
+  fixtures. Files the server imports at runtime must have no dependencies.
+- `plugin/` — the companion plugin (`wp-upload-companion/`), its single-file build, contract tests and
+  changelog.
+- `dev/` — the Docker dev and test stack, driven by `dev/run` (`dev/run --help`).
+- `e2e/` — Playwright: `mock/` against the mock build, `live/` against the production image under
+  `/wp-upload/`.
+- `scripts/` — repo checks (dependency audit, process-reference guard).
 
 ## Commands
 
-Run the same steps as CI (`.github/workflows/ci.yml`) before considering a change done:
+The `ci.yml` steps, before considering any change done:
 
 ```sh
 npm ci
-npm run check                  # Biome format + lint
+npm run check                  # Biome format and lint, plus the process-reference guard
 npm run typecheck -w client
 npm run build                  # builds client/dist
 npm run typecheck -w server
 npm run test -w server         # Vitest; reads client/dist, so build first
 ```
 
-The media manager adds client tests and a Docker test stack (`dev/run --help`). Its gate
-(`docs/media-manager/test-speed.md` §0, decision D95):
+The test tiers (details in `docs/development.md`):
 
 ```sh
 dev/run test changed           # while working: only the suites and specs the change can affect
-npm ci                         # then, once at the end:
-dev/run test all               # the full gate in parallel, client unit + browser specs and the
-                               # bundle budget included (seeds from a shared cache)
-npm run budget -w client       # report the initial-chunk number
+npm ci && dev/run test all     # once at the end: every suite in parallel
+npm run budget -w client       # bundle numbers
 dev/run test perf-tier         # only when performance-relevant code changed
 ```
 
-A flaky test is a bug: root-cause and fix it, never rerun a suite to prove stability.
-
-`npm run dev` runs both dev servers; Vite proxies `/api` and `/session` to the server on port 3001.
+`npm run dev` runs both dev servers (after `dev/run up dev`); Vite proxies `/api` and `/session` to the
+server on port 3001. `npm run dev:mock -w client` runs the UI against the fake library.
+`npm run screenshots -w e2e` re-renders the README's screenshots and demo when the UI they show changes.
 
 ## Conventions
 
-- Biome formatting: single quotes, no semicolons, 2-space indent. The husky pre-commit hook runs
+- Biome: single quotes, no semicolons, 2-space indent. The husky pre-commit hook runs
   `biome check --write --staged`.
-- Tests are colocated: `*.spec.ts` under `server/src` (Vitest + supertest), and under `client/src` (Vitest:
-  `*.spec.ts` in Node, `*.browser.spec.tsx` in Chromium). End-to-end specs are in `e2e/` (Playwright),
-  plugin contract tests in `plugin/tests/contract/`.
+- Tests are colocated: `*.spec.ts` under `server/src` (Vitest, supertest; `*.live.spec.ts` need the stack),
+  under `client/src` `*.spec.ts` (Node) and `*.browser.spec.tsx` (Chromium); e2e in `e2e/`, plugin contract
+  tests in `plugin/tests/contract/`. Every behaviour gets a test at the cheapest layer that shows it.
+- A flaky test is a bug: root-cause and fix it, never rerun a suite to prove stability. Simulate slow paths
+  instead of waiting for them.
 - Conventional-commit prefixes (`feat:`, `fix:`, `docs:`, `chore:`, …) for commit subjects and PR titles.
+- **Keyboard:** match `event.key`, and use only keys typable on US and Danish layouts (letters, digits,
+  `, . - + ?`, named keys, `Ctrl/Cmd` with a letter or `Enter`); never `[ ] { } \ | @ $ ~`, F-keys, Alt or
+  AltGr. Global keys go through `registerBindings`, Esc through `useKeyLayer`.
+- **iPad:** never `user-select: none` on anything clickable or focusable (mark chrome with `noSelectProps`);
+  take the pointer type from the press (`pressTarget`); the page never scrolls vertically. Reasons in
+  `docs/behaviour.md`, "iPad".
+- **Plugin:** never modify FileBird (its tables, options or schema); folder changes only through its PHP
+  functions. Plugin API changes are additive within a major, and shipped plugin source never changes
+  without a `WPU_VERSION` bump.
+
+## No process references
+
+Names describe behaviour, and comments state reasons. Code, comments, test titles, file names, messages and
+docs contain no paragraph numbers and no references to the planning process (its phases, work streams,
+experiments, reviews and change requests): someone who never saw that process must understand the repository
+from itself. The only decision reference allowed is an ADR number ("ADR 0007"), because ADRs are part of the
+repository. Refer to an API document by path and heading (`docs/server-api.md`, "Upload"). `npm run check`
+runs the guard that enforces this, `scripts/check-process-references.mjs`; its patterns and allowlist are in
+the script.
 
 ## The app must be deployable under any path
 
@@ -58,7 +98,7 @@ The app must work both at `/` and under any sub-path behind a reverse proxy that
 assume a particular mount path:
 
 - Client code never uses root-relative URLs. API calls use `api/...` (no leading slash), static files
-  `./...`.
+  `./...`. State lives in query parameters, never in path segments.
 - Keep `base: './'` in `client/vite.config.ts` so the build references `./assets/...`.
 - Tests in `server/src/app.spec.ts` check that the built `index.html` and JS bundle contain no
   root-relative URLs.

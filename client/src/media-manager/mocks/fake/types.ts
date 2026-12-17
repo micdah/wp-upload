@@ -56,6 +56,8 @@ export interface FakeItem {
   usage: FakeUsage[]
   /** stable seed for placeholder images (a picsum id for sample items) */
   imageSeed: string
+  /** `imageSeed` names a picsum.photos photo; otherwise local placeholders only */
+  picsum: boolean
   /** bytes of an uploaded file, served back by the media route (an edit renders asynchronously) */
   blob?: Blob | Promise<Blob>
   /** the bytes before the last in-place edit (Undo) */
