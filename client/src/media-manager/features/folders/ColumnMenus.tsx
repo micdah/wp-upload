@@ -1,6 +1,6 @@
 // The column's menus:
 //
-// - FolderContextMenu: right-click or the ContextMenu key on a row (and the
+// - FolderContextMenu: right-click or the . key on a row (and the
 //   `folders.context-menu` command for the folder you're viewing): New
 //   subfolder, Rename, Move to…, Move up and Move down (reordering without a
 //   drag), Colour… (Pro), Delete folder. On All files and Uncategorized it
@@ -18,13 +18,9 @@ import { ActionIcon, Kbd, Menu, Popover, Tooltip } from '@mantine/core'
 import {
   type CSSProperties,
   type KeyboardEvent,
-  type Ref,
-  useEffect,
   useLayoutEffect,
   useRef,
-  useState,
 } from 'react'
-import { createPortal } from 'react-dom'
 import { useStore } from 'zustand'
 import type { FolderRef } from '../../../../../shared/library-api'
 import {
@@ -33,6 +29,16 @@ import {
   isCompactViewport,
   useCore,
 } from '../../core/state'
+import {
+  ContextMenu,
+  type ElementAnchor,
+  PointTarget,
+  refocusIfLost,
+  useCloseOnNavigation,
+  useCloseOnScroll,
+  useFocusFirstItem,
+  useMenuPoint,
+} from '../../core/ui/contextMenu'
 import {
   CheckIcon,
   ChevronDownIcon,
@@ -73,142 +79,14 @@ export const FOLDER_COLORS: readonly (readonly [string, string])[] = [
   ['Pink', '#ff49db'],
 ]
 
-type Point = { x: number; y: number }
-
-/** Frames to wait for a row to settle (a reveal scroll, the drawer sliding in). */
-const MAX_SETTLE_FRAMES = 30
-const FALLBACK_POINT: Point = { x: 24, y: 120 }
-
-/** Whether an ancestor is animating (the drawer sliding in). */
-function isAnimating(element: Element | null | undefined): boolean {
-  if (!element || typeof document.getAnimations !== 'function') {
-    return false
+/** A tree row as a menu's anchor: revealed first, as it may not be rendered. */
+function rowAnchor(row: RowRef): ElementAnchor {
+  return {
+    element: () => treeApi()?.rowElement(row) ?? null,
+    reveal: () => {
+      treeApi()?.revealRow(row)
+    },
   }
-  return document.getAnimations().some((animation) => {
-    const target =
-      animation.effect instanceof KeyframeEffect
-        ? animation.effect.target
-        : null
-    return (
-      animation.playState === 'running' &&
-      target instanceof Element &&
-      target !== element &&
-      target.contains(element)
-    )
-  })
-}
-
-/**
- * Where a menu for `row` opens: the pointer, or just under the row once it
- * is revealed (a virtualised row may not be rendered) and has stopped moving.
- */
-function useMenuPoint(row: RowRef | null, anchor: Point | 'row' | null) {
-  const [point, setPoint] = useState<Point | null>(null)
-  useLayoutEffect(() => {
-    if (row === null || anchor === null) {
-      setPoint(null)
-      return
-    }
-    if (anchor !== 'row') {
-      setPoint(anchor)
-      return
-    }
-    setPoint(null)
-    treeApi()?.revealRow(row)
-    let previous: Point | null = null
-    let frames = 0
-    let frame = 0
-    const settle = () => {
-      const element = treeApi()?.rowElement(row)
-      const rect = element?.getBoundingClientRect()
-      const next = rect ? { x: rect.left + 24, y: rect.bottom + 2 } : null
-      const still =
-        next !== null &&
-        next.x === previous?.x &&
-        next.y === previous.y &&
-        !isAnimating(element)
-      if (still || frames >= MAX_SETTLE_FRAMES) {
-        setPoint(next ?? FALLBACK_POINT)
-        return
-      }
-      previous = next
-      frames += 1
-      frame = requestAnimationFrame(settle)
-    }
-    frame = requestAnimationFrame(settle)
-    return () => cancelAnimationFrame(frame)
-  }, [row, anchor])
-  return point
-}
-
-/**
- * An invisible fixed box at `point`: what the menu positions against, and
- * part of its click-outside check. It must take Mantine's target `ref`:
- * without it the dropdown sits at the top left and a click outside never
- * closes it. It lives in <body>, so a transformed ancestor (the sliding
- * drawer) can't offset it; the target's ARIA props are dropped, as the row
- * is the real opener.
- */
-function PointTarget({
-  point,
-  ref,
-}: {
-  point: Point
-  ref?: Ref<HTMLDivElement>
-}) {
-  return createPortal(
-    <div
-      ref={ref}
-      className={classes.menuPoint}
-      style={{ left: point.x, top: point.y } as CSSProperties}
-    />,
-    document.body,
-  )
-}
-
-/**
- * Closes an open menu when the page or any other scroller scrolls, since
- * its anchor would drift. It starts listening two frames late: the reveal
- * on opening may still be scrolling the tree.
- */
-function useCloseOnScroll(
-  open: boolean,
-  popup: string,
-  onScroll: () => void,
-): void {
-  const handler = useRef(onScroll)
-  handler.current = onScroll
-  useEffect(() => {
-    if (!open) return
-    const listener = (event: Event) => {
-      if (event.target instanceof Element && event.target.closest(popup)) {
-        return
-      }
-      handler.current()
-    }
-    let listening = false
-    let frame = requestAnimationFrame(() => {
-      frame = requestAnimationFrame(() => {
-        listening = true
-        window.addEventListener('scroll', listener, {
-          capture: true,
-          passive: true,
-        })
-      })
-    })
-    return () => {
-      cancelAnimationFrame(frame)
-      if (listening) {
-        window.removeEventListener('scroll', listener, { capture: true })
-      }
-    }
-  }, [open, popup])
-}
-
-/** Focus fell to <body> (its menu went away): nothing took it on purpose. */
-function focusIsLost(): boolean {
-  const active = document.activeElement
-  return active === null || active === document.body || !active.isConnected
 }
 
 function isRealFolderRef(index: FolderIndex, row: FolderRef): row is number {
@@ -228,24 +106,17 @@ export function FolderContextMenu({
   manualOrder: boolean
 }) {
   const menu = useStore(folderUiStore, (state) => state.menu)
-  const point = useMenuPoint(menu?.row ?? null, menu?.anchor ?? null)
+  const point = useMenuPoint(
+    menu === null
+      ? null
+      : menu.anchor === 'row'
+        ? rowAnchor(menu.row)
+        : menu.anchor,
+    menu,
+  )
   // An item that moves focus itself (rename, a dialog) keeps it.
   const keepFocus = useRef(false)
-  // Mantine's initial-focus placeholder is a focusable element inside
-  // role=menu, which axe refuses (aria-required-children); without it, focus
-  // goes to the first item here, and Mantine's arrow keys take it from there.
-  useLayoutEffect(() => {
-    if (!point) return
-    const frame = requestAnimationFrame(() => {
-      const menu = document.querySelector('[data-mm-folder-menu]')
-      // Already in the menu: an arrow pressed meanwhile must not be undone.
-      if (menu?.contains(document.activeElement)) return
-      menu
-        ?.querySelector<HTMLElement>('[data-menu-item]')
-        ?.focus({ preventScroll: true })
-    })
-    return () => cancelAnimationFrame(frame)
-  }, [point])
+  useFocusFirstItem(point, '[data-mm-folder-menu]')
   useCloseOnScroll(
     menu !== null && point !== null,
     '[data-mm-folder-menu]',
@@ -257,6 +128,9 @@ export function FolderContextMenu({
       focusRowNow(row)
     },
   )
+  useCloseOnNavigation(menu !== null, () =>
+    folderUiStore.setState({ menu: null }),
+  )
   if (!menu || !point) {
     return null
   }
@@ -264,20 +138,18 @@ export function FolderContextMenu({
   const real = isRealFolderRef(index, row)
   const name = real ? (index.byId.get(row)?.name ?? '') : 'Folders'
 
-  // Esc, or a click outside. Mantine reports that click on mousedown, before
-  // focus moves, so look afterwards: a click on a tile or another row keeps
-  // focus there.
+  // Esc, or a click outside: a click on a tile or another row keeps focus
+  // there.
   const close = () => {
     folderUiStore.setState({ menu: null })
     if (keepFocus.current) {
       keepFocus.current = false
       return
     }
-    setTimeout(() => {
-      if (focusIsLost()) {
-        requestRowFocus(row)
-      }
-    })
+    refocusIfLost(
+      () => requestRowFocus(row),
+      () => folderUiStore.getState().menu !== null,
+    )
   }
   const run = (action: () => void) => () => {
     keepFocus.current = true
@@ -286,116 +158,100 @@ export function FolderContextMenu({
   }
 
   return (
-    <Menu
-      opened
+    <ContextMenu
+      point={point}
       onClose={close}
-      position='bottom-start'
-      offset={0}
-      withinPortal
-      shadow='md'
-      returnFocus={false}
-      withInitialFocusPlaceholder={false}
+      label={real ? `Folder ${name}` : 'Folders'}
+      marker='data-mm-folder-menu'
     >
-      <Menu.Target>
-        <PointTarget point={point} />
-      </Menu.Target>
-      <Menu.Dropdown
-        aria-label={real ? `Folder ${name}` : 'Folders'}
-        data-mm-folder-menu=''
-      >
-        <Menu.Label>{name}</Menu.Label>
-        {real ? (
-          <>
-            <Menu.Item
-              leftSection={<FolderPlusIcon size={16} aria-hidden />}
-              rightSection={<Kbd size='xs'>N</Kbd>}
-              onClick={run(() => actions.startCreate(row))}
-            >
-              New subfolder
-            </Menu.Item>
-            <Menu.Item
-              leftSection={<EditIcon size={16} aria-hidden />}
-              rightSection={<Kbd size='xs'>R</Kbd>}
-              onClick={run(() => actions.startRename(row))}
-            >
-              Rename
-            </Menu.Item>
-            <Menu.Item
-              leftSection={<MoveIcon size={16} aria-hidden />}
-              rightSection={<Kbd size='xs'>M</Kbd>}
-              onClick={run(() => actions.moveFolderWithDialog(row))}
-            >
-              Move to…
-            </Menu.Item>
-            {([-1, 1] as const).map((step) => (
-              <ReasonMenuItem
-                key={step}
-                reason={actions.folderStepRefusal(
-                  index,
-                  row,
-                  step,
-                  manualOrder,
-                )}
-                leftSection={
-                  step < 0 ? (
-                    <MoveUpIcon size={16} aria-hidden />
-                  ) : (
-                    <MoveDownIcon size={16} aria-hidden />
-                  )
-                }
-                onClick={run(() => {
-                  requestRowFocus(row)
-                  void actions.moveFolderStep(row, step)
-                })}
-              >
-                {step < 0 ? 'Move up' : 'Move down'}
-              </ReasonMenuItem>
-            ))}
-            {pro && colorsWritable && (
-              <Menu.Item
-                leftSection={
-                  <ColorIcon
-                    size={16}
-                    aria-hidden
-                    style={{
-                      color: index.byId.get(row)?.color ?? undefined,
-                    }}
-                  />
-                }
-                onClick={run(() =>
-                  folderUiStore.setState({ colorPicker: row }),
-                )}
-              >
-                Colour…
-              </Menu.Item>
-            )}
-            <Menu.Divider />
-            <Menu.Item
-              className={classes.dangerItem}
-              leftSection={<DeleteIcon size={16} aria-hidden />}
-              rightSection={<Kbd size='xs'>Del</Kbd>}
-              onClick={run(() => void actions.confirmDeleteFolder(row))}
-            >
-              Delete folder
-            </Menu.Item>
-          </>
-        ) : (
+      <Menu.Label>{name}</Menu.Label>
+      {real ? (
+        <>
           <Menu.Item
             leftSection={<FolderPlusIcon size={16} aria-hidden />}
             rightSection={<Kbd size='xs'>N</Kbd>}
-            onClick={run(() => actions.startCreate(0))}
+            onClick={run(() => actions.startCreate(row))}
           >
-            New folder
+            New subfolder
           </Menu.Item>
-        )}
-      </Menu.Dropdown>
-    </Menu>
+          <Menu.Item
+            leftSection={<EditIcon size={16} aria-hidden />}
+            rightSection={<Kbd size='xs'>R</Kbd>}
+            onClick={run(() => actions.startRename(row))}
+          >
+            Rename
+          </Menu.Item>
+          <Menu.Item
+            leftSection={<MoveIcon size={16} aria-hidden />}
+            rightSection={<Kbd size='xs'>M</Kbd>}
+            onClick={run(() => actions.moveFolderWithDialog(row))}
+          >
+            Move to…
+          </Menu.Item>
+          {([-1, 1] as const).map((step) => (
+            <ReasonMenuItem
+              key={step}
+              reason={actions.folderStepRefusal(index, row, step, manualOrder)}
+              leftSection={
+                step < 0 ? (
+                  <MoveUpIcon size={16} aria-hidden />
+                ) : (
+                  <MoveDownIcon size={16} aria-hidden />
+                )
+              }
+              onClick={run(() => {
+                requestRowFocus(row)
+                void actions.moveFolderStep(row, step)
+              })}
+            >
+              {step < 0 ? 'Move up' : 'Move down'}
+            </ReasonMenuItem>
+          ))}
+          {pro && colorsWritable && (
+            <Menu.Item
+              leftSection={
+                <ColorIcon
+                  size={16}
+                  aria-hidden
+                  style={{
+                    color: index.byId.get(row)?.color ?? undefined,
+                  }}
+                />
+              }
+              onClick={run(() => folderUiStore.setState({ colorPicker: row }))}
+            >
+              Colour…
+            </Menu.Item>
+          )}
+          <Menu.Divider />
+          <Menu.Item
+            className={classes.dangerItem}
+            leftSection={<DeleteIcon size={16} aria-hidden />}
+            rightSection={<Kbd size='xs'>Del</Kbd>}
+            onClick={run(() => void actions.confirmDeleteFolder(row))}
+          >
+            Delete folder
+          </Menu.Item>
+        </>
+      ) : (
+        <Menu.Item
+          leftSection={<FolderPlusIcon size={16} aria-hidden />}
+          rightSection={<Kbd size='xs'>N</Kbd>}
+          onClick={run(() => actions.startCreate(0))}
+        >
+          New folder
+        </Menu.Item>
+      )}
+    </ContextMenu>
   )
 }
 
 export function ColorPicker({ index }: { index: FolderIndex }) {
   const folderId = useStore(folderUiStore, (state) => state.colorPicker)
-  const point = useMenuPoint(folderId, folderId === null ? null : 'row')
+  const point = useMenuPoint(
+    folderId === null ? null : rowAnchor(folderId),
+    folderId,
+  )
   const listRef = useRef<HTMLDivElement>(null)
   const folder = folderId === null ? undefined : index.byId.get(folderId)
 

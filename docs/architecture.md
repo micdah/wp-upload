@@ -124,7 +124,7 @@ client/src/
     shell/                layout, toolbar, panels, breakpoints, folder column resizer
     core/                 the shared foundation every feature builds on (below)
     features/             one directory per area: grid, filters, peek, detail, folders, breadcrumb,
-                          inspector, editor, upload, trash, system, command-ui, phone
+                          inspector, editor, upload, trash, item-menu, system, command-ui, phone
     theme/                Mantine theme from the design tokens, self-hosted Geist and Geist Mono fonts
     mocks/                a stateful fake library behind MSW, for the mock build and tests (never shipped)
     test/                 render helpers, the fake library harness, timing-budget helpers
@@ -237,6 +237,7 @@ The same word names the same thing in every layer, so it is clear what belongs t
 | Upload | `upload` | `core/uploads/` | `upload` | `UploadTokenController` | `upload*` |
 | Trash, delete and download | `trash` | `trash` | `trash`, `delete`, `download` | `TrashController`, `MediaController` (delete) | `trash*` |
 | System: boot, onboarding, plugin state, banners, revision polling | `system` (and `app/boot`) | `system` | `bootstrap`, `rev`, `pluginDownload` | `InfoController`, `MaintenanceController`, `Rev` | `system*` |
+| The item menu (media items' context menu) | `item-menu` | — | — | — | `item-menu*` |
 | Command palette and shortcut sheet | `command-ui` | `command-ui` | — | — | `command-ui*` |
 | Layout by width (phone, tablet, desktop) | `phone` (and `shell/`) | — | — | — | `responsive*` |
 

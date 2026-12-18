@@ -13,9 +13,11 @@ parts are built is in [architecture.md](architecture.md).
 - **Focus** is one item, the keyboard position. **Selection** is a set of items plus an anchor for ranges.
   They are separate (ADR 0015).
 - **Targets.** An action applies to the selection, or to the focused item when nothing is selected. The
-  inspector shows the same targets, so with nothing selected it follows the focus. In detail mode the
-  inspector and every "current item" command (`M`, `Delete`, `A`, `E`, the More menu) act on the item on
-  stage, never on a selection you can't see; bulk actions stay in the grid's selection bar.
+  inspector shows the same targets, so with nothing selected it follows the focus. The one exception is the
+  item menu opened on an item outside the selection: it acts on that item alone, and the selection stays
+  (ADR 0015). In detail mode the inspector and every "current item" command (`M`, `Delete`, `A`, `E`, the
+  More menu, the item menu) act on the item on stage, never on a selection you can't see; bulk actions stay
+  in the grid's selection bar.
 - **Bulk actions include hidden items.** Changing filters or sort keeps the selection, and actions apply to
   every selected item, also those the filters now hide; the selection bar and confirms say so ("12 selected
   · 3 hidden by filters"). Changing folder clears selection and focus.
@@ -61,7 +63,8 @@ the `Ctrl/Cmd+K` palette.
 | `Z`, `+` / `-`, `Space` | detail | Zoom Fit ↔ 100 %; zoom steps; play or pause video and audio |
 | `F`, `I` | any | Toggle the folder column; the inspector |
 | `E`, `A` | any | Edit image; jump to the alt text |
-| `N`, `R`, `M`, `ContextMenu` | grid (`M` anywhere) | New folder, rename folder, move to folder, folder menu |
+| `N`, `R`, `M` | grid (`M` anywhere) | New folder, rename folder, move to folder |
+| `.` | any | The item menu of the focused tile (the stage item in detail); without a focused tile, the folder menu |
 | `U` | any | Upload files |
 | `Delete` / `Backspace` | any | Move to Trash, after a small confirm |
 | `Shift+Delete` / `Shift+Backspace` | any | Delete permanently, after the full confirm |
@@ -121,7 +124,7 @@ See ADR 0016.
 - **`Shift+Delete`** deletes permanently, with the Trash on or off, after a confirm that shows thumbnails
   and where the items are used, and asks you to type the count for 25 items or more.
 - **Remove from folder** has no key. It is in the Delete button's menu inside a folder, in detail's More
-  menu and in the palette.
+  menu, in the item menu and in the palette.
 - **The Trash view** is `folder=trash`. A click focuses and the usual keys select. A trashed item's
   inspector is read-only (Info, Usage), and its actions are Restore and Delete permanently; `Space` peeks at
   it. Empty trash counts what is actually left when you confirm.
@@ -156,7 +159,8 @@ See ADR 0016.
   survives re-renders and refetches.
 - **Save & next** in the alt field: `Enter` saves and moves to the next item, keeping focus in the field;
   `Shift+Enter` goes back. At the end it steps back to the nearest earlier item still missing alt text. `A`
-  is unavailable on items without alt text (PDF, video, audio).
+  is unavailable on items without alt text (PDF, video, audio); with several selected it focuses the batch
+  alt field.
 - **Usage:** where the item is used, a featured-image warning, and attach or detach through a post picker
   (published posts only). Places in posts you can't read are only counted ("Used in 2 places you can't
   view"), and a parent post you can't read shows as "A post you can't view".
@@ -167,11 +171,35 @@ See ADR 0016.
   Before the first edit of a GIF it warns that an animated GIF keeps only its first frame.
 - Changes elsewhere show a brief "just changed" flash on a tile; your own saves don't.
 
+## The item menu
+
+- **Opening:** a right-click (a two-finger click on the iPad) on a tile, on detail's stage, on a filmstrip
+  cell or on a Trash tile opens it at the pointer; `.` opens it under the focused tile, or on the stage in
+  detail (also from the filmstrip). `.` on a folder-tree row, or in the grid with no focused tile, opens the
+  folder menu instead. There is no long press on touch. A Mac's Ctrl+click stays the app's toggle, not a
+  menu.
+- **What it acts on:** opened on a selected tile, the selection; on any other tile, that tile alone, which
+  takes the focus, and the selection stays (ADR 0015); in detail, the item on stage, or a filmstrip cell's
+  own item, selected or not. A filmstrip menu moves nothing: not the selection, the focus or the stage.
+- **Rows** run the same commands as their keys and buttons, so they behave alike (the same confirms and
+  dialogs). For one item: Open, Quick look, the edit rows (details, alt text, image), Download, Copy URL,
+  Open in wp-admin, the folder rows, and the delete rows last. For a selection the labels count the items,
+  the rows about one item (Open, Quick look, Copy URL, Open in wp-admin) leave, and Edit image stays, off
+  with "One image at a time". Detail and the filmstrip leave out Open and Quick look; the Trash offers
+  Restore, Download and Delete permanently.
+- **On an item outside the selection** the edit rows open the item in detail, where the inspector shows it,
+  and the selection is kept for when you return. The menu hides the keys that act on the selection there
+  (`A`, `E`, `M`, `Delete`); `Enter` and `Space` act on the focused tile, which is the menu's.
+- **On a filmstrip cell that isn't on stage** the edit rows first step the stage there (as a click on the
+  cell does), and the menu hides the keys, which act on the item on stage.
+- A row that can't run stays, off with its reason (ADR 0011). Edit details shows no key: `I` toggles the
+  inspector rather than opening it.
+
 ## Folders
 
 - The column lists All files, Uncategorized and the FileBird tree, with direct or nested counts, search that
   keeps ancestors visible, and create, rename (duplicate names become "Name (1)", explained in a toast),
-  delete (files move to Uncategorized) and a context menu (right-click or the `ContextMenu` key).
+  delete (files move to Uncategorized) and a context menu (right-click or the `.` key).
 - **Moving media:** drag tiles or the selection onto a folder, or `M` for a searchable Move to… dialog. Both
   have Undo.
 - **Every drag has a non-drag way:** Move up / Move down in the folder menu reorder a folder among its

@@ -56,6 +56,7 @@ import {
   usePendingRows,
 } from '../../core/uploads/pending'
 import { urlStore, useUrlState } from '../../core/url/useUrlState'
+import { ctrlClickToggled, openTileMenu } from '../item-menu'
 import { setGridController } from './controller'
 import { flashTiles } from './flash'
 import classes from './Grid.module.css'
@@ -668,6 +669,7 @@ function JustifiedGrid({
   const lastTapRef = useRef<(TapSample & { id: number }) | null>(null)
   const focusAtPressRef = useRef<number | null | undefined>(undefined)
   const onPointerSelect = useCallback((id: number, event: MouseEvent) => {
+    if (ctrlClickToggled(event)) return
     const store = coreStore.getState()
     const focusAtPress = focusAtPressRef.current
     focusAtPressRef.current = undefined
@@ -776,6 +778,7 @@ function JustifiedGrid({
           coreStore.getState().clearAll()
         }
       }}
+      onContextMenu={(event) => openTileMenu(event, 'grid', onPointerSelect)}
     >
       {pendingLayout && (
         <PendingRows

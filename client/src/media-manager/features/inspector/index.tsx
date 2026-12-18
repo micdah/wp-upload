@@ -225,14 +225,25 @@ function unavailable(code: string, reason: string): Availability {
   return { ok: false, code, reason }
 }
 
-/** `A` needs exactly one image-like target. */
+/**
+ * `A` needs an image-like target: the one target, or some among several
+ * (the batch panel's alt field).
+ */
 function focusAltAvailability(): Availability {
   const targets = currentItemTargetsUnordered()
   if (targets.size === 0) {
     return unavailable('no-target', 'Select an image first')
   }
   if (targets.size > 1) {
-    return unavailable('several', 'Select a single image')
+    // Stops at the first image or unknown kind: this runs on every store
+    // change, also with 50k selected.
+    for (const id of targets) {
+      const kind = kindOf(id)
+      if (kind === null || isImageLike(kind)) {
+        return { ok: true }
+      }
+    }
+    return unavailable('not-image', 'Only images have alt text')
   }
   const [id] = targets
   const kind = kindOf(id as number)
@@ -245,17 +256,24 @@ function focusAltAvailability(): Availability {
   return { ok: true }
 }
 
-/** Opens Info unless it shows, then the panel focuses the alt field. */
+/**
+ * Opens Info unless it shows, then the panel focuses the alt field: the
+ * item's, or the batch panel's for several targets.
+ */
 function focusAlt(): void {
-  const [id] = currentTargets()
-  if (id === undefined) {
+  const targets = currentItemTargetsUnordered()
+  if (targets.size === 0) {
     return
   }
+  const [first] = targets
   const state = coreStore.getState()
   if (!(isInspectorOpen(state) && state.panels.inspectorTab === 'info')) {
     state.selectInspectorTab('info')
   }
-  bridgeStore.getState().requestFocus({ id, field: 'alt' })
+  bridgeStore.getState().requestFocus({
+    id: targets.size === 1 ? (first as number) : null,
+    field: 'alt',
+  })
 }
 
 // ---------------------------------------------------------------------------

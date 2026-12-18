@@ -122,11 +122,11 @@ export function register(): void {
     run: async (args) => (await loadActions()).deleteTargets(args),
   })
   implementCommand('items.download', {
-    available: () =>
-      currentItemTargetsUnordered().size > 0
+    available: (args) =>
+      (args?.ids?.length ?? currentItemTargetsUnordered().size) > 0
         ? can('download')
         : no('no-target', 'Select media first'),
-    run: async () => (await loadActions()).downloadTargets(),
+    run: async (args) => (await loadActions()).downloadTargets(args?.ids),
   })
   implementCommand(
     'trash.open',
