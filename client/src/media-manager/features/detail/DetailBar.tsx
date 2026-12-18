@@ -12,12 +12,14 @@ import {
 import { useState } from 'react'
 import type { LibraryItemFull } from '../../../../../shared/library-api'
 import { runCommand } from '../../core/commands/registry'
-import { type CommandState, useCommand } from '../../core/commands/useCommand'
+import { useCommand } from '../../core/commands/useCommand'
 import { libraryApi } from '../../core/data/api'
 import { useFolderTree } from '../../core/data/folderTree'
 import { isMacPlatform } from '../../core/keymap/bindings'
 import { useKeyLayer } from '../../core/keymap/layers'
 import { isCompactViewport, useCore } from '../../core/state'
+import { CommandMenuItem } from '../../core/ui/CommandMenuItem'
+import { copyUrl } from '../../core/ui/clipboard'
 import {
   BackIcon,
   CopyIcon,
@@ -32,8 +34,6 @@ import {
   ZoomInIcon,
 } from '../../core/ui/icons'
 import { noSelectProps } from '../../core/ui/noSelect'
-import { ReasonMenuItem } from '../../core/ui/ReasonMenuItem'
-import { toast } from '../../core/ui/toast'
 import { useUrlState } from '../../core/url/useUrlState'
 import { deleteKeyHints, quoted } from '../trash/model'
 import classes from './Detail.module.css'
@@ -159,88 +159,6 @@ function ZoomButton({ item }: { item: AnyItem | null }) {
   )
 }
 
-/** Copies text to the clipboard, also where the async API isn't there. */
-async function copyText(text: string): Promise<boolean> {
-  try {
-    if (navigator.clipboard && window.isSecureContext) {
-      await navigator.clipboard.writeText(text)
-      return true
-    }
-  } catch {
-    // Denied or unavailable: try the old way.
-  }
-  const area = document.createElement('textarea')
-  area.value = text
-  area.setAttribute('readonly', '')
-  area.style.position = 'fixed'
-  area.style.opacity = '0'
-  document.body.append(area)
-  area.select()
-  let copied = false
-  try {
-    copied = document.execCommand('copy')
-  } catch {
-    copied = false
-  }
-  area.remove()
-  return copied
-}
-
-async function copyUrl(url: string): Promise<void> {
-  if (await copyText(url)) {
-    toast({ message: 'URL copied', tone: 'success' })
-  } else {
-    toast({ message: 'Couldn’t copy the URL', tone: 'error' })
-  }
-}
-
-function CommandItem({
-  command,
-  label,
-  icon,
-  shortcut = command.shortcut,
-  danger = false,
-}: {
-  command: CommandState
-  label: string
-  icon: React.ReactNode
-  /** Overrides the command's first shortcut (when its args pick another key). */
-  shortcut?: string | null
-  danger?: boolean
-}) {
-  const rightSection = shortcut ? (
-    <span className={classes.shortcut}>{shortcut}</span>
-  ) : undefined
-  // The theme's danger colour: Mantine's red fails AA on light menus.
-  const style = danger
-    ? ({ '--menu-item-color': 'var(--danger)' } as React.CSSProperties)
-    : undefined
-  // Nothing to say when it isn't built: off and skipped.
-  if (!command.enabled && command.code === 'not-implemented') {
-    return (
-      <Menu.Item
-        leftSection={icon}
-        rightSection={rightSection}
-        style={style}
-        disabled
-      >
-        {label}
-      </Menu.Item>
-    )
-  }
-  return (
-    <ReasonMenuItem
-      reason={command.enabled ? null : command.reason}
-      leftSection={icon}
-      rightSection={rightSection}
-      style={style}
-      onClick={() => command.run()}
-    >
-      {label}
-    </ReasonMenuItem>
-  )
-}
-
 /**
  * Move, Remove from folder, Edit image and Delete act on the item on stage
  * only, never on a selection that detail doesn't show. Delete is Move to
@@ -341,26 +259,26 @@ function MoreMenu({
         )}
         <Menu.Divider />
         {hasFolders && (
-          <CommandItem
+          <CommandMenuItem
             command={move}
             label='Move to folder…'
             icon={<MoveIcon size={16} aria-hidden />}
           />
         )}
         {hasFolders && folder !== null && (
-          <CommandItem
+          <CommandMenuItem
             command={removeFromFolder}
             label={`Remove from ${folderName ? quoted(folderName) : 'this folder'}`}
             icon={<FolderIcon size={16} aria-hidden />}
           />
         )}
-        <CommandItem
+        <CommandMenuItem
           command={edit}
           label='Edit image'
           icon={<CropIcon size={16} aria-hidden />}
         />
         <Menu.Divider />
-        <CommandItem
+        <CommandMenuItem
           command={remove}
           shortcut={toTrash ? keys.trash : keys.permanent}
           label={toTrash ? 'Move to Trash' : 'Delete permanently…'}

@@ -8,7 +8,8 @@
 //   grid: a plain click or tap steps there (replacing the history
 //   entry, like ←/→) without selecting; Ctrl/Cmd+click, or the check circle,
 //   toggles; Shift+click selects the range from the item on stage. The last
-//   two don't step, and keep the focus on the item on stage.
+//   two don't step, and keep the focus on the item on stage. A right-click
+//   opens the item menu on the cell's item, and moves nothing.
 // - It reads the collection through useCollection(), so it follows filters,
 //   sort and library changes, and hydrates the visible cells in the same id
 //   chunks the grid uses (their items come from cache when the grid has them).
@@ -56,6 +57,7 @@ import { usePointerKind } from '../../core/ui/pointerKind'
 import { pressPointerType, pressTarget } from '../../core/ui/pressTarget'
 import { useTileUploadState } from '../../core/uploads/tileState'
 import { urlStore } from '../../core/url/useUrlState'
+import { ctrlClickToggled, openTileMenu } from '../item-menu'
 import classes from './Filmstrip.module.css'
 import { formatDuration } from './format'
 
@@ -222,6 +224,7 @@ export function Filmstrip({
   const hydrated = useItemChunks(chunks, 'tile')
 
   const onCellClick = useCallback((id: number, event: MouseEvent) => {
+    if (ctrlClickToggled(event)) return
     const store = coreStore.getState()
     if (event.shiftKey) {
       store.selectRange(
@@ -250,6 +253,25 @@ export function Filmstrip({
     announceSelection()
   }, [])
 
+  // The item menu acts on the cell's item and moves nothing (ADR 0015's
+  // detail rule); pressing a cell focuses it, so focus goes back to where
+  // it was before the press.
+  const focusBeforePress = useRef<Element | null>(null)
+  const onContextMenu = useCallback(
+    (event: MouseEvent<HTMLDivElement>) => {
+      const before = focusBeforePress.current
+      focusBeforePress.current = null
+      // From the keyboard (no coordinates) focus is already where it was.
+      const pressed = event.clientX !== 0 || event.clientY !== 0
+      const returnTo =
+        pressed && before instanceof HTMLElement && before.isConnected
+          ? before
+          : null
+      openTileMenu(event, 'filmstrip', onCellClick, returnTo)
+    },
+    [onCellClick],
+  )
+
   // A vertical wheel scrolls the strip sideways (a mouse without a
   // horizontal wheel); a trackpad's own sideways scroll passes through.
   const onWheel = useCallback((event: React.WheelEvent<HTMLDivElement>) => {
@@ -274,6 +296,10 @@ export function Filmstrip({
         aria-multiselectable='true'
         data-has-selection={selection.size > 0 ? '' : undefined}
         onWheel={onWheel}
+        onPointerDownCapture={() => {
+          focusBeforePress.current = document.activeElement
+        }}
+        onContextMenu={onContextMenu}
       >
         {/* biome-ignore lint/a11y/useSemanticElements: an absolutely positioned ARIA grid, not a table */}
         {/* biome-ignore lint/a11y/useFocusableInteractive: rows aren't focusable in a grid; cells are */}

@@ -51,9 +51,11 @@ export function argumentUse(name: CommandName): ArgumentUse | null {
 
 /**
  * Commands the palette never lists even though they run without arguments:
- * the palette itself, and the folder menu (it opens at a tree row's place).
+ * the palette itself, and the context menus (they open at a tree row's or a
+ * tile's place).
  */
 export const PALETTE_HIDDEN: ReadonlySet<CommandName> = new Set<CommandName>([
   'palette.open',
   'folders.context-menu',
+  'items.context-menu',
 ])

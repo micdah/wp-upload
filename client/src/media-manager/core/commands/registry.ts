@@ -73,7 +73,13 @@ export interface CoreCommandMap {
    * permanently. `ids`: those items instead of the targets.
    */
   'items.delete': { permanent?: boolean; ids?: number[] } | undefined
-  'items.download': undefined
+  /** `ids`: those items instead of the targets (the item menu). */
+  'items.download': { ids?: number[] } | undefined
+  /**
+   * `.`: the focused item's menu (the stage item's in detail), else the
+   * open folder's.
+   */
+  'items.context-menu': undefined
   // General
   'help.shortcuts': undefined
   'palette.open': undefined
@@ -164,6 +170,7 @@ const DECLARED: { [K in keyof CoreCommandMap]: CommandInfo } = {
   'upload.retry': { label: 'Retry upload', group: 'Files' },
   'items.delete': { label: 'Move to Trash', group: 'Files' },
   'items.download': { label: 'Download', group: 'Files' },
+  'items.context-menu': { label: 'Item or folder menu', group: 'Files' },
   'help.shortcuts': { label: 'Keyboard shortcuts', group: 'General' },
   'palette.open': { label: 'Command palette', group: 'General' },
   'undo.last': { label: 'Undo the last change', group: 'General' },
