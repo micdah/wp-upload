@@ -1,13 +1,8 @@
-# Added by dev/run only when CI=true: the buildx GitHub Actions cache for the image
-# builds. It only affects speed. Needs a docker-container builder (setup-buildx-action) and the
-# Actions runtime token in the environment (ghaction-github-runtime).
+# Added by dev/run only when CI=true: the buildx GitHub Actions cache for the app image build.
+# It only affects speed. Needs a docker-container builder (setup-buildx-action) and the Actions
+# runtime token in the environment (ghaction-github-runtime). The runner image has none: it is
+# built with Docker's own builder (build_runner_image in dev/lib/suites.sh), which can't use it.
 services:
-  runner:
-    build:
-      cache_from:
-        - type=gha,scope=wpu-runner
-      cache_to:
-        - type=gha,mode=max,scope=wpu-runner
   app:
     build:
       cache_from:

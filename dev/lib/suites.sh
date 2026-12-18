@@ -56,8 +56,9 @@ runner_image_is_current() {
   [ "$stamped_hash" = "$expected_hash" ]
 }
 
-# Builds the runner image unless Docker already has one built from the current inputs (cached;
-# in CI with the buildx GitHub Actions cache).
+# Builds the runner image unless Docker already has one built from the current inputs. It uses
+# Docker's own builder: a buildx docker-container builder (CI's) would load the whole ~2 GB image
+# into Docker as a tarball, which takes longer than building the small layers on top of the base.
 build_runner_image() {
   export WPU_RUNNER_INPUTS_HASH
   WPU_RUNNER_INPUTS_HASH="$(runner_image_inputs_hash)"
@@ -66,7 +67,7 @@ build_runner_image() {
     return 0
   fi
   log_step "Building the runner image (Playwright $PLAYWRIGHT_VERSION + Node 24)"
-  compose build runner
+  BUILDX_BUILDER=default compose build runner
 }
 
 # Why: the browsers in the runner image must match @playwright/test exactly. Checked on every

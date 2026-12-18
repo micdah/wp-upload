@@ -279,8 +279,8 @@ A new push to the pull request cancels the run in progress. It runs the `dev/run
 Steps after a failed one still run where they can, then the logs and `test-results/` are uploaded and the
 stack is removed.
 
-What CI adds, and nothing else: `CI=true` makes `dev/run` use the GitHub Actions build cache for the runner
-and app images, and makes Playwright refuse `.only`; caches hold the npm and composer downloads, the seed
+What CI adds, and nothing else: `CI=true` makes `dev/run` use the GitHub Actions build cache for the app
+image, and makes Playwright refuse `.only`; caches hold the npm and composer downloads, the seed
 snapshot, and the verified plugin downloads (saved only after a stack started, so they never hold a file
 that failed verification). Caches only affect speed. Only the caches and real runner speed can't be checked
 locally.
