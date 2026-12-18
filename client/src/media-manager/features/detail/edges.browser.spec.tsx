@@ -1,14 +1,6 @@
 import { act, screen, waitFor, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
-import {
-  afterAll,
-  afterEach,
-  beforeAll,
-  describe,
-  expect,
-  it,
-  vi,
-} from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { failOnReactWarnings } from '../../test/consoleErrors'
 import {
   cleanupLibrary,
@@ -31,17 +23,6 @@ import {
 
 failOnReactWarnings()
 afterEach(cleanupLibrary)
-
-const startViewTransition: unknown = Reflect.get(
-  document,
-  'startViewTransition',
-)
-beforeAll(() => {
-  Reflect.set(document, 'startViewTransition', undefined)
-})
-afterAll(() => {
-  Reflect.set(document, 'startViewTransition', startViewTransition)
-})
 
 vi.mock('../inspector', () => ({
   InspectorPanel: () => null,

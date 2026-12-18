@@ -610,8 +610,8 @@ function JustifiedGrid({
           }
           const currentLayout = layoutRef.current
           const row = rowOfItem(currentLayout, index)
-          // Render the target row now, then scroll to it directly: no frame
-          // or scroll event runs while the morph holds the old snapshot.
+          // Render the target row now, then scroll to it directly, so the
+          // morph can measure the tile at once.
           flushSync(() => setExtraRow(row))
           const top = scrollTopToReveal(
             currentLayout,

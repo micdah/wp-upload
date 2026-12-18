@@ -11,9 +11,9 @@ export interface CenterApi {
    * resolves with the tile element (null if it isn't in the grid).
    *
    * It must do its DOM work synchronously and resolve without waiting for a
-   * frame, a scroll event or a ResizeObserver: the morph calls it while the
-   * browser holds the old snapshot, and Chromium and Firefox run no frames
-   * then. If the tile is fully in view, return it. Otherwise
+   * frame, a scroll event or a ResizeObserver: the morph measures the tile
+   * right after, while its ghost waits over the page. If the tile is fully
+   * in view, return it. Otherwise
    * render the target rows with flushSync (a rangeExtractor that adds the
    * pinned rows), set the scroller's scrollTop directly, and return the
    * mounted tile. While detail is open the grid also follows the current
@@ -23,10 +23,10 @@ export interface CenterApi {
   /** The tile element if it is rendered now, else null. */
   tileElement(id: number): HTMLElement | null
   /**
-   * The element the morph names on the grid side: the tile's picture (or
-   * the tile itself without one), and only while the tile is fully inside
-   * the grid's viewport. A half-hidden hero would paint over the toolbar,
-   * because view-transition pseudos aren't clipped. Else null.
+   * The element the morph flies from or to on the grid side: the tile's
+   * picture (or the tile itself without one), and only while the tile is
+   * fully inside the grid's viewport. A half-hidden hero would paint over the
+   * toolbar, because the morph's ghost isn't clipped. Else null.
    */
   heroElement(id: number): HTMLElement | null
   /** Moves keyboard focus to the item's tile (roving tabindex). */

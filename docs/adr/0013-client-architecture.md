@@ -4,7 +4,7 @@
 
 The client is a large, keyboard-driven single-page app that must work at `/` and under any sub-path behind a
 reverse proxy, survive reloads and Back/Forward, and stay fast at 50,000 items. Its libraries (virtualisation,
-drag and drop, view transitions) need a current React.
+drag and drop) need a current React.
 
 ## Decision
 

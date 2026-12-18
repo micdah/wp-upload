@@ -1,6 +1,6 @@
 /* The grid. Tiles are absolutely positioned from the justified layout; rows
    are the virtualiser's items. No `content-visibility` on rows or tiles: the
-   morph must be able to capture a freshly mounted tile. */
+   morph must be able to measure and copy a freshly mounted tile. */
 
 .scroller {
   /* Own stacking context, so tile rings never show through detail mode. */

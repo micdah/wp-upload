@@ -1,15 +1,7 @@
 import { act, screen, waitFor, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 import { http } from 'msw'
-import {
-  afterAll,
-  afterEach,
-  beforeAll,
-  describe,
-  expect,
-  it,
-  vi,
-} from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   AVAILABLE,
   type Availability,
@@ -36,17 +28,6 @@ const cleanups: (() => void)[] = []
 afterEach(() => {
   for (const cleanup of cleanups.splice(0)) cleanup()
   cleanupLibrary()
-})
-
-const startViewTransition: unknown = Reflect.get(
-  document,
-  'startViewTransition',
-)
-beforeAll(() => {
-  Reflect.set(document, 'startViewTransition', undefined)
-})
-afterAll(() => {
-  Reflect.set(document, 'startViewTransition', startViewTransition)
 })
 
 vi.mock('../inspector', () => ({

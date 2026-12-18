@@ -1,6 +1,6 @@
 import { act, screen, waitFor, within } from '@testing-library/react'
 import { http } from 'msw'
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
 import { coreStore } from '../../core/state'
 import { urlStore } from '../../core/url/useUrlState'
@@ -24,18 +24,6 @@ afterEach(async () => {
     panels: { ...coreStore.getState().panels, inspectorTab: 'info' },
   })
   await page.viewport(1280, 800)
-})
-
-// Detail opens without the morph, so a spec can wait for it plainly.
-const startViewTransition: unknown = Reflect.get(
-  document,
-  'startViewTransition',
-)
-beforeAll(() => {
-  Reflect.set(document, 'startViewTransition', undefined)
-})
-afterAll(() => {
-  Reflect.set(document, 'startViewTransition', startViewTransition)
 })
 
 const NEAR_PX = 6

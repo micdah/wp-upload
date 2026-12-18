@@ -1,15 +1,7 @@
 import { act, screen, waitFor, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 import type { RequestHandler } from 'msw'
-import {
-  afterAll,
-  afterEach,
-  beforeAll,
-  describe,
-  expect,
-  it,
-  vi,
-} from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { userEvent as browserUserEvent } from 'vitest/browser'
 import { pictureFor } from '../../core/collection/renditions'
 import { commandAvailability } from '../../core/commands/registry'
@@ -42,18 +34,6 @@ afterEach(() => {
   cleanupLibrary()
   // Zoom is core state that only an item change resets.
   coreStore.getState().setZoom('fit')
-})
-
-// As in detail.browser.spec.tsx: no View Transitions in Vitest's iframe.
-const startViewTransition: unknown = Reflect.get(
-  document,
-  'startViewTransition',
-)
-beforeAll(() => {
-  Reflect.set(document, 'startViewTransition', undefined)
-})
-afterAll(() => {
-  Reflect.set(document, 'startViewTransition', startViewTransition)
 })
 
 vi.mock('../inspector', () => ({

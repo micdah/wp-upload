@@ -1,14 +1,6 @@
 import { act, screen, waitFor, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
-import {
-  afterAll,
-  afterEach,
-  beforeAll,
-  describe,
-  expect,
-  it,
-  vi,
-} from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { userEvent as realUser } from 'vitest/browser'
 import {
   detailRegion,
@@ -33,17 +25,6 @@ import { urlStore } from '../url/useUrlState'
 
 failOnReactWarnings()
 afterEach(cleanupFolders)
-
-const startViewTransition: unknown = Reflect.get(
-  document,
-  'startViewTransition',
-)
-beforeAll(() => {
-  Reflect.set(document, 'startViewTransition', undefined)
-})
-afterAll(() => {
-  Reflect.set(document, 'startViewTransition', startViewTransition)
-})
 
 vi.mock('../../features/inspector', () => ({
   InspectorPanel: () => null,

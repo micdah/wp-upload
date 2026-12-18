@@ -1,15 +1,7 @@
 import { act, screen, waitFor, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 import { http } from 'msw'
-import {
-  afterAll,
-  afterEach,
-  beforeAll,
-  describe,
-  expect,
-  it,
-  vi,
-} from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { userEvent as browserUserEvent } from 'vitest/browser'
 import { getCurrentCollection } from '../../core/collection/hooks'
 import { coreStore, isInspectorOpen } from '../../core/state'
@@ -33,22 +25,6 @@ import { probeLibrary, rowsOf } from './testing'
 // Registered first, so it checks after the cleanup below has run.
 failOnReactWarnings()
 afterEach(cleanupLibrary)
-
-// Without the View Transitions API here: in Vitest's iframe, Chromium's
-// renderer crashed when a keyboard-opened detail started a view transition
-// (not reproducible in a top-level page, where the e2e specs check the
-// morph). core/ui/morph.spec.ts covers the morph itself, and the update runs
-// the same way without the API.
-const startViewTransition: unknown = Reflect.get(
-  document,
-  'startViewTransition',
-)
-beforeAll(() => {
-  Reflect.set(document, 'startViewTransition', undefined)
-})
-afterAll(() => {
-  Reflect.set(document, 'startViewTransition', startViewTransition)
-})
 
 // The inspector has its own specs; keep these about detail mode.
 vi.mock('../inspector', () => ({

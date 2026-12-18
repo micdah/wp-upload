@@ -1,6 +1,6 @@
 import { act, screen, waitFor, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 import { runCommand } from '../../core/commands/registry'
 import { coreStore } from '../../core/state'
 import { failOnReactWarnings } from '../../test/consoleErrors'
@@ -15,19 +15,6 @@ import { cleanupFolders } from './test/cleanup'
 
 failOnReactWarnings()
 afterEach(cleanupFolders)
-
-const startViewTransition: unknown = Reflect.get(
-  document,
-  'startViewTransition',
-)
-beforeAll(() => {
-  // As in detail.browser.spec.tsx: Vitest's iframe crashes on a keyboard-
-  // opened view transition; the update runs the same way without the API.
-  Reflect.set(document, 'startViewTransition', undefined)
-})
-afterAll(() => {
-  Reflect.set(document, 'startViewTransition', startViewTransition)
-})
 
 function tileIds(): number[] {
   return screen

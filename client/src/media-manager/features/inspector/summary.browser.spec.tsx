@@ -1,15 +1,7 @@
 import { act, screen, waitFor, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 import { http } from 'msw'
-import {
-  afterAll,
-  afterEach,
-  beforeAll,
-  beforeEach,
-  describe,
-  expect,
-  it,
-} from 'vitest'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { CollectionQuery } from '../../../../../shared/library-api'
 import { registerCoreCommands } from '../../app/runtime'
 import { useTrackCurrentCollection } from '../../core/collection/hooks'
@@ -39,19 +31,6 @@ import { inspectorStore } from './store'
 failOnReactWarnings()
 registerCoreCommands()
 register()
-
-// As in detail.browser.spec.tsx: Vitest's iframe crashes on a view
-// transition (the preview's Open); the update runs the same way without it.
-const startViewTransition: unknown = Reflect.get(
-  document,
-  'startViewTransition',
-)
-beforeAll(() => {
-  Reflect.set(document, 'startViewTransition', undefined)
-})
-afterAll(() => {
-  Reflect.set(document, 'startViewTransition', startViewTransition)
-})
 
 let mock: MockContext
 

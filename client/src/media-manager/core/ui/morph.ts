@@ -1,51 +1,51 @@
-// The grid <-> detail shared-element morph:
-// document.startViewTransition plus flushSync, naming only the one element
-// involved. Reduced motion keeps the root cross-fade without the hero.
-// Without the API the update just happens.
+// The grid <-> detail shared-element morph, drawn by the app itself: a copy
+// of the hero's picture (the ghost) flies from the old element's box to the
+// new one's with a transform, while the incoming layer fades in, or a veil in
+// the outgoing layer's colour fades out. The real target stays transparent
+// until the ghost lands on it.
 //
-// `to` is always called, with or without a hero: it is also how the caller
-// reveals the tile you return to in a virtualised grid (centerApi.revealItem),
-// and that reveal must happen under reduced motion and without the API too.
-// `to` must not wait for a frame or a scroll event: while the update
-// callback is pending, Chromium and Firefox run neither, so such a wait only
-// freezes the screen until the timeout.
+// Not the View Transitions API: WebKit kept tens of MB per transition and
+// slowed down further into a tall virtualised grid, until an iPad tab
+// crashed. A ghost costs one picture the page already has decoded.
+//
+// Reduced motion keeps the fades (`--dur-1`) without the ghost. The update
+// always runs synchronously (flushSync), before the first await.
+//
+// `to` is always called, with or without a ghost: it is also how the caller
+// reveals the tile you return to in a virtualised grid (centerApi.revealItem).
 
+import { useSyncExternalStore } from 'react'
 import { flushSync } from 'react-dom'
 
-export const MORPH_NAME = 'mm-hero'
-
-/**
- * How long `to` may take before the morph gives up on the hero (ms). The
- * screen shows the old snapshot meanwhile, and Chromium and Firefox run no
- * frames then, so waiting longer buys nothing.
- */
+/** How long `to` may take before the morph gives up on the ghost (ms). */
 export const MORPH_TARGET_TIMEOUT_MS = 150
 
+/** Marks the ghost and the veil. */
+export const MORPH_ATTRIBUTE = 'data-mm-morph'
+
+/** On the root element while a morph runs; the tests' settled checks read it. */
+export const MORPHING_ATTRIBUTE = 'data-mm-morphing'
+
+const FALLBACK_MORPH_MS = 260
+const FALLBACK_FADE_MS = 90
+const FALLBACK_EASING = 'cubic-bezier(0.2, 0, 0, 1)'
+
 export interface MorphOptions {
-  /** The element the morph starts from (named in the old snapshot). */
+  /** The element the morph starts from, before the update. */
   from?: () => Element | null
   /**
    * The element it ends at, after the update has rendered. Always called,
-   * also without a hero, so it may reveal the element. Resolve without
-   * waiting for rAF or scroll events.
+   * also without a ghost, so it may reveal the element.
    */
   to?: () => Element | null | Promise<Element | null>
+  /** After the update: the layer that fades in. */
+  enter?: () => HTMLElement | null
+  /** Before the update: the layer whose background fades out. */
+  leave?: () => HTMLElement | null
 }
 
-interface ViewTransitionLike {
-  finished: Promise<void>
-  /**
-   * Rejects (AbortError) when the transition is skipped, e.g. because a
-   * newer one started before this one's animation was ready.
-   */
-  ready?: Promise<void>
-}
-
-/** What morph() needs from the browser; tests pass a fake. */
+/** What morph() needs from the browser; tests pass their own. */
 export interface MorphEnvironment {
-  startViewTransition:
-    | ((update: () => Promise<void>) => ViewTransitionLike)
-    | null
   reducedMotion(): boolean
   /** Renders a React state change synchronously (react-dom's flushSync). */
   flush(update: () => void): void
@@ -60,12 +60,32 @@ export function prefersReducedMotion(): boolean {
   )
 }
 
-function setName(element: Element | null | undefined, name: string): void {
-  const style = (element as { style?: CSSStyleDeclaration } | null)?.style
-  if (style) {
-    style.viewTransitionName = name
-  }
+// --- Whether a morph is running (detail defers heavy loads until it ends) --
+
+let running: { finish(): void } | null = null
+const listeners = new Set<() => void>()
+
+function setRunning(next: { finish(): void } | null): void {
+  running = next
+  document.documentElement.toggleAttribute(MORPHING_ATTRIBUTE, next !== null)
+  for (const listener of listeners) listener()
 }
+
+function subscribe(listener: () => void): () => void {
+  listeners.add(listener)
+  return () => listeners.delete(listener)
+}
+
+export function isMorphing(): boolean {
+  return running !== null
+}
+
+/** True while a morph runs; re-renders when it ends. */
+export function useMorphing(): boolean {
+  return useSyncExternalStore(subscribe, isMorphing, () => false)
+}
+
+// --- Helpers -----------------------------------------------------------------
 
 function withTimeout<T>(
   value: T | Promise<T>,
@@ -81,20 +101,102 @@ function withTimeout<T>(
   ]).finally(() => clearTimeout(timer))
 }
 
-function browserEnvironment(): MorphEnvironment {
-  const doc = document as Document & {
-    startViewTransition?: (update: () => Promise<void>) => ViewTransitionLike
-  }
-  return {
-    startViewTransition:
-      typeof doc.startViewTransition === 'function'
-        ? (update) => doc.startViewTransition?.(update) as ViewTransitionLike
-        : null,
-    reducedMotion: prefersReducedMotion,
-    flush: (update) => flushSync(update),
-    timeoutMs: MORPH_TARGET_TIMEOUT_MS,
-  }
+function cssMs(name: string, fallback: number): number {
+  const raw = getComputedStyle(document.documentElement)
+    .getPropertyValue(name)
+    .trim()
+  const value = Number.parseFloat(raw)
+  if (!Number.isFinite(value)) return fallback
+  return raw.endsWith('ms') ? value : raw.endsWith('s') ? value * 1000 : value
 }
+
+function easing(): string {
+  return (
+    getComputedStyle(document.documentElement)
+      .getPropertyValue('--ease-standard')
+      .trim() || FALLBACK_EASING
+  )
+}
+
+/** The picture an element shows: its own, a video's poster, or a child image. */
+function pictureOf(element: Element): string | null {
+  if (element instanceof HTMLImageElement) {
+    return element.currentSrc || element.src || null
+  }
+  if (element instanceof HTMLVideoElement) {
+    return element.poster || null
+  }
+  const image = element.querySelector('img')
+  return image ? image.currentSrc || image.src || null : null
+}
+
+/** A box worth flying from or to: not empty and on screen. */
+function usableBox(rect: DOMRect): boolean {
+  return (
+    rect.width > 0 &&
+    rect.height > 0 &&
+    rect.left >= 0 &&
+    rect.top >= 0 &&
+    rect.right <= window.innerWidth &&
+    rect.bottom <= window.innerHeight
+  )
+}
+
+function place(element: HTMLElement, rect: DOMRect): void {
+  Object.assign(element.style, {
+    position: 'fixed',
+    left: '0',
+    top: '0',
+    width: `${rect.width}px`,
+    height: `${rect.height}px`,
+    transform: `translate(${rect.left}px, ${rect.top}px)`,
+    transformOrigin: '0 0',
+    margin: '0',
+    pointerEvents: 'none',
+  })
+  element.setAttribute(MORPH_ATTRIBUTE, '')
+  element.setAttribute('aria-hidden', 'true')
+}
+
+function createGhost(src: string, rect: DOMRect): HTMLImageElement {
+  const ghost = document.createElement('img')
+  ghost.alt = ''
+  ghost.decoding = 'sync'
+  ghost.src = src
+  place(ghost, rect)
+  Object.assign(ghost.style, {
+    objectFit: 'cover',
+    maxWidth: 'none',
+    zIndex: '2147483001',
+  })
+  document.body.append(ghost)
+  return ghost
+}
+
+function createVeil(layer: HTMLElement): HTMLElement | null {
+  const surface = (layer.firstElementChild as HTMLElement | null) ?? layer
+  const color = getComputedStyle(surface).backgroundColor
+  const rect = layer.getBoundingClientRect()
+  if (rect.width === 0 || rect.height === 0) return null
+  const veil = document.createElement('div')
+  place(veil, rect)
+  Object.assign(veil.style, { background: color, zIndex: '2147483000' })
+  document.body.append(veil)
+  return veil
+}
+
+function flightFrames(from: DOMRect, to: DOMRect): Keyframe[] {
+  const scaleX = from.width / to.width
+  const scaleY = from.height / to.height
+  return [
+    {
+      transform: `translate(${from.left}px, ${from.top}px) scale(${scaleX}, ${scaleY})`,
+    },
+    { transform: `translate(${to.left}px, ${to.top}px)` },
+  ]
+}
+
+// --- The morph -------------------------------------------------------------------
 
 /** morph() over an explicit environment (tests). */
 export async function morphWith(
@@ -102,49 +204,117 @@ export async function morphWith(
   update: () => void,
   options: MorphOptions = {},
 ): Promise<void> {
-  if (env.startViewTransition === null) {
-    env.flush(update)
-    await withTimeout(options.to?.() ?? null, null, env.timeoutMs)
-    return
+  // A morph still running jumps to its end: its update has happened.
+  running?.finish()
+
+  const reduced = env.reducedMotion()
+  const morphMs = cssMs('--dur-morph', FALLBACK_MORPH_MS)
+  const fadeMs = reduced ? cssMs('--dur-1', FALLBACK_FADE_MS) : morphMs
+  const ease = easing()
+
+  const from = reduced ? null : (options.from?.() ?? null)
+  const fromRect = from?.getBoundingClientRect() ?? null
+  const src = from && fromRect && usableBox(fromRect) ? pictureOf(from) : null
+  const ghost = src && fromRect ? createGhost(src, fromRect) : null
+  const leaving = options.leave?.() ?? null
+  const veil = leaving ? createVeil(leaving) : null
+
+  const animations: Animation[] = []
+  let target: HTMLElement | null = null
+  let targetOpacity = ''
+  let done = false
+  const cleanUp = () => {
+    if (done) return
+    done = true
+    ghost?.remove()
+    veil?.remove()
+    if (target) target.style.opacity = targetOpacity
+    if (running === handle) setRunning(null)
   }
-  const withHero = !env.reducedMotion()
-  const from = withHero ? (options.from?.() ?? null) : null
-  setName(from, MORPH_NAME)
-  let target: Element | null = null
-  const transition = env.startViewTransition(async () => {
-    setName(from, '')
-    env.flush(update)
-    if (!options.to) {
-      return
-    }
-    const element = await withTimeout(options.to(), null, env.timeoutMs)
-    if (withHero) {
-      target = element
-      setName(target, MORPH_NAME)
-    }
-  })
-  // A skipped transition rejects `ready` ("Transition was skipped"). Nothing
-  // waits on it, so without this handler that rejection is unhandled (and
-  // fails e2e runs that collect page errors), e.g. when Esc starts the close
-  // morph while the open morph is still running. The DOM is already final.
-  transition.ready?.catch(() => {})
+  const handle = {
+    finish() {
+      for (const animation of animations) animation.finish()
+      cleanUp()
+    },
+  }
+  setRunning(handle)
+
   try {
-    await transition.finished
-  } catch {
-    // Skipped (another transition started) or the update threw; the DOM is
-    // already in its final state either way.
+    env.flush(update)
+
+    const entering = options.enter?.() ?? null
+    if (entering && fadeMs > 1) {
+      animations.push(
+        entering.animate([{ opacity: 0 }, { opacity: 1 }], {
+          duration: fadeMs,
+          easing: ease,
+        }),
+      )
+    }
+    if (veil) {
+      animations.push(
+        veil.animate([{ opacity: 1 }, { opacity: 0 }], {
+          duration: fadeMs,
+          easing: ease,
+          fill: 'forwards',
+        }),
+      )
+    }
+
+    const reached = options.to
+      ? await withTimeout(options.to(), null, env.timeoutMs)
+      : null
+    if (done) return
+    const toRect = reached?.getBoundingClientRect() ?? null
+    if (
+      ghost &&
+      fromRect &&
+      reached instanceof HTMLElement &&
+      reached.isConnected &&
+      toRect &&
+      usableBox(toRect)
+    ) {
+      target = reached
+      targetOpacity = reached.style.opacity
+      reached.style.opacity = '0'
+      Object.assign(ghost.style, {
+        width: `${toRect.width}px`,
+        height: `${toRect.height}px`,
+      })
+      animations.push(
+        ghost.animate(flightFrames(fromRect, toRect), {
+          duration: morphMs,
+          easing: ease,
+          fill: 'forwards',
+        }),
+      )
+    } else {
+      ghost?.remove()
+    }
+
+    await Promise.all(
+      animations.map((animation) => animation.finished.catch(() => {})),
+    )
   } finally {
-    setName(target, '')
+    cleanUp()
   }
 }
 
 /**
- * Runs `update` (a React state change) inside a view transition. Resolves
- * when the transition has finished (or once `to` has run, without the API).
+ * Runs `update` (a React state change) with the morph. Resolves when the
+ * morph has finished.
  */
 export function morph(
   update: () => void,
   options: MorphOptions = {},
 ): Promise<void> {
-  return morphWith(browserEnvironment(), update, options)
+  return morphWith(
+    {
+      reducedMotion: prefersReducedMotion,
+      flush: (change) => flushSync(change),
+      timeoutMs: MORPH_TARGET_TIMEOUT_MS,
+    },
+    update,
+    options,
+  )
 }

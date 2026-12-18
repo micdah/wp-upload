@@ -39,6 +39,7 @@ import {
   NextIcon,
   PreviousIcon,
 } from '../../core/ui/icons'
+import { useMorphing } from '../../core/ui/morph'
 import { noSelectProps } from '../../core/ui/noSelect'
 import { pressPointerType } from '../../core/ui/pressTarget'
 import { urlStore } from '../../core/url/useUrlState'
@@ -225,16 +226,19 @@ export function Stage({
     [],
   )
 
-  // Preload the neighbours at the stage size, so stepping is instant.
+  // Preload the neighbours at the stage size, so stepping is instant; after
+  // the morph, like the stage's own sharp picture.
   const previousItem = useItem(previous, 'tile').item
   const nextItem = useItem(next, 'tile').item
+  const morphing = useMorphing()
   useEffect(() => {
+    if (morphing) return
     for (const neighbour of [previousItem, nextItem]) {
       if (!neighbour || box.width === 0) continue
       const fitted = fitInto(neighbour, box.width, box.height)
       preload(pictureFor(neighbour, fitted.width, fitted.height, pixelRatio()))
     }
-  }, [previousItem, nextItem, box.width, box.height])
+  }, [previousItem, nextItem, box.width, box.height, morphing])
 
   const { onScroll, zoomAround } = useZoomScroll(
     scrollRef,

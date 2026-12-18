@@ -146,8 +146,10 @@ client/src/
 
 Library choices: TanStack Query for server state and Zustand for UI state; TanStack Virtual for the grid,
 filmstrip and folder tree (the justified layout is a pure module computing exact row offsets); a custom
-flattened ARIA tree; Pragmatic drag-and-drop; the View Transitions API for the grid ↔ detail morph, with no
-transition where it is unsupported; Mantine's notifications behind the app's own `toast()`.
+flattened ARIA tree; Pragmatic drag-and-drop; Mantine's notifications behind the app's own `toast()`. The grid ↔
+detail morph is the app's own (`core/ui/morph`): a copy of the picture flies between tile and stage with the Web
+Animations API. It doesn't use the View Transitions API, because WebKit kept tens of MB per transition, until a
+tab on an iPad ran out of memory.
 
 ## Server structure
 

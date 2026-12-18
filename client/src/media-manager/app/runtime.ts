@@ -87,14 +87,19 @@ function announceSelection(): void {
   )
 }
 
+/** The centre layer detail renders into (Shell.tsx). */
+function detailLayer(): HTMLElement | null {
+  return document.querySelector<HTMLElement>('[data-mm-layer="detail"]')
+}
+
 /**
  * Opens detail on `id` with the morph from its tile's picture. The grid
- * names it only while the tile is fully in view; otherwise the
- * morph runs without a hero.
+ * gives it only while the tile is fully in view; otherwise detail just
+ * fades in.
  */
 export function openDetail(id: number): Promise<void> {
   // Keyboard focus leaves the tile before the grid turns inert, rather than
-  // being dropped by the browser mid-transition; detail focuses itself.
+  // being dropped by the browser; detail focuses itself.
   const active = document.activeElement
   if (
     active instanceof HTMLElement &&
@@ -105,6 +110,7 @@ export function openDetail(id: number): Promise<void> {
   return morph(() => urlStore().openItem(id), {
     from: () => centerApi.heroElement(id),
     to: () => centerApi.stageElement(),
+    enter: detailLayer,
   })
 }
 
@@ -114,32 +120,25 @@ export function openDetail(id: number): Promise<void> {
  * then its picture is the morph's target.
  */
 export async function closeDetail(): Promise<void> {
-  let shown = urlStore().get().item
+  const shown = urlStore().get().item
   if (shown === null) {
     return
   }
-  await morph(
-    () => {
-      // The item on stage when the view transition runs its update: a key
-      // pressed right after Esc may still have stepped (WebKit).
-      shown = urlStore().get().item ?? shown
-      urlStore().closeItem()
+  await morph(() => urlStore().closeItem(), {
+    from: () => centerApi.stageElement(),
+    leave: detailLayer,
+    // Only the hero the grid gives (fully in view); otherwise no ghost,
+    // never a half-hidden tile.
+    to: async () => {
+      const id = shown
+      await centerApi.revealItem(id)
+      // The grid is back (no longer inert): focus the tile now, not when
+      // the morph has finished, so keys pressed during the animation
+      // already reach the grid.
+      returnFocusToTile()
+      return centerApi.heroElement(id)
     },
-    {
-      from: () => centerApi.stageElement(),
-      // Only the hero the grid names (fully in view); otherwise no hero,
-      // never a half-hidden tile.
-      to: async () => {
-        const id = shown as number
-        await centerApi.revealItem(id)
-        // The grid is back (no longer inert): focus the tile now, not when
-        // the morph has finished, so keys pressed during the animation
-        // already reach the grid.
-        returnFocusToTile()
-        return centerApi.heroElement(id)
-      },
-    },
-  )
+  })
   returnFocusToTile()
 }
 

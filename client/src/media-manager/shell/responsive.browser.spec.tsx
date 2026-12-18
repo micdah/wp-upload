@@ -1,6 +1,6 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 import { page } from 'vitest/browser'
 import { topKeyLayer } from '../core/keymap/layers'
 import { coreStore, isFoldersOpen, isInspectorOpen } from '../core/state'
@@ -13,19 +13,6 @@ import { cleanupLibrary, renderLibrary } from '../test/renderLibrary'
 // chrome, and focus return for the drawer and sheet.
 
 failOnReactWarnings()
-
-// Opening detail runs a view transition, which crashes Chromium's page in
-// this frame (as features/detail/edges.browser.spec.tsx avoids too).
-const startViewTransition: unknown = Reflect.get(
-  document,
-  'startViewTransition',
-)
-beforeAll(() => {
-  Reflect.set(document, 'startViewTransition', undefined)
-})
-afterAll(() => {
-  Reflect.set(document, 'startViewTransition', startViewTransition)
-})
 
 afterEach(async () => {
   cleanupLibrary()
