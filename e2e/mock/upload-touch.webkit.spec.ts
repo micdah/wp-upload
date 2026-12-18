@@ -1,5 +1,6 @@
 import { devices, type Page } from '@playwright/test'
 import { expect, test } from '../support/fixtures.ts'
+import { openLibrary } from '../support/settled.ts'
 import {
   dropFiles,
   expectDone,
@@ -22,13 +23,6 @@ test.use({ browserName: 'webkit', ignoreHTTPSErrors: true })
 const { defaultBrowserType: _ignored, ...iPad } =
   devices['iPad Pro 11 landscape']
 test.use(iPad)
-
-async function openLibrary(page: Page): Promise<void> {
-  await page.goto('./')
-  await expect(page.getByRole('gridcell').first()).toBeVisible({
-    timeout: 20_000,
-  })
-}
 
 /** Whether keyboard focus is inside a pending tile. */
 function focusInPending(page: Page): Promise<boolean> {

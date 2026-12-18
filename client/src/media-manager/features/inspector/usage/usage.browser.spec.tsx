@@ -22,6 +22,7 @@ import { failOnReactWarnings } from '../../../test/consoleErrors'
 import { startFakeLibrary, stopFakeLibrary } from '../../../test/fakeLibrary'
 import { mockNetwork } from '../../../test/msw'
 import { renderWithProviders } from '../../../test/renderWithProviders'
+import { settledBeforeTeardown } from '../../../test/settle'
 import { AttachedToRow, UsagePanel } from './UsagePanel'
 
 // The Usage panel in Chromium over the fake library.
@@ -99,7 +100,9 @@ beforeEach(() => {
   })
 })
 
-afterEach(() => {
+afterEach(async () => {
+  // A request still in flight would reach the next test's fake.
+  await settledBeforeTeardown()
   unsubscribe()
   stopFakeLibrary()
   setUrlStoreForTesting(null)

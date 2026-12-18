@@ -1,6 +1,7 @@
 import type { Locator, Page } from '@playwright/test'
 import { expect } from './fixtures.ts'
-import { mediaTiles, openLibrary } from './trash.ts'
+import { openLibrary } from './settled.ts'
+import { mediaTiles } from './trash.ts'
 
 // Locators and steps the live variant specs share, by role and accessible
 // name, so a renamed control means one edit here.
@@ -71,8 +72,8 @@ export async function typeCount(page: Page, label: string): Promise<number> {
 }
 
 /**
- * Opens the library at `query` (without the leading `?`) once its tiles
- * have hydrated; `tiles` is the number of tiles the view must show.
+ * Opens the library at `query` (without the leading `?`), settled; `tiles`
+ * is the number of tiles the view must show.
  */
 export async function openLibraryAt(
   page: Page,

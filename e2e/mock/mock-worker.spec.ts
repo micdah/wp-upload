@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test'
 import { expect, test } from '../support/fixtures.ts'
+import { appSettled, openLibrary } from '../support/settled.ts'
 
 // The mock's service worker under /wp-upload-mock/ (client/src/media-manager/
 // mocks/serviceWorker.js, watchdog.ts): the mock keeps answering when the
@@ -7,8 +8,6 @@ import { expect, test } from '../support/fixtures.ts'
 // it is restarted (unregister, reload once) instead of letting `api/` and
 // `session` requests reach the network. Chromium only, as it stops the worker
 // through CDP; serviceWorker.js describes the WebKit case behind it.
-
-const LIBRARY = './'
 
 type BackendResponse = { url: string; status: number; fromWorker: boolean }
 
@@ -26,13 +25,6 @@ function trackBackendResponses(page: Page): BackendResponse[] {
     }
   })
   return responses
-}
-
-async function openLibrary(page: Page, query = ''): Promise<void> {
-  await page.goto(`${LIBRARY}?${query.replace(/^&/, '')}`)
-  await expect(page.getByRole('gridcell').first()).toBeVisible({
-    timeout: 20_000,
-  })
 }
 
 /** Fetches `api/library/rev` from the page; the mock answers with JSON. */
@@ -146,6 +138,7 @@ test.describe('the mock service worker, when it stops answering', () => {
     await expect(page.getByRole('gridcell').first()).toBeVisible({
       timeout: 20_000,
     })
+    await appSettled(page)
     responses.length = 0
     expect((await fetchRev(page)).status).toBe(200)
     expect(responses.every((response) => response.fromWorker)).toBe(true)

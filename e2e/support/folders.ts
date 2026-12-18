@@ -1,6 +1,8 @@
 import type { Locator, Page, TestInfo } from '@playwright/test'
 import { expectNoAxeViolationsInBothSchemes } from './axe.ts'
 import { expect, test } from './fixtures.ts'
+import { appSettled, openLibraryWithTree } from './settled.ts'
+import { leaveApp } from './wordpress.ts'
 
 // The folder column end to end, shared by the mock and live projects:
 // opening folders and the tree's keys, create / rename (with Undo) / delete,
@@ -27,8 +29,6 @@ export type FolderOptions = {
   axeExclude?: string[]
 }
 
-const LIBRARY = './'
-
 function tree(page: Page): Locator {
   return page.getByRole('tree', { name: 'Folders' })
 }
@@ -47,12 +47,6 @@ function tiles(page: Page): Locator {
 /** A toast (Mantine notification), not the live region's copy of it. */
 function toast(page: Page, text: string | RegExp): Locator {
   return page.locator('.mantine-Notification-root').filter({ hasText: text })
-}
-
-async function openLibrary(page: Page, query = ''): Promise<void> {
-  await page.goto(`${LIBRARY}?${query.replace(/^&/, '')}`)
-  await expect(tiles(page).first()).toBeVisible({ timeout: 20_000 })
-  await expect(tree(page)).toBeVisible()
 }
 
 async function axe(
@@ -164,7 +158,7 @@ export function defineFolderTests(options: FolderOptions): void {
     test('opens folders by click and with the tree’s keys', async ({
       page,
     }, testInfo) => {
-      await openLibrary(page)
+      await openLibraryWithTree(page)
       await expect(row(page, 'All files')).toHaveAttribute(
         'aria-current',
         'true',
@@ -208,7 +202,7 @@ export function defineFolderTests(options: FolderOptions): void {
     test('creates, renames with Undo and deletes a folder; the context menu', async ({
       page,
     }, testInfo) => {
-      await openLibrary(page)
+      await openLibraryWithTree(page)
       const name = uniqueName()
       try {
         await createFolder(page, name)
@@ -228,6 +222,8 @@ export function defineFolderTests(options: FolderOptions): void {
           .getByRole('button', { name: 'Undo' })
           .click()
         await expect(row(page, name)).toBeVisible()
+        // The Undo's answer can re-sort the tree under the pointer.
+        await appSettled(page)
 
         // The context menu, by right-click, opens at the pointer (above
         // it near the bottom); a click outside and Esc close it and
@@ -240,6 +236,8 @@ export function defineFolderTests(options: FolderOptions): void {
         const menu = page.getByRole('menu', { name: `Folder ${name}` })
         await expect(menu).toBeVisible()
         await expect(menu.getByRole('menuitem')).toHaveCount(6)
+        // Placed once it has faded in fully.
+        await appSettled(page)
         const menuBox = await menu.boundingBox()
         if (!menuBox) throw new Error('no menu box')
         const pointer = { x: rowBox.x + 40, y: rowBox.y + 10 }
@@ -278,6 +276,7 @@ export function defineFolderTests(options: FolderOptions): void {
         await expect(row(page, name)).toHaveCount(0)
       } finally {
         if (options.persists) {
+          await leaveApp(page)
           await removeTestFolders(page, name)
         }
       }
@@ -286,7 +285,7 @@ export function defineFolderTests(options: FolderOptions): void {
     test('moves media with Move to… (M), with Undo, and removes it from a folder with the Delete menu', async ({
       page,
     }, testInfo) => {
-      await openLibrary(page)
+      await openLibraryWithTree(page)
       const name = uniqueName()
       const tile = tiles(page).first()
       const id = Number(await tile.getAttribute('data-mm-tile'))
@@ -317,9 +316,15 @@ export function defineFolderTests(options: FolderOptions): void {
         await page.keyboard.press('m')
         await expect(dialog).toBeVisible()
         await dialog.getByRole('combobox').fill(name)
+        await expect(
+          dialog.getByRole('option', { name: new RegExp(`^${name}`) }),
+        ).toHaveAttribute('aria-selected', 'true')
         await page.keyboard.press('Enter')
         await expect(toast(page, `Moved 1 item to “${name}”`)).toBeVisible()
         await row(page, name).click()
+        // The tile shows from the previous view until the folder's own
+        // answer, which the Delete menu's wording needs.
+        await appSettled(page)
         const inFolder = page.locator(`[data-mm-tile="${id}"]`)
         await expect(inFolder).toBeVisible()
         await inFolder.click()
@@ -337,6 +342,9 @@ export function defineFolderTests(options: FolderOptions): void {
         await expect(inFolder).toHaveCount(0)
         await axe(page, testInfo, options)
       } finally {
+        if (options.persists) {
+          await leaveApp(page)
+        }
         if (before) {
           await restoreItem(page, before)
         }
@@ -349,7 +357,7 @@ export function defineFolderTests(options: FolderOptions): void {
     test('drags a tile onto a folder, with a live preview and Undo', async ({
       page,
     }) => {
-      await openLibrary(page)
+      await openLibraryWithTree(page)
       const name = uniqueName()
       const tile = tiles(page).first()
       const id = Number(await tile.getAttribute('data-mm-tile'))
@@ -396,6 +404,9 @@ export function defineFolderTests(options: FolderOptions): void {
         await moved.getByRole('button', { name: 'Undo' }).click()
         await expect(toast(page, 'Moved 1 item back')).toBeVisible()
       } finally {
+        if (options.persists) {
+          await leaveApp(page)
+        }
         if (before) {
           await restoreItem(page, before)
         }

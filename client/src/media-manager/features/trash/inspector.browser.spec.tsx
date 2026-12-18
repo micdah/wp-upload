@@ -7,6 +7,7 @@ import { answerPendingConfirm, pendingConfirm } from '../../core/ui/confirm'
 import { blocksSelectionAt } from '../../core/ui/noSelect'
 import { failOnReactWarnings } from '../../test/consoleErrors'
 import { cleanupLibrary, renderLibrary } from '../../test/renderLibrary'
+import { settled } from '../../test/settle'
 
 // The inspector for trashed items: read-only with a notice, only
 // Restore and Delete permanently, no Open on the preview; one item and
@@ -44,6 +45,7 @@ async function openTrash() {
   await waitFor(() =>
     expect(trashTiles()[0]?.getAttribute('aria-label')).not.toBe('Loading'),
   )
+  await settled()
   return library
 }
 

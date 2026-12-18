@@ -31,8 +31,9 @@ const PRESS_KIT = '?folder=15'
 
 /**
  * Opens Press kit and waits for its row in the folder tree. The menu names
- * the folder from the same folder query, which can settle after the grid's
- * tiles; until then it can only say "Remove from this folder".
+ * the folder from the same folder query, which the lazily loaded column
+ * starts, so it can begin after renderLibrary() has settled; until it
+ * answers the menu can only say "Remove from this folder".
  */
 async function renderPressKit(
   options: { scenario?: string } = {},

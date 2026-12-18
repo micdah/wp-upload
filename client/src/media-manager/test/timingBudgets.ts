@@ -30,3 +30,14 @@ export function noteOverBudget(what: string, ms: number, budgetMs: number) {
     )
   }
 }
+
+/**
+ * Logs a measurement under the tag the perf tier's report collects, marked
+ * when it is over its budget.
+ */
+export function reportTiming(what: string, ms: number, budgetMs: number) {
+  const over = ms > budgetMs ? ', over budget' : ''
+  console.log(
+    `[timing budgets] ${what}: ${ms.toFixed(1)} ms (budget ${budgetMs} ms${over})`,
+  )
+}

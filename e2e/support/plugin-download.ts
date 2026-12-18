@@ -1,7 +1,8 @@
 import { readFile } from 'node:fs/promises'
 import type { Download, Page } from '@playwright/test'
 import { expect, test } from './fixtures.ts'
-import { banner, openLibrary, scenarioUrl, screenTitle } from './system.ts'
+import { openLibraryWithTree } from './settled.ts'
+import { banner, scenarioUrl, screenTitle } from './system.ts'
 
 // Every place the UI downloads from works in the mock: the
 // plugin zip on the onboarding screen and the update banner (`<a download>`,
@@ -39,7 +40,7 @@ export function downloadFlows(): void {
   })
 
   test('the plugin zip downloads from the update banner', async ({ page }) => {
-    await openLibrary(page, scenarioUrl('plugin-update-available'))
+    await openLibraryWithTree(page, scenarioUrl('plugin-update-available'))
     const link = banner(page, 'Plugin update').getByRole('link', {
       name: /^Download plugin \d/,
     })
@@ -53,7 +54,7 @@ export function downloadFlows(): void {
   test("an item downloads from detail's bar and the inspector", async ({
     page,
   }) => {
-    await openLibrary(page, scenarioUrl('normal'))
+    await openLibraryWithTree(page, scenarioUrl('normal'))
     await page.locator('[data-mm-tile]').first().dblclick()
     const detail = page.getByRole('region', { name: 'Detail' })
     const bar = detail.getByRole('link', { name: 'Download' }).first()

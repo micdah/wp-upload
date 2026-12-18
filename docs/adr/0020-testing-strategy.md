@@ -22,7 +22,11 @@ more than it catches. Wall-clock budgets measured on a busy, shared machine meas
 - **A stateful fake library behind MSW** serves the mock build and the component tests; the plugin contract
   tests compare real responses with the same shared fixtures, which keeps the fake honest.
 - **Zero flaky tests.** A test that fails once is a bug: its root cause is found and fixed, and the fix is
-  proven by stressing it. A suite is never rerun to prove stability.
+  proven by forcing the slow path the race needs. A suite is never rerun to prove stability.
+- **Tests act only on a settled app.** Most flakes are a step taken before the UI it relies on has caught up,
+  which a fast machine hides. One settled signal (nothing in flight, no overlay mid-fade) is what the shared
+  test helpers wait for by default. Tests read it from what they can already see; the app has no test hooks
+  for it.
 - **Simulate slow and failing paths** (dev hooks, held requests, injectable intervals) instead of waiting for
   them; one real heavy case lives in the opt-in performance tier.
 - **Tiers:** targeted runs of what a change can affect while working, the full gate once in parallel when done,
@@ -56,3 +60,5 @@ more than it catches. Wall-clock budgets measured on a busy, shared machine meas
 - Contributors need Docker for the full gate; mock-mode client work and host unit tests run without it.
 - A CI failure reproduces locally with the same commands, CPUs pinned like the runner.
 - Every flake costs an investigation; in exchange, a red run means something.
+- The settled signal sees only work already under way: what starts after a timer, a lazy chunk or an image
+  load isn't in it, so a test that relies on such work waits for what it shows.

@@ -11,13 +11,16 @@ import {
   vi,
 } from 'vitest'
 import { userEvent as browserUserEvent } from 'vitest/browser'
+import { pictureFor } from '../../core/collection/renditions'
 import { commandAvailability } from '../../core/commands/registry'
 import { coreStore } from '../../core/state'
 import { recordAttribute } from '../../test/attributeLog'
 import { failOnReactWarnings } from '../../test/consoleErrors'
 import { cleanupLibrary, renderLibrary } from '../../test/renderLibrary'
-import { afterFrames } from '../../test/settle'
+import { afterFrames, settled } from '../../test/settle'
+import { zoomedSize } from './fit'
 import { settleZoom } from './gestures'
+import { pixelRatio } from './StageMedia'
 import {
   detailRegion,
   findStageMedia,
@@ -58,12 +61,17 @@ vi.mock('../inspector', () => ({
   register: () => {},
 }))
 
-/** Opens detail on the first item of a kind through a deep link. */
+/**
+ * Opens detail on the first item of a kind through a deep link, and waits
+ * for the app to settle (stepping needs the collection) unless `settle` is
+ * false.
+ */
 async function openKind(
   kind: Parameters<typeof firstOfKind>[1],
   options: {
     mime?: string
     handlersFor?: (id: number) => RequestHandler[]
+    settle?: boolean
   } = {},
 ) {
   const { id, index } = firstOfKind(probeLibrary(), kind, options.mime)
@@ -74,6 +82,9 @@ async function openKind(
   })
   const detail = await detailRegion()
   await findStageMedia()
+  if (options.settle ?? true) {
+    await settled()
+  }
   return { ...rendered, id, index, detail }
 }
 
@@ -222,7 +233,8 @@ describe('the player bar', () => {
   })
 
   it('a video or audio file doesn’t load at once (stepping past loads nothing)', async () => {
-    const { detail } = await openKind('video')
+    // Checked as soon as the video is on stage, before its delay can run out.
+    const { detail } = await openKind('video', { settle: false })
     const video = detail.querySelector('video') as HTMLVideoElement
     expect(video.preload).toBe('none')
     expect(video.networkState).toBe(HTMLMediaElement.NETWORK_IDLE)
@@ -757,12 +769,19 @@ describe('pinch claims the gesture from the page', () => {
 
   it('when zoomed, a plain wheel is left to the browser’s own scroll: no script work per event', async () => {
     const user = userEvent.setup()
-    await openImage()
+    const { id, mock } = await openImage()
     await user.keyboard('z')
     const scroller = stageScroller()
     await waitFor(() =>
       expect(scroller.scrollWidth).toBeGreaterThan(scroller.clientWidth),
     )
+    // The sharper picture for 100 % swaps in once it has loaded, on its own
+    // time: wait for it, so only the wheel could touch the stage below.
+    const item = mock.library.items([id], 'full').items[0]
+    if (!item) throw new Error(`no item ${id}`)
+    const size = zoomedSize(item, 1)
+    const sharp = pictureFor(item, size.width, size.height, pixelRatio())
+    await waitFor(() => expect(stageMedia().getAttribute('src')).toBe(sharp))
     // The stage scrolls natively and its scroll stops at its edges.
     expect(getComputedStyle(scroller).overscrollBehaviorY).toBe('contain')
     expect(getComputedStyle(scroller).overflowY).toBe('auto')
@@ -851,6 +870,8 @@ describe('swipe to step on touch', () => {
     })
     await detailRegion()
     await findStageMedia()
+    // Stepping needs the collection.
+    await settled()
     return { ...rendered, rows }
   }
 
@@ -891,7 +912,10 @@ describe('swipe to step on touch', () => {
       waitForGrid: false,
     })
     const detail = await detailRegion()
-    const media = await findStageMedia()
+    await findStageMedia()
+    // Only the collection says this is the first item.
+    await settled()
+    const media = stageMedia()
     const nudges = recordAttribute(detail, 'data-nudge')
     pointer(media, 'pointerdown', { x: 400, y: 400 })
     pointer(media, 'pointermove', { x: 500, y: 400 })

@@ -1,7 +1,8 @@
 import AxeBuilder from '@axe-core/playwright'
 import type { Page, TestInfo } from '@playwright/test'
-import { animationsFinished, overlaysOpaque } from './animations.ts'
+import { animationsFinished } from './animations.ts'
 import { expect } from './fixtures.ts'
+import { appSettled, overlaysOpaque } from './settled.ts'
 
 // Axe for the e2e suites: every screen is checked in both colour schemes.
 // Each flow runs once, in the light scheme (Playwright's default),
@@ -84,13 +85,14 @@ async function withReducedMotion<T>(
 }
 
 // Axe in each scheme, then back to light, the scheme every flow runs in. The
-// fade or transition the last step started, and the theme switch, finish
-// first, so axe measures final colours.
+// app settles first (settled.ts), and the fade or transition the last step
+// started and the theme switch finish, so axe measures final colours.
 export async function expectNoAxeViolationsInBothSchemes(
   page: Page,
   testInfo: TestInfo,
   options: Omit<AxeOptions, 'colorScheme'> = {},
 ): Promise<void> {
+  await appSettled(page)
   await withReducedMotion(page, async () => {
     await animationsFinished(page)
     await overlaysOpaque(page)

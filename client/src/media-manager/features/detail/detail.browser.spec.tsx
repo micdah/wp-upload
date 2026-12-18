@@ -22,6 +22,7 @@ import {
   pollRevNow,
   renderLibrary,
 } from '../../test/renderLibrary'
+import { probeLibrary, rowsOf } from './testing'
 
 // Detail mode in Chromium, over the mock library: opening pushes `?item=`,
 // stepping replaces it and stops at both ends, leaving goes back to the grid
@@ -265,6 +266,7 @@ describe('detail mode', () => {
     // Holds every item request, then falls through to the mock library: the
     // grid shows its tiles from the collection rows, without their items.
     await renderLibrary({
+      settle: false,
       handlers: [
         http.get('*/api/library/items', async () => {
           await held
@@ -334,18 +336,7 @@ describe('detail mode', () => {
   })
 
   it('opens from a ?item= deep link, with the grid behind it', async () => {
-    const { mock } = await renderLibrary({ waitForGrid: false })
-    const id = mock.library.collection({
-      folder: 'all',
-      q: null,
-      type: null,
-      alt: null,
-      size: null,
-      orient: null,
-      month: null,
-      sort: 'date-desc',
-    }).rows[4 * 10] as number
-    cleanupLibrary()
+    const id = (rowsOf(probeLibrary())[10] as { id: number }).id
     await renderLibrary({
       search: `?item=${id}`,
       waitForGrid: false,

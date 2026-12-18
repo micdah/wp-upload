@@ -134,7 +134,7 @@ describe('the folder breadcrumb', () => {
     expect(historyLength(library)).toBe(length)
     await waitFor(() => expect(segments()).toEqual(['All files', 'Blog']))
     expect(current().textContent).toBe('Blog')
-    expect(document.activeElement).toBe(current())
+    await waitFor(() => expect(document.activeElement).toBe(current()))
     expect(heard).toContain('Showing “Blog”')
 
     // The keyboard reaches it in the toolbar's order.

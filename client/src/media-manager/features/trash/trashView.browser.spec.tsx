@@ -8,6 +8,7 @@ import { urlStore } from '../../core/url/useUrlState'
 import { failOnReactWarnings } from '../../test/consoleErrors'
 import { mockNetwork } from '../../test/msw'
 import { cleanupLibrary, renderLibrary } from '../../test/renderLibrary'
+import { settled } from '../../test/settle'
 
 // The Trash view through the real app and the mock library's `trash`
 // scenario, which starts with items 1017 and 1026 in the Trash: its tiles and
@@ -56,6 +57,7 @@ async function openTrash(search = '?folder=trash') {
   await waitFor(() =>
     expect(trashTiles()[0]?.getAttribute('aria-label')).not.toBe('Loading'),
   )
+  await settled()
   return library
 }
 

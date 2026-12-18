@@ -1,5 +1,6 @@
 import { devices, type Locator, type Page } from '@playwright/test'
 import { expect, test } from '../support/fixtures.ts'
+import { openLibrary } from '../support/settled.ts'
 
 // The item menu on an iPad profile in WebKit, against the mock build like
 // grid-touch.webkit.spec.ts (and for the same reasons it accepts the
@@ -19,13 +20,6 @@ function tiles(page: Page): Locator {
 
 function selected(page: Page): Locator {
   return page.locator('[data-mm-tile][aria-selected="true"]')
-}
-
-async function openLibrary(page: Page): Promise<void> {
-  await page.goto('./')
-  await expect(tiles(page).first()).toBeVisible({ timeout: 20_000 })
-  // A tile is labelled "Loading" until its chunk has hydrated.
-  await expect(tiles(page).nth(3)).not.toHaveAttribute('aria-label', 'Loading')
 }
 
 test('a right button click opens the item menu and keeps the selection', async ({

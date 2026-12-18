@@ -51,6 +51,30 @@ function dispatch(type: 'dragover' | 'drop', files: File[]): void {
   })
 }
 
+/**
+ * Drags files over the window until the overlay shows. A browser repeats
+ * `dragover` while a drag lasts, and one alone ends the drag after a second,
+ * which a first load of the overlay's chunk can outlast.
+ */
+async function dragUntilOverlay(files: File[]): Promise<HTMLElement> {
+  const transfer = new DataTransfer()
+  for (const file of files) transfer.items.add(file)
+  return waitFor(() => {
+    document.body.dispatchEvent(
+      new DragEvent('dragover', {
+        dataTransfer: transfer,
+        bubbles: true,
+        cancelable: true,
+      }),
+    )
+    const overlay = document.querySelector<HTMLElement>(
+      '[data-mm-drop-overlay]',
+    )
+    expect(overlay).not.toBeNull()
+    return overlay as HTMLElement
+  })
+}
+
 function tray(): HTMLElement {
   return screen.getByRole('region', { name: 'Uploads' })
 }
@@ -82,12 +106,7 @@ describe('upload states', () => {
       expect(uploadButton().getAttribute('aria-disabled')).toBe('true'),
     )
     const file = await png('blocked.png')
-    dispatch('dragover', [file])
-    const overlay = await waitFor(() => {
-      const element = document.querySelector('[data-mm-drop-overlay]')
-      expect(element).not.toBeNull()
-      return element as HTMLElement
-    })
+    const overlay = await dragUntilOverlay([file])
     expect(overlay.dataset.blocked).toBeDefined()
     expect(overlay.textContent).toContain(
       'Uploads are paused while WordPress is unreachable',
@@ -112,12 +131,8 @@ describe('upload states', () => {
     })
     await screen.findByRole('button', { name: 'Upload' })
     const file = await png('from-trash.png')
-    dispatch('dragover', [file])
-    await waitFor(() =>
-      expect(
-        document.querySelector('[data-mm-drop-overlay]')?.textContent,
-      ).toContain('Drop to upload to “Uncategorized”'),
-    )
+    const overlay = await dragUntilOverlay([file])
+    expect(overlay.textContent).toContain('Drop to upload to “Uncategorized”')
     dispatch('drop', [file])
     await waitFor(() => expect(queue.getSnapshot().entries).toHaveLength(1))
     expect(queue.getSnapshot().entries[0]?.folder).toBe(0)

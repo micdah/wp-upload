@@ -9,6 +9,7 @@ import { answerPendingConfirm, pendingConfirm } from '../../core/ui/confirm'
 import { urlStore } from '../../core/url/useUrlState'
 import { failOnReactWarnings } from '../../test/consoleErrors'
 import { cleanupLibrary, renderLibrary } from '../../test/renderLibrary'
+import { settled } from '../../test/settle'
 import { offeredDeleteAvailability } from '.'
 
 // The Delete keys through the real app and the mock library: Delete / Backspace
@@ -39,6 +40,12 @@ function tiles(): HTMLElement[] {
 
 function idOf(tile: HTMLElement | undefined): number {
   return Number(tile?.dataset.mmTile)
+}
+
+function tileOf(id: number): HTMLElement {
+  const tile = document.querySelector<HTMLElement>(`[data-mm-tile="${id}"]`)
+  if (!tile) throw new Error(`tile ${id} isn't rendered`)
+  return tile
 }
 
 async function expectToast(text: string | RegExp): Promise<void> {
@@ -110,27 +117,31 @@ describe('Delete with the Trash on (scenario trash)', () => {
     })
     const user = userEvent.setup()
     await waitFor(() => expect(tiles()).toHaveLength(6))
-    const [first, second, third] = tiles()
-    await user.click(first as HTMLElement)
+    // By id: a tile that changes rows as the others leave is a new element.
+    const [first, second, third] = tiles().map(idOf) as [number, number, number]
+    await user.click(tileOf(first))
     await trashWith(user, '{Backspace}')
     await expectToast(/^Moved “.+” to Trash$/)
     await waitFor(() =>
-      expect(library.mock.library.item(idOf(first))?.status).toBe('trash'),
+      expect(library.mock.library.item(first)?.status).toBe('trash'),
     )
     // Not out of the folder: it is in the Trash from there.
-    expect(library.mock.library.item(idOf(first))?.folder).toBe(15)
+    expect(library.mock.library.item(first)?.folder).toBe(15)
 
-    // Shift+Backspace deletes permanently, even with the Trash on.
-    await user.click(second as HTMLElement)
+    // Shift+Backspace deletes permanently, even with the Trash on. The grid
+    // re-lays out as items leave; click once it has.
+    await settled()
+    await user.click(tileOf(second))
     await deleteWith(user, '{Shift>}{Backspace}{/Shift}')
     await expectToast(/^Deleted “.+” permanently$/)
     await waitFor(() =>
-      expect(library.mock.library.item(idOf(second))).toBeUndefined(),
+      expect(library.mock.library.item(second)).toBeUndefined(),
     )
-    await user.click(third as HTMLElement)
+    await settled()
+    await user.click(tileOf(third))
     await deleteWith(user, '{Shift>}{Delete}{/Shift}')
     await waitFor(() =>
-      expect(library.mock.library.item(idOf(third))).toBeUndefined(),
+      expect(library.mock.library.item(third)).toBeUndefined(),
     )
   })
 

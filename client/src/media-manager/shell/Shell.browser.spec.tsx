@@ -14,7 +14,8 @@ describe('the shell', () => {
     await renderLibrary()
     const app = document.querySelector<HTMLElement>('[data-mm-app]')
     expect(app).not.toBeNull()
-    const toolbar = screen.getByRole('banner')
+    // The app's own header; the inspector's panel has one too.
+    const toolbar = app?.querySelector(':scope > header') as HTMLElement
     // --toolbar-h from the theme's tokens (48 px).
     expect(toolbar.getBoundingClientRect().height).toBe(48)
     expect(screen.getByRole('main', { name: 'Media' })).toBeTruthy()

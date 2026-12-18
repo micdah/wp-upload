@@ -1,7 +1,8 @@
 import { crc32, deflateSync } from 'node:zlib'
-import type { APIRequestContext, APIResponse } from '@playwright/test'
+import type { APIRequestContext, APIResponse, Page } from '@playwright/test'
 import { stackEnv } from './env.ts'
 import { expect } from './fixtures.ts'
+import { appSettled } from './settled.ts'
 
 // The live specs' direct line to the stack's WordPress, beside the app: test
 // data owned by a chosen user, and checks of what WordPress itself stored.
@@ -304,6 +305,19 @@ export async function deleteFoldersNamed(
        \\WpUpload\\Companion\\Rev::bump();
      }`,
   )
+}
+
+/**
+ * Leaves the app before cleanup deletes or changes what it shows: the app
+ * would refetch it, and the browser logs the 404s as console errors. The
+ * app's own requests finish first, so cleanup can't race a save the test
+ * started; one a failure left hanging doesn't stop the cleanup.
+ */
+export async function leaveApp(page: Page): Promise<void> {
+  if (page.url() !== 'about:blank') {
+    await appSettled(page).catch(() => undefined)
+  }
+  await page.goto('about:blank')
 }
 
 /**

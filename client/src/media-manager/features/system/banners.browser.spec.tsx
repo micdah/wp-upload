@@ -7,6 +7,7 @@ import { connectivityStore } from '../../core/data/connectivity'
 import { blocksSelectionAt } from '../../core/ui/noSelect'
 import { urlStore } from '../../core/url/useUrlState'
 import { systemMock } from '../../mocks/handlers/system'
+import { recordChanges } from '../../test/attributeLog'
 import { failOnReactWarnings } from '../../test/consoleErrors'
 import {
   cleanupLibrary,
@@ -101,6 +102,7 @@ describe('offline banner', () => {
     expectRetryIn(label, delay)
 
     // Retry now probes once more and fails: the back-off steps up.
+    const countdown = recordChanges(banner, retryLabel)
     const user = userEvent.setup()
     await user.click(within(banner).getByRole('button', { name: 'Retry now' }))
     await expectAnnounced('Still offline')
@@ -108,13 +110,20 @@ describe('offline banner', () => {
     const stepped = await waitFor(() =>
       expectRetryIn('Still offline · retrying in', first === 1 ? 30 : 60),
     )
-    // It counts down.
-    await waitFor(
-      () =>
-        expect(retrySeconds('Still offline · retrying in')).toBeLessThan(
-          stepped,
-        ),
-      { timeout: 2500 },
+    // It counts down, a tick a second.
+    await waitFor(() =>
+      expect(retrySeconds('Still offline · retrying in')).toBeLessThan(stepped),
+    )
+    countdown.stop()
+    const secondsOf = (text: string) => Number(/(\d+) s$/.exec(text)?.[1])
+    const shown = countdown.changes.find(
+      ({ value }) => secondsOf(value) === stepped,
+    )
+    const ticked = countdown.changes.find(
+      ({ value }) => secondsOf(value) < stepped,
+    )
+    expect((ticked?.at ?? Number.NaN) - (shown?.at ?? Number.NaN)).toBeLessThan(
+      2500,
     )
 
     mock.network = 'online'

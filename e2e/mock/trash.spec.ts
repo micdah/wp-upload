@@ -1,5 +1,6 @@
 import type { Download } from '@playwright/test'
 import { expect, test } from '../support/fixtures.ts'
+import { openLibrary } from '../support/settled.ts'
 import {
   axe,
   confirmDialog,
@@ -8,7 +9,6 @@ import {
   idOf,
   inspector,
   mediaTiles,
-  openLibrary,
   selectionBar,
   tileById,
   toast,

@@ -7,11 +7,11 @@ import {
   saveButton,
 } from '../support/editor.ts'
 import { expect, test } from '../support/fixtures.ts'
+import { openLibrary, openLibraryWithTree } from '../support/settled.ts'
 import {
   banner,
   checkStatus,
   liveRegion,
-  openLibrary as openWithTree,
   pollRevNow,
   scenarioUrl,
   screenTitle,
@@ -23,7 +23,6 @@ import {
   idOf,
   inspector,
   mediaTiles,
-  openLibrary,
   openTrash,
   selectionBar,
   tileById,
@@ -106,7 +105,10 @@ test.describe('banners', () => {
     page,
   }, testInfo) => {
     // With the folder tree loaded, going offline is one failed probe.
-    await openWithTree(page, scenarioUrl('author,plugin-update-available'))
+    await openLibraryWithTree(
+      page,
+      scenarioUrl('author,plugin-update-available'),
+    )
     const update = banner(page, 'Plugin update')
     const toggle = update.getByRole('button', { name: 'What’s new' })
     await toggle.click()
@@ -126,7 +128,7 @@ test.describe('banners', () => {
   test('an older plugin’s notice and a rejected app password mid-session', async ({
     page,
   }, testInfo) => {
-    await openWithTree(page, scenarioUrl('no-facets-controls'))
+    await openLibraryWithTree(page, scenarioUrl('no-facets-controls'))
     await expect(banner(page, 'Plugin update')).toContainText(
       'The companion plugin lacks features this app can use',
     )

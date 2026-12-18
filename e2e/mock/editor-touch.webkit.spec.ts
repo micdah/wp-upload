@@ -9,10 +9,10 @@ import {
   rail,
   saveButton,
   tile,
-  tiles,
   waitForStableBox,
 } from '../support/editor.ts'
 import { expect, test } from '../support/fixtures.ts'
+import { appSettled, openLibrary } from '../support/settled.ts'
 
 // The image editor's crop box by touch on an iPad profile in WebKit, against
 // the mock build (and, like keyboard.webkit.spec.ts, accepting the proxy's
@@ -36,12 +36,7 @@ test.use(iPad)
 const PORTRAIT = 1003
 
 async function openByTouch(page: Page): Promise<void> {
-  await page.goto('./?q=portrait-cornelia')
-  await expect(tiles(page).first()).toBeVisible({ timeout: 20_000 })
-  await expect(tile(page, PORTRAIT)).not.toHaveAttribute(
-    'aria-label',
-    'Loading',
-  )
+  await openLibrary(page, 'q=portrait-cornelia')
   // A tap only focuses; the rail's Edit image opens the canvas.
   await tile(page, PORTRAIT).tap()
   await expect(tile(page, PORTRAIT)).toBeFocused()
@@ -49,6 +44,7 @@ async function openByTouch(page: Page): Promise<void> {
   await expect(canvas(page)).toBeVisible({ timeout: 15_000 })
   await expect(dims(page)).toHaveText('1572 × 1179')
   await waitForStableBox(cropBox(page))
+  await appSettled(page)
 }
 
 /**

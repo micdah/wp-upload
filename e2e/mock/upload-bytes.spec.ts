@@ -4,10 +4,10 @@ import {
   imageBytes,
   openEditorOn,
   panel,
-  tiles,
   toastWith,
 } from '../support/editor.ts'
 import { expect, test } from '../support/fixtures.ts'
+import { openLibrary } from '../support/settled.ts'
 import {
   expectDone,
   pickFiles,
@@ -40,10 +40,7 @@ test('disk-backed files upload into a folder as bytes', async ({
     paths.push(path)
   }
 
-  await page.goto(`./?folder=${SPRING}`)
-  await expect(page.getByRole('gridcell').first()).toBeVisible({
-    timeout: 20_000,
-  })
+  await openLibrary(page, `folder=${SPRING}`)
   await pickFiles(page, paths)
   for (const file of files) {
     await expect(trayRow(page, file.name)).toBeVisible()
@@ -72,8 +69,7 @@ test('disk-backed files upload into a folder as bytes', async ({
 })
 
 test('the editor’s replace sends its file as bytes', async ({ page }) => {
-  await page.goto('./?q=portrait-cornelia&mock-job-speed=0.1')
-  await expect(tiles(page).first()).toBeVisible({ timeout: 20_000 })
+  await openLibrary(page, 'q=portrait-cornelia&mock-job-speed=0.1')
   await openEditorOn(page, PORTRAIT)
 
   const jpeg = await imageBytes(page, 'image/jpeg', 640, 480)

@@ -1,6 +1,5 @@
 import type { Locator, Page, TestInfo } from '@playwright/test'
 import { expectNoAxeViolationsInBothSchemes } from './axe.ts'
-import { expect } from './fixtures.ts'
 
 // Helpers for the system states (onboarding, plugin-state screens,
 // banners) in the mock and live projects.
@@ -16,16 +15,9 @@ export function tiles(page: Page): Locator {
   return page.getByRole('grid', { name: 'Media' }).getByRole('gridcell')
 }
 
-/**
- * The library with its grid and folder tree loaded: a test that then takes
- * WordPress away gets one failed probe, not also the column's tree request
- * (which would start the offline banner a back-off step later).
- */
-export async function openLibrary(page: Page, url = LIBRARY): Promise<void> {
-  await page.goto(url)
-  await expect(tiles(page).first()).toBeVisible({ timeout: 20_000 })
-  await expect(page.getByRole('tree', { name: 'Folders' })).toBeVisible()
-}
+// openLibraryWithTree (settled.ts) for a test that then takes WordPress away:
+// with the tree loaded, that is one failed probe, not also the column's tree
+// request (which would start the offline banner a back-off step later).
 
 /** A system screen's title (the page's one h1). */
 export function screenTitle(page: Page): Locator {

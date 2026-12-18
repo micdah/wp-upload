@@ -1,6 +1,7 @@
-import { delay, HttpResponse, http } from 'msw'
+import { HttpResponse, http } from 'msw'
 import { describe, expect, it, vi } from 'vitest'
 import { mockNetwork } from '../../test/msw'
+import { gate } from '../../test/settle'
 import { startUpload } from './transport'
 
 // startUpload() uses a real XMLHttpRequest, so these run in Chromium, with
@@ -29,10 +30,11 @@ describe('startUpload() aborts', () => {
     const arrived = new Promise<void>((resolve) => {
       received = resolve
     })
+    const answer = gate()
     mockNetwork.use(
       http.post('*/api/library/upload', async () => {
         received()
-        await delay('infinite')
+        await answer.held
         return HttpResponse.json({ jobId: 'late' }, { status: 202 })
       }),
     )
@@ -41,6 +43,7 @@ describe('startUpload() aborts', () => {
     await arrived
     controller.abort()
     await expect(pending).rejects.toMatchObject({ name: 'AbortError' })
+    answer.release()
   })
 
   it('removes its abort listener once the upload has settled', async () => {

@@ -1,6 +1,7 @@
 import type { Locator, Page, TestInfo } from '@playwright/test'
 import { expectNoAxeViolationsInBothSchemes } from './axe.ts'
 import { clientFlow, expect, test } from './fixtures.ts'
+import { openLibrary } from './settled.ts'
 
 // The toolbar's folder breadcrumb end to end, shared by the mock and
 // live projects: a nested folder's path, its ancestors opening with a URL
@@ -22,8 +23,6 @@ export type BreadcrumbOptions = {
   live?: boolean
 }
 
-const LIBRARY = './'
-
 function nav(page: Page): Locator {
   return page.getByRole('navigation', { name: 'Folder path' })
 }
@@ -34,13 +33,6 @@ function toolbar(page: Page): Locator {
 
 function param(page: Page, name: string): string | null {
   return new URL(page.url()).searchParams.get(name)
-}
-
-async function openLibrary(page: Page, query = ''): Promise<void> {
-  await page.goto(`${LIBRARY}?${query.replace(/^&/, '')}`)
-  await expect(page.getByRole('gridcell').first()).toBeVisible({
-    timeout: 20_000,
-  })
 }
 
 /** The ids of `names`, a path from the top, from the folders route. */

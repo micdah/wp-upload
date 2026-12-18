@@ -1,6 +1,7 @@
 import { devices, type Locator, type Page } from '@playwright/test'
 import { expect, test } from '../support/fixtures.ts'
-import { expectDone, pickFiles, png, trayRow } from '../support/upload.ts'
+import { openLibrary } from '../support/settled.ts'
+import { expectDone, pickFiles, png, tray, trayRow } from '../support/upload.ts'
 
 // The sheet and the palette on an iPad profile in WebKit (a Magic Keyboard
 // opens them; a finger picks), against the mock build like
@@ -22,9 +23,9 @@ function param(page: Page, name: string): string | null {
   return new URL(page.url()).searchParams.get(name)
 }
 
-async function openLibrary(page: Page): Promise<void> {
-  await page.goto('./')
-  await expect(tiles(page).first()).toBeVisible({ timeout: 20_000 })
+/** The library with its first tile focused by a tap, as an iPad user starts. */
+async function openByTap(page: Page): Promise<void> {
+  await openLibrary(page)
   await tiles(page).first().tap()
   await expect(tiles(page).first()).toBeFocused()
 }
@@ -38,7 +39,7 @@ function combobox(page: Page): Locator {
 test('a tap on a palette option runs it; options stay selectable for WebKit', async ({
   page,
 }) => {
-  await openLibrary(page)
+  await openByTap(page)
   await page.keyboard.press('Meta+k')
   await expect(combobox(page)).toBeFocused()
   expect(
@@ -62,7 +63,7 @@ test('a tap on a palette option runs it; options stay selectable for WebKit', as
 test('"Upload files" from the palette opens the file picker, by Enter and by tap', async ({
   page,
 }) => {
-  await openLibrary(page)
+  await openByTap(page)
   const uploadFiles = page.getByRole('option', { name: /^Upload files/ })
 
   await page.keyboard.press('Meta+k')
@@ -74,20 +75,24 @@ test('"Upload files" from the palette opens the file picker, by Enter and by tap
   )
   await expect(trayRow(page, 'palette-enter.png')).toBeVisible()
   await expectDone(page, 1)
+  // Closed now, so the next upload starts its own tray: left open, it would
+  // hide 4 s after this one finished, which a slow run can pass mid-step.
+  await tray(page).getByRole('button', { name: 'Close uploads' }).tap()
+  await expect(tray(page)).toHaveCount(0)
 
   await page.keyboard.press('Meta+k')
   await expect(combobox(page)).toBeFocused()
   await combobox(page).fill('upload files')
   await pickFiles(page, [png('palette-tap.png')], () => uploadFiles.tap())
   await expect(trayRow(page, 'palette-tap.png')).toBeVisible()
-  await expectDone(page, 2)
+  await expectDone(page, 1)
 })
 
 test('on a phone, the sheet is one column and the palette fills the screen', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 })
-  await openLibrary(page)
+  await openByTap(page)
   await page.keyboard.press('?')
   const sheet = page.getByRole('dialog', { name: 'Keyboard shortcuts' })
   await expect(sheet).toBeVisible()

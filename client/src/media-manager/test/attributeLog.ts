@@ -21,3 +21,28 @@ export function recordAttribute(
   })
   return { values, stop: () => observer.disconnect() }
 }
+
+/**
+ * Records when `read()` changes, as DOM mutations under `root` happen: for
+ * checking how long a timed state lasts, from when it really began rather
+ * than from when a test started waiting for it.
+ */
+export function recordChanges<T>(
+  root: Element,
+  read: () => T,
+): { changes: { at: number; value: T }[]; stop(): void } {
+  const changes = [{ at: performance.now(), value: read() }]
+  const observer = new MutationObserver(() => {
+    const value = read()
+    if (value !== changes.at(-1)?.value) {
+      changes.push({ at: performance.now(), value })
+    }
+  })
+  observer.observe(root, {
+    subtree: true,
+    childList: true,
+    characterData: true,
+    attributes: true,
+  })
+  return { changes, stop: () => observer.disconnect() }
+}
