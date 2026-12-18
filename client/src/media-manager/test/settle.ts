@@ -6,6 +6,7 @@
 import type { QueryClient } from '@tanstack/react-query'
 import { act, waitFor } from '@testing-library/react'
 import { expect } from 'vitest'
+import { MORPHING_ATTRIBUTE } from '../core/ui/morph'
 import { normaliseQuery } from '../core/url/codec'
 import { urlStore } from '../core/url/useUrlState'
 
@@ -102,7 +103,7 @@ export async function appRequestsDrained(
 /**
  * Why the app is still busy, empty once it is settled: a query fetching, a
  * mutation or other API request running, a search keystroke not yet in the
- * URL, an open overlay not yet fully opaque.
+ * URL, an open overlay not yet fully opaque, the grid <-> detail morph.
  */
 export function busyReasons(): string[] {
   const reasons: string[] = []
@@ -124,6 +125,9 @@ export function busyReasons(): string[] {
     reasons.push('a search keystroke is not in the URL yet')
   }
   reasons.push(...fadingOverlays())
+  if (document.documentElement.hasAttribute(MORPHING_ATTRIBUTE)) {
+    reasons.push('the grid <-> detail morph is running')
+  }
   return reasons
 }
 

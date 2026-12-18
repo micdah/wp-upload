@@ -1,6 +1,6 @@
 import { act, screen, waitFor, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 import { coreStore } from '../../core/state'
 import { subscribeAnnouncements } from '../../core/ui/announce'
 import { setToastBackendForTesting } from '../../core/ui/toast'
@@ -22,19 +22,6 @@ import { settled } from '../../test/settle'
 // 1024 and 1010 lack alt text.
 
 failOnReactWarnings()
-
-const startViewTransition: unknown = Reflect.get(
-  document,
-  'startViewTransition',
-)
-beforeAll(() => {
-  // As in detail.browser.spec.tsx: Vitest's iframe crashes on a keyboard-
-  // opened view transition; the update runs the same way without the API.
-  Reflect.set(document, 'startViewTransition', undefined)
-})
-afterAll(() => {
-  Reflect.set(document, 'startViewTransition', startViewTransition)
-})
 
 let toasts: string[] = []
 let spoken: string[] = []

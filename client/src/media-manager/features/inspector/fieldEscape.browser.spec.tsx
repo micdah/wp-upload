@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 import { coreStore } from '../../core/state'
 import { failOnReactWarnings } from '../../test/consoleErrors'
 import { cleanupLibrary, renderLibrary } from '../../test/renderLibrary'
@@ -12,19 +12,6 @@ import { cleanupLibrary, renderLibrary } from '../../test/renderLibrary'
 
 failOnReactWarnings()
 afterEach(cleanupLibrary)
-
-// As in detail.browser.spec.tsx: Vitest's iframe crashes on a keyboard-
-// opened view transition; the update runs the same way without the API.
-const startViewTransition: unknown = Reflect.get(
-  document,
-  'startViewTransition',
-)
-beforeAll(() => {
-  Reflect.set(document, 'startViewTransition', undefined)
-})
-afterAll(() => {
-  Reflect.set(document, 'startViewTransition', startViewTransition)
-})
 
 function tiles(): HTMLElement[] {
   return screen.getAllByRole('gridcell')

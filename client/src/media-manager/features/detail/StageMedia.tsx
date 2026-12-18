@@ -41,6 +41,7 @@ import {
   PdfIcon,
   PlayIcon,
 } from '../../core/ui/icons'
+import { useMorphing } from '../../core/ui/morph'
 import { fitInto, type Size, zoomedSize } from './fit'
 import { cardMeta, fileTypeLabel, formatBytes, formatDuration } from './format'
 import classes from './Media.module.css'
@@ -72,12 +73,14 @@ function tilePicture(id: number): string | null {
 
 /**
  * The picture on screen: what the grid already shows at first, then
- * `wanted` once it has loaded off-screen (no flash, no blank).
+ * `wanted` once it has loaded off-screen (no flash, no blank). The load
+ * waits for the morph, so decoding a large file doesn't compete with it.
  */
 function useUpgradedPicture(id: number, wanted: string | null): string | null {
   const [shown, setShown] = useState(() => tilePicture(id) ?? wanted)
+  const morphing = useMorphing()
   useEffect(() => {
-    if (!wanted || wanted === shown) return
+    if (!wanted || wanted === shown || morphing) return
     if (!shown) {
       setShown(wanted)
       return
@@ -92,7 +95,7 @@ function useUpgradedPicture(id: number, wanted: string | null): string | null {
     return () => {
       cancelled = true
     }
-  }, [wanted, shown])
+  }, [wanted, shown, morphing])
   return shown
 }
 

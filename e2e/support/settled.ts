@@ -7,8 +7,9 @@ import { type BrowserContext, expect, type Page } from '@playwright/test'
 //   await appSettled(page)
 //
 // Settled means: no request to the app's own API (`api/…`, `session`) in
-// flight, every open overlay fully opaque, and the toolbar search's text
-// written to the URL, all holding over two frames. The shared helpers that
+// flight, every open overlay fully opaque, the toolbar search's text
+// written to the URL, and no grid <-> detail morph running, all holding over
+// two frames. The shared helpers that
 // open the library and run axe call it, so a step can't start before the
 // data it relies on has arrived.
 
@@ -22,6 +23,8 @@ export interface PageBusy {
   fadingOverlays: number
   /** The toolbar search's text isn't in the URL yet (its debounce). */
   searchUnwritten: boolean
+  /** The grid <-> detail morph is running (`data-mm-morphing` on the root). */
+  morphing: boolean
 }
 
 // Runs in the page before the app's own scripts: counts the app's requests
@@ -107,6 +110,7 @@ function installBusyCheck(key: string): void {
       requests: inFlight,
       fadingOverlays: [...overlays].filter(fading).length,
       searchUnwritten: box !== null && typed !== written,
+      morphing: document.documentElement.hasAttribute('data-mm-morphing'),
     }
   }
   Object.defineProperty(window, key, { value: busy })
@@ -128,8 +132,9 @@ export async function appSettled(page: Page, timeout = 15_000): Promise<void> {
       if (!check) {
         throw new Error('This page has no busy check (trackAppRequests)')
       }
-      const { requests, fadingOverlays, searchUnwritten } = check()
-      const quiet = requests === 0 && fadingOverlays === 0 && !searchUnwritten
+      const { requests, fadingOverlays, searchUnwritten, morphing } = check()
+      const quiet =
+        requests === 0 && fadingOverlays === 0 && !searchUnwritten && !morphing
       const state = window as { __e2eQuiet?: { call: number; frames: number } }
       const counted =
         state.__e2eQuiet?.call === call ? state.__e2eQuiet.frames : 0

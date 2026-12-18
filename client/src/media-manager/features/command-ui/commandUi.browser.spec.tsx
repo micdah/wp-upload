@@ -1,7 +1,7 @@
 import { notifications } from '@mantine/notifications'
 import { act, screen, waitFor, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 import { coreStore } from '../../core/state'
 import { canUndo } from '../../core/ui/toast'
 import { failOnReactWarnings } from '../../test/consoleErrors'
@@ -20,19 +20,6 @@ failOnReactWarnings()
 afterEach(() => {
   cleanupLibrary()
   act(() => notifications.clean())
-})
-
-// As in detail.browser.spec.tsx: Vitest's iframe crashes on a keyboard-
-// opened view transition; the update runs the same way without the API.
-const startViewTransition: unknown = Reflect.get(
-  document,
-  'startViewTransition',
-)
-beforeAll(() => {
-  Reflect.set(document, 'startViewTransition', undefined)
-})
-afterAll(() => {
-  Reflect.set(document, 'startViewTransition', startViewTransition)
 })
 
 type User = ReturnType<typeof userEvent.setup>

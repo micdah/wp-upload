@@ -1,6 +1,6 @@
 import { act, screen, waitFor, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 import { page } from 'vitest/browser'
 import { coreStore } from '../../core/state'
 import { subscribeAnnouncements } from '../../core/ui/announce'
@@ -18,19 +18,6 @@ import {
 // path, the special folders, and a toolbar that never wraps.
 
 failOnReactWarnings()
-
-// Opening detail runs a view transition, which crashes Chromium's page in
-// this frame (as shell/responsive.browser.spec.tsx avoids too).
-const startViewTransition: unknown = Reflect.get(
-  document,
-  'startViewTransition',
-)
-beforeAll(() => {
-  Reflect.set(document, 'startViewTransition', undefined)
-})
-afterAll(() => {
-  Reflect.set(document, 'startViewTransition', startViewTransition)
-})
 
 afterEach(async () => {
   cleanupLibrary()

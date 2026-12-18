@@ -1,14 +1,6 @@
 import { act, screen, waitFor } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
-import {
-  afterAll,
-  afterEach,
-  beforeAll,
-  describe,
-  expect,
-  it,
-  vi,
-} from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { coreStore } from '../../core/state'
 import { urlStore } from '../../core/url/useUrlState'
 import { failOnReactWarnings } from '../../test/consoleErrors'
@@ -22,20 +14,6 @@ import { peekAvailability } from '.'
 
 failOnReactWarnings()
 afterEach(cleanupLibrary)
-
-// Without the View Transitions API, as in the detail spec: in Vitest's
-// iframe Chromium's renderer crashes when a keyboard-opened detail starts a
-// view transition (Enter from the peek does). The e2e flow covers the morph.
-const startViewTransition: unknown = Reflect.get(
-  document,
-  'startViewTransition',
-)
-beforeAll(() => {
-  Reflect.set(document, 'startViewTransition', undefined)
-})
-afterAll(() => {
-  Reflect.set(document, 'startViewTransition', startViewTransition)
-})
 
 vi.mock('../inspector', () => ({
   InspectorPanel: () => null,
