@@ -28,3 +28,27 @@ export async function animationsFinished(page: Page): Promise<void> {
     await nextFrame()
   })
 }
+
+/**
+ * Waits until every open overlay (menu, dialog, listbox, tooltip) is fully
+ * opaque. A dropdown can sit at opacity 0 for a few frames before its fade
+ * starts, so a snapshot of running animations can miss the fade; axe would
+ * then measure colours blended with what is behind.
+ */
+export async function overlaysOpaque(page: Page): Promise<void> {
+  await page.waitForFunction(() => {
+    const overlays = document.querySelectorAll(
+      '[role="menu"], [role="dialog"], [role="alertdialog"], [role="listbox"], [role="tooltip"]',
+    )
+    return [...overlays].every((overlay) => {
+      if (overlay.getClientRects().length === 0) {
+        return true
+      }
+      let opacity = 1
+      for (let el: Element | null = overlay; el; el = el.parentElement) {
+        opacity *= Number(getComputedStyle(el).opacity)
+      }
+      return opacity === 1
+    })
+  })
+}
