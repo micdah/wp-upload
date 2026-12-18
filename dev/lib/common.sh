@@ -98,6 +98,17 @@ lock_is_held() {
   return 1
 }
 
+# A holder may describe itself in <lock file>.holder, so a waiting run can say what it waits for.
+lock_holder_description() {
+  local lock_file="$1"
+  local holder_file="$lock_file.holder"
+  if [ -s "$holder_file" ]; then
+    printf 'held by %s' "$(cat "$holder_file")"
+  else
+    printf 'another dev/run step holds it'
+  fi
+}
+
 # flock(1) is part of util-linux; without it (macOS) steps run unlocked, as before.
 warn_once_without_flock() {
   if [ "$FLOCK_WARNING_SHOWN" = "true" ]; then
@@ -126,7 +137,7 @@ with_lock() {
   local lock_fd
   exec {lock_fd}>>"$lock_file"
   if ! flock --nonblock "$lock_fd"; then
-    log_info "Waiting for ${lock_file#"$REPO_ROOT"/} (another dev/run step holds it)"
+    log_info "Waiting for ${lock_file#"$REPO_ROOT"/} ($(lock_holder_description "$lock_file"))"
     flock "$lock_fd"
   fi
   HELD_LOCK_FILES="$HELD_LOCK_FILES$lock_file "

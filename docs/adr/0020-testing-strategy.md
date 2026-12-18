@@ -31,6 +31,10 @@ more than it catches. Wall-clock budgets measured on a busy, shared machine meas
   them; one real heavy case lives in the opt-in performance tier.
 - **Tiers:** targeted runs of what a change can affect while working, the full gate once in parallel when done,
   and CI in parallel jobs.
+- **Test runs on one machine take turns.** Each run is sized for the whole machine, so overlapping runs from
+  different clones or worktrees measure the machine, not the code. Suites that start a browser or a WordPress
+  stack wait for one another across every clone and worktree a user runs on the machine; static checks don't
+  wait.
 - **Shards split tests by count, never by recorded durations,** using the test runner's own sharding over
   fully parallel suites, so adding, renaming or removing a spec needs no other change.
 - **Timing budgets are enforced only on an explicit flag,** which the local performance tier sets when it runs
@@ -60,5 +64,6 @@ more than it catches. Wall-clock budgets measured on a busy, shared machine meas
 - Contributors need Docker for the full gate; mock-mode client work and host unit tests run without it.
 - A CI failure reproduces locally with the same commands, CPUs pinned like the runner.
 - Every flake costs an investigation; in exchange, a red run means something.
+- A test run can wait for a run from another clone or worktree to finish before it starts.
 - The settled signal sees only work already under way: what starts after a timer, a lazy chunk or an image
   load isn't in it, so a test that relies on such work waits for what it shows.
