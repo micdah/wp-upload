@@ -239,6 +239,9 @@ the code (ADR 0022):
 - **Taps are reported as mouse clicks,** and WebKit may aim a tap's click at a nearby clickable element. The
   pointer type and the element pressed come from the `pointerdown` (`pressTarget`, `pressPointerType`), and
   double taps use `isDoubleTap`. Never move or remount what the user is pressing.
+- **Nothing decorative over a text field takes pointer events.** A light trackpad tap (no click) that lands
+  on an overlay, such as a field's search icon, focuses the field without starting its text session, so
+  typing goes nowhere until a second tap. The theme sets this for every `TextInput`'s left section.
 - **Zoom and pan:** a trackpad pinch stays Safari's page zoom, so the stage zooms with a double click or
   double tap (Fit ↔ 100 % around the pointer), `Z` and `+`/`-`; desktop browsers also get `Cmd/Ctrl` with
   the wheel or a pinch. A zoomed picture pans with the browser's own scrolling; at Fit a horizontal swipe is
