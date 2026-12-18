@@ -42,6 +42,7 @@ import {
 import { noSelectProps } from '../../core/ui/noSelect'
 import { pressPointerType } from '../../core/ui/pressTarget'
 import { urlStore } from '../../core/url/useUrlState'
+import { contextMenuPress, openItemMenu } from '../item-menu'
 import classes from './Detail.module.css'
 import { fitInto, scaleOf } from './fit'
 import { anchoredScroll } from './gestures'
@@ -332,6 +333,14 @@ export function Stage({
     toggleZoomAt({ x: event.clientX, y: event.clientY })
   }
 
+  // A right-click (a two-finger click on the iPad) or the keyboard's menu key.
+  const onContextMenu = (event: MouseEvent) => {
+    const press = contextMenuPress(event)
+    if (!press || press.pressed?.closest(STAGE_CONTROL)) return
+    event.preventDefault()
+    openItemMenu(id, 'detail', press.point ?? 'stage')
+  }
+
   const onSlotAnimationEnd = (event: AnimationEvent) => {
     if (event.animationName.includes('nudge')) setNudge(null)
     else setEnter(null)
@@ -352,6 +361,7 @@ export function Stage({
         data-panning={panning ? '' : undefined}
         onScroll={onScroll}
         onDoubleClick={onDoubleClick}
+        onContextMenu={onContextMenu}
         {...handlers}
       >
         <div

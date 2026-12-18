@@ -687,15 +687,30 @@ describe('`A`: jump to alt text', () => {
     expect(coreStore.getState().panels.inspectorTab).toBe('info')
   })
 
-  it('is unavailable without exactly one image', async () => {
+  it('focuses the batch panel’s alt field with several selected', async () => {
+    start()
+    renderInspector()
+    await screen.findByText('Nothing selected · 93 items in view')
+    act(() => {
+      coreStore.getState().setSelection([1000, 1001, 1088])
+    })
+    await waitFor(() => expect(runCommand('inspector.focus-alt')).toBe(true))
+    const alt = within(await screen.findByTestId('batch-field-alt')).getByRole(
+      'textbox',
+    )
+    await waitFor(() => expect(document.activeElement).toBe(alt))
+  })
+
+  it('is unavailable without an image', async () => {
     start()
     renderInspector()
     await screen.findByText('Nothing selected · 93 items in view')
     expect(runCommand('inspector.focus-alt')).toBe(false)
     select(1088)
     expect(runCommand('inspector.focus-alt')).toBe(false)
+    // 1088 and the PDF 1089: no alt text among several either.
     act(() => {
-      coreStore.getState().setSelection([1000, 1001])
+      coreStore.getState().setSelection([1088, 1089])
     })
     expect(runCommand('inspector.focus-alt')).toBe(false)
   })

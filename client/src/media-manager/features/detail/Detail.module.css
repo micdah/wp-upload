@@ -237,10 +237,3 @@
     animation: none;
   }
 }
-
-/* The More menu: shortcuts on the right, and why an action is off. */
-.shortcut {
-  color: var(--text-2);
-  font-family: var(--font-mono);
-  font-size: var(--fs-11);
-}

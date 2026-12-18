@@ -5,6 +5,7 @@ import { register as registerFilters } from '../features/filters'
 import { register as registerFolders } from '../features/folders'
 import { register as registerGrid } from '../features/grid'
 import { register as registerInspector } from '../features/inspector'
+import { register as registerItemMenu } from '../features/item-menu'
 import { register as registerPeek } from '../features/peek'
 import { register as registerPhone } from '../features/phone'
 import { register as registerTrash } from '../features/trash'
@@ -24,6 +25,7 @@ export function registerFeatures(): void {
   registerEditor()
   registerUpload()
   registerTrash()
+  registerItemMenu()
   registerCommandUi()
   registerPhone()
 }

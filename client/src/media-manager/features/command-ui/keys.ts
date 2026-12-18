@@ -14,7 +14,6 @@ const NAMED: Record<string, string> = {
   Escape: 'Esc',
   Delete: 'Del',
   ' ': 'Space',
-  ContextMenu: 'Menu',
   PageUp: 'PgUp',
   PageDown: 'PgDn',
 }

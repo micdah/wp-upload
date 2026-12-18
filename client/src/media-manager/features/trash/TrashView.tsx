@@ -56,6 +56,7 @@ import {
 import { noSelectProps } from '../../core/ui/noSelect'
 import { usePointerKind } from '../../core/ui/pointerKind'
 import { pressedInside, pressPointerType } from '../../core/ui/pressTarget'
+import { ctrlClickToggled, openTileMenu } from '../item-menu'
 import {
   daysLeftLabel,
   formatBytes,
@@ -499,6 +500,7 @@ function TrashGrid({ ids }: { ids: readonly number[] }) {
   const focusAtPressRef = useRef<number | null | undefined>(undefined)
   const onTileClick = useCallback(
     (id: number, event: MouseEvent) => {
+      if (ctrlClickToggled(event)) return
       const store = coreStore.getState()
       const focusAtPress = focusAtPressRef.current
       focusAtPressRef.current = undefined
@@ -553,6 +555,7 @@ function TrashGrid({ ids }: { ids: readonly number[] }) {
           coreStore.getState().clearAll()
         }
       }}
+      onContextMenu={(event) => openTileMenu(event, 'trash', onTileClick)}
     >
       {/* biome-ignore lint/a11y/useSemanticElements: an absolutely positioned ARIA grid, not a table */}
       <div

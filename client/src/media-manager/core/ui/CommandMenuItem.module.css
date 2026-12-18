@@ -1,0 +1,5 @@
+.shortcut {
+  color: var(--text-2);
+  font-family: var(--font-mono);
+  font-size: var(--fs-11);
+}

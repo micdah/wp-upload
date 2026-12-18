@@ -375,7 +375,7 @@ describe('Move up and Move down (reordering without a drag)', () => {
     const before = topLevel(library)
     const user = userEvent.setup()
     focusRow(/^Brand/)
-    await user.keyboard('{ContextMenu}')
+    await user.keyboard('.')
     const menu = await screen.findByRole('menu', { name: 'Folder Brand' })
     await waitFor(() =>
       expect(menu.contains(document.activeElement)).toBe(true),
@@ -409,11 +409,11 @@ describe('Move up and Move down (reordering without a drag)', () => {
     )
   })
 
-  it('works from the keyboard: the ContextMenu key, arrows and Enter', async () => {
+  it('works from the keyboard: the . key, arrows and Enter', async () => {
     const library = await renderColumn()
     const user = userEvent.setup()
     focusRow(/^Brand/)
-    await user.keyboard('{ContextMenu}')
+    await user.keyboard('.')
     const menu = await screen.findByRole('menu', { name: 'Folder Brand' })
     await waitFor(() =>
       expect(menu.contains(document.activeElement)).toBe(true),

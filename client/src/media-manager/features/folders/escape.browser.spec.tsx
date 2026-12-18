@@ -89,7 +89,7 @@ describe('Esc in the folder tree', () => {
     await renderColumn()
     const user = userEvent.setup()
     const team = focusRow(/^Team/)
-    await user.keyboard('{ContextMenu}')
+    await user.keyboard('.')
     await screen.findByRole('menu', { name: 'Folder Team' })
     // Focus back on the row while the menu is still open.
     act(() => team.focus())

@@ -15,6 +15,9 @@ no modifier key at all.
   tile, on every tile while anything is selected, and on hover with a mouse, so touch users can select.
 - **Targets:** actions apply to the selection, or to the focused item when nothing is selected; the inspector
   shows the same.
+- **A context menu opened on an item outside the selection acts on that item alone,** which takes the focus;
+  the selection stays. Its edit actions open the item in detail, where the inspector shows it. Opened on a
+  selected item, the menu acts on the selection.
 - **Detail mode targets the item on stage.** Its "current item" commands never act on a selection the user
   can't see; bulk actions stay in the grid. Entering, stepping through and leaving detail move the focus,
   never the selection.
@@ -27,6 +30,8 @@ no modifier key at all.
   through items destroyed the selection being built.
 - **A plain click selects only that item.** Tried and reverted after use on an iPad: a tap to look at an item
   replaced the selection, and touch had no way to add to it.
+- **A right-click replaces the selection with the item clicked,** as in Finder. Rejected for the same reason as
+  plain clicks: acting on one item would throw away the selection being built.
 - **Detail mode acting on the selection.** Rejected: commands would act on items the user can't see.
 - **Leaving detail selects the item viewed.** Tried and reverted with the click change: leaving detail must not
   change the selection.

@@ -250,6 +250,41 @@ test('peek and detail: open, step, zoom by keys and leave', async ({
   await expect.poll(() => focusedTileId(page)).toBe(viewed)
 })
 
+test('the item menu: . on a tile, arrows, Move to folder… and Esc', async ({
+  page,
+}) => {
+  await openLibrary(page)
+  await page.keyboard.press('ArrowRight')
+  await expect.poll(() => focusedTileId(page)).toBe(String(FIRST))
+
+  // . opens the focused tile's menu at its first row; Esc gives focus back.
+  await page.keyboard.press('.')
+  const menu = page.getByRole('menu', {
+    name: 'Item workspace-glen-carrie-202.jpg',
+  })
+  await expectFocusWithin(menu)
+  await expectFocusOn(page, 'menuitem "Open Enter"')
+  await page.keyboard.press('Escape')
+  await expect(menu).toBeHidden()
+  await expect.poll(() => focusedTileId(page)).toBe(String(FIRST))
+
+  // The arrows walk every row, off ones too; Enter on Move to folder… opens
+  // the dialog for this item, and closing it returns to the tile.
+  await page.keyboard.press('.')
+  await expectFocusWithin(menu)
+  for (let row = 0; row < 8; row += 1) {
+    await page.keyboard.press('ArrowDown')
+  }
+  await expectFocusOn(page, 'menuitem "Move to folder… M"')
+  await page.keyboard.press('Enter')
+  await expect(menu).toBeHidden()
+  const move = page.getByRole('dialog', { name: /^Move “/ })
+  await expectFocusWithin(move, 10_000)
+  await page.keyboard.press('Escape')
+  await expect(move).toBeHidden()
+  await expect.poll(() => focusedTileId(page)).toBe(String(FIRST))
+})
+
 function folderRow(page: Page, name: string): Locator {
   return page
     .getByRole('tree', { name: 'Folders' })
@@ -293,8 +328,8 @@ test('folders: open, create, rename, move, delete, and the context menu', async 
   await expect(toastWith(page, 'Renamed to “Keys”')).toBeVisible()
   await expectFocusOn(page, /^treeitem "Keys/)
 
-  // The ContextMenu key: the folder's menu; Esc gives focus back.
-  await page.keyboard.press('ContextMenu')
+  // The . key: the folder's menu; Esc gives focus back.
+  await page.keyboard.press('.')
   const menu = page.getByRole('menu', { name: 'Folder Keys' })
   await expectFocusWithin(menu)
   await page.keyboard.press('Escape')
@@ -304,7 +339,7 @@ test('folders: open, create, rename, move, delete, and the context menu', async 
   // Move up from the menu: the drag-free way to reorder (Keys is Brand's
   // last child, so Move down is off).
   await expect(folderRow(page, 'Keys')).toHaveAttribute('aria-posinset', '3')
-  await page.keyboard.press('ContextMenu')
+  await page.keyboard.press('.')
   await expectFocusWithin(menu)
   await page.keyboard.press('ArrowDown')
   await page.keyboard.press('ArrowDown')
@@ -316,7 +351,7 @@ test('folders: open, create, rename, move, delete, and the context menu', async 
   await expect(folderRow(page, 'Keys')).toHaveAttribute('aria-posinset', '2')
 
   // Move to… from the menu: the drag-free way to nest a folder.
-  await page.keyboard.press('ContextMenu')
+  await page.keyboard.press('.')
   await expectFocusWithin(menu)
   await expectFocusOn(page, 'menuitem "New subfolder N"')
   await page.keyboard.press('ArrowDown')
