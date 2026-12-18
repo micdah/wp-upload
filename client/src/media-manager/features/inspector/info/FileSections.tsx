@@ -9,6 +9,7 @@ import { ChevronDownIcon } from '../../../core/ui/icons'
 import { formatBytes, splitFileName } from '../format'
 import { CopyButton, selectOnFocus } from './CopyButton'
 import {
+  copySizeLabel,
   dimensions,
   exposureLine,
   folderPath,
@@ -17,6 +18,7 @@ import {
   hasCameraInfo,
   hasSizes,
   mediaLine,
+  sizeFiles,
   sizeLabel,
 } from './details'
 import classes from './Sections.module.css'
@@ -290,29 +292,36 @@ function CameraSection({ item }: { item: LibraryItemFull }) {
 
 function SizesSection({ item }: { item: LibraryItemFull }) {
   const scaled = item.original !== null
+  const files = sizeFiles(item.sizes)
   return (
-    <Section id='sizes' title='Sizes' count={item.sizes.length}>
+    <Section id='sizes' title='Sizes' count={files.length}>
       <ul className={classes.sizeList}>
-        {item.sizes.map((size) => {
-          const label = sizeLabel(size.name, scaled)
-          return (
-            <li
-              key={size.name}
-              className={classes.sizeRow}
-              data-size={size.name}
-            >
-              <span className={classes.sizeName}>{label}</span>
-              <span className={classes.sizeDims}>
-                {dimensions(size.width, size.height) ?? '—'}
-              </span>
-              <CopyButton
-                url={size.url}
-                variant='icon'
-                label={`Copy URL of ${label}${size.name === 'full' ? '' : ' size'}`}
-              />
-            </li>
-          )
-        })}
+        {files.map((file) => (
+          <li
+            key={file.url}
+            className={classes.sizeRow}
+            data-size={file.names[0]}
+          >
+            <span className={classes.sizeName}>
+              {file.names.map((name, index) => (
+                <span key={name}>
+                  {index > 0 && (
+                    <span className={classes.sizeSep}>{'\u00a0· '}</span>
+                  )}
+                  {sizeLabel(name, scaled)}
+                </span>
+              ))}
+            </span>
+            <span className={classes.sizeDims}>
+              {dimensions(file.width, file.height) ?? '—'}
+            </span>
+            <CopyButton
+              url={file.url}
+              variant='icon'
+              label={copySizeLabel(file.names, scaled)}
+            />
+          </li>
+        ))}
       </ul>
     </Section>
   )
