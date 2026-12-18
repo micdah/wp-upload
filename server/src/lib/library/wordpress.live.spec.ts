@@ -57,6 +57,28 @@ describe.skipIf(!live)('WordPress core, live', () => {
     }
   })
 
+  it('returns the generated sizes in the tile view', async () => {
+    const images = await wpGet<Array<{ id: number }>>('/wp/v2/media', {
+      per_page: 5,
+      media_type: 'image',
+      mime_type: 'image/jpeg',
+      _fields: 'id',
+    })
+    expect(images.length).toBeGreaterThan(0)
+
+    const media = await fetchMedia(
+      images.map((entry) => entry.id),
+      'tile',
+    )
+    for (const entry of media) {
+      const details = entry.media_details as { sizes?: object } | undefined
+      const generated = Object.keys(details?.sizes ?? {}).filter(
+        (name) => name !== 'full',
+      )
+      expect(generated.length, `item ${entry.id}`).toBeGreaterThan(0)
+    }
+  })
+
   it('links attached items to their parent and resolves it to a PostRef', async () => {
     const all = await wpGet<Array<{ id: number; post: number }>>(
       '/wp/v2/media',

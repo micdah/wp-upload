@@ -113,7 +113,9 @@ export const MEDIA_FIELDS: Record<ItemView, readonly string[]> = {
     'mime_type',
     'source_url',
     'filename',
-    'media_details.sizes',
+    // Whole: for a nested `media_details.sizes`, WordPress leaves out
+    // `media_details` entirely, and tiles would get only the full file.
+    'media_details',
     'wpu',
   ],
   full: [
