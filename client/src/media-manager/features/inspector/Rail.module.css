@@ -1,0 +1,87 @@
+/* The inspector's icon rail: 48 px, left of the panel.
+   In the initial chunk, so it stays small; the panel's CSS is lazy. */
+
+.rail {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-1);
+  width: var(--rail-w);
+  padding: var(--space-2) 0;
+  /* Chrome: no long-press callout; text selection is cancelled by the
+     selection guard (core/ui/noSelect.ts), not user-select (theme.css). */
+  -webkit-touch-callout: none;
+}
+
+.rail[data-open] {
+  border-right: 1px solid var(--line-1);
+}
+
+.tab {
+  position: relative;
+  color: var(--text-2);
+}
+
+.tab:hover {
+  background: var(--surface-hover);
+  color: var(--text-1);
+}
+
+/* A navigation rail signals the active place (accent, not just pressed). */
+.tab[aria-pressed="true"] {
+  background: var(--accent-subtle);
+  color: var(--text-accent);
+}
+
+/* Missing alt text: a warn dot in the tab's corner; unsaved edits: an
+   accent dot. */
+.dot {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--warn-fill);
+  box-shadow: 0 0 0 2px var(--surface-panel);
+}
+
+.dot[data-tone="accent"] {
+  background: var(--accent);
+}
+
+/* Usage: how many places use the item. */
+.count {
+  position: absolute;
+  top: 2px;
+  right: 1px;
+  min-width: 15px;
+  height: 15px;
+  padding: 0 3px;
+  border-radius: 8px;
+  background: var(--surface-raised);
+  box-shadow: 0 0 0 2px var(--surface-panel);
+  color: var(--text-1);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  line-height: 15px;
+  text-align: center;
+}
+
+.count::after {
+  content: attr(data-count);
+}
+
+/* Phone: the bottom sheet's tabs, along its top. */
+@media (width < 600px) {
+  .rail,
+  .rail[data-open] {
+    flex-direction: row;
+    justify-content: center;
+    width: 100%;
+    padding: 0 var(--space-2) var(--space-1);
+    border-right: 0;
+    border-bottom: 1px solid var(--line-1);
+  }
+}

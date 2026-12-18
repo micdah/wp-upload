@@ -1,0 +1,22 @@
+/* Keys in the sheet and the palette (the theme's kbd font: theme.css). */
+
+.kbd {
+  display: inline-block;
+  min-width: 20px;
+  padding: 0 5px;
+  border: 1px solid var(--line-2);
+  border-bottom-width: 2px;
+  border-radius: var(--radius-xs);
+  background: var(--surface-raised);
+  color: var(--text-1);
+  font-size: var(--fs-11);
+  line-height: 18px;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.keys {
+  display: inline-flex;
+  flex: none;
+  gap: 2px;
+}

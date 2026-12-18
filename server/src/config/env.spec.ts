@@ -1,5 +1,9 @@
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { describe, expect, it, vi } from 'vitest'
 import { loadEnv, MIN_SESSION_SECRET_LENGTH } from './env.ts'
+
+const here = path.dirname(fileURLToPath(import.meta.url))
 
 const REQUIRED_ENV = {
   WP_URL: 'https://wp.example.invalid',
@@ -32,6 +36,30 @@ function mockExit() {
       throw new Error(`process.exit:${code}`)
     })
 }
+
+// Plain describe: these spy on console.warn, which concurrent tests would
+// share.
+describe('loadEnv and a leftover FILEBIRD_API_KEY', () => {
+  it('starts with a leftover FILEBIRD_API_KEY, warning once that it is unused', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    withEnv({ ...REQUIRED_ENV, FILEBIRD_API_KEY: 'fb-key' }, () => {
+      expect(loadEnv()).not.toHaveProperty('filebirdApiKey')
+    })
+    expect(warn).toHaveBeenCalledTimes(1)
+    expect(warn).toHaveBeenCalledWith(
+      'FILEBIRD_API_KEY is no longer used: folders come from the companion plugin.',
+    )
+  })
+
+  it.each([undefined, '', '  '])(
+    'says nothing about FILEBIRD_API_KEY when it is %j',
+    (value) => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+      withEnv({ ...REQUIRED_ENV, FILEBIRD_API_KEY: value }, () => loadEnv())
+      expect(warn).not.toHaveBeenCalled()
+    },
+  )
+})
 
 // Fully synchronous end-to-end (loadEnv never awaits), and every test
 // snapshots + restores process.env locally within its own body via
@@ -87,6 +115,7 @@ describe.concurrent('loadEnv', () => {
         FILEBIRD_API_KEY: undefined,
         SESSION_SECRET: undefined,
         SESSION_MAX_AGE_DAYS: undefined,
+        WPU_PLUGIN_BUNDLE_DIR: undefined,
       },
       () => {
         expect(loadEnv()).toEqual({
@@ -101,10 +130,20 @@ describe.concurrent('loadEnv', () => {
           authUsername: REQUIRED_ENV.AUTH_USERNAME,
           authPassword: REQUIRED_ENV.AUTH_PASSWORD,
           trustProxy: false,
-          filebirdApiKey: null,
           sessionSecret: expect.any(Buffer),
           sessionMaxAgeDays: 30,
+          pluginBundleDir: path.resolve(here, '../../../plugin/dist'),
+          downloadPrivateHosts: [],
         })
+      },
+    )
+  })
+
+  it('reads the bundled plugin directory from WPU_PLUGIN_BUNDLE_DIR', () => {
+    withEnv(
+      { ...REQUIRED_ENV, WPU_PLUGIN_BUNDLE_DIR: ' /app/plugin/dist ' },
+      () => {
+        expect(loadEnv().pluginBundleDir).toBe('/app/plugin/dist')
       },
     )
   })
@@ -191,15 +230,6 @@ describe.concurrent('loadEnv', () => {
         expect(exit).toHaveBeenCalledWith(1)
       })
     }
-  })
-
-  it('treats a blank FILEBIRD_API_KEY as unset, and trims a set one', () => {
-    withEnv({ ...REQUIRED_ENV, FILEBIRD_API_KEY: '   ' }, () => {
-      expect(loadEnv().filebirdApiKey).toBeNull()
-    })
-    withEnv({ ...REQUIRED_ENV, FILEBIRD_API_KEY: ' fb-key ' }, () => {
-      expect(loadEnv().filebirdApiKey).toBe('fb-key')
-    })
   })
 
   it('derives the session key from SESSION_SECRET and the app login when set', () => {
@@ -289,6 +319,52 @@ describe.concurrent('loadEnv', () => {
         expect(() => loadEnv(), value).toThrow('process.exit:1')
         expect(consoleError).toHaveBeenCalledWith(
           expect.stringContaining('SESSION_MAX_AGE_DAYS is not valid'),
+        )
+        expect(exit).toHaveBeenCalledWith(1)
+      })
+    }
+  })
+})
+
+describe('DOWNLOAD_PRIVATE_HOSTS', () => {
+  it('reads hosts, with or without a port, IPv6 in brackets', () => {
+    withEnv(
+      {
+        ...REQUIRED_ENV,
+        DOWNLOAD_PRIVATE_HOSTS:
+          ' files.lan , Media.Example.com:8080,[FD00::1]:9000,10.0.0.5',
+      },
+      () => {
+        expect(loadEnv().downloadPrivateHosts).toEqual([
+          { hostname: 'files.lan', port: null },
+          { hostname: 'media.example.com', port: 8080 },
+          { hostname: 'fd00::1', port: 9000 },
+          { hostname: '10.0.0.5', port: null },
+        ])
+      },
+    )
+    withEnv({ ...REQUIRED_ENV, DOWNLOAD_PRIVATE_HOSTS: undefined }, () => {
+      expect(loadEnv().downloadPrivateHosts).toEqual([])
+    })
+  })
+
+  it('exits with an error on an entry that is not a host or host:port', () => {
+    for (const value of [
+      'files.lan,',
+      'http://files.lan',
+      'files.lan/path',
+      'files.lan:0',
+      'files.lan:70000',
+      'user@files.lan',
+    ]) {
+      withEnv({ ...REQUIRED_ENV, DOWNLOAD_PRIVATE_HOSTS: value }, () => {
+        const exit = mockExit()
+        const consoleError = vi
+          .spyOn(console, 'error')
+          .mockImplementation(() => {})
+        expect(() => loadEnv(), value).toThrow('process.exit:1')
+        expect(consoleError).toHaveBeenCalledWith(
+          expect.stringContaining('Invalid DOWNLOAD_PRIVATE_HOSTS entry'),
         )
         expect(exit).toHaveBeenCalledWith(1)
       })

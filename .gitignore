@@ -12,3 +12,10 @@ dist/
 .DS_Store
 .vscode/
 .idea/
+
+# The dev/test stack (dev/run)
+test-results/
+playwright-report/
+.cache/
+plugin/dist/
+plugin/vendor/

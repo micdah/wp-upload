@@ -1,0 +1,145 @@
+/*
+ * Global styles of the media manager that a Mantine theme object can't
+ * express: reduced motion, the focus ring colour, base type, and the few
+ * Mantine surfaces that don't read a colour variable that can be redirected.
+ * Loaded only inside the media-manager chunk (MediaManagerThemeProvider).
+ *
+ * `:root:root` and `:root` raise specificity over Mantine's own rules,
+ * whatever order the stylesheets end up in.
+ */
+
+/* Reduced motion: no slides, scales or morphs; short fades stay. */
+@media (prefers-reduced-motion: reduce) {
+  :root:root {
+    --dur-2: 1ms;
+    --dur-morph: 1ms;
+  }
+}
+
+:root[data-mantine-color-scheme="dark"] {
+  color-scheme: dark;
+}
+
+:root[data-mantine-color-scheme="light"] {
+  color-scheme: light;
+}
+
+/* Machine values (counts, sizes, indexes, kbd) use tabular figures. */
+:root code,
+:root kbd,
+:root .mantine-Kbd-root,
+:root .mantine-Code-root {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Keyboard focus is a 2 px ring in --focus-ring (cyan-700 in light, 3:1). */
+:root .mantine-focus-auto:focus-visible,
+:root .mantine-focus-always:focus {
+  outline-color: var(--focus-ring);
+}
+
+/* Forced colours drop box-shadows, which draw the rings of tiles, tree rows
+   and the tray: every keyboard focus gets a system-coloured outline (the
+   doubled :root outranks the components' `outline: none`). */
+@media (forced-colors: active) {
+  :root:root :focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+}
+
+/* Inputs: --line-input edges (≥ 3:1), the focus ring on focus. */
+:root:root .mantine-Input-wrapper[data-variant="default"] {
+  --input-bd: var(--line-input);
+  --input-bg: var(--surface-input);
+  --input-bd-focus: var(--focus-ring);
+}
+
+:root:root .mantine-Input-wrapper[data-variant="filled"] {
+  --input-bg: var(--surface-input);
+  --input-bd-focus: var(--focus-ring);
+}
+
+/* Menus, popovers, comboboxes and dialogs sit on the overlay surface. */
+:root .mantine-Popover-dropdown,
+:root .mantine-Menu-dropdown,
+:root .mantine-Combobox-dropdown {
+  --popover-border-color: var(--line-2);
+  background-color: var(--surface-overlay);
+  color: var(--text-1);
+}
+
+:root .mantine-Menu-item {
+  --menu-item-hover: var(--surface-hover);
+}
+
+:root .mantine-Modal-content,
+:root .mantine-Drawer-content {
+  background-color: var(--surface-overlay);
+}
+
+:root .mantine-Modal-header,
+:root .mantine-Drawer-header {
+  background-color: var(--surface-overlay);
+}
+
+:root .mantine-Modal-overlay,
+:root .mantine-Drawer-overlay {
+  --overlay-bg: var(--scrim);
+}
+
+/* Tooltips are inverted: text-1 background, panel-coloured text. */
+:root .mantine-Tooltip-tooltip {
+  --tooltip-bg: var(--text-1);
+  --tooltip-color: var(--surface-panel);
+  font-size: var(--fs-12);
+}
+
+/* Toasts sit on the overlay surface too. */
+:root .mantine-Notification-root {
+  background-color: var(--surface-overlay);
+}
+
+/*
+ * Fast taps (iPad feel review): every control is `touch-action:
+ * manipulation`, so the browser neither holds a tap back for a double-tap
+ * zoom nor treats two quick taps on Next as a double-tap. Zero specificity,
+ * so a component's own value (the folder resizer's `none`) wins.
+ */
+:where(:root) :where(button, [role="button"], a[href], label, summary) {
+  touch-action: manipulation;
+}
+
+/*
+ * The chrome's text isn't selectable: the toolbar, the rail, the grid and
+ * detail's bar and stage carry [data-mm-no-select], where the selection
+ * guard (core/ui/noSelect.ts) cancels `selectstart`, so quick taps don't
+ * select a word. Their modules also drop the long-press callout.
+ *
+ * Never `user-select: none` on them: iPadOS Safari doesn't hand the
+ * keyboard to a page whose content a trackpad click can't select, and then
+ * no shortcut works. Fields stay selectable wherever they sit,
+ * and the inspector panel (file name, URLs, EXIF) isn't chrome, so its
+ * values can still be copied.
+ */
+:where(:root) :where(input, textarea, [contenteditable="true"]) {
+  -webkit-touch-callout: default;
+}
+
+/*
+ * Mantine makes its buttons and menu items `user-select: none` (above: on
+ * iPadOS a trackpad click on them then doesn't hand the page the keyboard).
+ * Unlayered, so it beats Mantine's layer; zero specificity, so a module's
+ * own value wins.
+ */
+:where(:root)
+:where(
+  .mantine-Button-root,
+  .mantine-ActionIcon-root,
+  .mantine-CloseButton-root,
+  .mantine-Menu-item
+) {
+  -webkit-user-select: text;
+  user-select: text;
+}

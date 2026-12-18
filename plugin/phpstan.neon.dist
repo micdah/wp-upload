@@ -1,0 +1,26 @@
+# PHPStan for the companion plugin's shipped source (plugin-static suite).
+# Run from plugin/: composer install && composer phpstan
+includes:
+  # The plugin's own rules. A PHP config file, because it loads the rule
+  # classes before PHPStan builds its container (composer doesn't autoload them).
+  - tests/phpstan/rules.php
+parameters:
+  level: 8
+  paths:
+    - wp-upload-companion
+  # The shipped file must still parse and load on older PHP in mu-plugins
+  # (WordPress doesn't check `Requires PHP` there); 8.1 is the minimum it runs on.
+  phpVersion: 80100
+  bootstrapFiles:
+    - phpstan-bootstrap.php
+  treatPhpDocTypesAsCertain: false
+  dynamicConstantNames:
+    - MEDIA_TRASH
+    - EMPTY_TRASH_DAYS
+    - REST_REQUEST
+  ignoreErrors:
+    # FileBird isn't installed for analysis; the adapter feature-detects its
+    # classes and methods on purpose.
+    -
+      identifier: function.impossibleType
+      path: wp-upload-companion/src/FileBird/Adapter.php

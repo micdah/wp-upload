@@ -1,0 +1,16 @@
+{
+  "name": "wp-upload-companion-plugin",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test:contract": "vitest run --config vitest.config.ts",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.2",
+    "fflate": "^0.8.3",
+    "vitest": "^5.1.1"
+  }
+}

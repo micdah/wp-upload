@@ -1,0 +1,386 @@
+/* The filter bar, search and sort. Chips are borderless toggles; the type
+   filter is one framed segmented control. Active ones are accent-subtle with
+   accent text. */
+
+.bar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-1);
+  height: var(--filterbar-h);
+  min-width: 0;
+  padding: 0 var(--space-4);
+}
+
+/* The chips scroll sideways when the centre is narrow; "+ Filter" stays in
+   view (a menu whose button scrolls away would hide). A side with chips
+   scrolled out of view fades out, so the box reads as scrollable. */
+.chips {
+  --fade: 24px;
+
+  display: flex;
+  flex: 0 1 auto;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+  /* Room for the focus rings, which the scroll box would clip. */
+  margin: 0 -4px;
+  padding: 4px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.chips[data-clipped="end"] {
+  mask-image: linear-gradient(
+    to right,
+    #000 calc(100% - var(--fade)),
+    transparent
+  );
+}
+
+.chips[data-clipped="start"] {
+  mask-image: linear-gradient(
+    to left,
+    #000 calc(100% - var(--fade)),
+    transparent
+  );
+}
+
+.chips[data-clipped="both"] {
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    #000 var(--fade),
+    #000 calc(100% - var(--fade)),
+    transparent
+  );
+}
+
+.chip {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  height: 26px;
+  padding: 0 var(--space-2);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-2);
+  font: inherit;
+  font-size: var(--fs-12);
+  font-weight: var(--fw-medium);
+  white-space: nowrap;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition:
+    background var(--dur-1) var(--ease-out),
+    color var(--dur-1) var(--ease-out);
+}
+
+.chip:hover {
+  background: var(--surface-hover);
+  color: var(--text-1);
+}
+
+.chip[aria-pressed="true"],
+.chip[data-active] {
+  background: var(--accent-subtle);
+  color: var(--text-accent);
+}
+
+/* The type filter: one framed segmented control, so it reads as exclusive;
+   the toggles beside it stay frameless. */
+.segments {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+  margin-right: var(--space-2);
+  padding: 1px;
+  border-radius: var(--radius-sm);
+  box-shadow: inset 0 0 0 1px var(--line-2);
+}
+
+/* With .chip. */
+.segment {
+  height: 24px;
+  border-radius: var(--radius-xs);
+}
+
+.segment[aria-checked="true"] {
+  background: var(--accent-subtle);
+  color: var(--text-accent);
+}
+
+.chip:focus-visible,
+.sortButton:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
+}
+
+/* Inside the frame. */
+.segment:focus-visible {
+  outline-offset: -2px;
+}
+
+.count {
+  color: var(--text-3);
+  font-family: var(--font-mono);
+  font-size: var(--fs-11);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Holds its visually hidden exact count inside the chips' scroll box. */
+.compact {
+  position: relative;
+}
+
+.chip[aria-pressed="true"] .count,
+.segment[aria-checked="true"] .count {
+  color: inherit;
+}
+
+.remove {
+  margin-right: -4px;
+  opacity: 0.8;
+}
+
+/* Gives way to the chips (the inspector shows the same totals): it shrinks
+   first and ellipsizes. */
+.summary {
+  flex: 0 1000 auto;
+  min-width: 0;
+  margin-left: auto;
+  padding-left: var(--space-3);
+  overflow: hidden;
+  color: var(--text-3);
+  font-family: var(--font-mono);
+  font-size: var(--fs-11);
+  font-variant-numeric: tabular-nums;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Chips while the folder's counts load: shapes, not stale numbers. */
+.skeletons {
+  display: inline-flex;
+  gap: var(--space-1);
+}
+
+.skeleton {
+  height: 26px;
+  border-radius: var(--radius-sm);
+  background: linear-gradient(
+      90deg,
+      transparent,
+      var(--surface-hover),
+      transparent
+    )
+    var(--surface-tile);
+  background-size: 200% 100%;
+  animation: shimmer 1.4s linear infinite;
+}
+
+/* A count while this query's counts load: its shape, not the old number. */
+.countSkeleton {
+  display: inline-block;
+  height: 0.9em;
+  border-radius: var(--radius-xs);
+  background: linear-gradient(
+      90deg,
+      transparent,
+      var(--surface-hover),
+      transparent
+    )
+    var(--surface-tile);
+  background-size: 200% 100%;
+  animation: shimmer 1.4s linear infinite;
+}
+
+@keyframes shimmer {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: -100% 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton,
+  .countSkeleton {
+    animation: none;
+  }
+}
+
+/* The "+ Filter" menu: months can be many, so it scrolls. */
+.menu {
+  max-height: min(70vh, 520px);
+  overflow-y: auto;
+}
+
+.menuCount {
+  color: var(--text-3);
+  font-family: var(--font-mono);
+  font-size: var(--fs-11);
+}
+
+/* --text-3 lacks contrast on the hovered item's background (dark). */
+[data-checked] .menuCount,
+[role="menuitem"]:is(:hover, :focus, [data-menu-active]) .menuCount {
+  color: inherit;
+}
+
+/* Checked menu items (sort, filters) read as active. */
+.menu [data-checked],
+.sortMenu [data-checked] {
+  color: var(--text-accent);
+}
+
+.check {
+  visibility: hidden;
+}
+
+.check[data-shown] {
+  visibility: visible;
+}
+
+/* Search and sort in the toolbar. */
+.search {
+  width: clamp(160px, 24vw, 300px);
+}
+
+.searchInput {
+  font-size: var(--fs-13);
+  touch-action: manipulation;
+}
+
+/* The search hint: read out as the box's description, shown as its tooltip. */
+.visuallyHidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* The search box's ✕ button replaces the engine's. */
+.searchInput::-webkit-search-cancel-button {
+  display: none;
+  appearance: none;
+}
+
+.searchClear {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-xs);
+  background: transparent;
+  color: var(--text-2);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.searchClear:hover {
+  background: var(--surface-hover);
+  color: var(--text-1);
+}
+
+.searchClear:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
+}
+
+.menuItem {
+  touch-action: manipulation;
+}
+
+.sortButton {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 var(--space-2);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-2);
+  font: inherit;
+  font-size: var(--fs-13);
+  font-weight: var(--fw-medium);
+  white-space: nowrap;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.sortButton:hover,
+.sortButton[aria-expanded="true"] {
+  background: var(--surface-hover);
+  color: var(--text-1);
+}
+
+/* Below 900 px search is a button that expands the box over
+   the toolbar (its positioned ancestor), with a Close button; on a phone the
+   sort menu moves into the More menu, the bar loses its summary, and only
+   the chips scroll sideways. */
+.searchBox {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.searchToggle,
+.searchClose {
+  display: none;
+  touch-action: manipulation;
+}
+
+.searchToggle[data-active] {
+  color: var(--text-accent);
+}
+
+@media (width < 900px) {
+  .searchBox:not([data-open]) .searchToggle,
+  .searchBox[data-open] .searchClose {
+    display: inline-flex;
+  }
+
+  .searchBox:not([data-open]) .search {
+    display: none;
+  }
+
+  .searchBox[data-open] {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    padding-inline: var(--space-2);
+    background: var(--surface-panel);
+  }
+
+  .searchBox[data-open] .search {
+    flex: 1;
+  }
+
+  /* What the open box covers leaves the tab order, as under the selection
+     bar. */
+  header:has(.searchBox[data-open]) > :not(:has(.searchBox)),
+  .searchBox[data-open] ~ * {
+    visibility: hidden;
+  }
+}
+
+@media (width < 600px) {
+  .sortButton,
+  .summary {
+    display: none;
+  }
+
+  .bar {
+    padding-inline: var(--space-2);
+  }
+}
