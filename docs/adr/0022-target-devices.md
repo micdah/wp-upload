@@ -17,6 +17,9 @@ reaches the page, and the page itself rubber-bands.
     shortcuts stopped reaching the page. Chrome blocks selection another way;
   - take the pointer type and the pressed element from the press, not the click, and never move or remount
     what the user is pressing;
+  - nothing decorative over a text field takes pointer events: a light trackpad tap that lands on it
+    focuses the field without starting its text session, so the field doesn't take typing until a second
+    tap;
   - a trackpad pinch is Safari's page zoom and `Cmd` doesn't reach wheel events, so the stage zooms with a
     double click or tap, `Z` and `+`/`-`;
   - a zoomed picture pans with the browser's own scrolling, which feels native and stops at the edges;
