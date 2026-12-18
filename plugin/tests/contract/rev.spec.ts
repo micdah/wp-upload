@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   FolderMutationResponseSchema,
-  RevResponseSchema,
+  PluginRevResponseSchema,
 } from '../../../shared/library-api.schema.ts'
 import { anonymous, editor, PLUGIN } from './support/http.ts'
 import { expectError, ids, parse } from './support/library.ts'
@@ -15,14 +15,14 @@ import {
 async function rev(): Promise<bigint> {
   const reply = await editor.get(`${PLUGIN}/rev`)
   expect(reply.status).toBe(200)
-  return BigInt(parse(RevResponseSchema, reply.body).rev)
+  return BigInt(parse(PluginRevResponseSchema, reply.body).rev)
 }
 
 describe('GET /rev', () => {
   it('answers {rev, index} and is stable while nothing changes', async () => {
     const reply = await editor.get(`${PLUGIN}/rev`)
     expect(reply.status).toBe(200)
-    const body = parse(RevResponseSchema, reply.body)
+    const body = parse(PluginRevResponseSchema, reply.body)
     expect(body.index.media.state).toBe('ready')
     expect(await rev()).toBe(BigInt(body.rev))
   })

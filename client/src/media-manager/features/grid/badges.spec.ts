@@ -159,6 +159,12 @@ describe('uploadLook', () => {
       text: null,
     })
     expect(uploadLook({ ...base, phase: 'processing' })?.progress).toBeNull()
-    expect(uploadLook({ ...base, phase: 'error' })?.phase).toBe('error')
+    expect(uploadLook({ ...base, phase: 'error' })).toMatchObject({
+      phase: 'error',
+      retryable: true,
+    })
+    expect(
+      uploadLook({ ...base, phase: 'error', retryable: false })?.retryable,
+    ).toBe(false)
   })
 })

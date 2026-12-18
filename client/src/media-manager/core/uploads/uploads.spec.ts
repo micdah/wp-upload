@@ -1,12 +1,20 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { jobUploadSucceeded } from '../../../../../shared/fixtures/jobs'
+import {
+  jobUploadSucceeded,
+  uploadJobList,
+} from '../../../../../shared/fixtures/jobs'
 import { LibraryError } from '../data/errors'
 import {
   getTileUploadState,
   rekeyTileUploadState,
   setTileUploadState,
 } from './tileState'
-import { cancelUploadJob, checkDuplicate, fetchUploadJobs } from './transport'
+import {
+  checkDuplicate,
+  dismissUploadJob,
+  fetchUploadJobs,
+  listUploadJobs,
+} from './transport'
 
 function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
@@ -48,17 +56,26 @@ describe('upload transport', () => {
     expect(result.jobs[0]).toEqual(jobUploadSucceeded)
   })
 
-  it('cancel: 204 is true, 404 is false', async () => {
+  it('lists the server’s upload jobs', async () => {
+    const fetch = vi.fn(async () => json(uploadJobList))
+    vi.stubGlobal('fetch', fetch)
+    expect(await listUploadJobs()).toEqual(uploadJobList)
+    expect(String((fetch.mock.calls[0] as unknown[])[0])).toMatch(
+      /api\/library\/upload\/jobs$/,
+    )
+  })
+
+  it('dismiss: 204 is true, 404 is false', async () => {
     vi.stubGlobal(
       'fetch',
       vi.fn(async () => new Response(null, { status: 204 })),
     )
-    expect(await cancelUploadJob('a')).toBe(true)
+    expect(await dismissUploadJob('a')).toBe(true)
     vi.stubGlobal(
       'fetch',
       vi.fn(async () => json({ code: 'job_not_found', message: 'gone' }, 404)),
     )
-    expect(await cancelUploadJob('a')).toBe(false)
+    expect(await dismissUploadJob('a')).toBe(false)
   })
 
   it('errors carry the server code and message', async () => {

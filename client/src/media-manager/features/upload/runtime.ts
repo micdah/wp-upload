@@ -10,8 +10,13 @@
 //   a rejection or a removal drops the tile; a success seeds the item,
 //   refetches the collection and folder counts (the real tile lands in its
 //   sorted place), then drops the pending tile and flashes the real one.
-// - A logout cancels the queue, its server jobs while the session still
-//   allows it, and clears the tray and pending tiles.
+// - A logout cancels the queue, the server jobs of the uploads this page
+//   started while the session still allows it (not those of other pages),
+//   and clears the tray and pending tiles.
+// - reconnect() adopts the server's upload jobs this page didn't start (a
+//   reload, another tab or device); index.tsx calls it when the rev poll's
+//   `uploads` changes. While files are only in this browser, leaving the
+//   page asks first (ADR 0006).
 
 import type { QueryClient } from '@tanstack/react-query'
 import { createStore } from 'zustand/vanilla'
@@ -36,9 +41,10 @@ import {
   type TileUploadState,
 } from '../../core/uploads/tileState'
 import {
-  cancelUploadJob,
   checkDuplicate,
+  dismissUploadJob,
   fetchUploadJobs,
+  listUploadJobs,
   startUpload,
 } from '../../core/uploads/transport'
 import { urlStore } from '../../core/url/useUrlState'
@@ -55,6 +61,7 @@ import {
   computeUploadStats,
   hasTile,
   JOB_POLL_INTERVAL_MS,
+  sendingCount,
   type UploadEntry,
 } from './queue/model'
 import { type DuplicateDecision, UploadQueue } from './queue/queue'
@@ -77,16 +84,15 @@ function localStorageOrNull(): Storage | null {
 
 export const queue = new UploadQueue({
   transport: {
-    start: (file, { folder, onProgress, signal }) =>
-      startUpload(file, { folder, onProgress, signal }),
+    start: (file, options) => startUpload(file, options),
     jobs: (ids, signal) => fetchUploadJobs(ids, signal),
-    cancel: (jobId) => cancelUploadJob(jobId),
+    dismiss: (jobId) => dismissUploadJob(jobId),
     check: (name, signal) => checkDuplicate(name, signal),
   },
   storage: localStorageOrNull(),
   pollMs: () => jobPollMsOf(queryClient) ?? JOB_POLL_INTERVAL_MS,
   rejectionFor: (error, entry) =>
-    rejectionForResponse(error, entry.file, siteUpload()),
+    entry.file ? rejectionForResponse(error, entry.file, siteUpload()) : null,
 })
 
 // --- The tray's own state ------------------------------------------------
@@ -105,13 +111,14 @@ export const trayStore = createStore<TrayState>(() => ({
   focusRequest: 0,
 }))
 
-function openTray(): void {
+/** `collapsed`: uploads from another tab or device shouldn't cover the grid. */
+function openTray(collapsed: boolean): void {
   const state = trayStore.getState()
   if (state.open) return
   // Phones have little room: the tray starts collapsed there.
   trayStore.setState({
     open: true,
-    collapsed: coreStore.getState().viewport === 'phone',
+    collapsed: collapsed || coreStore.getState().viewport === 'phone',
   })
 }
 
@@ -204,7 +211,17 @@ export async function addFiles(files: readonly File[]): Promise<string[]> {
             if (key) resizePendingRow(key, late.width, late.height)
           })
       boxes.set(file, box)
-      return { file, kind, folder, rejection, previewUrl }
+      // Only a measured size goes to the server, for other tabs' tiles.
+      const measured = previewUrl !== null && box !== FALLBACK_IMAGE_BOX
+      return {
+        file,
+        kind,
+        folder,
+        rejection,
+        previewUrl,
+        width: measured ? box.width : null,
+        height: measured ? box.height : null,
+      }
     }),
   )
   if (session !== sessionEpoch) {
@@ -278,6 +295,7 @@ function tileStateOf(entry: UploadEntry): TileUploadState {
         progress: null,
         error: entry.error?.message ?? null,
         previewUrl: entry.previewUrl,
+        retryable: entry.retryable,
       }
     default:
       return {
@@ -294,12 +312,24 @@ function sameTileState(a: TileUploadState, b: TileUploadState): boolean {
     a.phase === b.phase &&
     a.progress === b.progress &&
     a.error === b.error &&
-    a.previewUrl === b.previewUrl
+    a.previewUrl === b.previewUrl &&
+    a.retryable === b.retryable
   )
 }
 
+function boxOfEntry(entry: UploadEntry): Box {
+  const box = entry.file ? boxes.get(entry.file) : undefined
+  if (box) return box
+  if (entry.width !== null && entry.height !== null) {
+    return { width: entry.width, height: entry.height }
+  }
+  return entry.kind === 'image' || entry.kind === 'svg'
+    ? FALLBACK_IMAGE_BOX
+    : cardBox(entry.kind)
+}
+
 function rowOf(entry: UploadEntry): PendingRow {
-  const box = boxes.get(entry.file) ?? cardBox(entry.kind)
+  const box = boxOfEntry(entry)
   return {
     key: entry.key,
     width: box.width,
@@ -475,12 +505,64 @@ function sync(): void {
     }
     addPendingRows(tiles.map(rowOf))
   }
-  if (added.length > 0) openTray()
+  if (added.length > 0) {
+    openTray(added.every((entry) => entry.origin === 'elsewhere'))
+  }
   announceSettled(entries)
+  warnBeforeLeaving(sendingCount(entries) > 0)
   if (entries.length !== trayRows) {
     trayRows = entries.length
     notifyCommandsChanged()
   }
+}
+
+// --- Leaving the page ------------------------------------------------------
+
+let warning = false
+
+function onBeforeUnload(event: BeforeUnloadEvent): void {
+  event.preventDefault()
+  // Older browsers ask only when returnValue is set.
+  event.returnValue = ''
+}
+
+/** Asks before leaving while files are only in this browser. */
+function warnBeforeLeaving(sending: boolean): void {
+  if (sending === warning) return
+  warning = sending
+  if (sending) window.addEventListener('beforeunload', onBeforeUnload)
+  else window.removeEventListener('beforeunload', onBeforeUnload)
+}
+
+// --- Reconnecting --------------------------------------------------------
+
+let reconnecting: Promise<boolean> | null = null
+let reconnectAgain: Promise<boolean> | null = null
+
+/**
+ * Adopts the server's upload jobs this page doesn't have yet, as `origin`;
+ * false when the list couldn't be read. A call while one is under way runs
+ * once more after it (so no change is missed) and answers with that run.
+ */
+export function reconnect(origin: 'before' | 'elsewhere'): Promise<boolean> {
+  if (reconnecting) {
+    reconnectAgain ??= reconnecting.then(() => {
+      reconnectAgain = null
+      return reconnect(origin)
+    })
+    return reconnectAgain
+  }
+  const session = sessionEpoch
+  reconnecting = listUploadJobs()
+    .then(({ jobs }) => {
+      if (session === sessionEpoch) queue.adopt(jobs, origin)
+      return true
+    })
+    .catch(() => false)
+    .finally(() => {
+      reconnecting = null
+    })
+  return reconnecting
 }
 
 /** The tray's rows (the palette's Show uploads needs one). */
@@ -511,6 +593,7 @@ export function resetUploads(): void {
   removePendingRows(keys)
   announcedPrompts.clear()
   unsettled = false
+  warnBeforeLeaving(false)
   trayStore.setState({ open: false, collapsed: false })
 }
 
@@ -528,8 +611,9 @@ export function retryAllFailed(): void {
   queue.retryAllFailed()
 }
 
+/** A row's close button: gone here and, for its server job, everywhere. */
 export function remove(keys: readonly string[]): void {
-  queue.remove(keys)
+  queue.remove(keys, { forget: true })
 }
 
 export function decide(key: string, decision: DuplicateDecision): void {

@@ -8,7 +8,12 @@ import {
   typeCount,
 } from '../support/library.ts'
 import { mediaTiles, tileById, toast } from '../support/trash.ts'
-import { expectDone, pickFiles, png } from '../support/upload.ts'
+import {
+  expectDone,
+  forgetServerUploads,
+  pickFiles,
+  png,
+} from '../support/upload.ts'
 import { useVariant } from '../support/variants.ts'
 import {
   deleteMediaNamed,
@@ -120,6 +125,7 @@ test.describe('without FileBird', () => {
       expect(items[0]?.folder).toBeNull()
     } finally {
       await leaveApp(page)
+      await forgetServerUploads(page.request)
       await deleteMediaNamed(page.request, name)
     }
   })

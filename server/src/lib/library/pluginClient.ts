@@ -14,7 +14,7 @@ import type {
   FolderTree,
   FolderUpdateRequest,
   ItemFailure,
-  RevResponse,
+  PluginRevResponse,
   TrashSummary,
 } from '../../../../shared/library-api.ts'
 import {
@@ -276,7 +276,7 @@ export const pluginClient = {
     return pluginRequest('/info', { timeoutMs: TIMEOUTS.read }, options)
   },
 
-  rev(options?: CallOptions): Promise<RevResponse> {
+  rev(options?: CallOptions): Promise<PluginRevResponse> {
     return pluginRequest('/rev', { timeoutMs: TIMEOUTS.rev }, options)
   },
 

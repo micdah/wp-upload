@@ -13,6 +13,7 @@ import type {
   JobAccepted,
   JobsResponse,
   UploadCheckResponse,
+  UploadJobList,
 } from '../../../../../shared/library-api'
 import { LIMITS } from '../../../../../shared/library-api'
 import { apiFetch, notifyUnauthorized } from '../../../lib/api'
@@ -51,6 +52,11 @@ export interface UploadProgress {
 export interface StartUploadOptions {
   /** FileBird folder to file it in; 0 or absent = Uncategorized. */
   folder?: number | null
+  /** Groups the files of one drop in the server's upload list. */
+  batch?: string | null
+  /** The image's pixel size, for other tabs' pending tiles. */
+  width?: number | null
+  height?: number | null
   onProgress?(progress: UploadProgress): void
   signal?: AbortSignal
 }
@@ -61,6 +67,15 @@ function parseError(xhr: XMLHttpRequest): Partial<ApiError> | null {
   } catch {
     return null
   }
+}
+
+/** A measured size as the server takes it: whole pixels, within its limit. */
+function pixels(value: number | null | undefined): string | null {
+  if (value == null) return null
+  const rounded = Math.round(value)
+  return rounded >= 1 && rounded <= LIMITS.uploadDimension
+    ? String(rounded)
+    : null
 }
 
 /**
@@ -82,6 +97,15 @@ export function startUpload(
     const fields: MultipartField[] = [['file', file]]
     if (options.folder) {
       fields.push(['folder', String(options.folder)])
+    }
+    if (options.batch) {
+      fields.push(['batch', options.batch])
+    }
+    const width = pixels(options.width)
+    const height = pixels(options.height)
+    if (width !== null && height !== null) {
+      fields.push(['width', width])
+      fields.push(['height', height])
     }
     const onAbort = () => xhr.abort()
     // Settled: a later abort of the (possibly long-lived) signal has nothing
@@ -197,8 +221,19 @@ export async function fetchUploadJobs(
   return { jobs }
 }
 
-/** Cancels a queued or running upload job. False when it had already finished. */
-export async function cancelUploadJob(id: string): Promise<boolean> {
+/** Every upload job the server still lists, in the order they started. */
+export async function listUploadJobs(
+  signal?: AbortSignal,
+): Promise<UploadJobList> {
+  const response = await apiFetch(`${BASE}/jobs`, { signal, cache: 'no-store' })
+  return readJson<UploadJobList>(response, 'Could not read the uploads.')
+}
+
+/**
+ * Removes an upload job from the server's list, everywhere: a queued or
+ * running one is cancelled. False when the server no longer knows it.
+ */
+export async function dismissUploadJob(id: string): Promise<boolean> {
   const response = await apiFetch(`${BASE}/jobs/${encodeURIComponent(id)}`, {
     method: 'DELETE',
   })
@@ -208,7 +243,7 @@ export async function cancelUploadJob(id: string): Promise<boolean> {
   if (response.status === 404) {
     return false
   }
-  await readJson<never>(response, 'Could not cancel the upload.')
+  await readJson<never>(response, 'Could not remove the upload.')
   return false
 }
 

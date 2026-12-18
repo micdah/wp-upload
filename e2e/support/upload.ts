@@ -1,5 +1,5 @@
 import { crc32, deflateSync } from 'node:zlib'
-import type { Locator, Page } from '@playwright/test'
+import type { APIRequestContext, Locator, Page } from '@playwright/test'
 import { expect } from './fixtures.ts'
 
 // Upload helpers shared by the mock, WebKit and live specs: real
@@ -130,6 +130,23 @@ export function trayRow(page: Page, name: string): Locator {
 
 export function pendingTiles(page: Page): Locator {
   return page.locator('[data-mm-pending]')
+}
+
+/**
+ * Removes every upload job from the server's list, so the next test's page
+ * doesn't reconnect to them: the tests of a live shard share one server.
+ */
+export async function forgetServerUploads(
+  request: APIRequestContext,
+): Promise<void> {
+  const response = await request.get('api/library/upload/jobs')
+  expect(response.ok(), 'list the server’s uploads').toBe(true)
+  const { jobs } = (await response.json()) as { jobs: { id: string }[] }
+  for (const job of jobs) {
+    const removed = await request.delete(`api/library/upload/jobs/${job.id}`)
+    // 404: it expired meanwhile.
+    expect([204, 404]).toContain(removed.status())
+  }
 }
 
 export async function expectDone(

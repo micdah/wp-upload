@@ -149,6 +149,19 @@ See ADR 0016.
   files that have reached the server, and a failed upload is finished rather than duplicated on retry
   (ADR 0006). When a session expires mid-upload, the affected files are re-checked
   after login instead of failing. A finished batch is announced ("Upload done: 12 files uploaded").
+- **Leaving the page.** While files are still only in this browser (checking, waiting for you, queued or
+  sending), the tray says to keep the page open and the browser asks before the page closes or reloads. Once
+  every file is on the server, the tray says the page may close. iPad Safari often skips the browser's
+  question, so the tray's line is the reliable signal.
+- **Reconnecting** (ADR 0006). The server lists its uploads, running or finished in the last 10 minutes.
+  After a reload the tray and the pending tiles come back for them; an upload started in another tab or on
+  another device shows up within one rev poll, with the tray collapsed. A batch this page didn't start is
+  labelled "Started before this page opened · 14:02" or "Started in another window or device · 14:31", and
+  while the tray holds one, this page's batches are labelled too ("Started on this page · 14:35"). A batch
+  from another page has pending tiles with the file's name instead of a preview, and failures without Retry
+  ("Drop the file again to retry."), because the page doesn't have the file. A finished batch hides after 4 s as usual, in
+  this tab only; removing a row, or closing the tray, removes those uploads from every tab. A logout cancels
+  only the uploads this page started.
 
 ## The inspector and editing
 

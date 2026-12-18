@@ -15,15 +15,18 @@ import { env } from '../../config/env.ts'
 import { acquireSlot, activeSlotCount, releaseSlot } from './concurrency.ts'
 import { LibraryError } from './errors.ts'
 import {
-  cancelUploadJob,
+  dismissUploadJob,
   isoNow,
   jobsSettled,
+  listUploadJobs,
   lookupJob,
   multipartFileBody,
   readBack,
   removeTempFile,
   resetJobsForTests,
   startJob,
+  type UploadFacts,
+  uploadsRevision,
 } from './jobs.ts'
 import {
   fakeLibrary,
@@ -50,6 +53,16 @@ afterEach(async () => {
 const item = fullItems.find((entry) => entry.id === 1000) as LibraryItemFull
 
 const tile = tileItems[0] as LibraryItemTile
+
+const facts: UploadFacts = {
+  filename: 'a.jpg',
+  folder: null,
+  size: 10,
+  mime: 'image/jpeg',
+  width: null,
+  height: null,
+  batch: null,
+}
 
 function imageResult(): ImageJobResult {
   return { item, sizesRegenerated: 6, urlChanged: false }
@@ -141,7 +154,7 @@ describe('the job registry', () => {
     const processing = deferred<void>()
     const id = startJob({
       kind: 'upload',
-      filename: 'a.jpg',
+      ...facts,
       run: async (context) => {
         context.setProgress({ done: 5, total: 10, unit: 'bytes' })
         await sending.promise
@@ -296,7 +309,7 @@ describe('per-step jobs (slots: per-step)', () => {
 
     const upload = startJob({
       kind: 'upload',
-      filename: 'a.jpg',
+      ...facts,
       run: async () => {
         log.push('upload')
         return { item: tile, folder: null }
@@ -347,7 +360,7 @@ describe('per-step jobs (slots: per-step)', () => {
     let signal: AbortSignal | undefined
     const id = startJob({
       kind: 'upload',
-      filename: 'a.jpg',
+      ...facts,
       slots: 'per-step',
       run: (context) =>
         context.step(
@@ -362,7 +375,7 @@ describe('per-step jobs (slots: per-step)', () => {
     })
     await vi.waitFor(() => expect(signal).toBeDefined())
     expect(activeSlotCount()).toBe(1)
-    expect(cancelUploadJob(id)).toBe(true)
+    expect(dismissUploadJob(id)).toBe(true)
     await jobsSettled()
     expect(activeSlotCount()).toBe(0)
   })
@@ -375,12 +388,12 @@ describe('per-step jobs (slots: per-step)', () => {
     })
     const id = startJob({
       kind: 'upload',
-      filename: 'a.jpg',
+      ...facts,
       slots: 'per-step',
       run: (context) => context.step(work),
     })
     await tick()
-    expect(cancelUploadJob(id)).toBe(true)
+    expect(dismissUploadJob(id)).toBe(true)
 
     releaseSlot()
     await jobsSettled()
@@ -417,7 +430,7 @@ describe('per-step jobs (slots: per-step)', () => {
   })
 })
 
-describe('cancelUploadJob', () => {
+describe('dismissUploadJob', () => {
   it('stops a queued upload before it starts and frees its file at once', async () => {
     env.uploadConcurrency = 1
     await acquireSlot()
@@ -425,23 +438,24 @@ describe('cancelUploadJob', () => {
       throw new Error('must not run')
     })
     const cleanup = vi.fn()
-    const id = startJob({ kind: 'upload', filename: 'a.jpg', run }, cleanup)
+    const id = startJob({ kind: 'upload', ...facts, run }, cleanup)
 
-    expect(cancelUploadJob(id)).toBe(true)
+    expect(dismissUploadJob(id)).toBe(true)
     expect(cleanup).toHaveBeenCalledTimes(1)
-    expect(lookupJob(id)).toEqual({ id, state: 'not_found' })
+    expect(lookupJob(id)).toEqual({ id, state: 'dismissed' })
 
     releaseSlot()
     await jobsSettled()
     expect(run).not.toHaveBeenCalled()
     expect(cleanup).toHaveBeenCalledTimes(1)
+    expect(lookupJob(id)).toEqual({ id, state: 'dismissed' })
   })
 
   it('aborts a running upload', async () => {
     let signal: AbortSignal | undefined
     const id = startJob({
       kind: 'upload',
-      filename: 'a.jpg',
+      ...facts,
       run: (context) =>
         new Promise((_resolve, reject) => {
           signal = context.signal
@@ -451,20 +465,29 @@ describe('cancelUploadJob', () => {
         }),
     })
     await vi.waitFor(() => expect(signal).toBeDefined())
-    expect(cancelUploadJob(id)).toBe(true)
+    expect(dismissUploadJob(id)).toBe(true)
     expect(signal?.aborted).toBe(true)
     await jobsSettled()
-    expect(lookupJob(id).state).toBe('not_found')
+    expect(lookupJob(id)).toEqual({ id, state: 'dismissed' })
   })
 
-  it('refuses finished, unknown and non-upload jobs', async () => {
-    const upload = startJob({
+  it('removes a finished upload from the list, and answers dismissed until it expires', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout'] })
+    const id = startJob({
       kind: 'upload',
-      filename: 'a.jpg',
-      run: async () => {
-        throw new Error('boom')
-      },
+      ...facts,
+      run: async () => ({ item: tile, folder: null }),
     })
+    await jobsSettled()
+    expect(dismissUploadJob(id)).toBe(true)
+    expect(dismissUploadJob(id)).toBe(true)
+    expect(listUploadJobs()).toEqual([])
+    expect(lookupJob(id, ['upload'])).toEqual({ id, state: 'dismissed' })
+    vi.advanceTimersByTime(LIMITS.finishedJobTtlMs)
+    expect(lookupJob(id)).toEqual({ id, state: 'not_found' })
+  })
+
+  it('refuses unknown and non-upload jobs', async () => {
     const gate = deferred<void>()
     const edit = startJob({
       kind: 'edit',
@@ -474,11 +497,72 @@ describe('cancelUploadJob', () => {
         return imageResult()
       },
     })
-    await vi.waitFor(() => expect(lookupJob(upload).state).toBe('failed'))
-    expect(cancelUploadJob(upload)).toBe(false)
-    expect(cancelUploadJob(edit)).toBe(false)
-    expect(cancelUploadJob('unknown')).toBe(false)
+    expect(dismissUploadJob(edit)).toBe(false)
+    expect(dismissUploadJob('unknown')).toBe(false)
     gate.resolve()
+  })
+})
+
+describe('listUploadJobs and uploadsRevision', () => {
+  it('lists upload jobs in start order with what they record about the file', async () => {
+    const first = startJob({
+      kind: 'upload',
+      ...facts,
+      folder: 15,
+      width: 4000,
+      height: 3000,
+      batch: 'batch-1',
+      run: async () => ({ item: tile, folder: null }),
+    })
+    startJob({ kind: 'edit', itemId: 1000, run: async () => imageResult() })
+    const second = startJob({
+      kind: 'upload',
+      ...facts,
+      filename: 'b.png',
+      mime: 'image/png',
+      run: async () => ({ item: tile, folder: null }),
+    })
+    await jobsSettled()
+    const list = listUploadJobs()
+    expect(list.map((job) => job.id)).toEqual([first, second])
+    expect(list[0]).toMatchObject({
+      kind: 'upload',
+      state: 'succeeded',
+      filename: 'a.jpg',
+      folder: 15,
+      size: 10,
+      mime: 'image/jpeg',
+      width: 4000,
+      height: 3000,
+      batch: 'batch-1',
+    })
+    for (const job of list) JobSchema.parse(job)
+  })
+
+  it('changes the revision when an upload starts, is dismissed or expires', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout'] })
+    expect(uploadsRevision()).toBeNull()
+    const run = async () => ({ item: tile, folder: null })
+    const first = startJob({ kind: 'upload', ...facts, run })
+    const afterFirst = uploadsRevision()
+    expect(afterFirst).not.toBeNull()
+
+    startJob({ kind: 'upload', ...facts, run })
+    const afterSecond = uploadsRevision()
+    expect(afterSecond).not.toBe(afterFirst)
+
+    await jobsSettled()
+    expect(uploadsRevision()).toBe(afterSecond)
+    startJob({ kind: 'edit', itemId: 1000, run: async () => imageResult() })
+    expect(uploadsRevision()).toBe(afterSecond)
+
+    dismissUploadJob(first)
+    const afterDismiss = uploadsRevision()
+    expect(afterDismiss).not.toBe(afterSecond)
+
+    await jobsSettled()
+    vi.advanceTimersByTime(LIMITS.finishedJobTtlMs)
+    expect(uploadsRevision()).toBeNull()
   })
 })
 

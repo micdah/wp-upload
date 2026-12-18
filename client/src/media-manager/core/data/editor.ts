@@ -90,7 +90,12 @@ export async function waitForJob(
       continue
     }
     pause = pollMs
-    if (!lookup || lookup.state === 'not_found') {
+    // `dismissed` is for uploads only; an image job never answers it.
+    if (
+      !lookup ||
+      lookup.state === 'not_found' ||
+      lookup.state === 'dismissed'
+    ) {
       return lookup ?? { id: jobId, state: 'not_found' }
     }
     if (lookup.state === 'succeeded' || lookup.state === 'failed') {
@@ -159,7 +164,7 @@ export async function runImageJob(
       ...options,
       pollMs: options.pollMs ?? jobPollMsOf(queryClient),
     })
-    if (job.state === 'not_found') {
+    if (job.state === 'not_found' || job.state === 'dismissed') {
       outcome = { kind: 'lost' }
     } else if (job.state === 'succeeded' && 'itemId' in job && job.result) {
       outcome = { kind: 'succeeded', result: job.result }

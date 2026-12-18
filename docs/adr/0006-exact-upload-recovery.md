@@ -13,6 +13,15 @@ which slow uploads can use up, starving the UI's own requests.
 - **Uploads go through the server.** The browser sends each file to the server, which stores it in a temp
   file, answers, and uploads it to WordPress as a job under the shared concurrency budget (ADR 0005). Closing
   the tab after that doesn't stop the upload.
+- **Every tab finds the server's uploads.** The server lists the upload jobs it still knows, and every tab
+  shows them: after a reload, and when another tab or device started them. Rules:
+  - A job leaves the list when a user removes its row (or closes the tray) in any tab, or when it expires.
+    Hiding a finished batch by itself is local to the tab.
+  - A tab never shows an upload twice, its own included.
+  - An adopted upload can't be retried from the browser, which doesn't have the file; the user drops it
+    again, and the duplicate check catches what already arrived.
+  - While files are only in the browser, the page asks before it closes, and the tray says when every file
+    is on the server.
 - **A transfer cap in the browser** keeps at least one connection free for polling and the UI, whatever the
   user's parallel-uploads setting.
 - **Exact recovery.** When the create fails, the server looks for the item it created and, if found,
@@ -33,6 +42,10 @@ which slow uploads can use up, starving the UI's own requests.
 
 ## Alternatives considered
 
+- **Reconnecting from the browser's own storage** (job ids in `localStorage`). Same browser only, and an
+  expired job can't be told from a lost one. The server already holds the jobs, so listing them costs no new
+  state.
+
 - **Failing the upload,** as the app first did. Tried and replaced: the user retried, and the retry uploaded a
   duplicate (`photo-1.jpg`) next to the item WordPress had already created.
 - **Finding the item by file name and upload time.** Rejected: on a busy site another upload of the same name
@@ -50,4 +63,7 @@ which slow uploads can use up, starving the UI's own requests.
 - Exact recovery needs the plugin's token lookup; the server requires the plugin API level that has it
   (ADR 0010).
 - The server needs temp disk space for files in flight.
+- Upload progress survives a reload and is visible across devices, so a user can leave once the files are on
+  the server. Files still in the browser are lost on a reload.
+- Since there is one app login, every tab sees every upload in progress.
 - A server restart forgets uploads still in progress; the client says so (ADR 0002).
