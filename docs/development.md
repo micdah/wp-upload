@@ -170,6 +170,10 @@ while the stack starts and seeds; then the contract and server-live suites on th
 extra stacks and e2e-mock all at once. Logs go to `test-results/all/<suite>.log`, and every suite runs even
 after a failure.
 
+**One test run at a time per machine.** Suites that start a browser or a WordPress stack take turns across
+every clone and worktree you run on the machine (ADR 0020); static checks don't wait. A run that has to
+wait says which worktree and suite hold the turn.
+
 Extra test stacks take about 1.5 GB of memory each. On Linux, `dev/run` starts only as many as fit in the
 free memory, keeping some headroom, and prints one line saying what it chose; e2e-live's shards go first,
 then the contract installs run one after another. `WPU_LIVE_SHARDS` and `WPU_CONTRACT_PARALLEL`, when set,

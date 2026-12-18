@@ -69,6 +69,59 @@ git_common_dir() {
   printf '%s' "$common_dir"
 }
 
+# ---- Test queue ------------------------------------------------------------------------------
+# Why: every clone and worktree on a machine shares its CPUs, and every test run sizes its workers
+# as if it had the machine alone. Overlapping runs starve each other's browsers into timeouts, so
+# suites that start a browser or a WordPress stack take turns through one lock per user and
+# machine, outside any clone.
+
+test_queue_lock_file() {
+  if [ -n "${XDG_RUNTIME_DIR:-}" ]; then
+    printf '%s/wp-upload/test-queue.lock' "$XDG_RUNTIME_DIR"
+  else
+    printf '%s/wp-upload-%s/test-queue.lock' "${TMPDIR:-/tmp}" "$(id -u)"
+  fi
+}
+
+# Static suites finish in seconds without a browser or a stack; queueing them behind another
+# worktree's full gate would only slow them down. Every other suite, including new ones, queues.
+suite_waits_in_test_queue() {
+  local suite="$1"
+  case "$suite" in
+    lint | typecheck | plugin-static | version-bump | audit)
+      return 1
+      ;;
+    *)
+      return 0
+      ;;
+  esac
+}
+
+# Records who holds the queue (for a waiting run's message), then runs the command.
+run_as_test_queue_holder() {
+  local description="$1"
+  shift
+  local lock_file
+  lock_file="$(test_queue_lock_file)"
+  # Without flock, with_lock runs the command without creating the lock's directory.
+  mkdir -p "$(dirname "$lock_file")"
+  printf '%s, %s, since %s\n' "$REPO_ROOT" "$description" "$(date +%H:%M:%S)" > "$lock_file.holder"
+  "$@"
+}
+
+# Runs a command holding the test queue, waiting while another run holds it. A dev/run started
+# inside a queued run (WPU_TEST_QUEUE_HELD) runs at once instead of waiting for its own parent.
+with_test_queue() {
+  local description="$1"
+  shift
+  if [ "${WPU_TEST_QUEUE_HELD:-false}" = "true" ]; then
+    "$@"
+    return
+  fi
+  export WPU_TEST_QUEUE_HELD=true
+  with_lock "$(test_queue_lock_file)" run_as_test_queue_holder "$description" "$@"
+}
+
 # The port block the main test stack recorded (or its preferred block). Extra test stacks
 # (shards) live in the same block, on the next proxy ports.
 main_test_stack_port_block() {

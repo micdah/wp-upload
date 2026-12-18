@@ -245,6 +245,38 @@ describe('the Sizes section', () => {
     ).toBeTruthy()
   })
 
+  it('shows sizes that share a file as one row', async () => {
+    const item = fixture(1009)
+    const large = item.sizes.find((size) => size.name === 'large')
+    if (!large) {
+      throw new Error('Fixture 1009 has no large size')
+    }
+    renderSections({
+      ...item,
+      sizes: [
+        ...item.sizes.slice(0, -1),
+        { ...large, name: 'slider-full' },
+        ...item.sizes.slice(-1),
+      ],
+    })
+    const sizes = section('sizes')
+    expect(sizes.querySelector('summary')?.textContent).toBe('Sizes7')
+    await userEvent.click(sizes.querySelector('summary') as HTMLElement)
+    await waitFor(() => expect(section('sizes').open).toBe(true))
+    const shared = section('sizes').querySelector('li[data-size="large"]')
+    expect(shared?.querySelector(':scope > span')?.textContent).toBe(
+      'Large\u00a0· Slider full',
+    )
+    expect(
+      section('sizes').querySelector('li[data-size="slider-full"]'),
+    ).toBeNull()
+    expect(
+      screen.getByRole('button', {
+        name: 'Copy URL of Large and Slider full size',
+      }),
+    ).toBeTruthy()
+  })
+
   it('says "Full size" when the upload was not scaled', () => {
     renderSections({ ...fixture(1009), original: null })
     expect(
@@ -360,6 +392,16 @@ describe('Copy', () => {
     expect(field.selectionStart).toBe(0)
     expect(field.selectionEnd).toBe(field.value.length)
     expect(said).toContain('Press Ctrl+C or Cmd+C to copy')
+    const button = screen.getByRole('button', {
+      name: 'Copy URL of Large size',
+    })
+    expect(field.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+      button.getBoundingClientRect().bottom,
+    )
+    const name = section('sizes').querySelector(
+      'li[data-size="large"] > span',
+    ) as HTMLElement
+    expect(name.getBoundingClientRect().height).toBeLessThan(30)
   })
 })
 

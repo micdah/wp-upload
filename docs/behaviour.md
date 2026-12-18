@@ -155,6 +155,8 @@ See ADR 0016.
 - **Info** for no item (the folder summary, alt-text coverage, "Start alt-text pass"), one item (preview,
   fields, File / Camera / Sizes), or several ("Editing N items" with Mixed values and Replace or Append for
   the description). Above 1,000 items, Mixed values reflect the first 1,000; writes reach every item.
+- **Sizes** lists the item's files (the smaller sizes and the full image), one row each. Sizes that came out
+  at the same dimensions share a file, so they share a row that names them all.
 - **Autosave:** Unsaved → Saving… → Saved, or "Not saved · Retry". `Ctrl/Cmd+Enter` commits. Typed text
   survives re-renders and refetches.
 - **Save & next** in the alt field: `Enter` saves and moves to the next item, keeping focus in the field;

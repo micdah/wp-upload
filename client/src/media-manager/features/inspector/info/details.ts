@@ -6,6 +6,7 @@ import type {
   Folder,
   LibraryItemFull,
   MediaFileInfo,
+  NamedSize,
 } from '../../../../../../shared/library-api'
 
 /** Labels of WordPress's built-in sizes. */
@@ -37,6 +38,50 @@ export function sizeLabel(name: string, scaled: boolean): string {
     return name
   }
   return words.charAt(0).toUpperCase() + words.slice(1)
+}
+
+/** One generated file and every size name that points at it. */
+export interface SizeFile {
+  names: string[]
+  url: string
+  width: number
+  height: number
+}
+
+/**
+ * Groups sizes by file, in their order. WordPress names a sub-size file after
+ * its output dimensions, so sizes that came out identical share one file.
+ */
+export function sizeFiles(sizes: readonly NamedSize[]): SizeFile[] {
+  const files = new Map<string, SizeFile>()
+  for (const size of sizes) {
+    const file = files.get(size.url)
+    if (file) {
+      file.names.push(size.name)
+    } else {
+      files.set(size.url, {
+        names: [size.name],
+        url: size.url,
+        width: size.width,
+        height: size.height,
+      })
+    }
+  }
+  return [...files.values()]
+}
+
+/** "Copy URL of Large size", "Copy URL of Large and Slider full size", "Copy URL of Full size". */
+export function copySizeLabel(
+  names: readonly string[],
+  scaled: boolean,
+): string {
+  const labels = names.map((name) => sizeLabel(name, scaled))
+  const listed =
+    labels.length > 1
+      ? `${labels.slice(0, -1).join(', ')} and ${labels[labels.length - 1]}`
+      : (labels[0] ?? '')
+  const isFull = names.length === 1 && names[0] === 'full'
+  return `Copy URL of ${listed}${isFull ? '' : ' size'}`
 }
 
 /** "1572 × 1179", or null when either side is unknown (0). */

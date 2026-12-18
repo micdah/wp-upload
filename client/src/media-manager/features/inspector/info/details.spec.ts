@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { folderTree } from '../../../../../../shared/fixtures/folders'
-import type { ExifInfo } from '../../../../../../shared/library-api'
+import type { ExifInfo, NamedSize } from '../../../../../../shared/library-api'
 import {
   absoluteUrl,
+  copySizeLabel,
   dimensions,
   exposureLine,
   folderPath,
@@ -11,6 +12,7 @@ import {
   hasCameraInfo,
   hasSizes,
   mediaLine,
+  sizeFiles,
   sizeLabel,
 } from './details'
 
@@ -205,6 +207,71 @@ describe('folderPath', () => {
       ),
     ).toBe('B / A')
     expect(folderPath([{ ...base, id: 2, name: 'A', parent: 77 }], 2)).toBe('A')
+  })
+})
+
+function namedSize(
+  name: string,
+  file: string,
+  width: number,
+  height: number,
+): NamedSize {
+  return {
+    name,
+    url: `https://example.com/uploads/${file}`,
+    width,
+    height,
+    mime: 'image/jpeg',
+    filesize: null,
+  }
+}
+
+describe('sizeFiles', () => {
+  it('puts sizes that share a file in one entry, in their order', () => {
+    const files = sizeFiles([
+      namedSize('medium', 'a-300x200.jpg', 300, 200),
+      namedSize('large', 'a-1920x1280.jpg', 1920, 1280),
+      namedSize('1536x1536', 'a-1536x1024.jpg', 1536, 1024),
+      namedSize('slider-full', 'a-1920x1280.jpg', 1920, 1280),
+      namedSize('hero', 'a-1920x1280.jpg', 1920, 1280),
+      namedSize('full', 'a-scaled.jpg', 2560, 1707),
+    ])
+    expect(files.map((file) => file.names)).toEqual([
+      ['medium'],
+      ['large', 'slider-full', 'hero'],
+      ['1536x1536'],
+      ['full'],
+    ])
+    expect(files[1]).toMatchObject({
+      url: 'https://example.com/uploads/a-1920x1280.jpg',
+      width: 1920,
+      height: 1280,
+    })
+  })
+
+  it('keeps different files apart even at the same dimensions', () => {
+    const files = sizeFiles([
+      namedSize('square', 'a-600x600.jpg', 600, 600),
+      namedSize('full', 'a.jpg', 600, 600),
+    ])
+    expect(files).toHaveLength(2)
+  })
+})
+
+describe('copySizeLabel', () => {
+  it('names every size of the file', () => {
+    expect(copySizeLabel(['large'], false)).toBe('Copy URL of Large size')
+    expect(copySizeLabel(['large', 'slider-full'], false)).toBe(
+      'Copy URL of Large and Slider full size',
+    )
+    expect(copySizeLabel(['large', 'slider-full', '1920x1920'], false)).toBe(
+      'Copy URL of Large, Slider full and 1920 × 1920 size',
+    )
+  })
+
+  it('has no "size" suffix for the full image', () => {
+    expect(copySizeLabel(['full'], true)).toBe('Copy URL of Full (scaled)')
+    expect(copySizeLabel(['full'], false)).toBe('Copy URL of Full size')
   })
 })
 

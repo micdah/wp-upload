@@ -218,10 +218,12 @@
   font-size: var(--fs-12);
 }
 
+/* Names of sizes sharing a file wrap; dimensions and Copy stay on the first
+   line. Only the copy-by-hand field (basis 100%) wraps onto its own line. */
 .sizeRow {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
+  align-items: flex-start;
   gap: var(--space-2);
   min-height: 28px;
   border-bottom: 1px solid var(--line-1);
@@ -234,10 +236,20 @@
 .sizeName {
   flex: 1;
   min-width: 0;
+  padding-block: 5px;
   color: var(--text-2);
+  line-height: 18px; /* with the padding, centres a line on the 28 px Copy button */
+  overflow-wrap: anywhere;
+}
+
+.sizeSep {
+  color: var(--text-3);
 }
 
 .sizeDims {
+  padding-top: 6px;
+  white-space: nowrap;
+  line-height: 16px;
   color: var(--text-1);
   font-family: var(--font-mono);
   font-size: var(--fs-11);

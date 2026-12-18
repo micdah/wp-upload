@@ -298,6 +298,10 @@ cmd_test() {
     esac
   done
 
+  # A mistyped name fails here, not after waiting in the test queue.
+  if ! suite_is_known "$suite"; then
+    die "Unknown suite '$suite'. Suites: $ALL_SUITE_NAMES"
+  fi
   if [ "$suite" = "changed" ]; then
     CHANGED_BASE_REF="$version_bump_base"
   fi
@@ -307,6 +311,26 @@ cmd_test() {
     return 0
   fi
 
+  if suite_waits_in_test_queue "$suite"; then
+    with_test_queue "dev/run test $suite" run_test_suite "$suite" "$version_bump_base"
+  else
+    run_test_suite "$suite" "$version_bump_base"
+  fi
+}
+
+suite_is_known() {
+  local suite="$1"
+  case " $ALL_SUITE_NAMES " in
+    *" $suite "*)
+      return 0
+      ;;
+  esac
+  return 1
+}
+
+run_test_suite() {
+  local suite="$1"
+  local version_bump_base="$2"
   prepare_stack test
   ensure_dev_ca
   if [ "$suite" = "version-bump" ]; then
