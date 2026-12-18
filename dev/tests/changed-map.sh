@@ -112,7 +112,7 @@ test_unknown_paths_run_the_full_gate() {
   plan_changed_paths client/src/main.tsx
   expect_equal "the client entry: every mock and live spec" "$every_mock_spec all" \
     "$(one_line_value "$CHANGED_MOCK_SPECS") $CHANGED_LIVE_SPECS"
-  plan_changed_paths README.md .github/workflows/ci.yml
+  plan_changed_paths README.md .github/workflows/pr.yml
   expect_equal "docs and CI config: nothing beyond lint and typecheck" "false " \
     "$CHANGED_RUN_CLIENT $CHANGED_MOCK_SPECS"
 }

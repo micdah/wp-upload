@@ -75,7 +75,7 @@ export function bundledPluginDir(): string {
 /**
  * Reads `plugin.json` (`{version, api, features}`) and `changelog.json`
  * (`ChangelogEntry[]`) from the bundle directory. Null without them (dev
- * mode before a build, `ci.yml`'s tests): the checks then use only
+ * mode before a build, CI Build's server tests): the checks then use only
  * PLUGIN_API_REQUIRED.
  */
 export function readBundledPlugin(dir: string): BundledPlugin | null {

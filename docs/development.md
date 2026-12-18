@@ -120,7 +120,7 @@ Every behaviour is tested at the cheapest layer that can show it.
 |---|---|---|
 | Plugin static | `plugin/` | `php -l` on PHP 8.1 and 8.4 (and 7.4 for the shipped files, so the minimum check can still run and explain itself on an old site), PHPStan level 8 with WordPress stubs and a rule against SQL built outside `prepare()`, and the single-file build |
 | Plugin contract | `plugin/tests/contract/` | Vitest over HTTP against the stack's WordPress, across the variants and both roles; responses are checked against `shared/` fixtures, which keeps the mock honest. Three installs: the current build, the oldest supported release, and the install-sensitive subset as a must-use plugin |
-| Server | `server/src/**/*.spec.ts` | Vitest and supertest with WordPress mocked; no stack needed (`ci.yml` runs these) |
+| Server | `server/src/**/*.spec.ts` | Vitest and supertest with WordPress mocked; no stack needed (CI Build's `check` job runs these on the host) |
 | Server live | `server/src/**/*.live.spec.ts` | The server's WordPress calls against the stack, from their own Vitest config |
 | Client unit | `client/src/**/*.spec.ts` | Vitest in Node, for pure logic: layout, selection, URL codec, key map, permissions, undo, geometry |
 | Client browser | `client/src/**/*.browser.spec.tsx` | Vitest browser mode in Chromium with the fake library behind MSW (`renderLibrary`, `failOnReactWarnings()`) |
@@ -187,7 +187,7 @@ any stack starts or stops a container, and Chromium fails requests in flight on 
 broke test imports at random. The namespace fixes its own addresses before the browser starts for the same
 reason. Where the namespace can't be created (containers, CI), the tests run as before.
 
-Also run the `ci.yml` steps on the host when you touch what they cover (see [CI](#ci)).
+Also run CI Build's checks on the host when you touch what they cover (see [CI](#ci)).
 
 ### Performance
 
@@ -254,33 +254,21 @@ The reasons are in ADR 0020.
 
 ## CI
 
-Two workflows run the tests; neither publishes anything.
+Two workflows (ADR 0021): **CI Test** runs every gate on pull requests and never publishes; **CI Build** runs
+the fast checks on a merge to `master`, then releases.
 
-**`.github/workflows/ci.yml`** runs on every pull request and on manual dispatch: `npm ci`, `npm run check`,
-both typechecks, the client build, the server tests, then the Docker image with checks of `/healthz`, the
-public page, `/api/status` answering 401 without `WWW-Authenticate`, and a login. The same steps on the
-host:
-
-```sh
-npm ci
-npm run check                  # Biome format and lint, plus the process-reference guard
-npm run typecheck -w client
-npm run build
-npm run typecheck -w server
-npm run test -w server         # reads client/dist, so build first
-```
-
-**`.github/workflows/media-manager.yml`** runs the stack suites as parallel jobs, each "checkout, restore
-caches, `dev/run`", with no CI-only logic: anything CI needs goes into `dev/run`.
+**CI Test** (`.github/workflows/pr.yml`) runs on every pull request, into any branch, and on manual dispatch.
+A new push to the pull request cancels the run in progress. It runs the `dev/run` suites as parallel jobs, each
+"checkout, restore caches, `dev/run`", with no CI-only logic: anything CI needs goes into `dev/run`.
 
 | Job | Runs |
 |---|---|
-| `static` | `dev/run test lint`, `typecheck`, `plugin-static`, `version-bump` against the push's previous commit, and the dependency audit; uploads the plugin zip |
+| `static` | `dev/run test lint`, `typecheck`, `plugin-static`, `version-bump` against the pull request's base commit, and the dependency audit; uploads the plugin zip |
 | `unit` | `dev/run test unit`: dev/run's own tests, both builds, the server's and the client's specs, the bundle budget |
 | `e2e-mock` (three runners) | `dev/run up test`, then one shard of `dev/run test e2e-mock` each (`WPU_E2E_MOCK_SHARD=<i>/3`; no seed) |
 | `live` | `up test`, `seed small` (a restore on a cache hit), `test server-live`, `test e2e-live` on two stacks |
 | `contract` | `up test`, `seed small`, `test plugin-contract` (three installs at once) |
-| `perf` | Only on a push whose head commit message contains `[perf]`: the perf tier, report-only |
+| `perf` | Only when the pull request's title contains `[perf]` (push after adding it: a title edit starts no run), or on a manual run with its `perf` input: the perf tier, report-only |
 
 Steps after a failed one still run where they can, then the logs and `test-results/` are uploaded and the
 stack is removed.
@@ -290,6 +278,25 @@ and app images, and makes Playwright refuse `.only`; caches hold the npm and com
 snapshot, and the verified plugin downloads (saved only after a stack started, so they never hold a file
 that failed verification). Caches only affect speed. Only the caches and real runner speed can't be checked
 locally.
+
+**CI Build** (`.github/workflows/build.yml`) runs on every push to `master` and on manual dispatch, one run at
+a time and never cancelled. Its `check` job runs `npm ci`, `npm run check`, both typechecks, the client
+build, the server tests and the client's unit project, then builds the Docker image and checks `/healthz`,
+the public page, `/api/status` answering 401 without `WWW-Authenticate`, and a login. The same checks on the
+host:
+
+```sh
+npm ci
+npm run check                  # Biome format and lint, plus the process-reference guard
+npm run typecheck -w client
+npm run build
+npm run typecheck -w server
+npm run test -w server         # reads client/dist, so build first
+npm run test:unit -w client
+```
+
+On `master` only, its `release` job then publishes (see [Releasing](#releasing)). A manual run on another
+branch runs only `check`.
 
 ### Reproducing CI locally
 
@@ -306,8 +313,9 @@ export WPU_SEED_CACHE_DIR="$PWD/dev/.cache/seed-snapshots"   # empty, as on a ca
 `WPU_CPUSET=github` picks the machine's last two cores and their hyperthreads and says which (a list such as
 `0,1,8,9` works too); Vitest and Playwright then start as many workers as on the runner. Don't set `CI=true`
 (its cache needs the Actions runtime). For an e2e-mock shard set `WPU_E2E_MOCK_SHARD=<i>/3`, for the live job
-`WPU_LIVE_SHARDS=2`, for the perf job `WPU_PERF_REPORT_ONLY=true`, and give `version-bump` the push's previous
-commit with `--base <sha>`. Then run the job's steps from the table and finish with `dev/run down --volumes`.
+`WPU_LIVE_SHARDS=2`, for the perf job `WPU_PERF_REPORT_ONLY=true`, and give `version-bump` the pull request's
+base commit with `--base <sha>`. Then run the job's steps from CI Test's table and finish with
+`dev/run down --volumes`.
 
 **Races that only show on the slower runner** show up locally on the runner's CPU count. Stress runs there
 find races; a fix is proven by forcing the slow path the race needs (see [Principles](#principles)):
@@ -340,9 +348,9 @@ taskset -c "$(dev/run cpuset github)" npm run test:browser -w client -- <spec fi
 
 ## Releasing
 
-**The app.** Merging to `master` runs `.github/workflows/docker-publish.yml`, which tags the commit with the
-next version and pushes the image to GHCR as `latest` and that version (ADR 0021). The bump is a patch by
-default. The tag action reads every commit message merged since the last version tag: if any contains
+**The app.** Merging to `master` runs CI Build. Once its checks pass, its `release` job tags the commit with
+the next version and pushes the image to GHCR as `latest` and that version (ADR 0021). There are no GitHub
+releases; a major's upgrade notes go in the README. The bump is a patch by default. The tag action reads every commit message merged since the last version tag: if any contains
 `#major`, it bumps the major version, else `#minor` the minor one. So a breaking release says `#major` in its
 merge commit message, and no other commit message should contain either word by accident. Only tags shaped
 like `v1.2.3` count as versions; the plugin's `plugin-v*` tags don't.
@@ -355,8 +363,10 @@ policy in ADR 0010. To release a plugin version:
 2. Add a dated section to `plugin/CHANGELOG.md` (`## 1.1.0 (2027-01-15)` with `- ` items), written for site
    owners: the build turns dated sections into `changelog.json`, which the app shows in its update screens.
 3. `npm run build -w plugin`, `dev/run test version-bump`, and the contract suite on all three installs.
-4. Tag the commit that reaches `master` `plugin-v<version>`. CI's "oldest supported plugin" install builds
-   from the oldest `plugin-v*` tag that still meets the server's required API level.
+
+The `release` job then tags the released commit `plugin-v<version>` when that tag doesn't exist yet, so no
+manual tag is needed. CI's "oldest supported plugin" install builds from the oldest `plugin-v*` tag that
+still meets the server's required API level.
 
 Between releases, any change to the shipped plugin source needs a version bump (`dev/run test version-bump`
 checks it), so a running site can never hold stale code under a version it already has.

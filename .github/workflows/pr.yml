@@ -1,4 +1,4 @@
-# Feature-branch CI for the media manager.
+# Every gate on every pull request, into any branch. Never publishes (ADR 0021).
 #
 # Every job only calls dev/run, exactly as a developer would locally: checkout -> restore
 # caches -> `dev/run up <mode>` (not for `static` and `unit`) -> `dev/run test <suite>` -> upload
@@ -8,22 +8,26 @@
 #
 # Jobs, in parallel, none much over 7 minutes: `static` and `unit` (no stack), `e2e-mock` (stack,
 # no seed, three shards), `live` (server-live and e2e-live on two stacks) and `contract`
-# (plugin-contract), plus `perf` (the perf tier) on pushes with [perf]. Seeds come from the seed
-# snapshot cache when its key (`dev/run seed-key <profile>`) matches.
+# (plugin-contract), plus `perf` (the perf tier) when the pull request's title contains [perf].
+# Seeds come from the seed snapshot cache when its key (`dev/run seed-key <profile>`) matches.
 
-name: Media manager
+name: CI Test
 
 on:
-  push:
-    branches: [feature/media-manager]
   pull_request:
-    branches: [feature/media-manager]
+    types: [opened, reopened, synchronize, ready_for_review]
+  workflow_dispatch:
+    inputs:
+      perf:
+        description: Also run the perf tier (report-only)
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
 concurrency:
-  group: media-manager-${{ github.event.pull_request.number || github.ref }}
+  group: ci-test-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 env:
@@ -37,7 +41,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          # version-bump diffs against the push's "before" commit or the merge base with master.
+          # version-bump diffs against the pull request's base commit or the merge base with master.
           fetch-depth: 0
 
       - name: Restore the npm cache
@@ -74,9 +78,8 @@ jobs:
       - name: version-bump
         if: ${{ !cancelled() }}
         env:
-          # A branch's first push has an all-zero "before"; dev/run then uses the merge base
-          # with origin/master.
-          VERSION_BUMP_BASE: ${{ github.event_name == 'push' && github.event.before || github.event.pull_request.base.sha }}
+          # Empty on a manual run; dev/run then uses the merge base with origin/master.
+          VERSION_BUMP_BASE: ${{ github.event.pull_request.base.sha }}
         run: dev/run test version-bump --base "$VERSION_BUMP_BASE"
 
       # Needs the npm registry: an outage fails this step with "did not run", never passes it.
@@ -390,8 +393,9 @@ jobs:
 
   perf:
     name: Perf tier (opt-in with [perf])
-    # pull_request events have no head commit, so this only runs on push.
-    if: ${{ github.event_name == 'push' && contains(github.event.head_commit.message, '[perf]') }}
+    # pull_request events carry no commit message, so the opt-in is the title. A title edit
+    # alone starts no run: push after adding it.
+    if: ${{ contains(github.event.pull_request.title, '[perf]') || inputs.perf }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:

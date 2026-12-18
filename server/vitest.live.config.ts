@@ -12,7 +12,7 @@ import { configDefaults, defineConfig } from 'vitest/config'
 // - On the host, `dev/run up dev` writes dev/.env.wp.
 //
 // The default config (vitest.config.ts) must not run these: they need
-// WordPress, and ci.yml runs `npm run test -w server` without one. Each live
+// WordPress, and CI Build runs `npm run test -w server` without one. Each live
 // spec also skips itself unless WPU_LIVE is set, which only this config does.
 //
 // `*.heavy.live.spec.ts` belong to the opt-in perf tier: they run only with

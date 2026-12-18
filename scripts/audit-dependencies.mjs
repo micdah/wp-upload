@@ -4,7 +4,7 @@
 // developers' machines.
 //
 // Usage: node scripts/audit-dependencies.mjs [--exceptions <file>] [--registry <url>]
-// (`npm run audit:deps`, `dev/run test audit`, and the Media manager workflow's static job).
+// (`npm run audit:deps`, `dev/run test audit`, and CI Test's static job).
 //
 // The audit needs the npm registry. When the registry can't answer, the check fails with exit
 // code 2 and says so: it never passes without having run.

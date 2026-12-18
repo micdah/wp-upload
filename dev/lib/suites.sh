@@ -238,8 +238,9 @@ suite_typecheck() {
   run_in_runner typecheck 'npm run typecheck --workspaces --if-present'
 }
 
-# The server tests read client/dist, so build first (as ci.yml does). dev/run's own tests
-# (dev/tests/*.sh, dev/perf/*.test.mjs) and the scripts/ tests run here too: they need no stack.
+# The server tests read client/dist, so build first (as CI Build's check job does). dev/run's own
+# tests (dev/tests/*.sh, dev/perf/*.test.mjs) and the scripts/ tests run here too: they need no
+# stack.
 suite_unit() {
   run_in_runner unit '
     for dev_test in dev/tests/*.sh; do
@@ -872,8 +873,8 @@ suite_perf() {
 }
 
 # Compares shipped plugin source against a base commit, so every shipped change bumps the
-# version. The base comes from --base <sha> (CI passes github.event.before). An empty or all-zero base (a branch's first
-# push) falls back to the merge base with origin/master.
+# version. The base comes from --base <sha> (CI passes the pull request's base commit). An empty
+# or all-zero base (a manual run) falls back to the merge base with origin/master.
 suite_version_bump() {
   local base_commit="${1:-}"
   if [ -z "$base_commit" ] || [ -z "${base_commit//0/}" ]; then
