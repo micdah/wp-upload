@@ -382,6 +382,9 @@ describe('Clear all', () => {
     const { search } = await renderLibrary({
       search: '?type=video',
     })
+    // The segments render once the counts arrive; until then focus would go
+    // to + Filter, the bar's only other stop.
+    await waitFor(() => segment(/^All/))
     const clear = chip('Clear all filters')
     clear.focus()
     await user.keyboard('{Enter}')
