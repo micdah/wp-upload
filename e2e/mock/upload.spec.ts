@@ -1,6 +1,7 @@
 import type { Page, TestInfo } from '@playwright/test'
 import { expectNoAxeViolationsInBothSchemes } from '../support/axe.ts'
 import { expect, test } from '../support/fixtures.ts'
+import { openLibrary } from '../support/settled.ts'
 import {
   dragFilesOver,
   dropFiles,
@@ -20,7 +21,6 @@ import {
 // is in axe-sweep.spec.ts. The mock's upload handlers fail or slow a file
 // by a marker in its name (mocks/handlers/upload.ts).
 
-const LIBRARY = './'
 /** Spring campaign: a FileBird folder of the sample data's tree. */
 const SPRING = 7
 
@@ -51,17 +51,45 @@ async function mostBusy(page: Page): Promise<number> {
   )
 }
 
-async function openLibrary(page: Page, query = ''): Promise<void> {
-  await page.goto(`${LIBRARY}?${query.replace(/^&/, '')}`)
-  await expect(page.getByRole('gridcell').first()).toBeVisible({
-    timeout: 20_000,
-  })
-}
-
 async function axe(page: Page, testInfo: TestInfo): Promise<void> {
   await expectNoAxeViolationsInBothSchemes(page, testInfo, {
     exclude: ['[data-mock-devtools]'],
   })
+}
+
+/**
+ * Times the drop overlay in the page: resolves with how long after the last
+ * dragover it went, measured when each happened rather than when a test
+ * step noticed.
+ */
+async function recordOverlayEnd(page: Page): Promise<() => Promise<number>> {
+  await page.evaluate(() => {
+    const times = { dragover: 0, shown: false, gone: 0 }
+    Reflect.set(window, '__overlayTimes', times)
+    window.addEventListener(
+      'dragover',
+      () => {
+        times.dragover = performance.now()
+      },
+      true,
+    )
+    new MutationObserver(() => {
+      const present = document.querySelector('[data-mm-drop-overlay]') !== null
+      if (present) {
+        times.shown = true
+      } else if (times.shown && times.gone === 0) {
+        times.gone = performance.now()
+      }
+    }).observe(document.body, { childList: true, subtree: true })
+  })
+  return () =>
+    page.evaluate(() => {
+      const times = Reflect.get(window, '__overlayTimes') as {
+        dragover: number
+        gone: number
+      }
+      return times.gone === 0 ? Number.NaN : times.gone - times.dragover
+    })
 }
 
 test.describe('upload', () => {
@@ -73,18 +101,27 @@ test.describe('upload', () => {
       png('upload-wide.png', 120, 40),
       png('upload-tall.png', 30, 90),
     ]
+    const overlayEnd = await recordOverlayEnd(page)
     await dragFilesOver(page, files)
     const overlay = page.locator('[data-mm-drop-overlay]')
     await expect(overlay).toContainText('Drop to upload to “Spring campaign”')
     await expect(overlay).toContainText('up to 64 MB each')
-    // The overlay ends once the dragovers stop (the drag left the window).
-    await expect(overlay).toHaveCount(0, { timeout: 2000 })
+    // The overlay ends about a second after the dragovers stop (the drag
+    // left the window).
+    await expect(overlay).toHaveCount(0)
+    expect(await overlayEnd()).toBeLessThan(2000)
 
     const before = await page.getByRole('gridcell').count()
     await dropFiles(page, files)
     await expect(tray(page)).toBeVisible()
     await expect(trayRow(page, 'upload-wide.png')).toBeVisible()
     await expect(tray(page)).toContainText('to “Spring campaign”')
+    // The pointer holds the tray open (away from its buttons' tooltips): it
+    // hides 4 s after the uploads finish, which can be before the row's
+    // click below.
+    await tray(page)
+      .locator('header')
+      .hover({ position: { x: 4, y: 4 } })
     await axe(page, testInfo)
     await expectDone(page, 2)
     await expect(page.getByRole('gridcell')).toHaveCount(before + 2)
@@ -112,11 +149,16 @@ test.describe('upload', () => {
       /\.jpg/,
     )
     await expectDone(page, 1)
+    // Closed now, so the next upload starts its own tray: left open, it would
+    // hide 4 s after this one finished, which a slow run can pass mid-step.
+    await tray(page).getByRole('button', { name: 'Close uploads' }).click()
+    await expect(tray(page)).toHaveCount(0)
     await page.getByRole('gridcell').first().click()
     await pickFiles(page, [png('upload-keyed.png')], () =>
       page.keyboard.press('u'),
     )
-    await expectDone(page, 2)
+    await expect(trayRow(page, 'upload-keyed.png')).toBeVisible()
+    await expectDone(page, 1)
   })
 
   test('the parallel-uploads setting holds uploads back', async ({ page }) => {
@@ -152,14 +194,16 @@ test.describe('upload', () => {
   test('processing says when it takes long; cancel drops the upload', async ({
     page,
   }) => {
-    await openLibrary(page)
+    // Slow real jobs: the scripted 12 s of processing would otherwise end
+    // soon after the message shows, racing the Cancel below.
+    await openLibrary(page, '&mock-job-speed=60')
     await dropFiles(page, [png('upload-mock-slow.png')])
     const row = trayRow(page, 'upload-mock-slow.png')
     await expect(row).toContainText('Processing · generating thumbnail sizes')
     await expect(pendingTiles(page)).toHaveCount(1)
     await expect(row).toContainText(
       'Still processing — busy sites can take a few minutes',
-      { timeout: 12_000 },
+      { timeout: 15_000 },
     )
     await row
       .getByRole('button', { name: 'Cancel upload-mock-slow.png' })

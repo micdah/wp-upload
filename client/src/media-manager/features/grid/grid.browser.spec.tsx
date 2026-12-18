@@ -12,6 +12,7 @@ import {
   pollRevNow,
   renderLibrary,
 } from '../../test/renderLibrary'
+import { settled } from '../../test/settle'
 
 // The grid in Chromium, over the mock library (93 items,
 // newest first): justified tiles as an ARIA grid, pointer and keyboard
@@ -372,7 +373,9 @@ describe('the grid keeps its place', () => {
       },
       { timeout: 5000 },
     )
-    await waitFor(() => expect(scroller().scrollTop).toBeCloseTo(600, -1))
+    // Once the new rows are in: before, the position is trivially kept.
+    await settled()
+    expect(scroller().scrollTop).toBeCloseTo(600, -1)
   })
 
   it('gives DOM focus back to the focused tile after a re-layout (panel toggle)', async () => {

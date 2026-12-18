@@ -32,6 +32,13 @@ describe('retryLabel', () => {
     expect(retryLabel({ ...base, now: 19_100 })).toBe('Retrying in 1 s')
   })
 
+  it('never counts more than the back-off, from a tick taken before the try was armed', () => {
+    expect(retryLabel({ ...base, now: 4_999 })).toBe('Retrying in 15 s')
+    expect(
+      retryLabel({ ...base, failures: 2, nextRetryAt: 35_000, now: 4_000 }),
+    ).toBe('Still offline · retrying in 30 s')
+  })
+
   it('says it is still offline once a retry failed', () => {
     expect(retryLabel({ ...base, failures: 2, nextRetryAt: 35_000 })).toBe(
       'Still offline · retrying in 30 s',

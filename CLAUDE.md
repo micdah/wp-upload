@@ -69,8 +69,10 @@ server on port 3001. `npm run dev:mock -w client` runs the UI against the fake l
 - Tests are colocated: `*.spec.ts` under `server/src` (Vitest, supertest; `*.live.spec.ts` need the stack),
   under `client/src` `*.spec.ts` (Node) and `*.browser.spec.tsx` (Chromium); e2e in `e2e/`, plugin contract
   tests in `plugin/tests/contract/`. Every behaviour gets a test at the cheapest layer that shows it.
-- A flaky test is a bug: root-cause and fix it, never rerun a suite to prove stability. Simulate slow paths
-  instead of waiting for them.
+- A flaky test is a bug: root-cause and fix it, never rerun a suite to prove stability; prove the fix by
+  forcing the slow path the race needs. Simulate slow paths instead of waiting for them. Tests act only on a
+  settled app: the shared helpers wait for it, and a step that relies on the last one's results waits again
+  (`settled()`, `appSettled()`).
 - Conventional-commit prefixes (`feat:`, `fix:`, `docs:`, `chore:`, …) for commit subjects and PR titles.
 - **Keyboard:** match `event.key`, and use only keys typable on US and Danish layouts (letters, digits,
   `, . - + ?`, named keys, `Ctrl/Cmd` with a letter or `Enter`); never `[ ] { } \ | @ $ ~`, F-keys, Alt or

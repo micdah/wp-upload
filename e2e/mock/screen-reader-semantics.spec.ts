@@ -6,6 +6,8 @@ import {
   expectAnnounced,
   recordAnnouncements,
 } from '../support/live-region.ts'
+import { openLibraryWithTree } from '../support/settled.ts'
+import { openTrash } from '../support/trash.ts'
 import { pickFiles, png } from '../support/upload.ts'
 
 // What a screen reader gets, through the accessibility tree Playwright
@@ -24,16 +26,6 @@ function tiles(page: Page): Locator {
   return grid(page).getByRole('gridcell')
 }
 
-async function openLibrary(page: Page, query = ''): Promise<void> {
-  await page.goto(`./${query}`)
-  await expect(tiles(page).first()).not.toHaveAttribute(
-    'aria-label',
-    'Loading',
-    { timeout: 20_000 },
-  )
-  await expect(page.getByRole('tree', { name: 'Folders' })).toBeVisible()
-}
-
 function focusedTile(page: Page): Locator {
   return grid(page).locator('[role="gridcell"]:focus')
 }
@@ -47,7 +39,7 @@ test.beforeEach(async ({ page }) => {
 test('the library: landmarks, headings, and the grid’s and tree’s names and states', async ({
   page,
 }) => {
-  await openLibrary(page)
+  await openLibraryWithTree(page)
   await expect(page.locator('body')).toMatchAriaSnapshot(`
     - banner:
       - heading "Media" [level=1]
@@ -128,7 +120,7 @@ test('the login screen and every system screen: one main landmark with one h1', 
       page.getByRole('main').getByRole('heading', { level: 1 }),
     ).toHaveCount(1)
   }
-  await openLibrary(page, '?mock-scenario=normal')
+  await openLibraryWithTree(page, '?mock-scenario=normal')
   await page.getByRole('button', { name: 'Account' }).focus()
   await page.keyboard.press('Enter')
   await expectFocusWithin(page.getByRole('menu'))
@@ -144,8 +136,10 @@ test('the login screen and every system screen: one main landmark with one h1', 
 test('detail: the title heading, the filmstrip’s current item and the last item', async ({
   page,
 }) => {
-  await openLibrary(page)
+  await openLibraryWithTree(page)
   await page.keyboard.press('End')
+  // The last tile's chunk hydrates after End scrolls it in.
+  await expect(focusedTile(page)).not.toHaveAttribute('aria-label', 'Loading')
   const last = await focusedTile(page).getAttribute('aria-label')
   await page.keyboard.press('Enter')
   const detail = page.getByRole('region', { name: 'Detail' })
@@ -177,7 +171,7 @@ test('detail: the title heading, the filmstrip’s current item and the last ite
 test('menus and dialogs: names, roles, states and where focus goes', async ({
   page,
 }) => {
-  await openLibrary(page, '?mock-scenario=trash')
+  await openLibraryWithTree(page, '?mock-scenario=trash')
   const sort = page.getByRole('button', { name: 'Sort: Newest' })
   await sort.focus()
   await page.keyboard.press('Enter')
@@ -226,7 +220,7 @@ test('menus and dialogs: names, roles, states and where focus goes', async ({
 })
 
 test('an Author: others’ media reads as read-only', async ({ page }) => {
-  await openLibrary(page, '?mock-scenario=author')
+  await openLibraryWithTree(page, '?mock-scenario=author')
   await expect(page.getByRole('region', { name: 'Your access' })).toBeVisible()
   // Newest first; the second item is someone else's.
   await page.keyboard.press('ArrowRight')
@@ -244,7 +238,7 @@ test.describe('at 50 000 items', () => {
   test('the grid and the tree give their full size while only a screenful is mounted', async ({
     page,
   }) => {
-    await openLibrary(page, '?mock-scenario=large')
+    await openLibraryWithTree(page, '?mock-scenario=large')
     const rowCount = Number(await grid(page).getAttribute('aria-rowcount'))
     expect(rowCount).toBeGreaterThan(5000)
     await expect(grid(page).getByRole('row').first()).toHaveAttribute(
@@ -282,10 +276,13 @@ test.describe('announcements of changes out of view', () => {
   })
 
   test('a delete and its Undo, a move to a folder', async ({ page }) => {
-    await openLibrary(page, '?mock-scenario=trash')
+    await openLibraryWithTree(page, '?mock-scenario=trash')
     await page.keyboard.press('ArrowRight')
     await page.keyboard.press('Delete')
-    await expectFocusWithin(page.getByRole('dialog'))
+    // Enter before the modal has moved focus to its button lands nowhere.
+    await expect(
+      page.getByRole('dialog').getByRole('button', { name: 'Move to Trash' }),
+    ).toBeFocused()
     await page.keyboard.press('Enter')
     await expectAnnounced(page, /^Moved .+ to Trash\. Undo available\.$/)
     await page.keyboard.press('Control+z')
@@ -294,7 +291,9 @@ test.describe('announcements of changes out of view', () => {
     await page.keyboard.press('x')
     await page.keyboard.press('m')
     const move = page.getByRole('dialog', { name: /^Move “/ })
-    await expectFocusWithin(move, 10_000)
+    await expect(
+      move.getByRole('combobox', { name: 'Find or create a folder' }),
+    ).toBeFocused({ timeout: 10_000 })
     await page.keyboard.type('Press kit')
     await expect(
       move.getByRole('option', { name: 'Press kit', selected: true }),
@@ -304,7 +303,7 @@ test.describe('announcements of changes out of view', () => {
   })
 
   test('an upload done, an upload failed', async ({ page }) => {
-    await openLibrary(page)
+    await openLibraryWithTree(page)
     await pickFiles(
       page,
       [png('announced.png'), png('announced-mock-fail.png')],
@@ -315,7 +314,7 @@ test.describe('announcements of changes out of view', () => {
   })
 
   test('offline and back', async ({ page }) => {
-    await openLibrary(page)
+    await openLibraryWithTree(page)
     await page.evaluate(() => (window as MockWindow).__wpuMock?.goOffline())
     await page.evaluate(() =>
       window.dispatchEvent(new Event('visibilitychange')),
@@ -334,7 +333,7 @@ test.describe('announcements of changes out of view', () => {
   })
 
   test('every refused key says why', async ({ page }) => {
-    await openLibrary(page)
+    await openLibraryWithTree(page)
     // Nothing focused or selected yet.
     await page.keyboard.press('Delete')
     await expectAnnounced(page, 'Select media to delete first')
@@ -351,13 +350,7 @@ test.describe('announcements of changes out of view', () => {
     )
 
     // An item already in the Trash.
-    await page.goto('./?folder=trash&mock-scenario=trash')
-    const trashed = page
-      .getByRole('grid', { name: 'Trash' })
-      .getByRole('gridcell')
-    await expect(trashed.first()).not.toHaveAttribute('aria-label', 'Loading', {
-      timeout: 20_000,
-    })
+    await openTrash(page, '&mock-scenario=trash')
     await page.keyboard.press('ArrowRight')
     await page.keyboard.press('Delete')
     await expectAnnounced(
@@ -366,7 +359,7 @@ test.describe('announcements of changes out of view', () => {
     )
 
     // Per-user folders: the column is read-only.
-    await openLibrary(page, '?mock-scenario=per-user')
+    await openLibraryWithTree(page, '?mock-scenario=per-user')
     await page.keyboard.press('n')
     await expectAnnounced(
       page,

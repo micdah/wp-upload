@@ -9,6 +9,7 @@ import {
 import type { RegisteredBinding } from '../../core/keymap/bindings'
 import { DEFAULT_BINDINGS } from '../../core/keymap/defaultBindings'
 import { DEFAULT_URL_STATE, type UrlState } from '../../core/url/codec'
+import { reportTiming, timingLimit } from '../../test/timingBudgets'
 import {
   type ActionEnv,
   commandActions,
@@ -389,6 +390,8 @@ describe('a keystroke', () => {
       }
     }
     times.sort((a, b) => a - b)
-    expect(times[Math.floor(times.length / 2)] ?? 0).toBeLessThan(5)
+    const median = times[Math.floor(times.length / 2)] ?? 0
+    reportTiming('palette keystroke, median', median, 5)
+    expect(median).toBeLessThan(timingLimit(5, 500))
   })
 })

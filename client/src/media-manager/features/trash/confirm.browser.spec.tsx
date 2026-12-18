@@ -160,7 +160,9 @@ describe('the Move-to-Trash confirm', () => {
     // Small: no thumbnails or where-used, and no typing.
     expect(within(dialog).queryByTestId('usage-notice')).toBeNull()
     expect(within(dialog).queryByRole('textbox')).toBeNull()
-    expect(document.activeElement?.textContent).toBe('Move to Trash')
+    await waitFor(() =>
+      expect(document.activeElement?.textContent).toBe('Move to Trash'),
+    )
     await user.keyboard('{Escape}')
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
     await waitFor(() =>

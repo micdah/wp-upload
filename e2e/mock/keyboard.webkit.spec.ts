@@ -1,6 +1,7 @@
 import { devices, type Locator, type Page } from '@playwright/test'
 import { animationsFinished } from '../support/animations.ts'
 import { expect, test } from '../support/fixtures.ts'
+import { openLibrary } from '../support/settled.ts'
 
 // The core flow's keyboard path in WebKit, against the mock build: an iPad
 // with a hardware keyboard (touch, `tap()`), and a WebKit desktop with a
@@ -25,8 +26,6 @@ import { expect, test } from '../support/fixtures.ts'
 
 test.use({ browserName: 'webkit', ignoreHTTPSErrors: true })
 
-const LIBRARY = './'
-
 function tiles(page: Page): Locator {
   return page.getByRole('gridcell')
 }
@@ -45,11 +44,6 @@ function itemInUrl(page: Page): string | null {
 
 async function idOf(tile: Locator): Promise<string> {
   return (await tile.getAttribute('data-mm-tile')) ?? ''
-}
-
-async function openLibrary(page: Page): Promise<void> {
-  await page.goto(LIBRARY)
-  await expect(tiles(page).first()).toBeVisible({ timeout: 20_000 })
 }
 
 /** The tile with keyboard focus, or null. */

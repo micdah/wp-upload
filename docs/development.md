@@ -228,17 +228,26 @@ machine, not the code. In the report-only CI job the numbers, with any overrun, 
 The reasons are in ADR 0020.
 
 - **Zero flaky tests.** A test that fails once is a bug: find the root cause and fix it. Never rerun a suite
-  to prove stability. Prove a fix by stressing the test (`--repeat-each`, CPU load, a held request) and
-  showing it failed before.
+  to prove stability. Prove a fix by forcing the slow path the race needs (a delayed or held response, a gap
+  between two steps) and showing that the test failed that way before and passes now.
 - **Simulate slow and failing paths** instead of waiting for them or doing real heavy work: dev hooks in the
   stack's mu-plugin (for example `X-WPU-Dev-Die-In-Subsizes`), held MSW handlers, injectable intervals and
   policies. The one real heavy case lives in the perf tier.
+- **Act only on a settled app.** The app has settled when no request or query is in flight, no overlay is
+  part-way through a fade and the search box's text has reached the URL. The shared helpers that render or
+  open the app, and the axe check, wait for it, so a test can't start before the data its first step needs
+  has arrived. After a step whose results the next one relies on, wait for settled again (`settled()` in the
+  browser specs, `appSettled()` end to end) or for what the app shows, and never hold an element across a
+  step that can re-render it. Work that starts later (after a timer, a lazy chunk or an image load) isn't
+  part of it: wait for what that work shows. The settled check reads only what tests can see (the query
+  client, the page's requests, the DOM), so the app has no hooks for it.
 - **Wait for signals, not time.** Wait for what the app shows (a tile, a lazy feature's root, an
   announcement), never a fixed sleep. The browser specs' default wait for the UI is raised suite-wide, and it
   holds for lazy chunks even under heavy machine load; a lazy feature needs no longer wait of its own.
 - **One flow per end-to-end test, axe in both schemes at each checkpoint;** don't repeat a browser spec in
   end-to-end.
-- **Live specs clean up after themselves** and restore any variant they switch, even after a failure.
+- **Live specs clean up after themselves** and restore any variant they switch, even after a failure. They
+  leave the app first, so it doesn't refetch what the cleanup removes.
 - **Prune as you go.** Delete tests a change makes redundant, refactor slow ones, and note what still covers
   what you removed. Test-suite health is part of reviewing a change.
 - **Name tests after the behaviour they cover,** never after how or when they were written.
@@ -300,8 +309,8 @@ export WPU_SEED_CACHE_DIR="$PWD/dev/.cache/seed-snapshots"   # empty, as on a ca
 `WPU_LIVE_SHARDS=2`, for the perf job `WPU_PERF_REPORT_ONLY=true`, and give `version-bump` the push's previous
 commit with `--base <sha>`. Then run the job's steps from the table and finish with `dev/run down --volumes`.
 
-**Races that only show on the slower runner** show up locally on the runner's CPU count. Stress a spec there
-before pushing a change to it:
+**Races that only show on the slower runner** show up locally on the runner's CPU count. Stress runs there
+find races; a fix is proven by forcing the slow path the race needs (see [Principles](#principles)):
 
 ```sh
 WPU_CPUSET=github dev/run test e2e-mock -- mock/<file>.spec.ts --repeat-each=20

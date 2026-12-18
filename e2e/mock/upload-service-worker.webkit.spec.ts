@@ -1,6 +1,7 @@
 import { mkdir, writeFile } from 'node:fs/promises'
 import { devices } from '@playwright/test'
 import { expect, test } from '../support/fixtures.ts'
+import { openLibrary } from '../support/settled.ts'
 import {
   expectDone,
   pickFiles,
@@ -46,10 +47,7 @@ test('several disk-backed files upload at once through the worker', async ({
     paths.push(path)
   }
 
-  await page.goto('./')
-  await expect(page.getByRole('gridcell').first()).toBeVisible({
-    timeout: 20_000,
-  })
+  await openLibrary(page)
   await pickFiles(page, paths)
   for (const file of files) {
     await expect(trayRow(page, file.name)).toBeVisible()

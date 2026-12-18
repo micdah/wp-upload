@@ -1,3 +1,4 @@
+import { backoffDelay } from '../../../core/data/connectivity'
 import { secondsUntil } from '../shared/time'
 
 /**
@@ -25,7 +26,12 @@ export function retryLabel({
     // The browser itself is offline: the poll resumes when it's back.
     return reason === 'browser_offline' ? 'Waiting for the network' : ''
   }
-  const seconds = secondsUntil(nextRetryAt, now)
+  // The poll arms its next try a moment after connectivity reports the
+  // failure, so a tick taken in between would count a second too many.
+  const seconds = Math.min(
+    secondsUntil(nextRetryAt, now),
+    backoffDelay(failures) / 1000,
+  )
   if (seconds === 0) {
     return 'Reconnecting…'
   }

@@ -1,6 +1,7 @@
 import type { Locator, Page, TestInfo } from '@playwright/test'
 import { expectNoAxeViolationsInBothSchemes } from './axe.ts'
 import { expect } from './fixtures.ts'
+import { appSettled } from './settled.ts'
 
 // Shared by the image editor specs: mock, the WebKit touch spec and
 // live. Selectors follow features/editor (Canvas.tsx, Panel.tsx).
@@ -108,6 +109,7 @@ export async function openEditorOn(page: Page, id: number): Promise<void> {
   await expect(target).toBeFocused()
   await page.keyboard.press('e')
   await expectCanvasOpen(page)
+  await appSettled(page)
 }
 
 export async function axe(

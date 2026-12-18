@@ -6,10 +6,12 @@ import {
 } from '@testing-library/react'
 import type { ComponentType, ReactElement, ReactNode } from 'react'
 import { MediaManagerThemeProvider } from '../theme'
+import { settleOn } from './settle'
 
 // Renders a media-manager component the way the app mounts it: inside the
 // theme provider (a pinned colour scheme, so results don't depend on the
-// machine) and a fresh TanStack Query client. For the `browser` project.
+// machine) and a fresh TanStack Query client, which `settled()`
+// (test/settle.ts) then watches. For the `browser` project.
 //
 //   const { getByRole, queryClient } = renderWithProviders(<Inspector />, {
 //     colorScheme: 'light',
@@ -62,6 +64,7 @@ export function renderWithProviders(
       </MediaManagerThemeProvider>
     )
   }
+  settleOn(queryClient)
   const result = render(ui, { ...options, wrapper: Providers })
   return { ...result, queryClient }
 }

@@ -12,6 +12,7 @@ import { expectDone, pickFiles, png } from '../support/upload.ts'
 import { useVariant } from '../support/variants.ts'
 import {
   deleteMediaNamed,
+  leaveApp,
   mediaNamed,
   uniqueName,
   wp,
@@ -118,6 +119,7 @@ test.describe('without FileBird', () => {
       }
       expect(items[0]?.folder).toBeNull()
     } finally {
+      await leaveApp(page)
       await deleteMediaNamed(page.request, name)
     }
   })

@@ -10,6 +10,7 @@ import {
   pollRevNow,
   renderLibrary,
 } from '../../test/renderLibrary'
+import { settled } from '../../test/settle'
 
 // The `?` sheet and the Mod+K palette in Chromium, through the
 // whole app over the fake library (93 items and 16 folders):
@@ -416,6 +417,9 @@ describe('Undo after its toast has closed', () => {
     const library = await renderLibrary()
     const { id } = await moveToPressKit(user, library)
     expect(canUndo()).toBe(true)
+    // pollRevNow() joins a rev poll still in flight, which may have left
+    // before the change.
+    await settled()
     library.mock.library.assign(16, [id])
     pollRevNow()
     await waitFor(() => expect(canUndo()).toBe(false))

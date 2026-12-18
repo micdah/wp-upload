@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { MEDIA_KINDS, ROW_STRIDE } from '../../../../../shared/library-api'
+import { reportTiming, timingLimit } from '../../test/timingBudgets'
 import {
   aspectRatio,
   captureScrollAnchor,
@@ -321,8 +322,9 @@ describe('layout speed (logged)', () => {
         }
       }
       console.log(`[layout speed] node layout ${count}: ${results.join(', ')}`)
-      // Budget is 50 ms at 50k; 4× headroom for slow CI machines.
-      expect(worst).toBeLessThan(count === 50_000 ? 200 : 400)
+      const budget = count === 50_000 ? 50 : 100
+      reportTiming(`node layout of ${count}, worst median`, worst, budget)
+      expect(worst).toBeLessThan(timingLimit(budget, 2000))
     },
   )
 })

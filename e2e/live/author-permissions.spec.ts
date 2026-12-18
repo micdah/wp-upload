@@ -8,6 +8,7 @@ import {
   SLOW_MS,
 } from '../support/library.ts'
 import { logIn } from '../support/session.ts'
+import { appSettled } from '../support/settled.ts'
 import { banner } from '../support/system.ts'
 import {
   confirmDialog,
@@ -22,7 +23,7 @@ import {
 } from '../support/trash.ts'
 import { expectDone, pickFiles, png } from '../support/upload.ts'
 import {
-  DEFAULT_VARIANT,
+  restoreDefaultVariant,
   switchVariant,
   useVariant,
 } from '../support/variants.ts'
@@ -32,6 +33,7 @@ import {
   deleteMedia,
   deleteMediaNamed,
   deletePost,
+  leaveApp,
   mediaNamed,
   TestData,
   uniqueName,
@@ -82,9 +84,7 @@ test.beforeEach(({ page }) => {
 })
 
 test.afterEach(async ({ page }) => {
-  // Leave the app first: it would refetch what is being deleted, and the
-  // browser logs the 404s as console errors.
-  await page.goto('about:blank')
+  await leaveApp(page)
   await data.remove()
 })
 
@@ -194,6 +194,8 @@ test.describe('as an Author with the Trash on', () => {
         async () => (await wpMedia(page.request, mine as number))?.title.raw,
       )
       .toBe(`${mineName} edited`)
+    // The app has its save's answer too: the confirm names the item.
+    await appSettled(page)
 
     await ctrlClick([tileById(page, theirs)])
     const focus = tileById(page, mine as number)
@@ -244,8 +246,7 @@ test.describe('an Author’s folder counts', () => {
   })
 
   test.afterEach(async ({ page }) => {
-    await logIn(page)
-    await switchVariant(page, DEFAULT_VARIANT)
+    await restoreDefaultVariant(page)
   })
 
   test('leave out what is attached to another user’s draft, as the folder’s view does', async ({

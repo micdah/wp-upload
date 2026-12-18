@@ -217,10 +217,11 @@ describe('the More menu', () => {
   }
 
   it('Copy URL copies the file URL and says so', async () => {
+    const { user, menu, mock, id } = await openMenu()
+    // After userEvent.setup(), which puts its own clipboard on the navigator.
     const writeText = vi
       .spyOn(navigator.clipboard, 'writeText')
       .mockResolvedValue(undefined)
-    const { user, menu, mock, id } = await openMenu()
     await user.click(within(menu).getByRole('menuitem', { name: 'Copy URL' }))
     await waitFor(() => expect(liveRegion()).toBe('URL copied'))
     expect(writeText).toHaveBeenCalledWith(expect.stringContaining(`/${id}/`))

@@ -556,6 +556,16 @@ describe('turns and flips move the picture and the crop as one', () => {
     return canvas
   }
 
+  /**
+   * Clicks a button within one task, so the animation it starts is read
+   * before any frame runs it: an awaited click lets frames pass, and a busy
+   * machine could finish the whole turn before the check.
+   */
+  function press(scope: HTMLElement, name: string): void {
+    const button = within(scope).getByRole('button', { name })
+    act(() => button.click())
+  }
+
   async function pickRatio(canvas: HTMLElement, label: string) {
     await userEvent.click(within(panel()).getByRole('button', { name: label }))
     await settle(canvas)
@@ -569,7 +579,7 @@ describe('turns and flips move the picture and the crop as one', () => {
   async function expectMovesAsOne(canvas: HTMLElement, button: string) {
     await settle(canvas)
     const before = boxes(canvas)
-    await userEvent.click(within(panel()).getByRole('button', { name: button }))
+    press(panel(), button)
     const { frame, image, hole, crop } = parts(canvas)
     const animation = frame
       .getAnimations()
@@ -654,7 +664,7 @@ describe('turns and flips move the picture and the crop as one', () => {
 
     /** Clicks `button` with the running animation paused at `fraction`;
      * the new one starts exactly where the picture and crop were. */
-    async function clickDuring(
+    function clickDuring(
       canvas: HTMLElement,
       fraction: number,
       button: string,
@@ -662,7 +672,7 @@ describe('turns and flips move the picture and the crop as one', () => {
     ) {
       pauseAt(canvas, fraction)
       const was = boxes(canvas)
-      await userEvent.click(within(scope).getByRole('button', { name: button }))
+      press(scope, button)
       const start = startOf(pauseAt(canvas, 0))
       expectSameBoxes(boxes(canvas), was)
       reorientation(canvas).play()
@@ -672,13 +682,11 @@ describe('turns and flips move the picture and the crop as one', () => {
     it('three quick rights keep turning clockwise', async () => {
       const canvas = await openReady()
       await pickRatio(canvas, '1:1')
-      await userEvent.click(
-        within(panel()).getByRole('button', { name: 'Rotate right' }),
-      )
+      press(panel(), 'Rotate right')
       expect(startOf(reorientation(canvas)).angle).toBe(-90)
-      const second = await clickDuring(canvas, 0.1, 'Rotate right')
+      const second = clickDuring(canvas, 0.1, 'Rotate right')
       expect(second.angle).toBeLessThan(-90)
-      const third = await clickDuring(canvas, 0.05, 'Rotate right')
+      const third = clickDuring(canvas, 0.05, 'Rotate right')
       // More than half a turn to go, still clockwise (to 0deg).
       expect(third.angle).toBeLessThan(-180)
       await settle(canvas)
@@ -690,20 +698,16 @@ describe('turns and flips move the picture and the crop as one', () => {
 
     it('right, then left turns back', async () => {
       const canvas = await openReady()
-      await userEvent.click(
-        within(panel()).getByRole('button', { name: 'Rotate right' }),
-      )
-      const start = await clickDuring(canvas, 0.5, 'Rotate left')
+      press(panel(), 'Rotate right')
+      const start = clickDuring(canvas, 0.5, 'Rotate left')
       expect(start.angle).toBeGreaterThan(0)
       expect(start.angle).toBeLessThan(90)
     })
 
     it('a flip mid-turn squashes while it turns on, without a spin', async () => {
       const canvas = await openReady()
-      await userEvent.click(
-        within(panel()).getByRole('button', { name: 'Rotate right' }),
-      )
-      const start = await clickDuring(canvas, 0.5, 'Flip H (horizontal)')
+      press(panel(), 'Rotate right')
+      const start = clickDuring(canvas, 0.5, 'Flip H (horizontal)')
       expect(start.angle).toBeLessThan(0)
       expect(start.angle).toBeGreaterThan(-90)
       expect(start.sx).toBeLessThan(0)
@@ -712,10 +716,8 @@ describe('turns and flips move the picture and the crop as one', () => {
 
     it('Undo mid-turn goes back the way it came', async () => {
       const canvas = await openReady()
-      await userEvent.click(
-        within(panel()).getByRole('button', { name: 'Rotate right' }),
-      )
-      const start = await clickDuring(canvas, 0.5, 'Undo', canvas)
+      press(panel(), 'Rotate right')
+      const start = clickDuring(canvas, 0.5, 'Undo', canvas)
       expect(start.angle).toBeGreaterThan(0)
       expect(editorStore.getState().session?.turns).toBe(0)
     })
@@ -763,9 +765,7 @@ describe('turns and flips move the picture and the crop as one', () => {
     try {
       const canvas = await openReady()
       await pickRatio(canvas, '1:1')
-      await userEvent.click(
-        within(panel()).getByRole('button', { name: 'Rotate right' }),
-      )
+      press(panel(), 'Rotate right')
       const { frame, image, hole, crop } = parts(canvas)
       const effect = frame.getAnimations()[0]?.effect as
         | KeyframeEffect
@@ -821,7 +821,7 @@ describe('other states', () => {
     ).toBeTruthy()
   })
 
-  it('offers the first image of several, not the first item (inspector review fix 11)', async () => {
+  it('offers the first image of several, not the first item', async () => {
     const user = userEvent.setup()
     const { mock } = await renderLibrary()
     // Collection order (newest first), which the panel's targets follow.

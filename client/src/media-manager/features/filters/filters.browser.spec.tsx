@@ -8,13 +8,10 @@ import { coreStore } from '../../core/state'
 import { urlStore } from '../../core/url/useUrlState'
 import type { MockContext } from '../../mocks/context'
 import { failOnReactWarnings } from '../../test/consoleErrors'
-import {
-  cleanupLibrary,
-  queriesIdle,
-  renderLibrary,
-} from '../../test/renderLibrary'
-import { gate } from '../../test/settle'
+import { cleanupLibrary, renderLibrary } from '../../test/renderLibrary'
+import { gate, settledBeforeTeardown } from '../../test/settle'
 import { Count } from './Count'
+import { SEARCH_DEBOUNCE_MS } from './SearchBox'
 
 // The filter bar, search and sort in Chromium over the mock library (93
 // items; 19 images without alt). Every filter is URL state written with
@@ -24,7 +21,7 @@ import { Count } from './Count'
 failOnReactWarnings()
 afterEach(async () => {
   // A filter or sort changed last still has its refetch on the way.
-  await queriesIdle()
+  await settledBeforeTeardown()
   cleanupLibrary()
 })
 
@@ -382,9 +379,6 @@ describe('Clear all', () => {
     const { search } = await renderLibrary({
       search: '?type=video',
     })
-    // The segments render once the counts arrive; until then focus would go
-    // to + Filter, the bar's only other stop.
-    await waitFor(() => segment(/^All/))
     const clear = chip('Clear all filters')
     clear.focus()
     await user.keyboard('{Enter}')
@@ -399,11 +393,32 @@ describe('search', () => {
     const { history, search } = await renderLibrary()
     const entries = history.entries().searches.length
     const box = screen.getByRole('searchbox', { name: 'Search media' })
-    await user.click(box)
-    await user.type(box, 'drone')
-    // Not yet: the debounce is still running.
-    expect(search()).not.toContain('q=')
-    await waitFor(() => expect(search()).toContain('q=drone'))
+    // When each keystroke and each write of q happened, measured: a busy
+    // machine can only make a write later.
+    const keystrokes: number[] = []
+    const writes: number[] = []
+    const onInput = () => keystrokes.push(performance.now())
+    box.addEventListener('input', onInput)
+    let q = urlStore().get().q
+    const unsubscribe = urlStore().subscribe(() => {
+      if (urlStore().get().q !== q) {
+        q = urlStore().get().q
+        writes.push(performance.now())
+      }
+    })
+    try {
+      await user.click(box)
+      await user.type(box, 'drone')
+      await waitFor(() => expect(search()).toContain('q=drone'))
+    } finally {
+      box.removeEventListener('input', onInput)
+      unsubscribe()
+    }
+    expect(writes).not.toHaveLength(0)
+    for (const at of writes) {
+      const lastKeystroke = Math.max(...keystrokes.filter((key) => key <= at))
+      expect(at - lastKeystroke).toBeGreaterThanOrEqual(SEARCH_DEBOUNCE_MS)
+    }
     expect(history.entries().searches).toHaveLength(entries)
 
     await user.keyboard('{Escape}')

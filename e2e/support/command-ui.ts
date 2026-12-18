@@ -1,6 +1,7 @@
 import type { Locator, Page, TestInfo } from '@playwright/test'
 import { expectNoAxeViolationsInBothSchemes } from './axe.ts'
 import { clientFlow, expect, test } from './fixtures.ts'
+import { openLibrary as openSettled } from './settled.ts'
 
 // The shortcut sheet (`?`) and command palette (Mod+K) end to end, shared
 // by the mock and live projects, with axe in both colour schemes on the open
@@ -27,8 +28,6 @@ export type CommandUiOptions = {
   live?: boolean
 }
 
-const LIBRARY = './'
-
 function tiles(page: Page): Locator {
   return page.getByRole('gridcell')
 }
@@ -38,9 +37,8 @@ function param(page: Page, name: string): string | null {
 }
 
 async function openLibrary(page: Page, query = ''): Promise<Locator> {
-  await page.goto(`${LIBRARY}?${query.replace(/^&/, '')}`)
+  await openSettled(page, query)
   const tile = tiles(page).first()
-  await expect(tile).toBeVisible({ timeout: 20_000 })
   // A click focuses the tile, so the keys reach the keymap.
   await tile.click()
   await expect(tile).toBeFocused()

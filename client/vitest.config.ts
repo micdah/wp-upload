@@ -27,6 +27,8 @@ export default defineConfig({
           include: ['src/**/*.spec.ts'],
           exclude: ['src/**/*.browser.spec.{ts,tsx}'],
           setupFiles: [`${setupDir}/unit.ts`],
+          // test/timingBudgets.ts: `enforce` only in the local perf tier.
+          provide: { timingBudgets: process.env.WPU_TIMING_BUDGETS ?? '' },
         },
       },
       {

@@ -3,6 +3,7 @@ import { userEvent } from '@testing-library/user-event'
 import { http } from 'msw'
 import { afterEach, describe, expect, it } from 'vitest'
 import { coreStore, FOLDER_WIDTH, PANELS_STORAGE_KEY } from '../../core/state'
+import { recordChanges } from '../../test/attributeLog'
 import { failOnReactWarnings } from '../../test/consoleErrors'
 import { renderLibrary } from '../../test/renderLibrary'
 import { afterFrames } from '../../test/settle'
@@ -231,6 +232,7 @@ describe('the folder column', () => {
       release = resolve
     })
     await renderLibrary({
+      settle: false,
       handlers: [
         // Holds the tree, then falls through to the mock library.
         http.get('*/api/library/folders', async () => {
@@ -482,14 +484,21 @@ describe('details', () => {
     act(() => row(/^Team/).focus())
     await user.keyboard('r')
     await screen.findByRole('textbox', { name: 'Rename folder Team' })
+    const flash = recordChanges(
+      tree(),
+      () => tree().querySelector('[data-flash]') !== null,
+    )
     await user.keyboard('Crew{Enter}')
     await waitFor(() =>
       expect(row(/^Crew/).hasAttribute('data-flash')).toBe(true),
     )
-    await waitFor(
-      () => expect(row(/^Crew/).hasAttribute('data-flash')).toBe(false),
-      { timeout: 2000 },
+    await waitFor(() =>
+      expect(row(/^Crew/).hasAttribute('data-flash')).toBe(false),
     )
+    flash.stop()
+    // It lasts a moment (1.2 s), timed from when it really started.
+    const [, on, off] = flash.changes
+    expect((off?.at ?? Number.NaN) - (on?.at ?? Number.NaN)).toBeLessThan(2500)
     // Unmount the rows (a search with no match), then show them again.
     act(() => folderUiStore.setState({ search: 'zzz' }))
     await screen.findByText('No folders match “zzz”.')

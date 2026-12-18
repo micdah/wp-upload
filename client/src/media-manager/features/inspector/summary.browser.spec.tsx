@@ -24,6 +24,7 @@ import { failOnReactWarnings } from '../../test/consoleErrors'
 import { startFakeLibrary, stopFakeLibrary } from '../../test/fakeLibrary'
 import { mockNetwork } from '../../test/msw'
 import { renderWithProviders } from '../../test/renderWithProviders'
+import { gate, settledBeforeTeardown } from '../../test/settle'
 import { completionMessage } from './altPass'
 import { bridgeStore } from './bridge'
 import { formatBytes } from './format'
@@ -65,10 +66,8 @@ const ALL: CollectionQuery = {
   sort: 'date-desc',
 }
 
-function start(scenario = 'normal', writeLatency = 0): void {
-  mock = startFakeLibrary(scenario, {
-    latency: { read: 0, write: writeLatency },
-  })
+function start(scenario = 'normal'): void {
+  mock = startFakeLibrary(scenario)
   act(() => {
     coreStore.getState().setBootstrap(bootstrapFor(mock))
   })
@@ -115,8 +114,15 @@ function fieldStatus(field: string): string {
   )
 }
 
+/** The panel, once its lazy chunk has loaded. */
+function openPanel(): Promise<HTMLElement> {
+  return screen.findByTestId('inspector-panel', {}, { timeout: 5000 })
+}
+
 async function field(label: string): Promise<HTMLTextAreaElement> {
-  return (await within(panel()).findByLabelText(label)) as HTMLTextAreaElement
+  return (await within(await openPanel()).findByLabelText(
+    label,
+  )) as HTMLTextAreaElement
 }
 
 /** Counts the PATCH requests; the fake library still answers them. */
@@ -146,7 +152,9 @@ beforeEach(() => {
   })
 })
 
-afterEach(() => {
+afterEach(async () => {
+  // A request still in flight would reach the next test's fake.
+  await settledBeforeTeardown()
   stopFakeLibrary()
   setUrlStoreForTesting(null)
   inspectorStore.setState({ fields: {}, mounted: {}, progress: {} })
@@ -408,12 +416,18 @@ describe('one item’s Caption and Description', () => {
 describe('the header’s "Unsaved changes"', () => {
   it('counts typing done while a save runs', async () => {
     const user = userEvent.setup()
-    start('normal', 500)
+    start()
+    // The save runs until released; the fake then answers it.
+    const save = gate()
+    mockNetwork.use(
+      http.patch('*/api/library/items/:id', async () => {
+        await save.held
+        return undefined
+      }),
+    )
     select(1001)
     renderInspector()
-    const title = (await within(panel()).findByLabelText(
-      'Title',
-    )) as HTMLInputElement
+    const title = await field('Title')
     await user.type(title, ' two{Control>}{Enter}{/Control}')
     await waitFor(() => expect(fieldStatus('title')).toBe('Saving…'))
     // The save holds everything typed so far.
@@ -424,6 +438,7 @@ describe('the header’s "Unsaved changes"', () => {
     expect(within(panel()).getByText('Unsaved changes')).toBeTruthy()
 
     // The save settles with older text: the rest is still unsaved.
+    save.release()
     await waitFor(() => expect(fieldStatus('title')).toBe('Unsaved'))
     expect(mock.library.item(1001)?.title).toBe('detail-oisin-conolly-330 two')
     expect(within(panel()).getByText('Unsaved changes')).toBeTruthy()
@@ -458,8 +473,8 @@ describe('one item’s preview and alt-text strip', () => {
         `${folder.missingAlt} missing in All files`,
       ),
     )
-    // 1001 is the second oldest of 93.
-    expect(within(strip).getByText('92 / 93')).toBeTruthy()
+    // 1001 is the second oldest of 93 (the position needs the collection).
+    expect(await within(strip).findByText('92 / 93')).toBeTruthy()
     // The keys show while the field is focused.
     expect(within(strip).queryByText('save & next')).toBeNull()
     act(() => {
@@ -508,6 +523,10 @@ describe('the File section’s Attach picker', () => {
     await user.keyboard('{ArrowDown}{Enter}')
     const detach = await within(row).findByRole('button', { name: 'Detach' })
     await waitFor(() => expect(document.activeElement).toBe(detach))
+    // Detach shows before the save reaches the server.
+    await waitFor(() =>
+      expect(mock.library.item(1000)?.postParent).toBeTruthy(),
+    )
   })
 
   it('closes the picker on Esc from the dialog, and keeps focus inside on a press', async () => {

@@ -1004,14 +1004,17 @@ suite_all() {
 # a frozen UI fails. Either way their timing lines are collected in
 # test-results/perf-tier/timings.md.
 
-PERF_TIER_CLIENT_TIMING_SPECS="src/media-manager/features/grid/perf.browser.spec.tsx"
+# The grid's timing spec runs in the browser project, the folder model's, the layout's and the
+# palette's in the unit project; the client's `test` script runs both. `--silent=false` keeps the
+# timing lines of passing tests in the log, for the report.
+PERF_TIER_CLIENT_TIMING_SPECS="src/media-manager/features/grid/perf.browser.spec.tsx src/media-manager/features/folders/model.spec.ts src/media-manager/features/grid/justifiedLayout.spec.ts src/media-manager/features/command-ui/sources.spec.ts"
 PERF_TIER_GRID_PERF_SPEC="mock/grid.perf.spec.ts"
 PERF_TIER_HEAVY_UPLOAD_SPEC="src/routes/library/upload.heavy.live.spec.ts"
 PERF_TIER_FIRST_TILES_SPEC="live/first-tiles.perf.spec.ts"
 
 perf_tier_client_timing() {
   run_in_runner perf-tier \
-    "npm run test:browser -w client -- --maxWorkers=1 $PERF_TIER_CLIENT_TIMING_SPECS" \
+    "npm run test -w client -- --maxWorkers=1 --silent=false $PERF_TIER_CLIENT_TIMING_SPECS" \
     client-timing
 }
 

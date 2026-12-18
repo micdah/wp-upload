@@ -1,12 +1,12 @@
 import type { Locator, Page } from '@playwright/test'
+import { animationsFinished } from '../support/animations.ts'
 import { expect, test } from '../support/fixtures.ts'
+import { appSettled, openLibrary } from '../support/settled.ts'
 
 // A trackpad pinch in Chromium (also Edge, and Chrome on a Mac): the browser
 // sends wheel events with ctrlKey, here as real input. The stage cancels
 // them and zooms continuously around the pointer. And the
 // mock's `?mock-gesturelog` diagnostic shows what arrived.
-
-const IMAGES = './?type=image'
 
 function detailOf(page: Page): Locator {
   return page.getByRole('region', { name: 'Detail' })
@@ -16,14 +16,15 @@ function zoomButton(page: Page): Locator {
   return detailOf(page).getByRole('button', { name: /^Zoom/ })
 }
 
+/** Detail on the first image, at Fit, its layout final (the stage's size). */
 async function openImage(page: Page, query = ''): Promise<Locator> {
-  await page.goto(`${IMAGES}${query}`)
-  const tile = page.getByRole('gridcell').first()
-  await expect(tile).toBeVisible({ timeout: 20_000 })
-  await tile.dblclick()
+  await openLibrary(page, `type=image${query}`)
+  await page.getByRole('gridcell').first().dblclick()
   const media = detailOf(page).locator('[data-mm-stage-media]')
   await expect(media).toBeVisible()
   await expect(zoomButton(page)).toContainText('Fit')
+  await animationsFinished(page)
+  await appSettled(page)
   return media
 }
 

@@ -23,7 +23,12 @@ import { bootstrapFor, type MockContext } from '../../mocks/context'
 import { startFakeLibrary, stopFakeLibrary } from '../../test/fakeLibrary'
 import { mockNetwork } from '../../test/msw'
 import { renderWithProviders } from '../../test/renderWithProviders'
-import { gate, nextTask } from '../../test/settle'
+import {
+  gate,
+  nextTask,
+  settled,
+  settledBeforeTeardown,
+} from '../../test/settle'
 import { bridgeStore } from './bridge'
 import { InspectorPanel, register } from './index'
 import { inspectorStore } from './store'
@@ -141,7 +146,9 @@ beforeEach(() => {
   })
 })
 
-afterEach(() => {
+afterEach(async () => {
+  // A request still in flight would reach the next test's fake.
+  await settledBeforeTeardown()
   stopFakeLibrary()
   setUrlStoreForTesting(null)
   setToastBackendForTesting(null)
@@ -706,12 +713,15 @@ describe('`A`: jump to alt text', () => {
     renderInspector()
     await screen.findByText('Nothing selected · 93 items in view')
     expect(runCommand('inspector.focus-alt')).toBe(false)
+    // Once the items have loaded, so their kinds are known.
     select(1088)
+    await settled()
     expect(runCommand('inspector.focus-alt')).toBe(false)
     // 1088 and the PDF 1089: no alt text among several either.
     act(() => {
       coreStore.getState().setSelection([1088, 1089])
     })
+    await settled()
     expect(runCommand('inspector.focus-alt')).toBe(false)
   })
 })

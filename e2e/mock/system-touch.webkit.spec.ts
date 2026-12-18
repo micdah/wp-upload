@@ -1,9 +1,9 @@
 import { devices } from '@playwright/test'
 import { expect, test } from '../support/fixtures.ts'
+import { openLibraryWithTree } from '../support/settled.ts'
 import {
   banner,
   checkStatus,
-  openLibrary,
   scenarioUrl,
   screenTitle,
 } from '../support/system.ts'
@@ -48,7 +48,7 @@ test('onboarding: a tap checks again; the screen scrolls, not the page', async (
 test('banners: a tap dismisses, and the next banner takes focus', async ({
   page,
 }) => {
-  await openLibrary(page, scenarioUrl('author,plugin-update-available'))
+  await openLibraryWithTree(page, scenarioUrl('author,plugin-update-available'))
   const update = banner(page, 'Plugin update')
   const dismiss = update.getByRole('button', {
     name: 'Dismiss the plugin update notice',
