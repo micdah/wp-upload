@@ -1,6 +1,7 @@
 import type { Locator, Page, TestInfo } from '@playwright/test'
 import { expectNoAxeViolationsInBothSchemes } from './axe.ts'
 import { expect } from './fixtures.ts'
+import { appSettled } from './settled.ts'
 
 // Delete, Trash and download end to end: locators,
 // helpers and the two flows both projects run.
@@ -91,17 +92,6 @@ export async function idOf(tile: Locator): Promise<number> {
   return Number(await tile.getAttribute('data-mm-tile'))
 }
 
-/** Opens the library (`query` starts with `&`) once its tiles have hydrated. */
-export async function openLibrary(page: Page, query = ''): Promise<void> {
-  await page.goto(`${LIBRARY}?${query.replace(/^&/, '')}`)
-  await expect(mediaTiles(page).first()).toBeVisible({ timeout: 20_000 })
-  // A tile is labelled "Loading" until its chunk has hydrated.
-  await expect(mediaTiles(page).first()).not.toHaveAttribute(
-    'aria-label',
-    'Loading',
-  )
-}
-
 /** Opens the Trash view straight from the URL, hydrated. */
 export async function openTrash(page: Page, query = ''): Promise<void> {
   await page.goto(`${LIBRARY}?folder=trash${query}`)
@@ -111,6 +101,7 @@ export async function openTrash(page: Page, query = ''): Promise<void> {
     'aria-label',
     'Loading',
   )
+  await appSettled(page)
 }
 
 export async function axe(

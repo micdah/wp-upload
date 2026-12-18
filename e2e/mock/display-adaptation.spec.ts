@@ -2,6 +2,7 @@ import type { Locator, Page } from '@playwright/test'
 import { animationsFinished } from '../support/animations.ts'
 import { expect, test } from '../support/fixtures.ts'
 import { walkTabOrder } from '../support/focus.ts'
+import { appSettled, openLibrary } from '../support/settled.ts'
 
 // The WCAG 2.2 AA checks axe can't make, in a real browser: reflow at
 // 320 CSS px and the page at 200 % zoom (1.4.10, 1.4.4), text spacing
@@ -11,13 +12,19 @@ function grid(page: Page): Locator {
   return page.getByRole('grid', { name: 'Media' })
 }
 
-async function openLibrary(page: Page, query = ''): Promise<void> {
-  await page.goto(`./${query}`)
-  await expect(grid(page).getByRole('gridcell').first()).not.toHaveAttribute(
-    'aria-label',
-    'Loading',
-    { timeout: 20_000 },
-  )
+/** Detail mode on an image, with its stage, filmstrip and inspector loaded. */
+async function openDetail(page: Page): Promise<void> {
+  await page.goto('./?item=1085')
+  await expect(page.getByRole('region', { name: 'Detail' })).toBeVisible({
+    timeout: 20_000,
+  })
+  await appSettled(page)
+}
+
+/** The selection bar, once it has finished coming in. */
+async function selectionBarShown(page: Page): Promise<void> {
+  await expect(page.getByRole('group', { name: 'Selection' })).toBeVisible()
+  await animationsFinished(page)
 }
 
 /** The page itself never scrolls, in either direction. */
@@ -47,8 +54,7 @@ test.describe('reflow at 320 CSS px (1.4.10)', () => {
   })
 
   test('detail and the inspector sheet', async ({ page }) => {
-    await openLibrary(page, '?item=1085')
-    await expect(page.getByRole('region', { name: 'Detail' })).toBeVisible()
+    await openDetail(page)
     await walkTabOrder(page)
     await expectNoPageScroll(page)
   })
@@ -64,10 +70,7 @@ test.describe('the page at 200 % zoom (1.4.4)', () => {
     await openLibrary(page)
     await walkTabOrder(page)
     await expectNoPageScroll(page)
-    await page.goto('./?item=1085')
-    await expect(page.getByRole('region', { name: 'Detail' })).toBeVisible({
-      timeout: 20_000,
-    })
+    await openDetail(page)
     await walkTabOrder(page)
     await expectNoPageScroll(page)
   })
@@ -122,6 +125,8 @@ test.describe('text spacing (1.4.12)', () => {
     await expect(page.getByRole('dialog', { name: /^Move “/ })).toBeVisible({
       timeout: 10_000,
     })
+    // Its folder list loaded.
+    await appSettled(page)
     expect(await clippedControls(page)).toEqual([])
   })
 })
@@ -216,16 +221,14 @@ test.describe('target size (2.5.8)', () => {
     test('the grid with a selection, the inspector and detail', async ({
       page,
     }) => {
-      await openLibrary(page, '?mock-scenario=plugin-update-available')
+      await openLibrary(page, 'mock-scenario=plugin-update-available')
       expect(await smallTargets(page)).toEqual([])
       await page.keyboard.press('ArrowRight')
       await page.keyboard.press('x')
       await page.keyboard.press('Shift+ArrowRight')
+      await selectionBarShown(page)
       expect(await smallTargets(page)).toEqual([])
-      await page.goto('./?item=1085')
-      await expect(page.getByRole('region', { name: 'Detail' })).toBeVisible({
-        timeout: 20_000,
-      })
+      await openDetail(page)
       expect(await smallTargets(page)).toEqual([])
     })
   })
@@ -241,7 +244,7 @@ test.describe('target size (2.5.8)', () => {
       await page.keyboard.press('ArrowRight')
       await page.keyboard.press('x')
       await page.keyboard.press('Shift+ArrowRight')
-      await expect(page.getByRole('group', { name: 'Selection' })).toBeVisible()
+      await selectionBarShown(page)
       expect(await smallTargets(page)).toEqual([])
     })
   })
@@ -343,10 +346,8 @@ test.describe('forced colours', () => {
   }) => {
     await openLibrary(page)
     await walkTabOrder(page)
-    await page.goto('./?item=1085')
-    await expect(page.getByRole('grid', { name: 'Filmstrip' })).toBeVisible({
-      timeout: 20_000,
-    })
+    await openDetail(page)
+    await expect(page.getByRole('grid', { name: 'Filmstrip' })).toBeVisible()
     await walkTabOrder(page)
   })
 

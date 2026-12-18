@@ -1,7 +1,7 @@
 import type { APIRequestContext, Page } from '@playwright/test'
 import { expect, test } from './fixtures.ts'
 import { logIn } from './session.ts'
-import { wpJson } from './wordpress.ts'
+import { leaveApp, wpJson } from './wordpress.ts'
 
 // The stack's variants (the dev mu-plugin: MEDIA_TRASH, FileBird hidden,
 // FileBird's per-user mode, the app user's role), switched from a live spec.
@@ -97,6 +97,13 @@ export async function switchVariant(
   await waitForAppVariant(page, variant)
 }
 
+/** Leaves the app, then switches back to the default variant. */
+export async function restoreDefaultVariant(page: Page): Promise<void> {
+  await leaveApp(page)
+  await logIn(page)
+  await switchVariant(page, DEFAULT_VARIANT)
+}
+
 /**
  * Runs every test of the calling file (or describe block) in `variant`,
  * logged in: switched before each test, back to the default after each,
@@ -108,7 +115,6 @@ export function useVariant(variant: Variant): void {
     await switchVariant(page, { ...DEFAULT_VARIANT, ...variant })
   })
   test.afterEach(async ({ page }) => {
-    await logIn(page)
-    await switchVariant(page, DEFAULT_VARIANT)
+    await restoreDefaultVariant(page)
   })
 }

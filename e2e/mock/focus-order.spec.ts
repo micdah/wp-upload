@@ -1,10 +1,15 @@
-import type { Page } from '@playwright/test'
 import { expect, test } from '../support/fixtures.ts'
 import {
   firstStopsByLandmark,
   landmarkOrder,
   walkTabOrder,
 } from '../support/focus.ts'
+import {
+  appSettled,
+  openLibrary,
+  openLibraryWithTree,
+} from '../support/settled.ts'
+import { openTrash } from '../support/trash.ts'
 import { pickFiles, png } from '../support/upload.ts'
 
 // Tab order on each main screen: Tab walks the page once round, in the
@@ -18,21 +23,13 @@ const PHONE = { width: 390, height: 844 }
 /** Newest first: workspace-glen-carrie-202.jpg, an image. */
 const FIRST_IMAGE = 1085
 
-async function waitForGrid(page: Page): Promise<void> {
-  const tile = page.getByRole('grid', { name: 'Media' }).getByRole('gridcell')
-  await expect(tile.first()).toBeVisible({ timeout: 20_000 })
-  await expect(tile.first()).not.toHaveAttribute('aria-label', 'Loading')
-}
-
 test.describe('desktop', () => {
   test.use({ viewport: DESKTOP })
 
   test('the grid: toolbar, folder column, filters and grid, then the inspector', async ({
     page,
   }) => {
-    await page.goto('./')
-    await waitForGrid(page)
-    await expect(page.getByRole('tree', { name: 'Folders' })).toBeVisible()
+    await openLibraryWithTree(page)
     const stops = await walkTabOrder(page)
     expect(landmarkOrder(stops)).toEqual([
       'banner',
@@ -75,8 +72,7 @@ test.describe('desktop', () => {
   test('the folder column closed: the centre follows the toolbar', async ({
     page,
   }) => {
-    await page.goto('./')
-    await waitForGrid(page)
+    await openLibrary(page)
     await page.keyboard.press('f')
     await expect(
       page.getByRole('complementary', { name: 'Folders' }),
@@ -97,6 +93,7 @@ test.describe('desktop', () => {
     await expect(detail.getByRole('img').first()).toBeVisible({
       timeout: 20_000,
     })
+    await appSettled(page)
     const stops = await walkTabOrder(page)
     // The filter bar stays; the grid behind detail is inert.
     expect(landmarkOrder(stops)).toEqual([
@@ -122,11 +119,12 @@ test.describe('desktop', () => {
   test('the inspector with several items selected: the batch fields', async ({
     page,
   }) => {
-    await page.goto('./')
-    await waitForGrid(page)
+    await openLibrary(page)
     await page.keyboard.press('ArrowRight')
     await page.keyboard.press('Shift+ArrowRight')
     await expect(page.getByRole('group', { name: 'Selection' })).toBeVisible()
+    // The batch fields fill from both items.
+    await appSettled(page)
     const stops = await walkTabOrder(page)
     const inspector = stops
       .filter((s) => s.landmark === 'complementary "Inspector"')
@@ -142,14 +140,14 @@ test.describe('desktop', () => {
   })
 
   test('the image editor: its canvas and panel only', async ({ page }) => {
-    await page.goto('./')
-    await waitForGrid(page)
+    await openLibrary(page)
     await page.keyboard.press('ArrowRight')
     await page.keyboard.press('e')
     // The editor is a lazy chunk; it focuses its crop area once open.
     await expect(page.locator('[data-mm-crop]')).toBeFocused({
       timeout: 20_000,
     })
+    await appSettled(page)
     const stops = await walkTabOrder(page)
     // The toolbar, the folder column and the grid are inert behind it.
     expect(landmarkOrder(stops)).toEqual([
@@ -172,8 +170,7 @@ test.describe('desktop', () => {
   test('nothing covers the focused control: the upload tray, a toast and a banner', async ({
     page,
   }) => {
-    await page.goto('./?mock-scenario=trash,plugin-update-available')
-    await waitForGrid(page)
+    await openLibrary(page, 'mock-scenario=trash,plugin-update-available')
     // A failed upload keeps the tray open over the inspector's bottom.
     await pickFiles(page, [png('focus-order-mock-fail.png')], () =>
       page.keyboard.press('u'),
@@ -187,14 +184,17 @@ test.describe('desktop', () => {
     // An Undo toast (8 s) for the rest of the way: the focused tile goes to
     // the Trash, and focus moves on to the next tile.
     await page.keyboard.press('Delete')
-    const confirm = page.getByRole('dialog')
-    await expect(confirm.locator(':focus')).toHaveCount(1)
-    await page.keyboard.press('Enter')
+    // Enter before the modal has moved focus to its button lands nowhere.
     await expect(
-      page.locator('.mantine-Notification-root').filter({
-        hasText: 'Trash',
-      }),
-    ).toBeVisible()
+      page.getByRole('dialog').getByRole('button', { name: 'Move to Trash' }),
+    ).toBeFocused()
+    await page.keyboard.press('Enter')
+    const toast = page.locator('.mantine-Notification-root').filter({
+      hasText: 'Trash',
+    })
+    await expect(toast).toBeVisible()
+    // The pointer pauses the toast's timer until Tab reaches it.
+    await toast.hover()
     await expect(page.locator(':focus')).toHaveAttribute('role', 'gridcell')
     // The toasts publish the room they take, above the tray's.
     const room = (name: string) =>
@@ -227,12 +227,7 @@ test.describe('desktop', () => {
   })
 
   test('the Trash: its bar, then the trashed items', async ({ page }) => {
-    await page.goto('./?folder=trash&mock-scenario=trash')
-    const trash = page
-      .getByRole('grid', { name: 'Trash' })
-      .getByRole('gridcell')
-    await expect(trash.first()).toBeVisible({ timeout: 20_000 })
-    await expect(trash.first()).not.toHaveAttribute('aria-label', 'Loading')
+    await openTrash(page, '&mock-scenario=trash')
     const stops = await walkTabOrder(page)
     expect(landmarkOrder(stops)).toEqual([
       'banner',
@@ -255,8 +250,7 @@ test.describe('phone', () => {
   test('the one-row toolbar, then the filters and the grid', async ({
     page,
   }) => {
-    await page.goto('./')
-    await waitForGrid(page)
+    await openLibrary(page)
     const stops = await walkTabOrder(page)
     expect(landmarkOrder(stops)).toEqual(['banner', 'main "Media"'])
     expect(firstStopsByLandmark(stops, 4)).toEqual({

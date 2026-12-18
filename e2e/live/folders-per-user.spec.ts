@@ -11,9 +11,8 @@ import { logIn } from '../support/session.ts'
 import { folderRow, mediaTiles, tileById, toast } from '../support/trash.ts'
 import { expectDone, pickFiles, png, trayRow } from '../support/upload.ts'
 import {
-  DEFAULT_VARIANT,
+  restoreDefaultVariant,
   setVariant,
-  switchVariant,
   useVariant,
 } from '../support/variants.ts'
 import {
@@ -25,6 +24,7 @@ import {
   deleteMediaNamed,
   deletePost,
   fileIntoUserFolder,
+  leaveApp,
   mediaNamed,
   TestData,
   uniqueName,
@@ -111,11 +111,12 @@ test.beforeEach(() => {
 })
 
 test.afterEach(async ({ page }) => {
-  // Leave the app first: it would refetch what is being deleted, and the
-  // browser logs the 404s as console errors.
-  await page.goto('about:blank')
+  await leaveApp(page)
   await data.remove()
 })
+
+/** The app's rev poll interval while online. */
+const REV_POLL_MS = 15_000
 
 test.describe('per-user folders as an Editor', () => {
   useVariant({ peruser: 'on' })
@@ -182,8 +183,7 @@ test.describe('switching to per-user mode while the app is open', () => {
   })
 
   test.afterEach(async ({ page }) => {
-    await logIn(page)
-    await switchVariant(page, DEFAULT_VARIANT)
+    await restoreDefaultVariant(page)
   })
 
   test('refuses a new folder, says why, and turns the column read-only', async ({
@@ -197,16 +197,28 @@ test.describe('switching to per-user mode while the app is open', () => {
     // rev polls get the rev from before the switch, so none is left waiting.
     // From the moment the user acts, they are held.
     const before = await (await page.request.get('api/library/rev')).json()
-    let holding = false
+    let revPolls: 'stale' | 'held' | 'through' = 'stale'
     const held: Route[] = []
+    let lastStaleAt = 0
+    let firstHeldAt = 0
     await page.route('**/api/library/rev', async (route) => {
-      if (holding) {
+      if (revPolls === 'held') {
+        firstHeldAt ||= Date.now()
         held.push(route)
-      } else {
+      } else if (revPolls === 'stale') {
+        lastStaleAt = Date.now()
         await route.fulfill({ json: before })
+      } else {
+        await route.continue()
       }
     })
     await setVariant(page.request, { peruser: 'on' })
+    // A poll now (the app polls when the page shows again) starts the 15 s
+    // poll interval from a known time.
+    await page.evaluate(() =>
+      window.dispatchEvent(new Event('visibilitychange')),
+    )
+    await expect.poll(() => lastStaleAt).toBeGreaterThan(0)
 
     const name = uniqueName('refused')
     // A folder by this name exists only if the refusal failed.
@@ -221,7 +233,7 @@ test.describe('switching to per-user mode while the app is open', () => {
         response.request().method() === 'POST' &&
         response.url().endsWith('/api/library/folders'),
     )
-    holding = true
+    revPolls = 'held'
     await input.press('Enter')
     const answer = await refused
     expect(answer.status()).toBe(409)
@@ -239,11 +251,15 @@ test.describe('switching to per-user mode while the app is open', () => {
     // The refusal makes the app poll the rev at once, not at its next 15 s
     // poll, and the server ask the plugin again rather than answer from its
     // last poll, so that poll sees the switch.
-    await expect.poll(() => held.length, { timeout: 1_000 }).toBeGreaterThan(0)
+    await expect
+      .poll(() => held.length, { timeout: REV_POLL_MS })
+      .toBeGreaterThan(0)
+    expect(firstHeldAt - lastStaleAt).toBeLessThan(REV_POLL_MS - 5_000)
+    // From here every poll goes through, also one that comes in meanwhile.
+    revPolls = 'through'
     for (const route of held) {
       await route.continue()
     }
-    // Lets any poll held since through, too.
     await page.unroute('**/api/library/rev')
     await expect(perUserNotice(page)).toBeVisible({ timeout: 5_000 })
     await expect(folderRow(page, 'Products')).toHaveCount(0)

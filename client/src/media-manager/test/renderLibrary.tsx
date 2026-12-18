@@ -18,6 +18,7 @@ import type { MockContext } from '../mocks/context'
 import type { MockSettings } from '../mocks/scenarios'
 import { startFakeLibrary, stopFakeLibrary } from './fakeLibrary'
 import { mockNetwork } from './msw'
+import { settled, settleOn } from './settle'
 
 // The whole media manager (providers, session, boot, shell, features) over
 // the mock backend, with the URL in an in-memory history. For browser specs
@@ -27,8 +28,10 @@ import { mockNetwork } from './msw'
 //   afterEach(cleanupLibrary)
 //   const { mock, history } = await renderLibrary({ search: '?folder=7' })
 //
-// It resolves once the grid shows its first tile (or the boot screen, with
-// `waitForGrid: false`).
+// It resolves once the grid shows its first tile and the app has settled
+// (test/settle.ts): what the first view has asked for has answered. A lazy
+// part (the folder column) can start its own queries later. With
+// `waitForGrid: false` it resolves at once, on the boot screen.
 
 // The fake settles jobs at once (jobSpeed 0), so the real 1–1.5 s pause
 // before each job poll would only make specs wait.
@@ -40,8 +43,13 @@ export interface RenderLibraryOptions {
   settings?: Partial<MockSettings>
   /** The page's query string, e.g. `?folder=7`. Default none. */
   search?: string
-  /** Wait for the first gridcell. Default true. */
+  /** Wait for the first gridcell, then for the app to settle. Default true. */
   waitForGrid?: boolean
+  /**
+   * With `waitForGrid`, also wait for the app to settle. Default true; false
+   * only when a handler holds a request the test releases later.
+   */
+  settle?: boolean
   /** MSW handlers in front of the fake's (spies, failures). */
   handlers?: RequestHandler[]
 }
@@ -61,6 +69,7 @@ export async function renderLibrary({
   settings = {},
   search = '',
   waitForGrid = true,
+  settle = true,
   handlers = [],
 }: RenderLibraryOptions = {}): Promise<RenderedLibrary> {
   const mock = startFakeLibrary(scenario, settings)
@@ -70,9 +79,13 @@ export async function renderLibrary({
   const history = createMemoryHistory(`https://example.com/wp-upload/${search}`)
   setUrlStoreForTesting(createUrlStore(history))
   renderedQueryClient = createLibraryQueryClient(CLIENT)
+  settleOn(renderedQueryClient)
   render(<MediaManagerApp queryClient={renderedQueryClient} />)
   if (waitForGrid) {
     await screen.findAllByRole('gridcell', {}, { timeout: 5000 })
+    if (settle) {
+      await settled()
+    }
   }
   return {
     mock,
@@ -103,18 +116,6 @@ export function renderedClient(): QueryClient {
   return renderedQueryClient
 }
 
-/** Resolves once the app has no query fetching and no mutation running. */
-export async function queriesIdle(): Promise<void> {
-  const client = renderedQueryClient
-  if (!client) {
-    return
-  }
-  await waitFor(() => {
-    expect(client.isFetching()).toBe(0)
-    expect(client.isMutating()).toBe(0)
-  })
-}
-
 /**
  * Resolves once the app's rev poll has answered `rev` and the refetches it
  * started have settled (the poll starts them before it resolves).
@@ -124,7 +125,7 @@ export async function revSettled(rev: string): Promise<void> {
   await waitFor(() =>
     expect(client.getQueryData<RevResponse>(libraryKeys.rev())?.rev).toBe(rev),
   )
-  await queriesIdle()
+  await settled()
 }
 
 /** Drops the fake, the URL store and the app state a test left behind. */
@@ -134,6 +135,7 @@ export function cleanupLibrary(): void {
   void renderedQueryClient?.cancelQueries()
   renderedQueryClient?.clear()
   renderedQueryClient = null
+  settleOn(null)
   cleanup()
   stopFakeLibrary()
   setUrlStoreForTesting(null)

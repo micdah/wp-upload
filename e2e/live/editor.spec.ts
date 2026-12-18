@@ -14,6 +14,8 @@ import {
 } from '../support/editor.ts'
 import { expect, test } from '../support/fixtures.ts'
 import { logIn } from '../support/session.ts'
+import { openLibrary } from '../support/settled.ts'
+import { leaveApp } from '../support/wordpress.ts'
 
 // The image editor against the production image under /wp-upload/,
 // logged in as the Editor app user, on the stack's WordPress (the `small`
@@ -140,6 +142,7 @@ test.describe('image editor', () => {
 
   test.afterEach(async ({ page }) => {
     if (touched !== null) {
+      await leaveApp(page)
       await restoreThroughApi(page, touched)
     }
   })
@@ -147,8 +150,7 @@ test.describe('image editor', () => {
   test('rotate and save in place, Undo from the toast, crop and save, then Restore original', async ({
     page,
   }, testInfo) => {
-    await page.goto('./?type=image')
-    await expect(tiles(page).first()).toBeVisible({ timeout: 20_000 })
+    await openLibrary(page, 'type=image')
     const image = await pickJpeg(page)
     touched = image.id
     const { width, height } = image

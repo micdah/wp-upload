@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { reportTiming, timingLimit } from '../../test/timingBudgets'
 import {
   ancestorsOf,
   applyFolderMove,
@@ -33,6 +34,9 @@ function names(folders: ReturnType<typeof sampleFolders>, parent: number) {
     .sort((a, b) => a.ord - b.ord)
     .map((folder) => folder.name)
 }
+
+/** The bound for every timing when budgets aren't enforced. */
+const HUNG_MS = 2000
 
 describe('flattenVisible', () => {
   it('lists only top-level rows when nothing is expanded', () => {
@@ -119,13 +123,11 @@ describe('flattenVisible', () => {
     const index = indexFolders(folders)
     const rows = flattenVisible(index, expanded)
     const elapsed = performance.now() - started
-    console.log(
-      `[folder model] index + flatten 5k (all expanded): ${elapsed.toFixed(1)} ms`,
-    )
     expect(rows.length).toBe(5000)
     expect(new Set(rows.map((row) => row.id)).size).toBe(5000)
-    // Budget 50 ms (one long task); generous ceiling for slow CI.
-    expect(elapsed).toBeLessThan(200)
+    // One long task.
+    reportTiming('folder index + flatten 5k', elapsed, 50)
+    expect(elapsed).toBeLessThan(timingLimit(50, HUNG_MS))
   })
 })
 
@@ -453,7 +455,9 @@ describe('counts and subtrees', () => {
     const big = indexFolders(seedFolders(5000))
     const start = performance.now()
     const totals = nestedCounts(big)
-    expect(performance.now() - start).toBeLessThan(100)
+    const elapsed = performance.now() - start
+    reportTiming('nested folder counts 5k', elapsed, 100)
+    expect(elapsed).toBeLessThan(timingLimit(100, HUNG_MS))
     const top = big.children.get(0) ?? []
     const sum = top.reduce(
       (total, folder) => total + (totals.get(folder.id) ?? 0),

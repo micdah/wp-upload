@@ -2,6 +2,8 @@ import type { Locator, Page, TestInfo } from '@playwright/test'
 import { expectNoAxeViolationsInBothSchemes } from '../support/axe.ts'
 import { expect, test } from '../support/fixtures.ts'
 import { logIn } from '../support/session.ts'
+import { appSettled, openLibrary, reloadLibrary } from '../support/settled.ts'
+import { leaveApp } from '../support/wordpress.ts'
 
 // The inspector against the production image under /wp-upload/, logged in,
 // on the stack's WordPress (the `small` seed): Save & next and batch editing
@@ -12,8 +14,6 @@ import { logIn } from '../support/session.ts'
 // Each test snapshots the items it is about to change (through the app's
 // own API), and afterEach writes the snapshot back, so a failing test
 // doesn't leave the seed changed.
-
-const LIBRARY = './'
 
 type Snapshot = {
   id: number
@@ -40,11 +40,6 @@ function panel(page: Page): Locator {
   return page.getByTestId('inspector-panel')
 }
 
-async function openLibrary(page: Page): Promise<void> {
-  await page.goto(LIBRARY)
-  await expect(tiles(page).first()).toBeVisible({ timeout: 20_000 })
-}
-
 async function tileId(tile: Locator): Promise<number> {
   return Number(await tile.getAttribute('data-mm-tile'))
 }
@@ -58,6 +53,8 @@ async function selectOnly(page: Page, id: number): Promise<void> {
     'aria-selected',
     'true',
   )
+  // The inspector shows the item's own values.
+  await appSettled(page)
 }
 
 async function axe(page: Page, testInfo: TestInfo): Promise<void> {
@@ -104,6 +101,7 @@ test.describe('inspector', () => {
   })
 
   test.afterEach(async ({ page }) => {
+    await leaveApp(page)
     await restore(page, changed)
   })
 
@@ -126,8 +124,9 @@ test.describe('inspector', () => {
     )
     await expect(title).toBeFocused()
 
-    await page.reload()
-    await expect(tiles(page).first()).toBeVisible({ timeout: 20_000 })
+    // The save has answered before the reload.
+    await appSettled(page)
+    await reloadLibrary(page)
     await selectOnly(page, first)
     await expect(title).toHaveValue(text)
   })
@@ -151,8 +150,7 @@ test.describe('inspector', () => {
     await page.keyboard.press('Control+Enter')
     await expect(toastWith(page, 'Updated caption on 2 items')).toBeVisible()
 
-    await page.reload()
-    await expect(tiles(page).first()).toBeVisible({ timeout: 20_000 })
+    await reloadLibrary(page)
     await selectOnly(page, first)
     await expect(caption).toHaveValue(text)
 
@@ -183,6 +181,8 @@ test.describe('inspector', () => {
       .getByRole('button', { name: /^Usage/ })
       .click()
     const attachedTo = panel(page).getByTestId('attached-to')
+    await expect(attachedTo).toBeVisible()
+    await appSettled(page)
     // Start detached, whatever the seed says.
     const detach = panel(page).getByRole('button', { name: 'Detach' })
     if (await detach.isVisible()) {
@@ -197,6 +197,7 @@ test.describe('inspector', () => {
     })
     const options = picker.getByRole('option')
     await expect(options.first()).toBeVisible()
+    await appSettled(page)
     // Core search lists published posts only.
     for (const meta of await options.allTextContents()) {
       expect(meta).toMatch(/Published/)
@@ -208,8 +209,7 @@ test.describe('inspector', () => {
     await expect(picker).toBeHidden()
 
     // WordPress kept it.
-    await page.reload()
-    await expect(tiles(page).first()).toBeVisible({ timeout: 20_000 })
+    await reloadLibrary(page)
     await selectOnly(page, id)
     await expect(attachedTo).not.toHaveText('Not attached')
     const [after] = await snapshot(page, [id])

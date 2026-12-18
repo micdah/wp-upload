@@ -1,6 +1,7 @@
 import type { Locator, Page, TestInfo } from '@playwright/test'
 import { expectNoAxeViolationsInBothSchemes } from './axe.ts'
 import { clientFlow, expect, test } from './fixtures.ts'
+import { openLibrary as openSettled } from './settled.ts'
 
 // The grid, filters and peek end to end, shared by e2e/mock/grid.spec.ts (the
 // mock build under /wp-upload-mock/) and e2e/live/grid.spec.ts (the
@@ -23,8 +24,6 @@ export type GridOptions = {
   // The live project: leaves out the flows that exercise only the client.
   live?: boolean
 }
-
-const LIBRARY = './'
 
 function base(baseURL: string | undefined): URL {
   expect(baseURL, 'baseURL must be set; run through dev/run').toBeTruthy()
@@ -57,9 +56,8 @@ function param(page: Page, name: string): string | null {
   return new URL(page.url()).searchParams.get(name)
 }
 
-async function openLibrary(page: Page, query = ''): Promise<void> {
-  await page.goto(`${LIBRARY}?${query.replace(/^&/, '')}`)
-  await expect(tiles(page).first()).toBeVisible({ timeout: 20_000 })
+async function openLibrary(page: Page): Promise<void> {
+  await openSettled(page)
   // The type segments show once the folder's counts are in.
   await expect(typeSegment(page, /^All/)).toBeVisible({ timeout: 20_000 })
 }

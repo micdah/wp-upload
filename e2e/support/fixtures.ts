@@ -1,4 +1,5 @@
 import { test as base, expect, type Page } from '@playwright/test'
+import { trackAppRequests } from './settled.ts'
 
 // The shared `test` for every e2e spec. Import it instead of Playwright's own:
 //
@@ -8,7 +9,8 @@ import { test as base, expect, type Page } from '@playwright/test'
 // - a console guard: any console error or uncaught page error fails the test.
 //   A spec that expects one lists it with
 //   `test.use({ allowedConsoleErrors: [/pattern/] })`;
-// - file-chooser interception for the whole test (see below).
+// - file-chooser interception for the whole test (see below);
+// - the request count `appSettled()` reads (settled.ts), in every page.
 
 export type ConsoleProblem = { kind: 'console' | 'pageerror'; text: string }
 
@@ -16,6 +18,7 @@ type Fixtures = {
   allowedConsoleErrors: RegExp[]
   consoleProblems: ConsoleProblem[]
   fileChooserInterception: undefined
+  appRequestTracking: undefined
 }
 
 export const test = base.extend<Fixtures>({
@@ -58,6 +61,14 @@ export const test = base.extend<Fixtures>({
   fileChooserInterception: [
     async ({ page }, use) => {
       page.on('filechooser', () => {})
+      await use(undefined)
+    },
+    { auto: true },
+  ],
+
+  appRequestTracking: [
+    async ({ context }, use) => {
+      await trackAppRequests(context)
       await use(undefined)
     },
     { auto: true },

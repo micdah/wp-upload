@@ -1,6 +1,7 @@
 import type { CDPSession, Locator, Page, TestInfo } from '@playwright/test'
 import { expectNoAxeViolationsInBothSchemes } from './axe.ts'
 import { clientFlow, expect, test } from './fixtures.ts'
+import { appSettled, openLibrary, trackAppRequests } from './settled.ts'
 
 // Detail mode end to end, shared by the mock and live projects:
 // the filmstrip, zoom and pan, the stage per media type with the player,
@@ -45,13 +46,12 @@ function itemInUrl(page: Page): string | null {
 
 /** Opens the library (optionally filtered) and detail on its nth item. */
 async function openDetail(page: Page, query = '', index = 0): Promise<Locator> {
-  await page.goto(`${LIBRARY}?${query.replace(/^&/, '')}`)
-  const tile = tiles(page).nth(index)
-  await expect(tile).toBeVisible({ timeout: 20_000 })
-  await tile.dblclick()
+  await openLibrary(page, query)
+  await tiles(page).nth(index).dblclick()
   const detail = detailOf(page)
   await expect(detail).toBeVisible()
   await expect(detail.locator('[data-mm-stage-media]')).toBeVisible()
+  await appSettled(page)
   return detail
 }
 
@@ -119,7 +119,7 @@ export function defineDetailTests(options: DetailOptions): void {
         const target = cell.locator('xpath=following-sibling::*[1]')
         const targetId = await target.getAttribute('data-mm-film')
         await target.click()
-        expect(itemInUrl(page)).toBe(targetId)
+        await expect.poll(() => itemInUrl(page)).toBe(targetId)
         expect(await page.evaluate(() => history.length)).toBe(length)
         await expect(target).toHaveAttribute('aria-current', 'true')
         await expect(strip(page).locator('[aria-selected="true"]')).toHaveCount(
@@ -305,6 +305,7 @@ export function defineDetailTests(options: DetailOptions): void {
         hasTouch: true,
         viewport: { width: 1024, height: 768 },
       })
+      await trackAppRequests(context)
       const page = await context.newPage()
       await options.prepare?.(page)
       await openDetail(page, '', 1)

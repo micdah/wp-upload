@@ -5,7 +5,8 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { failOnReactWarnings } from '../../test/consoleErrors'
 import { mockNetwork } from '../../test/msw'
 import { renderLibrary } from '../../test/renderLibrary'
-import { setExpanded } from './store'
+import { folderUiStore, setExpanded } from './store'
+import { AUTO_EXPAND_MS } from './Tree'
 import { cleanupFolders } from './test/cleanup'
 import { frames, startDrag } from './test/dragDriver'
 
@@ -17,6 +18,9 @@ import { frames, startDrag } from './test/dragDriver'
 
 failOnReactWarnings()
 afterEach(cleanupFolders)
+
+/** The mock library's Events folder. */
+const EVENTS = 8
 
 function tree(): HTMLElement {
   return screen.getByRole('tree', { name: 'Folders' })
@@ -155,17 +159,28 @@ describe('media onto a folder', () => {
 
   it('opens a closed folder after hovering 700 ms', async () => {
     await renderColumn()
-    const drag = await startDrag(tiles()[0] as HTMLElement)
-    await drag.over(row(/^Events/))
-    await drag.hold(300)
-    expect(row(/^Events/).getAttribute('aria-expanded')).toBe('false')
-    await drag.hold(600)
-    await waitFor(() =>
-      expect(row(/^Events/).getAttribute('aria-expanded')).toBe('true'),
-    )
-    await drag.over(row(/^Summer party/))
-    expect(mediaPreview()).toContain('to “Summer party”')
-    await drag.cancel()
+    // When it opened, measured: a busy machine can only make that later.
+    let openedAt: number | null = null
+    const unsubscribe = folderUiStore.subscribe((state) => {
+      if (openedAt === null && state.expanded.has(EVENTS)) {
+        openedAt = performance.now()
+      }
+    })
+    try {
+      const drag = await startDrag(tiles()[0] as HTMLElement)
+      const hoverFrom = performance.now()
+      await drag.over(row(/^Events/))
+      await drag.hold(AUTO_EXPAND_MS + 200)
+      await waitFor(() =>
+        expect(row(/^Events/).getAttribute('aria-expanded')).toBe('true'),
+      )
+      expect((openedAt ?? 0) - hoverFrom).toBeGreaterThanOrEqual(AUTO_EXPAND_MS)
+      await drag.over(row(/^Summer party/))
+      expect(mediaPreview()).toContain('to “Summer party”')
+      await drag.cancel()
+    } finally {
+      unsubscribe()
+    }
   })
 
   it('per-user mode: the preview refuses and the drop explains', async () => {

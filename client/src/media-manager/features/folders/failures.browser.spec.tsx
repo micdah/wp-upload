@@ -8,6 +8,7 @@ import { apiError } from '../../mocks/respond'
 import { failOnReactWarnings } from '../../test/consoleErrors'
 import { mockNetwork } from '../../test/msw'
 import { pollRevNow, renderLibrary } from '../../test/renderLibrary'
+import { settled } from '../../test/settle'
 import * as actions from './actions'
 import { MESSAGES } from './actions'
 import { setExpanded } from './store'
@@ -226,6 +227,9 @@ describe('assigning items', () => {
 
 describe('offline', () => {
   async function goOffline(library: Awaited<ReturnType<typeof renderLibrary>>) {
+    // pollRevNow() joins a rev poll still in flight, which the fake may have
+    // answered while still online.
+    await settled()
     library.mock.network = 'offline'
     pollRevNow()
     await waitFor(() =>

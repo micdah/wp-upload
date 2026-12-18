@@ -1,8 +1,9 @@
 import type { Page } from '@playwright/test'
 import { expect, test } from '../support/fixtures.ts'
 import { logIn } from '../support/session.ts'
+import { openLibrary } from '../support/settled.ts'
 import { expectDone, pickFiles, png, trayRow } from '../support/upload.ts'
-import { wpJson } from '../support/wordpress.ts'
+import { leaveApp, wpJson } from '../support/wordpress.ts'
 
 // Upload against the production image under /wp-upload/ on the
 // stack's WordPress (`small` seed): a picked file goes through the server's
@@ -10,16 +11,7 @@ import { wpJson } from '../support/wordpress.ts'
 // spec uploads has a unique `e2e-upload-` name and is deleted in afterEach,
 // because other suites share the seed.
 
-const LIBRARY = './'
-
 let uploaded: string[] = []
-
-async function openLibrary(page: Page, query = ''): Promise<void> {
-  await page.goto(`${LIBRARY}?${query.replace(/^&/, '')}`)
-  await expect(page.getByRole('gridcell').first()).toBeVisible({
-    timeout: 20_000,
-  })
-}
 
 /** A FileBird folder of the seed, by name. */
 async function folderId(page: Page, name: string): Promise<number> {
@@ -62,6 +54,7 @@ test.beforeEach(async ({ page }) => {
 })
 
 test.afterEach(async ({ page }) => {
+  await leaveApp(page)
   for (const name of uploaded) {
     const ids = await idsNamed(page, name)
     if (ids.length > 0) {
@@ -76,7 +69,7 @@ test.afterEach(async ({ page }) => {
 
 test('a picked file is uploaded into the open folder', async ({ page }) => {
   const products = await folderId(page, 'Products')
-  await openLibrary(page, `&folder=${products}`)
+  await openLibrary(page, `folder=${products}`)
   const name = `e2e-upload-folder-${Date.now()}.png`
   uploaded.push(name.replace(/\.png$/, ''))
   await pickFiles(page, [png(name, 80, 50)])

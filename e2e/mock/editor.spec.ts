@@ -20,6 +20,7 @@ import {
   toastWith,
 } from '../support/editor.ts'
 import { expect, test } from '../support/fixtures.ts'
+import { appSettled, openLibrary } from '../support/settled.ts'
 
 // The image editor against the mock build under /wp-upload-mock/ (the
 // fake library): crop, rotate, flip, scale, save with Undo, Regenerate
@@ -39,15 +40,11 @@ const AXE_EXCLUDE = ['[data-mock-devtools]']
 
 const SAVED = /^Saved — \d+ sizes? regenerated/
 
-async function openLibrary(page: Page, query: string): Promise<void> {
-  await page.goto(`./?${query}&${FAST_JOBS}`)
-  await expect(tiles(page).first()).toBeVisible({ timeout: 20_000 })
-}
-
 async function openPortrait(page: Page): Promise<void> {
-  await openLibrary(page, 'q=portrait-cornelia')
+  await openLibrary(page, `q=portrait-cornelia&${FAST_JOBS}`)
   await openEditorOn(page, PORTRAIT)
   await expect(dims(page)).toHaveText('1572 × 1179')
+  await appSettled(page)
 }
 
 /** Queues a fault for the next image job of `route` (mocks/handlers/editor.ts). */
@@ -128,9 +125,12 @@ test.describe('image editor', () => {
     await saveButton(page).click()
     await expect(toastWith(page, SAVED)).toBeVisible({ timeout: 15_000 })
     await expectBackOnInfo(page)
+    // Focus inside the toast keeps it open through the axe check.
+    const undo = toastWith(page, SAVED).getByRole('button', { name: 'Undo' })
+    await undo.focus()
     await axe(page, testInfo, AXE_EXCLUDE)
 
-    await toastWith(page, SAVED).getByRole('button', { name: 'Undo' }).click()
+    await undo.click()
     await expect(toastWith(page, 'Edit undone')).toBeVisible({
       timeout: 15_000,
     })
@@ -244,7 +244,7 @@ test.describe('image editor', () => {
   test('several selected (X, Ctrl/Cmd+click): one image at a time, Regenerate all', async ({
     page,
   }, testInfo) => {
-    await openLibrary(page, 'type=image')
+    await openLibrary(page, `type=image&${FAST_JOBS}`)
     const first = tiles(page).nth(0)
     const second = tiles(page).nth(1)
     await first.click()

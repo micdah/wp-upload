@@ -1,8 +1,8 @@
 import { devices, type Locator, type Page } from '@playwright/test'
 import { expect, test } from '../support/fixtures.ts'
+import { openLibrary } from '../support/settled.ts'
 import {
   mediaTiles,
-  openLibrary,
   openTrash,
   selectionBar,
   toast,

@@ -8,9 +8,9 @@ import {
   panelButton,
   saveButton,
   tile,
-  tiles,
 } from '../support/editor.ts'
 import { expect, test } from '../support/fixtures.ts'
+import { openLibrary } from '../support/settled.ts'
 
 // The editor's unsaved-edits guard against the mock build: with unsaved
 // edits, another
@@ -28,11 +28,6 @@ function param(page: Page, name: string): string | null {
   return new URL(page.url()).searchParams.get(name)
 }
 
-async function openLibrary(page: Page): Promise<void> {
-  await page.goto('./?q=portrait-cornelia')
-  await expect(tiles(page).first()).toBeVisible({ timeout: 20_000 })
-}
-
 async function editRotated(page: Page): Promise<void> {
   await panelButton(page, 'Rotate right').click()
   await expect(saveButton(page)).toBeEnabled()
@@ -46,7 +41,7 @@ test.describe('editor and URL changes', () => {
   test('going to another folder asks first: Keep editing stays, Discard goes', async ({
     page,
   }, testInfo) => {
-    await openLibrary(page)
+    await openLibrary(page, 'q=portrait-cornelia')
     await openEditorOn(page, PORTRAIT)
 
     // The canvas covers the filter bar; the folder tree is inert.
@@ -65,9 +60,10 @@ test.describe('editor and URL changes', () => {
       })
       await expect(input).toBeFocused()
       await input.fill('spring')
+      // Enter runs the active option, once the results have settled on it.
       await expect(
         page.getByRole('option', { name: /^Spring campaign/ }),
-      ).toBeVisible()
+      ).toHaveAttribute('aria-selected', 'true')
       await page.keyboard.press('Enter')
     }
 
@@ -93,7 +89,7 @@ test.describe('editor and URL changes', () => {
   test('Back out of detail asks first: Keep editing stays in detail, Discard goes back', async ({
     page,
   }) => {
-    await openLibrary(page)
+    await openLibrary(page, 'q=portrait-cornelia')
     await tile(page, PORTRAIT).dblclick()
     await expect.poll(() => param(page, 'item')).toBe(String(PORTRAIT))
     await page.keyboard.press('e')

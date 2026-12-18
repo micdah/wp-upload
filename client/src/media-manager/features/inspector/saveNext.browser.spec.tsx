@@ -8,10 +8,10 @@ import { recordAttribute } from '../../test/attributeLog'
 import { failOnReactWarnings } from '../../test/consoleErrors'
 import {
   cleanupLibrary,
-  queriesIdle,
   type RenderedLibrary,
   renderLibrary,
 } from '../../test/renderLibrary'
+import { settled } from '../../test/settle'
 
 // Save & next and the alt-text pass, and `E`
 // through the real keymap: the whole app over the fake library at 1280 px,
@@ -333,7 +333,7 @@ describe('the alt-text pass', () => {
     const alt = within(panel()).getByLabelText('Alt text')
     expect(document.activeElement).toBe(alt)
     // Once the refetches the save started have settled.
-    await queriesIdle()
+    await settled()
     expect(toasts).toHaveLength(1)
   })
 })
@@ -373,7 +373,7 @@ describe('the end of an alt-text pass', () => {
         'Every image in Blog / 2025 now has alt text — showing all files again',
       ]),
     )
-    await queriesIdle()
+    await settled()
     expect(toasts).toHaveLength(1)
   })
 })

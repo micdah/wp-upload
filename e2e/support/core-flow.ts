@@ -1,6 +1,7 @@
 import type { Locator, Page, TestInfo } from '@playwright/test'
 import { expectNoAxeViolationsInBothSchemes } from './axe.ts'
 import { clientFlow, expect, test } from './fixtures.ts'
+import { appSettled, openLibrary, reloadLibrary } from './settled.ts'
 
 // The core flow end to end, shared by the mock and live projects: boot →
 // grid → detail → editing alt text, under the project's sub-path, with axe
@@ -30,8 +31,6 @@ export type CoreFlowOptions = {
 
 const WRITE_DELAY_MS = 600
 
-const LIBRARY = './'
-
 function base(baseURL: string | undefined): URL {
   expect(baseURL, 'baseURL must be set; run through dev/run').toBeTruthy()
   const url = new URL(baseURL as string)
@@ -53,11 +52,6 @@ function trackRequestsOutside(page: Page, root: URL): string[] {
 
 function tiles(page: Page): Locator {
   return page.getByRole('gridcell')
-}
-
-async function openLibrary(page: Page, query = ''): Promise<void> {
-  await page.goto(`${LIBRARY}?${query.replace(/^&/, '')}`)
-  await expect(tiles(page).first()).toBeVisible({ timeout: 20_000 })
 }
 
 /** Holds every item PATCH for WRITE_DELAY_MS (live app; see slowWrites). */
@@ -89,9 +83,14 @@ async function firstImageTile(page: Page): Promise<Locator> {
   const count = await tiles(page).count()
   for (let index = 0; index < count; index++) {
     const tile = tiles(page).nth(index)
+    const name = (await tile.getAttribute('aria-label')) ?? ''
     await tile.click()
-    const alt = page.getByLabel('Alt text', { exact: true })
-    if (await alt.isVisible({ timeout: 2000 }).catch(() => false)) {
+    // The inspector shows this item's fields before asking about Alt text
+    // (isVisible() doesn't wait).
+    await expect(page.getByTestId('file-name')).toHaveAttribute('title', name)
+    await expect(page.getByLabel('Title', { exact: true })).toBeVisible()
+    await appSettled(page)
+    if (await page.getByLabel('Alt text', { exact: true }).isVisible()) {
       return tile
     }
   }
@@ -237,8 +236,7 @@ export function defineCoreFlowTests(options: CoreFlowOptions): void {
       await expect(titleField.getByText('Saved')).toBeVisible()
 
       if (options.persists) {
-        await page.reload()
-        await expect(tiles(page).first()).toBeVisible({ timeout: 20_000 })
+        await reloadLibrary(page)
         await page.locator(`[data-mm-tile="${id}"]`).click()
         await expect(alt).toHaveValue(text)
         await expect(title).toHaveValue(`${originalTitle} (edited)`)
@@ -248,8 +246,7 @@ export function defineCoreFlowTests(options: CoreFlowOptions): void {
         await commitAndWait(altField, page)
         await title.fill(originalTitle)
         await commitAndWait(titleField, page)
-        await page.reload()
-        await expect(tiles(page).first()).toBeVisible({ timeout: 20_000 })
+        await reloadLibrary(page)
         await page.locator(`[data-mm-tile="${id}"]`).click()
         await expect(alt).toHaveValue(original)
         await expect(title).toHaveValue(originalTitle)

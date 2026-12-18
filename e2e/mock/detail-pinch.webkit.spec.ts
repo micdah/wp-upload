@@ -1,5 +1,7 @@
 import { devices, type Locator, type Page } from '@playwright/test'
+import { animationsFinished } from '../support/animations.ts'
 import { expect, test } from '../support/fixtures.ts'
+import { appSettled, openLibrary } from '../support/settled.ts'
 
 // Pinch to zoom on detail's stage in WebKit (on an iPad a pinch must zoom
 // the picture, not the whole page). Against the mock
@@ -26,8 +28,6 @@ import { expect, test } from '../support/fixtures.ts'
 
 test.use({ browserName: 'webkit', ignoreHTTPSErrors: true })
 
-const IMAGES = './?type=image'
-
 function detailOf(page: Page): Locator {
   return page.getByRole('region', { name: 'Detail' })
 }
@@ -36,11 +36,13 @@ function zoomButton(page: Page): Locator {
   return detailOf(page).getByRole('button', { name: /^Zoom/ })
 }
 
-/** Opens detail on the first image, by a tap or a click and Enter. */
+/**
+ * Opens detail on the first image, by a tap or a click and Enter, at Fit
+ * with its layout final (the stage's size).
+ */
 async function openImage(page: Page, touch: boolean): Promise<Locator> {
-  await page.goto(IMAGES)
+  await openLibrary(page, 'type=image')
   const tile = page.getByRole('gridcell').first()
-  await expect(tile).toBeVisible({ timeout: 20_000 })
   if (touch) {
     await tile.tap()
   } else {
@@ -50,7 +52,37 @@ async function openImage(page: Page, touch: boolean): Promise<Locator> {
   const media = detailOf(page).locator('[data-mm-stage-media]')
   await expect(media).toBeVisible()
   await expect(zoomButton(page)).toContainText('Fit')
+  await animationsFinished(page)
+  await appSettled(page)
   return media
+}
+
+/**
+ * A finger's double tap at a point, as touch pointer events. A double tap is
+ * two taps within 300 ms (core/ui/taps.ts) by the events' timestamps, which
+ * two Playwright taps can't promise on a busy machine: these events are all
+ * made before the first is sent, so their timestamps are microseconds apart.
+ */
+function doubleTap(target: Locator, at: { x: number; y: number }) {
+  return target.evaluate((element, at) => {
+    const events = [1, 2].flatMap(() =>
+      ['pointerdown', 'pointerup'].map(
+        (type) =>
+          new PointerEvent(type, {
+            bubbles: true,
+            cancelable: true,
+            pointerId: 1,
+            pointerType: 'touch',
+            isPrimary: true,
+            clientX: at.x,
+            clientY: at.y,
+            button: 0,
+            buttons: type === 'pointerdown' ? 1 : 0,
+          }),
+      ),
+    )
+    for (const event of events) element.dispatchEvent(event)
+  }, at)
 }
 
 type GestureStep = [
@@ -171,13 +203,11 @@ test.describe('iPad (touch)', () => {
       x: (box?.x ?? 0) + (box?.width ?? 0) * 0.3,
       y: (box?.y ?? 0) + (box?.height ?? 0) / 2,
     }
-    await page.touchscreen.tap(at.x, at.y)
-    await page.touchscreen.tap(at.x, at.y)
+    await doubleTap(media, at)
     await expect(zoomButton(page)).toContainText('100 %')
     const after = await media.boundingBox()
     expect((at.x - (after?.x ?? 0)) / (after?.width ?? 1)).toBeCloseTo(0.3, 1)
-    await page.touchscreen.tap(at.x, at.y)
-    await page.touchscreen.tap(at.x, at.y)
+    await doubleTap(media, at)
     await expect(zoomButton(page)).toContainText('Fit')
   })
 

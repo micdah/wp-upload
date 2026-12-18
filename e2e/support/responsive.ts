@@ -2,6 +2,7 @@ import type { CDPSession, Locator, Page, TestInfo } from '@playwright/test'
 import { animationsFinished } from './animations.ts'
 import { expectNoAxeViolationsInBothSchemes } from './axe.ts'
 import { expect, test } from './fixtures.ts'
+import { openLibrary as openSettled } from './settled.ts'
 
 // Responsive layouts end to end in the mock project: the toolbar and panels
 // at the target iPad sizes (834×1194 and 1194×834), a small and a large
@@ -15,8 +16,6 @@ export type ResponsiveOptions = {
   // Elements axe should skip (the mock's dev scenario switcher).
   axeExclude?: string[]
 }
-
-const LIBRARY = './'
 
 function app(page: Page): Locator {
   return page.locator('[data-mm-app]')
@@ -38,9 +37,8 @@ function detailOf(page: Page): Locator {
   return page.getByRole('region', { name: 'Detail' })
 }
 
-async function openLibrary(page: Page, query = ''): Promise<void> {
-  await page.goto(`${LIBRARY}?${query.replace(/^&/, '')}`)
-  await expect(tiles(page).first()).toBeVisible({ timeout: 20_000 })
+async function openLibrary(page: Page): Promise<void> {
+  await openSettled(page)
   // A tile is labelled "Loading" until its chunk has hydrated.
   await expect(tiles(page).nth(2)).not.toHaveAttribute('aria-label', 'Loading')
 }

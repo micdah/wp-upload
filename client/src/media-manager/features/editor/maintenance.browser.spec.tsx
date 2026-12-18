@@ -11,11 +11,8 @@ import {
   setSlowJobMs,
 } from '../../mocks/handlers/editor'
 import { failOnReactWarnings } from '../../test/consoleErrors'
-import {
-  cleanupLibrary,
-  queriesIdle,
-  renderLibrary,
-} from '../../test/renderLibrary'
+import { cleanupLibrary, renderLibrary } from '../../test/renderLibrary'
+import { settledBeforeTeardown } from '../../test/settle'
 import { editorStore, tasksStore } from './store'
 
 // File maintenance in the Edit panel: Restore original,
@@ -37,7 +34,7 @@ afterEach(async () => {
   stopListening()
   clearEditorFaults()
   // Let the refetches a finished job started settle before the fake goes.
-  await queriesIdle()
+  await settledBeforeTeardown()
   cleanupLibrary()
 })
 

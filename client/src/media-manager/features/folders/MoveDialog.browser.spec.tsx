@@ -204,6 +204,7 @@ describe('Move to… for media', () => {
     })
     // A resolver that returns nothing falls through to the fake.
     const library = await renderApp({
+      settle: false,
       handlers: [
         http.get('*/api/library/items', async () => {
           await held

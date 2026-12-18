@@ -11,6 +11,7 @@ import {
   tabUntil,
 } from '../support/focus.ts'
 import { expectAnnounced, recordAnnouncements } from '../support/live-region.ts'
+import { appSettled, openLibrary } from '../support/settled.ts'
 import { png } from '../support/upload.ts'
 
 // Every task in the media manager done from the keyboard alone, from a fresh
@@ -38,15 +39,6 @@ function focusedTileId(page: Page): Promise<string | null> {
   return page.evaluate(
     () =>
       (document.activeElement as HTMLElement | null)?.dataset.mmTile ?? null,
-  )
-}
-
-async function openLibrary(page: Page, query = ''): Promise<void> {
-  await page.goto(`./${query}`)
-  await expect(tiles(page).first()).not.toHaveAttribute(
-    'aria-label',
-    'Loading',
-    { timeout: 20_000 },
   )
 }
 
@@ -156,6 +148,9 @@ test('search, sort, filter and select', async ({ page }) => {
   await tabUntil(page, 'searchbox "Search media"')
   await page.keyboard.type('forest')
   await expect.poll(() => param(page, 'q')).toBe('forest')
+  // Each view change refetches the counts the filter bar's controls show:
+  // Tab walks them once they have.
+  await appSettled(page)
 
   await focusPageStart(page)
   await tabUntil(page, /^button "Sort: /)
@@ -166,17 +161,20 @@ test('search, sort, filter and select', async ({ page }) => {
   await page.keyboard.press('Enter')
   await expect.poll(() => param(page, 'sort')).toBe('date-asc')
   await expectFocusOn(page, 'button "Sort: Oldest"')
+  await appSettled(page)
 
   await tabUntil(page, /^radio "All/)
   await page.keyboard.press('ArrowRight')
   await expect.poll(() => param(page, 'type')).toBe('image')
   await expectFocusOn(page, /^radio "Images/)
+  await appSettled(page)
   await tabUntil(page, 'button "Filter"')
   await page.keyboard.press('Enter')
   await expectFocusWithin(page.getByRole('menu'))
   await expectFocusOn(page, /^menuitem ".*1 MB/)
   await page.keyboard.press('Enter')
   await expect.poll(() => param(page, 'size')).toBe('gt1')
+  await appSettled(page)
   // A chip for the filter; Clear all takes them all away again.
   await focusPageStart(page)
   await tabUntil(page, 'button "Clear all filters"')
@@ -359,7 +357,7 @@ test('folders: open, create, rename, move, delete, and the context menu', async 
   await expectFocusOn(page, 'menuitem "Move to… M"')
   await page.keyboard.press('Enter')
   const move = page.getByRole('dialog', { name: /^Move “Keys”/ })
-  await expectFocusWithin(move, 10_000)
+  await expect(move.getByRole('combobox')).toBeFocused({ timeout: 10_000 })
   await page.keyboard.type('Team')
   await expect(
     move.getByRole('option', { name: /^Team/, selected: true }),
@@ -417,8 +415,12 @@ test('moves media to a folder with M, and undoes it with Ctrl+Z', async ({
   await page.keyboard.press('Shift+ArrowRight')
   await page.keyboard.press('m')
   const move = page.getByRole('dialog', { name: 'Move 2 items' })
-  await expectFocusWithin(move, 10_000)
+  await expect(move.getByRole('combobox')).toBeFocused({ timeout: 10_000 })
   await page.keyboard.type('Press kit')
+  // Enter moves to the highlighted folder, once the list has narrowed to it.
+  await expect(
+    move.getByRole('option', { name: /^Press kit/, selected: true }),
+  ).toBeVisible()
   await page.keyboard.press('Enter')
   await expect(toastWith(page, 'Moved 2 items to “Press kit”')).toBeVisible()
   // Focus is back on the grid, on the tile it left.
@@ -691,8 +693,12 @@ test('the shortcut sheet and the palette', async ({ page }) => {
 
   await page.keyboard.press('Control+k')
   const palette = page.getByRole('dialog', { name: 'Command palette' })
-  await expectFocusWithin(palette, 10_000)
+  await expect(palette.getByRole('combobox')).toBeFocused({ timeout: 10_000 })
   await page.keyboard.type('square layout')
+  // Enter runs the highlighted option, once the results have narrowed to it.
+  await expect(
+    palette.getByRole('option', { name: /square layout/, selected: true }),
+  ).toBeVisible()
   await page.keyboard.press('Enter')
   await expect(palette).toBeHidden()
   await expect.poll(() => param(page, 'layout')).toBe('square')

@@ -23,7 +23,7 @@ import { failOnReactWarnings } from '../../test/consoleErrors'
 import { startFakeLibrary, stopFakeLibrary } from '../../test/fakeLibrary'
 import { mockNetwork } from '../../test/msw'
 import { renderWithProviders } from '../../test/renderWithProviders'
-import { gate, nextTask } from '../../test/settle'
+import { gate, nextTask, settledBeforeTeardown } from '../../test/settle'
 import { bridgeStore } from './bridge'
 import { InspectorPanel, register } from './index'
 import { inspectorStore } from './store'
@@ -156,7 +156,9 @@ beforeEach(() => {
   })
 })
 
-afterEach(() => {
+afterEach(async () => {
+  // A request still in flight would reach the next test's fake.
+  await settledBeforeTeardown()
   stopFakeLibrary()
   setUrlStoreForTesting(null)
   setToastBackendForTesting(null)

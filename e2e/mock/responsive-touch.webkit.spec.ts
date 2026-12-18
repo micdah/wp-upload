@@ -1,6 +1,7 @@
 import { devices, type Locator, type Page } from '@playwright/test'
 import { animationsFinished } from '../support/animations.ts'
 import { expect, test } from '../support/fixtures.ts'
+import { openLibrary } from '../support/settled.ts'
 
 // Responsive layouts on touch screens in WebKit, against the mock build like
 // grid-touch.webkit.spec.ts (and for the same reasons it accepts the proxy's
@@ -14,7 +15,6 @@ import { expect, test } from '../support/fixtures.ts'
 
 test.use({ browserName: 'webkit', ignoreHTTPSErrors: true })
 
-const LIBRARY = './'
 /** Longer than a double tap, which opens detail (core/ui/taps.ts). */
 const OPEN_TAP_GAP_MS = 400
 
@@ -28,12 +28,6 @@ function tiles(page: Page): Locator {
 
 function selected(page: Page): Locator {
   return page.locator('[data-mm-tile][aria-selected="true"]')
-}
-
-async function openLibrary(page: Page): Promise<void> {
-  await page.goto(LIBRARY)
-  await expect(tiles(page).first()).toBeVisible({ timeout: 20_000 })
-  await expect(tiles(page).nth(2)).not.toHaveAttribute('aria-label', 'Loading')
 }
 
 /** Neither a script nor a gesture can scroll the document. */

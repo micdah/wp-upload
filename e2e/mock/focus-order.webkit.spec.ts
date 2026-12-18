@@ -1,4 +1,3 @@
-import type { Page } from '@playwright/test'
 import { expect, test } from '../support/fixtures.ts'
 import {
   expectFocusOn,
@@ -9,6 +8,11 @@ import {
   tabUntil,
   walkTabOrder,
 } from '../support/focus.ts'
+import {
+  appSettled,
+  openLibrary,
+  openLibraryWithTree,
+} from '../support/settled.ts'
 
 // Tab order and focus return in WebKit, whose focus rules differ from
 // Chromium's (Safari only tabs to buttons and links with "Press Tab to
@@ -23,21 +27,19 @@ test.use({
   viewport: { width: 1194, height: 834 },
 })
 
-async function waitForGrid(page: Page): Promise<void> {
-  const tile = page.getByRole('grid', { name: 'Media' }).getByRole('gridcell')
-  await expect(tile.first()).not.toHaveAttribute('aria-label', 'Loading', {
-    timeout: 20_000,
-  })
-}
-
 test('the grid at iPad landscape width: toolbar, folders, centre, inspector', async ({
   page,
 }) => {
-  await page.goto('./')
-  await waitForGrid(page)
-  await expect(page.getByRole('tree', { name: 'Folders' })).toBeVisible()
+  // A WebKit screenshot for every Tab stop on the page: under a full parallel
+  // run this outlasts the default timeout.
+  test.slow()
+  await openLibraryWithTree(page)
   // The inspector starts collapsed below 1200 px; I opens it.
   await page.keyboard.press('i')
+  await expect(
+    page.getByRole('complementary', { name: 'Inspector' }),
+  ).toBeVisible()
+  await appSettled(page)
   const stops = await walkTabOrder(page)
   expect(landmarkOrder(stops)).toEqual([
     'banner',
@@ -58,8 +60,7 @@ test('the grid at iPad landscape width: toolbar, folders, centre, inspector', as
 test('focus returns to the opener after a dialog, a menu and detail', async ({
   page,
 }) => {
-  await page.goto('./')
-  await waitForGrid(page)
+  await openLibrary(page)
   await page.keyboard.press('ArrowRight')
   const tile = page.locator('[data-mm-tile="1085"]')
   await expect(tile).toBeFocused()

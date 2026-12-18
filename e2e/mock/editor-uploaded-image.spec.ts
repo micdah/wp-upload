@@ -8,6 +8,7 @@ import {
   toastWith,
 } from '../support/editor.ts'
 import { expect, test } from '../support/fixtures.ts'
+import { openLibrary } from '../support/settled.ts'
 import { expectDone, pickFiles } from '../support/upload.ts'
 
 // Editing an uploaded image in the mock: the fake draws the
@@ -75,15 +76,14 @@ async function rotateRightAndSave(page: Page, id: number): Promise<void> {
 test('an uploaded image shows its edit; Undo and Restore original bring it back', async ({
   page,
 }) => {
-  await page.goto('./?mock-scenario=normal&mock-job-speed=0.1')
-  await expect(page.locator('[data-mm-tile]').first()).toBeVisible({
-    timeout: 20_000,
-  })
+  await openLibrary(page, 'mock-scenario=normal&mock-job-speed=0.1')
   await pickFiles(page, [
     { name: NAME, mimeType: 'image/png', buffer: await redBlue(page) },
   ])
   await expectDone(page, 1)
-  const uploaded = page.locator('[data-mm-tile]').first()
+  // By name: the first tile is the upload only once the list has refetched.
+  const uploaded = page.getByRole('gridcell', { name: NAME })
+  await expect(uploaded).toBeVisible()
   const id = Number(await uploaded.getAttribute('data-mm-tile'))
   await expectTileShows(page, id, '60x40 rb')
 
@@ -99,7 +99,8 @@ test('an uploaded image shows its edit; Undo and Restore original bring it back'
   await page.keyboard.press('Escape')
   await expect(peek).toBeHidden()
 
-  await toastWith(page, SAVED).getByRole('button', { name: 'Undo' }).click()
+  // Mod+Z, not the toast's button: the checks above can outlast the toast.
+  await page.keyboard.press('ControlOrMeta+z')
   await expect(toastWith(page, 'Edit undone')).toBeVisible({ timeout: 15_000 })
   await expectTileShows(page, id, '60x40 rb')
 

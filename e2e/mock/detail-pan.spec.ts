@@ -1,13 +1,13 @@
 import type { Locator, Page } from '@playwright/test'
+import { animationsFinished } from '../support/animations.ts'
 import { expect, test } from '../support/fixtures.ts'
+import { appSettled, openLibrary } from '../support/settled.ts'
 
 // Panning a zoomed picture with a two-finger scroll, which must stay smooth
 // on an iPad. A burst of real wheel input over the stage at 100 %:
 // the browser scrolls the stage itself, so no main-thread work per event.
 // The numbers (frames, gaps, long tasks, DOM writes) are kept as a test
 // annotation so runs can be compared.
-
-const IMAGES = './?type=image'
 
 function detailOf(page: Page): Locator {
   return page.getByRole('region', { name: 'Detail' })
@@ -17,6 +17,7 @@ interface PanMetrics {
   wheels: number
   cancelled: number
   mutations: number
+  pictureSwaps: number
   longTasks: number
   frames: number
   worstGapMs: number
@@ -27,10 +28,8 @@ interface PanMetrics {
 test('a burst of 120 wheel events pans a zoomed picture smoothly, clamped at the edge', async ({
   page,
 }, testInfo) => {
-  await page.goto(IMAGES)
-  const tile = page.getByRole('gridcell').first()
-  await expect(tile).toBeVisible({ timeout: 20_000 })
-  await tile.dblclick()
+  await openLibrary(page, 'type=image')
+  await page.getByRole('gridcell').first().dblclick()
   const stage = page.locator('[data-mm-stage]')
   await expect(detailOf(page).locator('[data-mm-stage-media]')).toBeVisible()
   await page.keyboard.press('z')
@@ -42,6 +41,9 @@ test('a burst of 120 wheel events pans a zoomed picture smoothly, clamped at the
       ),
     )
     .toBe(true)
+  // Nothing left from opening and zooming to land during the burst.
+  await animationsFinished(page)
+  await appSettled(page)
   // Start at the top, so 120 × 10 px runs past the bottom edge only if the
   // picture is short: the clamp is checked either way.
   await stage.evaluate((element) => {
@@ -54,6 +56,7 @@ test('a burst of 120 wheel events pans a zoomed picture smoothly, clamped at the
       wheels: 0,
       cancelled: 0,
       mutations: 0,
+      pictureSwaps: 0,
       longTasks: 0,
       frames: [] as number[],
       running: true,
@@ -67,7 +70,17 @@ test('a burst of 120 wheel events pans a zoomed picture smoothly, clamped at the
       }, 0)
     })
     new MutationObserver((records) => {
-      metrics.mutations += records.length
+      for (const record of records) {
+        // The swap to a sharper picture loads in its own time.
+        const swap =
+          record.attributeName === 'src' &&
+          (record.target as Element).matches('[data-mm-stage-media]')
+        if (swap) {
+          metrics.pictureSwaps += 1
+        } else {
+          metrics.mutations += 1
+        }
+      }
     }).observe(stageElement, {
       attributes: true,
       childList: true,
@@ -109,6 +122,7 @@ test('a burst of 120 wheel events pans a zoomed picture smoothly, clamped at the
       wheels: number
       cancelled: number
       mutations: number
+      pictureSwaps: number
       longTasks: number
       frames: number[]
       running: boolean
@@ -125,6 +139,7 @@ test('a burst of 120 wheel events pans a zoomed picture smoothly, clamped at the
       wheels: raw.wheels,
       cancelled: raw.cancelled,
       mutations: raw.mutations,
+      pictureSwaps: raw.pictureSwaps,
       longTasks: raw.longTasks,
       frames: raw.frames.length,
       worstGapMs: Math.round(Math.max(0, ...gaps)),
@@ -141,6 +156,8 @@ test('a burst of 120 wheel events pans a zoomed picture smoothly, clamped at the
   // The browser's own scroll: nothing cancelled, nothing re-rendered.
   expect(metrics.cancelled).toBe(0)
   expect(metrics.mutations).toBe(0)
+  // At most the one upgrade to the sharper picture, never one per event.
+  expect(metrics.pictureSwaps).toBeLessThanOrEqual(1)
   // Long tasks are the whole page's (and the machine's): only reported.
   // A real guard: the document itself has nothing to scroll.
   expect(

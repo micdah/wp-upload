@@ -1,6 +1,7 @@
 import type { Locator, Page } from '@playwright/test'
 import { expect, test } from '../support/fixtures.ts'
-import { axe, banner, openLibrary, scenarioUrl } from '../support/system.ts'
+import { openLibraryWithTree } from '../support/settled.ts'
+import { axe, banner, scenarioUrl } from '../support/system.ts'
 
 // The plugin update icon in the built app: axe on the popover and on the
 // phone's
@@ -18,7 +19,7 @@ test.describe('plugin update icon', () => {
   test('stays after the banner is dismissed; the popover passes axe', async ({
     page,
   }, testInfo) => {
-    await openLibrary(page, scenarioUrl('plugin-update-available'))
+    await openLibraryWithTree(page, scenarioUrl('plugin-update-available'))
     const button = updateButton(page)
     // After the theme toggle, where the account menu follows when signed in.
     expect(
@@ -46,7 +47,7 @@ test.describe('plugin update icon', () => {
     test('the More entry and its dialog pass axe', async ({
       page,
     }, testInfo) => {
-      await openLibrary(page, scenarioUrl('plugin-update-available'))
+      await openLibraryWithTree(page, scenarioUrl('plugin-update-available'))
       await page.getByRole('button', { name: 'More' }).click()
       const item = page.getByRole('menuitem', { name: `${LABEL}…` })
       await expect(item).toBeVisible()
@@ -63,7 +64,7 @@ test.describe('plugin update icon', () => {
 
 test('the tablet toolbar keeps the icon on one row', async ({ page }) => {
   await page.setViewportSize({ width: 834, height: 1194 })
-  await openLibrary(page, scenarioUrl('plugin-update-available'))
+  await openLibraryWithTree(page, scenarioUrl('plugin-update-available'))
   await expect(updateButton(page)).toBeVisible()
   const overflow = await page
     .getByRole('banner')

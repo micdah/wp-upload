@@ -1,7 +1,9 @@
-import type {
-  RequestHandler,
-  UnhandledFrameHandle,
-  WebSocketHandler,
+import {
+  delay,
+  http,
+  type RequestHandler,
+  type UnhandledFrameHandle,
+  type WebSocketHandler,
 } from 'msw'
 
 // One MSW facade for both test projects. The `unit` project backs it with
@@ -96,4 +98,19 @@ export const onUnhandledFrame: UnhandledFrameHandle = ({ frame }) => {
 /** Returns and clears the unanswered API requests since the last call. */
 export function takeUnhandledApiRequests(): string[] {
   return unhandledApiRequests.splice(0, unhandledApiRequests.length)
+}
+
+/**
+ * Holds every request to `path` for `ms`, then lets the handlers behind it
+ * answer: the slow path a race needs, for one endpoint.
+ *
+ *   await renderLibrary({ handlers: [slowResponses(500, '*\/api/library/facets')] })
+ */
+export function slowResponses(
+  ms: number,
+  path = '*/api/library/*',
+): RequestHandler {
+  return http.all(path, async () => {
+    await delay(ms)
+  })
 }

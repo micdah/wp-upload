@@ -1,10 +1,10 @@
 import type { Page } from '@playwright/test'
 import { expect, test } from '../support/fixtures.ts'
+import { openLibrary } from '../support/settled.ts'
 import {
   deletePermanentlyFlow,
   expectTrashCount,
   folderRow,
-  LIBRARY,
   mediaTiles,
   tileById,
   trashAndRestoreFlow,
@@ -12,6 +12,7 @@ import {
 import { useVariant } from '../support/variants.ts'
 import {
   deleteMedia,
+  leaveApp,
   uniqueName,
   uploadImage,
   wpMedia,
@@ -33,6 +34,7 @@ test.beforeEach(() => {
 })
 
 test.afterEach(async ({ page }) => {
+  await leaveApp(page)
   for (const id of uploaded) {
     await deleteMedia(page.request, id)
   }
@@ -47,8 +49,7 @@ async function upload(page: Page, name: string): Promise<number> {
 
 /** The library searched for one uploaded image, its tile hydrated. */
 async function openUpload(page: Page, name: string, id: number) {
-  await page.goto(`${LIBRARY}?q=${name}`)
-  await expect(tileById(page, id)).toBeVisible({ timeout: 20_000 })
+  await openLibrary(page, `q=${name}`)
   await expect(mediaTiles(page)).toHaveCount(1)
   await expect(tileById(page, id)).toHaveAttribute('aria-label', `${name}.png`)
 }

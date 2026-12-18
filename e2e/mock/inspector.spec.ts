@@ -1,13 +1,12 @@
 import type { Locator, Page, TestInfo } from '@playwright/test'
 import { expectNoAxeViolationsInBothSchemes } from '../support/axe.ts'
 import { expect, test } from '../support/fixtures.ts'
+import { openLibrary } from '../support/settled.ts'
 
 // The inspector against the mock build under /wp-upload-mock/ (the fake
 // library): the summary and the alt-text pass, Save & next,
 // batch editing with Undo, the item's sections, and the Usage panel, with
 // axe in both colour schemes on each screen.
-
-const LIBRARY = './'
 
 function tiles(page: Page): Locator {
   return page.getByRole('gridcell')
@@ -23,11 +22,6 @@ function toastWith(page: Page, text: string | RegExp): Locator {
 
 function panel(page: Page): Locator {
   return page.getByTestId('inspector-panel')
-}
-
-async function openLibrary(page: Page, query = ''): Promise<void> {
-  await page.goto(`${LIBRARY}?${query.replace(/^&/, '')}`)
-  await expect(tiles(page).first()).toBeVisible({ timeout: 20_000 })
 }
 
 async function axe(page: Page, testInfo: TestInfo): Promise<void> {
