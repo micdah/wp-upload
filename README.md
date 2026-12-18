@@ -12,7 +12,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/micdah/wp-upload/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/micdah/wp-upload/ci.yml?branch=master&label=CI" alt="CI status"></a>
+  <a href="https://github.com/micdah/wp-upload/actions/workflows/build.yml"><img src="https://img.shields.io/github/actions/workflow/status/micdah/wp-upload/build.yml?branch=master&label=CI%20Build" alt="CI Build status"></a>
   <a href="https://github.com/micdah/wp-upload/tags"><img src="https://img.shields.io/github/v/tag/micdah/wp-upload?sort=semver&filter=v*&label=release" alt="Latest release"></a>
   <a href="https://github.com/micdah/wp-upload/pkgs/container/wp-upload"><img src="https://img.shields.io/badge/image-ghcr.io%2Fmicdah%2Fwp--upload-1971c2" alt="Container image: ghcr.io/micdah/wp-upload"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-8957e5" alt="License: MIT"></a>

@@ -38,7 +38,7 @@ npm workspaces (`server`, `client`, `e2e`, `plugin`) plus:
 
 ## Commands
 
-The `ci.yml` steps, before considering any change done:
+CI Build's checks (its `check` job), before considering any change done:
 
 ```sh
 npm ci
@@ -47,6 +47,7 @@ npm run typecheck -w client
 npm run build                  # builds client/dist
 npm run typecheck -w server
 npm run test -w server         # Vitest; reads client/dist, so build first
+npm run test:unit -w client
 ```
 
 The test tiers (details in `docs/development.md`):
