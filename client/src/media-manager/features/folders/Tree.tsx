@@ -552,9 +552,6 @@ export function Tree({
       case 'Backspace':
         if (folder) void actions.confirmDeleteFolder(folder.ref)
         break
-      case 'ContextMenu':
-        actions.openContextMenu(ref, 'row')
-        break
       case 'Escape': {
         const { menu, colorPicker } = folderUiStore.getState()
         if (menu !== null || colorPicker !== null) {
@@ -583,6 +580,9 @@ export function Tree({
         case 'm':
           if (folder) actions.moveFolderWithDialog(folder.ref)
           else actions.moveTargetsToFolder()
+          break
+        case '.':
+          actions.openContextMenu(ref, 'row')
           break
         default:
           handled = false

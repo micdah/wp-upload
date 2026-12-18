@@ -77,10 +77,10 @@ export function register(): void {
   }
   registered = true
 
-  // The keys (N, R, M, ContextMenu) are core's DEFAULT_BINDINGS. The
-  // commands stay available even when they can't do anything, so a press
-  // always explains itself in a toast instead of doing
-  // nothing.
+  // The keys (N, R, M) are core's DEFAULT_BINDINGS; `.` reaches the folder
+  // menu through items.context-menu when no tile is focused. The commands
+  // stay available even when they can't do anything, so a press always
+  // explains itself in a toast instead of doing nothing.
   implementCommand('folders.create', {
     run: async () => {
       const actions = await loadActions()

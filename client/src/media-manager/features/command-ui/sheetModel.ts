@@ -121,7 +121,10 @@ export interface MouseRow {
   gesture: string
 }
 
-/** The Mouse group: clicks focus, modifiers select, double-click opens. */
+/**
+ * The Mouse group: clicks focus, modifiers select, double-click opens, a
+ * right-click opens the item menu.
+ */
 export function mouseRows(mac: boolean, filebird: boolean): MouseRow[] {
   return [
     { label: 'Focus an item', gesture: 'Click or tap' },
@@ -132,6 +135,7 @@ export function mouseRows(mac: boolean, filebird: boolean): MouseRow[] {
     { label: 'Select the range from the focused item', gesture: 'Shift-click' },
     { label: 'Open in detail mode', gesture: 'Double-click or double tap' },
     { label: 'Select or deselect', gesture: 'Tap a showing check circle' },
+    { label: 'Item menu', gesture: 'Right-click or two-finger click' },
     ...(filebird
       ? [{ label: 'Move to a folder', gesture: 'Drag tiles onto a folder' }]
       : []),

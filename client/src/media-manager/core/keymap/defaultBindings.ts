@@ -51,11 +51,11 @@ export const DEFAULT_BINDINGS: readonly Binding[] = [
   { key: 'n', mode: 'grid', command: 'folders.create', group: 'Folders', folders: true },
   { key: 'r', mode: 'grid', command: 'folders.rename', label: 'Rename current/focused folder', group: 'Folders', folders: true },
   { key: 'm', mode: 'any', command: 'folders.move-to', label: 'Move selection to folder…', group: 'Folders', folders: true },
-  { key: 'ContextMenu', mode: 'grid', command: 'folders.context-menu', group: 'Folders', folders: true },
   // Files
   { key: 'u', mode: 'any', command: 'upload.pick', group: 'Files' },
   { key: 'Delete', mode: 'any', command: 'items.delete', label: 'Move to Trash', group: 'Files' },
   { key: 'Delete', shift: true, mode: 'any', command: 'items.delete', args: { permanent: true }, label: 'Delete permanently…', group: 'Files' },
+  { key: '.', mode: 'any', command: 'items.context-menu', label: 'Item or folder menu', group: 'Files' },
   // General
   { key: '?', mode: 'any', command: 'help.shortcuts', group: 'General' },
   { key: 'k', mod: true, mode: 'any', command: 'palette.open', group: 'General' },

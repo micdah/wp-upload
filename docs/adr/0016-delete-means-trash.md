@@ -13,8 +13,8 @@ deleting it. The iPad's Magic Keyboard has no forward Delete key.
 - **`Shift+Delete` deletes permanently,** with the Trash on or off, after a confirm that shows thumbnails and
   where the items are used, and asks the user to type the count for large batches.
 - `Backspace` and `Shift+Backspace` do the same as `Delete` and `Shift+Delete`.
-- **Remove from folder has no key.** It is in the Delete button's menu inside a folder, in detail's More menu
-  and in the palette.
+- **Remove from folder has no key.** It is offered in menus and the palette;
+  [behaviour.md](../behaviour.md#delete-trash-and-download) lists where.
 - With `MEDIA_TRASH` on, the app has a Trash view (Restore, Delete permanently, Empty Trash); a trashed item's
   inspector is read-only.
 

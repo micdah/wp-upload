@@ -41,6 +41,7 @@ import { FilterBar } from '../features/filters'
 import { FolderColumn } from '../features/folders'
 import { GridView } from '../features/grid'
 import { InspectorPanel } from '../features/inspector'
+import { ItemMenuLayer } from '../features/item-menu'
 import { PeekOverlay } from '../features/peek'
 import { PhoneChrome, SheetHandle } from '../features/phone'
 import { SystemBanners } from '../features/system'
@@ -171,6 +172,7 @@ export function Shell() {
 
       <UploadLayer />
       <CommandLayer />
+      <ItemMenuLayer />
       <PhoneChrome />
       <MediaDragPreview />
     </div>

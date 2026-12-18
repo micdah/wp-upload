@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
 import { runCommand } from '../../core/commands/registry'
 import { coreStore, isFoldersOpen } from '../../core/state'
+import { urlStore } from '../../core/url/useUrlState'
 import { failOnReactWarnings } from '../../test/consoleErrors'
 import { renderLibrary } from '../../test/renderLibrary'
 import { afterFrames, afterQueuedTimers } from '../../test/settle'
@@ -100,11 +101,11 @@ describe('the folder context menu', () => {
     expect(document.activeElement?.textContent).toMatch(/^Rename/)
   })
 
-  it('opens under the row with the ContextMenu key', async () => {
+  it('opens under the row with the . key', async () => {
     await renderColumn()
     const archive = row(/^Archive/)
     act(() => archive.focus())
-    await userEvent.keyboard('{ContextMenu}')
+    await userEvent.keyboard('.')
     const menu = await findMenu('Folder Archive')
     const at = underRow(archive)
     await waitFor(() => expectMenuAt(menu, at.x, at.y))
@@ -215,6 +216,15 @@ describe('the folder context menu', () => {
     await expectMenuClosed()
   })
 
+  it('closes when the URL’s folder changes', async () => {
+    await renderColumn()
+    await rightClick(row(/^Brand/))
+    await findMenu('Folder Brand')
+    act(() => urlStore().navigate({ folder: 15 }))
+    await expectMenuClosed()
+    expect(folderUiStore.getState().menu).toBeNull()
+  })
+
   it('closes when an item is chosen, and the item takes focus', async () => {
     await renderColumn()
     await rightClick(row(/^Press kit/))
@@ -268,12 +278,12 @@ describe('the folder context menu below 900 px (the drawer)', () => {
     expect(isFoldersOpen(coreStore.getState())).toBe(true)
   })
 
-  it('opens under the row with the ContextMenu key, and closes on a click outside', async () => {
+  it('opens under the row with the . key, and closes on a click outside', async () => {
     await renderDrawer()
     await openDrawer()
     const team = row(/^Team/)
     act(() => team.focus())
-    await userEvent.keyboard('{ContextMenu}')
+    await userEvent.keyboard('.')
     const menu = await findMenu('Folder Team')
     const at = underRow(team)
     await waitFor(() => expectMenuAt(menu, at.x, at.y))

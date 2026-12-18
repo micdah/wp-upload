@@ -73,7 +73,6 @@ export const ALLOWED_NAMED_KEYS: ReadonlySet<string> = new Set([
   'End',
   'PageUp',
   'PageDown',
-  'ContextMenu',
 ])
 
 const LETTER = /^[a-z]$/
@@ -219,7 +218,6 @@ const KEY_LABELS: Record<string, string> = {
   Escape: 'Esc',
   Delete: 'Delete',
   Backspace: 'Backspace',
-  ContextMenu: 'Menu',
 }
 
 export function isMacPlatform(): boolean {

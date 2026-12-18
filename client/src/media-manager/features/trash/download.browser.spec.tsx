@@ -100,6 +100,25 @@ describe('Download', () => {
     expect(screen.queryByText(/^Couldn’t download/)).toBeNull()
   })
 
+  it('`ids`: downloads those items, not the selection (the item menu)', async () => {
+    await renderLibrary()
+    const requested = recordDownloads()
+    const [a, b, c] = [...(getCurrentCollection()?.ids ?? [])].slice(0, 3) as [
+      number,
+      number,
+      number,
+    ]
+    act(() => coreStore.getState().setSelection([a, b]))
+    act(() => {
+      runCommand('items.download', { ids: [c] })
+    })
+    await waitFor(() =>
+      expect(requested).toEqual([
+        `api/library/items/${c}/download?variant=original`,
+      ]),
+    )
+  })
+
   it('several items: asks first, then downloads them one after another', async () => {
     await renderLibrary()
     const requested = recordDownloads()

@@ -138,7 +138,6 @@ describe('layout rule', () => {
       'n',
       'r',
       'm',
-      'ContextMenu',
     ])
     expect(folderKeys(sheetBindings({ filebird: false }))).toEqual([])
     // Hidden bindings never show; the keys themselves stay registered.

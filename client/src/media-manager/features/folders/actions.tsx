@@ -1071,7 +1071,7 @@ export async function setFolderColor(
 
 // ---- Menus and the Move dialog ------------------------------------------------------------------
 
-/** Opens the context menu of a row (right-click, the ContextMenu key). */
+/** Opens the context menu of a row (right-click, the . key). */
 export function openContextMenu(row: RowRef, anchor: MenuAnchor): void {
   if (!guardFolderChange('folder-create')) {
     return

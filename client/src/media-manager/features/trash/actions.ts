@@ -139,8 +139,9 @@ function keyboardInCenter(): boolean {
 
 /**
  * The removed items leave the selection; in grid mode (and the Trash) the
- * selection clears and focus moves to the item that took the first removed
- * one's place. Detail steps on by itself once the cache says the item is
+ * selection clears, unless the items were outside it (the item menu on an
+ * unselected tile, ADR 0015), and focus moves to the item that took the
+ * first removed one's place. Detail steps on by itself once the cache says the item is
  * gone. Returns what puts it back when nothing was removed.
  */
 function settleAfterRemoval(ids: readonly number[]): () => void {
@@ -160,7 +161,9 @@ function settleAfterRemoval(ids: readonly number[]): () => void {
   const shown = order.some((id) => removed.has(id))
   const next = successorAfterRemoval(order, removed)
   const moveKeyboard = keyboardInCenter()
-  core.setSelection([])
+  if (ids.some((id) => core.selection.has(id))) {
+    core.setSelection([])
+  }
   if (shown) {
     core.setFocus(next)
     if (next !== null) {
@@ -545,9 +548,12 @@ function startItemDownload(item: Item | null, id: number): void {
   startDownload(libraryApi.downloadUrl(id, 'original'), downloadFailed(name))
 }
 
-/** `items.download`: one file at once; several one by one, when asked. */
-export async function downloadTargets(): Promise<void> {
-  const ids = currentItemTargets()
+/**
+ * `items.download`: one file at once; several one by one, when asked.
+ * `only`: those items instead of the targets.
+ */
+export async function downloadTargets(only?: readonly number[]): Promise<void> {
+  const ids = only ? [...only] : currentItemTargets()
   if (ids.length === 0) {
     announce(MESSAGES.downloadWhat)
     return

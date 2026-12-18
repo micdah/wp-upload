@@ -382,13 +382,6 @@
 
 /* --- Menus ------------------------------------------------------------------ */
 
-.menuPoint {
-  position: fixed;
-  width: 1px;
-  height: 1px;
-  pointer-events: none;
-}
-
 .dangerItem {
   color: var(--danger);
 }

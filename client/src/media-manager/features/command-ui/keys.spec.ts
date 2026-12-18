@@ -33,7 +33,6 @@ describe('chordParts', () => {
     expect(label('Escape')).toEqual(['Esc'])
     expect(label('Delete')).toEqual(['Del'])
     expect(label(' ')).toEqual(['Space'])
-    expect(label('ContextMenu')).toEqual(['Menu'])
     expect(label('PageUp')).toEqual(['PgUp'])
     expect(label('Home')).toEqual(['Home'])
     expect(label('Enter')).toEqual(['Enter'])

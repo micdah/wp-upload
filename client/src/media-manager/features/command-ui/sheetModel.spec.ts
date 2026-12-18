@@ -104,6 +104,7 @@ describe('buildSheet', () => {
       'Upload files: u',
       'Move to Trash: Delete or Backspace',
       'Delete permanently…: Shift+Delete or Shift+Backspace',
+      'Item or folder menu: .',
     ])
   })
 
@@ -133,9 +134,14 @@ describe('buildSheet', () => {
       'New folder: n',
       'Rename current/focused folder: r',
       'Move selection to folder…: m',
-      'Folder menu: ContextMenu',
     ])
     expect(sheet(false).map((group) => group.name)).not.toContain('Folders')
+  })
+
+  it('lists the item menu key with and without FileBird', () => {
+    for (const filebird of [true, false]) {
+      expect(rows(sheet(filebird), 'Files')).toContain('Item or folder menu: .')
+    }
   })
 })
 
@@ -150,6 +156,10 @@ describe('mouseRows', () => {
       },
       { label: 'Open in detail mode', gesture: 'Double-click or double tap' },
       { label: 'Select or deselect', gesture: 'Tap a showing check circle' },
+      {
+        label: 'Item menu',
+        gesture: 'Right-click or two-finger click',
+      },
       { label: 'Move to a folder', gesture: 'Drag tiles onto a folder' },
       { label: 'Upload', gesture: 'Drop files anywhere' },
     ])
