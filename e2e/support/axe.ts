@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright'
 import type { Page, TestInfo } from '@playwright/test'
-import { animationsFinished } from './animations.ts'
+import { animationsFinished, overlaysOpaque } from './animations.ts'
 import { expect } from './fixtures.ts'
 
 // Axe for the e2e suites: every screen is checked in both colour schemes.
@@ -93,6 +93,7 @@ export async function expectNoAxeViolationsInBothSchemes(
 ): Promise<void> {
   await withReducedMotion(page, async () => {
     await animationsFinished(page)
+    await overlaysOpaque(page)
     for (const colorScheme of COLOR_SCHEMES) {
       if (colorScheme !== 'light') {
         await page.emulateMedia({ colorScheme })
@@ -101,6 +102,7 @@ export async function expectNoAxeViolationsInBothSchemes(
           colorScheme,
         )
         await animationsFinished(page)
+        await overlaysOpaque(page)
       }
       await expectNoAxeViolations(page, testInfo, { ...options, colorScheme })
     }
