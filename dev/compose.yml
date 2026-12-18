@@ -109,6 +109,9 @@ services:
         PLAYWRIGHT_VERSION: ${WPU_PLAYWRIGHT_VERSION}
         PLAYWRIGHT_IMAGE: ${WPU_PLAYWRIGHT_IMAGE:?run this stack through dev/run}
         NODE_IMAGE: ${WPU_NODE_IMAGE:?run this stack through dev/run}
+      labels:
+        # Lets build_runner_image (dev/lib/suites.sh) skip the build when the inputs are unchanged.
+        wpu.runner-inputs: ${WPU_RUNNER_INPUTS_HASH:-}
     user: "${WPU_UID:?run this stack through dev/run}:${WPU_GID:?run this stack through dev/run}"
     init: true
     shm_size: 1gb

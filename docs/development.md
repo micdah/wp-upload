@@ -86,7 +86,9 @@ commands. `dev/run --help` lists everything; the main parts:
   plugin, a `runner` container in which every test command runs (Node and the pinned Playwright browsers),
   the **production image** of the app, and an nginx proxy that serves the app under `/wp-upload/` with the
   prefix stripped, the mock build under its own sub-path, and WordPress over TLS signed by a dev CA that only
-  the stack trusts.
+  the stack trusts. `up test` builds the app image and the plugin (with the runner image) while WordPress
+  starts, each with its own log in `test-results/up/`. A runner image built from the current inputs isn't
+  built again.
 - **Isolation.** Each worktree gets its own Compose project and port block, derived from its path, so
   parallel worktrees and CI jobs never share a stack.
 - **Deterministic data.** `dev/run seed small|large` seeds with fixed randomness and dates, then snapshots the
