@@ -51,10 +51,11 @@ in. URL parameters set the scene:
 | `?mock-images=picsum` | Real photos instead of generated placeholders |
 | `?mock-items=<n>` | A generated library of that size |
 | `?mock-latency=<ms>`, `?mock-job-speed=<factor>`, `?mock-offline-after=<ms>` | Slower reads and writes; job durations times the factor (0 finishes at once); WordPress goes away after that time |
-| `?mock-keylog`, `?mock-gesturelog` | Show the key and gesture events the page receives (for debugging on devices) |
+| `?mock-editor-fault=<fault>` | Every image job of the tab fails that way (the faults are listed in `client/src/media-manager/mocks/handlers/editor.ts`) |
+| `?mock-keylog`, `?mock-gesturelog`, `?mock-uploadlog` | Show the key and gesture events the page receives, or the upload requests the mock reads (for debugging on devices) |
 
 Scenarios combine with commas (`?mock-scenario=author,trash`) and are remembered for the tab. A small
-switcher in the bottom-left corner changes them (`client/src/media-manager/mocks/devtools.ts`).
+switcher in the bottom-left corner changes them (`client/src/media-manager/mocks/scenarioSwitcher.ts`).
 
 ### On a phone or tablet (the LAN HTTPS mock)
 

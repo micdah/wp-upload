@@ -65,8 +65,6 @@ const EVENT_TYPES = [
 function createPanel(): HTMLElement {
   const panel = document.createElement('div')
   panel.id = PANEL_ID
-  // The e2e axe checks skip the mock's own dev UI.
-  panel.dataset.mockDevtools = ''
   panel.setAttribute('aria-hidden', 'true')
   Object.assign(panel.style, {
     position: 'fixed',

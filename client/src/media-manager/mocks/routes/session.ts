@@ -1,7 +1,7 @@
 // The app-root `session` endpoint (log in, log out, current user), as the
 // server answers it (server/src/routes/session.ts), so the login screen and
 // the session-expired flow work in the mock. Any password logs in except
-// `wrong`. Devtools can expire the session (devtools.ts).
+// `wrong`. Tests expire the session through `session.loggedIn`.
 
 import { HttpResponse, http } from 'msw'
 import { mockContext } from '../context'

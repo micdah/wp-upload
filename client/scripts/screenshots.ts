@@ -71,7 +71,8 @@ const SPRING = 7
 const USED_IMAGE = 1084
 
 // The mock's own scenario switcher isn't part of the app.
-const HIDE_MOCK_SWITCHER = '[data-mock-devtools] { display: none !important; }'
+const HIDE_MOCK_SWITCHER =
+  '[data-mock-scenario-switcher] { display: none !important; }'
 
 // ---- Photo cache -------------------------------------------------------------
 

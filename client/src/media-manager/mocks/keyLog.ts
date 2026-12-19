@@ -31,8 +31,6 @@ function describeTarget(target: EventTarget | null): string {
 function createPanel(): HTMLElement {
   const panel = document.createElement('div')
   panel.id = PANEL_ID
-  // The e2e axe checks skip the mock's own dev UI.
-  panel.dataset.mockDevtools = ''
   panel.setAttribute('aria-hidden', 'true')
   Object.assign(panel.style, {
     position: 'fixed',
@@ -54,8 +52,10 @@ function createPanel(): HTMLElement {
 }
 
 /** Installs the key log when the page was opened with `?mock-keylog`. */
-export function installKeyLogIfRequested(): void {
-  if (!new URLSearchParams(window.location.search).has(PARAM)) {
+export function installKeyLogIfRequested(
+  search = window.location.search,
+): void {
+  if (!new URLSearchParams(search).has(PARAM)) {
     return
   }
   const panel = createPanel()

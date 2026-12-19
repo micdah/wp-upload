@@ -11,11 +11,11 @@ import sampleAudio from '../../../../dev/fixtures/sample.mp3?url'
 import sampleVideo from '../../../../dev/fixtures/sample.mp4?url'
 import samplePdf from '../../../../dev/fixtures/sample.pdf?url'
 import { createMockContext, type MockContext, setMockContext } from './context'
-import { installDevtools } from './devtools'
 import { installDownloadLinks } from './downloads'
 import { installGestureLogIfRequested } from './gestureLog'
 import { handlers } from './handlers'
 import { installKeyLogIfRequested } from './keyLog'
+import { installScenarioSwitcher } from './scenarioSwitcher'
 import { browserSettings } from './scenarios'
 import { installUploadLogIfRequested } from './uploadLog'
 import { ALIVE_HEADER, PING_PATH, WORKER_SCRIPT } from './watchdog'
@@ -54,7 +54,7 @@ export async function startMockWorker(): Promise<MockContext> {
     quiet: true,
   })
   installWorkerWatchdog()
-  installDevtools(context, worker)
+  installScenarioSwitcher(context)
   installDownloadLinks()
   installKeyLogIfRequested()
   installGestureLogIfRequested()
