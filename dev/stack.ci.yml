@@ -1,6 +1,7 @@
-# CI only: the buildx GitHub Actions cache for the image builds. It only affects speed. Needs a
-# docker-container builder (setup-buildx-action) and the Actions runtime token in the
-# environment (ghaction-github-runtime).
+# CI only: the buildx GitHub Actions cache for the app image build. It only affects speed. Needs
+# a docker-container builder (setup-buildx-action) and the Actions runtime token in the
+# environment (ghaction-github-runtime). The tests image has none: it is almost all the
+# upstream Playwright image, which pulling fetches about as fast as the cache would.
 services:
   app:
     build:
@@ -8,9 +9,3 @@ services:
         - type=gha,scope=wpu-app
       cache_to:
         - type=gha,mode=max,scope=wpu-app
-  tests:
-    build:
-      cache_from:
-        - type=gha,scope=wpu-tests
-      cache_to:
-        - type=gha,mode=max,scope=wpu-tests

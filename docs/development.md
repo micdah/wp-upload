@@ -235,13 +235,25 @@ A new push to the pull request cancels the run in progress. Its jobs run the sam
 | Job | Runs |
 |---|---|
 | `static` | `npm run check`, `npm run typecheck`, `npm run check:plugin`, the plugin version-bump check against the pull request's base commit, and the dependency audit; uploads the plugin zip |
-| `unit` | the scripts' tests, the client build, the server's and the client's unit tests (Chromium and WebKit) |
-| `integration` (three runners) | `npm run stack:up`, then a third of `npm run test:integration` each (`--shard`) |
-| `plugin-oldest` | the API tests against the oldest supported plugin release (ADR 0010) |
+| `unit` | the scripts' tests, the client build, the server's unit tests and the client's tests in Node |
+| `client-browser` (two runners) | half each of the client's browser tests, Chromium and WebKit (`npm run test:browser -w client -- --shard`) |
+| `integration` (four runners) | `npm run stack:up`, then half of one Playwright project each: `browser` or `api` (`npm run test:integration -- --project … --shard …`) |
+| `plugin-oldest` (two runners) | half each of the API tests against the oldest supported plugin release (ADR 0010) |
+| `summary` | one test summary on the run's page, from every suite's JUnit report, also when tests fail |
+| `CI Test` | passes only when every job above but `summary` passed: the one check branch protection needs |
 
-What CI adds: parallel jobs, the shards, a cache of the seed snapshot keyed on a hash of the seed's inputs,
-the GitHub Actions build cache for the images (`CI=true` makes `dev/compose` use it), and Playwright refusing
-`.only`. Caches only affect speed.
+Browser specs and API specs are split separately, because the browser specs are slower and would otherwise
+gather in one shard.
+
+What CI adds: parallel jobs, the shards, caches (the seed snapshots, keyed on a hash of the seed's inputs and
+the plugin build; Playwright's browsers; the GitHub Actions build cache for the app image, which `CI=true`
+makes `dev/compose` use), Playwright refusing `.only` and annotating failures, and the test summary. Caches
+only affect speed.
+
+**JUnit reports.** Every suite writes one to `test-results/junit/` (locally too): `server.xml`, `client.xml`,
+`scripts.xml` and `integration.xml`. `node scripts/test-summary.mjs "<label>=<report>" ...` turns them into
+the summary CI shows: totals per suite, each failure with its error, the slowest tests, and every test in a
+collapsed list. The integration suite also names every test file slower than a minute.
 
 **CI Build** (`.github/workflows/build.yml`) runs on every push to `master` and on manual dispatch, one run at
 a time and never cancelled. Its `check` job runs `npm ci`, `npm run check`, both typechecks, the client
