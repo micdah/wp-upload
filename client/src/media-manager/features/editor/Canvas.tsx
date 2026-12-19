@@ -541,6 +541,14 @@ export default function Canvas() {
     }, NUDGE_QUIET_MS)
   }
 
+  // The panel's fields show the committed crop, so a pending nudge mustn't
+  // leave them stale. A drag commits when it ends.
+  const onBlur = () => {
+    if (drag.current === null) {
+      flushNudge()
+    }
+  }
+
   if (!session) {
     return null
   }
@@ -645,6 +653,7 @@ export default function Canvas() {
             onPointerCancel={endDrag}
             onLostPointerCapture={endDrag}
             onKeyDown={onKeyDown}
+            onBlur={onBlur}
           >
             <div className={classes.grid} aria-hidden />
             {HANDLES.map((handle) => (
