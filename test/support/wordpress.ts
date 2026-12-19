@@ -115,6 +115,8 @@ export async function uploadImage(
   request: APIRequestContext,
   user: WpUser,
   name: string,
+  width = 96,
+  height = 64,
 ): Promise<number> {
   const response = await request.post(wpRoute('wp/v2/media'), {
     headers: {
@@ -122,7 +124,7 @@ export async function uploadImage(
       'Content-Type': 'image/png',
       'Content-Disposition': `attachment; filename="${name}.png"`,
     },
-    data: solidPng(96, 64),
+    data: solidPng(width, height),
   })
   expect(response.status(), `upload ${name}.png as ${user}`).toBe(201)
   return ((await response.json()) as { id: number }).id

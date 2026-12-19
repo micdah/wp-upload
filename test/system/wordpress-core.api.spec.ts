@@ -2,7 +2,10 @@ import { expect, apiTest as test } from '../support/fixtures.ts'
 import { useStackEnv } from '../support/server-in-process.ts'
 import {
   createPost,
+  deleteMedia,
   deletePost,
+  uniqueName,
+  uploadImage,
   wp,
   wpJson,
   wpRoute,
@@ -65,28 +68,38 @@ test('include= hydrates 100 ids in any status, with only the asked fields', asyn
   }
 })
 
-test('the tile view carries the generated sizes', async ({ request }) => {
-  const images = await wpJson<{ id: number }[]>(
+test('the tile view carries the sizes WordPress generated', async ({
+  request,
+}) => {
+  // Its own upload, big enough for sub-sizes: other specs' leftovers in the
+  // library may be too small for any.
+  const id = await uploadImage(
     request,
     'app',
-    'GET',
-    'wp/v2/media?per_page=5&media_type=image&mime_type=image/jpeg&_fields=id',
+    uniqueName('tilesizes'),
+    800,
+    600,
   )
-  expect(images.length).toBeGreaterThan(0)
-  const media = await wpJson<Media[]>(
-    request,
-    'app',
-    'GET',
-    `wp/v2/media?${hydrationQuery(
-      images.map((entry) => entry.id),
-      'tile',
-    )}`,
-  )
-  for (const entry of media) {
-    const generated = Object.keys(entry.media_details?.sizes ?? {}).filter(
-      (name) => name !== 'full',
+  try {
+    const [entry] = await wpJson<Media[]>(
+      request,
+      'app',
+      'GET',
+      `wp/v2/media?${hydrationQuery([id], 'tile')}`,
     )
-    expect(generated.length, `item ${entry.id}`).toBeGreaterThan(0)
+    const sizes = entry?.media_details?.sizes ?? {}
+    expect(Object.keys(sizes)).toEqual(
+      expect.arrayContaining(['thumbnail', 'medium', 'full']),
+    )
+    for (const [name, size] of Object.entries(sizes)) {
+      expect(size, name).toMatchObject({
+        source_url: expect.any(String),
+        width: expect.any(Number),
+        height: expect.any(Number),
+      })
+    }
+  } finally {
+    await deleteMedia(request, id)
   }
 })
 
