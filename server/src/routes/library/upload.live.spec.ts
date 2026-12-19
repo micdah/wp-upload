@@ -9,6 +9,7 @@ import request from 'supertest'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import {
   JobAcceptedSchema,
+  UploadJobListSchema,
   UploadJobSchema,
 } from '../../../../shared/library-api.schema.ts'
 import type { UploadJob } from '../../../../shared/library-api.ts'
@@ -311,6 +312,23 @@ describe.skipIf(!info)(
         expect(item.missing_image_sizes).toEqual([])
         expect(item.source_url).not.toMatch(/-\d+(-scaled)?\.jpg$/)
       }
+
+      // The finished jobs stay listed for other tabs until a user removes one.
+      const listed = async () =>
+        UploadJobListSchema.parse((await request(app).get('/upload/jobs')).body)
+          .jobs
+      const first = jobs[0] as UploadJob
+      expect((await listed()).find((job) => job.id === first.id)).toMatchObject(
+        {
+          state: 'succeeded',
+          filename: names[0],
+          mime: 'image/jpeg',
+          folder: null,
+        },
+      )
+      const removed = await request(app).delete(`/upload/jobs/${first.id}`)
+      expect(removed.status).toBe(204)
+      expect((await listed()).map((job) => job.id)).not.toContain(first.id)
     }, 600_000)
 
     it('resumes on retry when post-process kept failing, without uploading again', async () => {

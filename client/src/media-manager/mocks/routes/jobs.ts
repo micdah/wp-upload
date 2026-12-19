@@ -44,6 +44,19 @@ async function readFile(
   }
 }
 
+/**
+ * The `batch` field of `POST upload`. The fake reads `width` and `height`
+ * from the file itself, so it ignores those fields.
+ */
+export function batchField(form: FormData): string | null {
+  const raw = form.get('batch')
+  if (raw === null || raw === '') return null
+  if (typeof raw !== 'string' || !/^[A-Za-z0-9-]{1,64}$/.test(raw)) {
+    throw invalidRequest('batch')
+  }
+  return raw
+}
+
 export const jobRoutes = [
   libraryRoute({
     method: 'post',
@@ -143,7 +156,7 @@ export const jobRoutes = [
         }
         folder = Number(rawFolder)
       }
-      return accepted(library.startUpload(file, folder))
+      return accepted(library.startUpload(file, folder, batchField(form)))
     },
   }),
 
@@ -152,9 +165,11 @@ export const jobRoutes = [
     path: 'upload/jobs',
     query: ['ids'],
     handle: ({ library, search }) =>
-      json(S.JobsResponseSchema, {
-        jobs: library.jobLookups(jobIdsParam(search, LIMITS.jobIds), true),
-      }),
+      search.has('ids')
+        ? json(S.JobsResponseSchema, {
+            jobs: library.jobLookups(jobIdsParam(search, LIMITS.jobIds), true),
+          })
+        : json(S.UploadJobListSchema, library.uploadJobList()),
   }),
 
   libraryRoute({
@@ -166,7 +181,7 @@ export const jobRoutes = [
       if (typeof id !== 'string') {
         return apiError(404, 'job_not_found', 'Unknown upload.')
       }
-      library.cancelUpload(id)
+      library.dismissUpload(id)
       return new HttpResponse(null, { status: 204 })
     },
   }),

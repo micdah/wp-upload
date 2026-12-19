@@ -4,6 +4,9 @@
 // first reaches its end (`settle`), and that is when it changes the library.
 // No timers: the library settles due jobs at the start of every request
 // (`tick`), so a manual clock drives everything in tests.
+//
+// Upload jobs are listed (`upload/jobs` without ids) until a user dismisses
+// them or they expire; the uploads revision changes with that list.
 
 import type {
   ApiError,
@@ -11,6 +14,7 @@ import type {
   Job,
   JobLookup,
   RegenerateJobResult,
+  UploadJob,
   UploadJobResult,
 } from '../../../../../shared/library-api.ts'
 import { LIMITS } from '../../../../../shared/library-api.ts'
@@ -42,8 +46,18 @@ interface JobBase<K extends FakeJobKind, R> {
   finishedAt: number | null
 }
 
+/** What an upload job records about its file. */
+export type UploadFacts = Pick<
+  UploadJob,
+  'filename' | 'folder' | 'size' | 'mime' | 'width' | 'height' | 'batch'
+>
+
 export type FakeJob =
-  | (JobBase<'upload', UploadJobResult> & { filename: string })
+  | (JobBase<'upload', UploadJobResult> & {
+      facts: UploadFacts
+      /** removed by a user: unlisted, looked up as `dismissed` */
+      dismissed?: boolean
+    })
   | (JobBase<'edit' | 'edit-undo' | 'restore' | 'replace', ImageJobResult> & {
       itemId: number
     })
@@ -66,6 +80,7 @@ function endOf(job: FakeJob): number {
 export class JobRegistry {
   private readonly jobs = new Map<string, FakeJob>()
   private counter = 0
+  private uploadListChanges = 0
 
   /** Ids look like UUIDs and are unique per registry. */
   private nextId(): string {
@@ -82,6 +97,7 @@ export class JobRegistry {
       outcome: null,
       finishedAt: null,
     } as FakeJob)
+    if (job.kind === 'upload') this.uploadListChanges++
     return id
   }
 
@@ -98,6 +114,7 @@ export class JobRegistry {
         now - job.finishedAt > LIMITS.finishedJobTtlMs
       ) {
         this.jobs.delete(id)
+        if (job.kind === 'upload' && !job.dismissed) this.uploadListChanges++
       }
     }
   }
@@ -111,14 +128,45 @@ export class JobRegistry {
     return this.jobs.get(id)
   }
 
-  /** Cancels an unfinished upload. False when unknown or finished. */
-  cancelUpload(id: string): boolean {
+  /**
+   * Removes an upload from the list; an unfinished one is cancelled (it
+   * never changes the library). False when unknown.
+   */
+  dismissUpload(id: string, now: number): boolean {
     const job = this.jobs.get(id)
-    if (job?.kind !== 'upload' || job.outcome !== null) {
-      return false
+    if (job?.kind !== 'upload') return false
+    if (job.dismissed) return true
+    job.dismissed = true
+    this.uploadListChanges++
+    if (job.outcome === null) {
+      job.outcome = {
+        state: 'failed',
+        error: { code: 'cancelled', message: 'The upload was cancelled.' },
+      }
+      job.finishedAt = now
     }
-    this.jobs.delete(id)
     return true
+  }
+
+  /** The upload jobs not dismissed, in start order. */
+  listUploads(now: number): UploadJob[] {
+    const list: UploadJob[] = []
+    for (const job of this.jobs.values()) {
+      if (job.kind === 'upload' && !job.dismissed) {
+        list.push(toDto(job, now) as UploadJob)
+      }
+    }
+    return list
+  }
+
+  /** Changes with the upload list; null while it is empty. */
+  uploadsRevision(): string | null {
+    for (const job of this.jobs.values()) {
+      if (job.kind === 'upload' && !job.dismissed) {
+        return `fake:${this.uploadListChanges}`
+      }
+    }
+    return null
   }
 
   lookup(id: string, now: number, uploadsOnly: boolean): JobLookup {
@@ -126,6 +174,8 @@ export class JobRegistry {
     if (!job || (uploadsOnly && job.kind !== 'upload')) {
       return { id, state: 'not_found' }
     }
+    if (job.kind === 'upload' && job.dismissed)
+      return { id, state: 'dismissed' }
     return toDto(job, now)
   }
 }
@@ -182,7 +232,7 @@ function toDto(job: FakeJob, now: number): Job {
       return {
         ...common,
         kind: 'upload',
-        filename: job.filename,
+        ...job.facts,
         result: job.outcome?.state === 'succeeded' ? job.outcome.result : null,
       }
     case 'regenerate':

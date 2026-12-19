@@ -329,7 +329,7 @@ call changes `wpu_rev` ([The library revision (`wpu_rev`)](#the-library-revision
 Cheap change detection; the server polls it ([server-api.md, “The library
 revision”](server-api.md#the-library-revision)). **Bumps rev:** no.
 
-**Response 200:** `{ rev: string; index: IndexStatus }` (`RevResponse`):
+**Response 200:** `{ rev: string; index: IndexStatus }` (`PluginRevResponse`):
 
 ```json
 { "rev": "1795867200000", "index": { "media": { "state": "ready", "done": 20, "total": 20 }, "usage": { "state": "ready", "done": 8, "total": 8 } } }

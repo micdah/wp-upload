@@ -93,6 +93,10 @@ The reasons for each step are in ADR 0006.
    else by the upload token among the current user's own items, and finishes a found item with core's
    `post-process` within a time budget. A lookup that can't answer keeps the token for a retry. An item
    found after a 4xx is finished with a warning.
+5. **Reconnecting.** The server lists its upload jobs, and `rev` carries a value that changes with that
+   list. When it changes, every tab reads the list and adopts the jobs it doesn't have: after a reload, or
+   when another tab or device started them. Adopted jobs are followed by the same poll, outside the
+   per-browser parallel-uploads setting. Removing a row removes the job from the list for every tab.
 
 Details: [server-api.md, “Upload”](server-api.md#upload).
 

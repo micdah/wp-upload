@@ -340,7 +340,7 @@ function bend(
       itemId: fault.itemId ?? 0,
     }
   }
-  if (lookup.state === 'not_found') {
+  if (lookup.state === 'not_found' || lookup.state === 'dismissed') {
     return lookup
   }
   if (fault.fault === 'slow' && now - fault.startedAt < slowMs) {

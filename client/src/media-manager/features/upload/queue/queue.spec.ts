@@ -38,6 +38,8 @@ function deferred<T>(): Deferred<T> & { promise: Promise<T> } {
 interface StartCall extends Deferred<JobAccepted> {
   name: string
   folder: number
+  batch: string
+  width: number | null
   signal: AbortSignal
   progress(loaded: number, total: number): void
 }
@@ -52,6 +54,7 @@ class FakeTransport implements UploadTransport {
     ids: readonly string[]
     signal: AbortSignal
   })[] = []
+  /** Job ids dismissed on the server (cancelled while running). */
   readonly cancelled: string[] = []
 
   start: UploadTransport['start'] = (file, options) => {
@@ -63,6 +66,8 @@ class FakeTransport implements UploadTransport {
       ...call,
       name: file.name,
       folder: options.folder,
+      batch: options.batch,
+      width: options.width,
       signal: options.signal,
       progress: (loaded, total) => options.onProgress({ loaded, total }),
     })
@@ -75,7 +80,7 @@ class FakeTransport implements UploadTransport {
     return call.promise
   }
 
-  cancel: UploadTransport['cancel'] = (jobId) => {
+  dismiss: UploadTransport['dismiss'] = (jobId) => {
     this.cancelled.push(jobId)
     return Promise.resolve(true)
   }
@@ -170,6 +175,12 @@ function job(
     progress: null,
     error: null,
     filename: 'x.jpg',
+    folder: null,
+    size: 1000,
+    mime: 'image/jpeg',
+    width: null,
+    height: null,
+    batch: null,
     result: null,
     ...patch,
   }
@@ -192,9 +203,11 @@ function setup(options: { stored?: string; serverLimit?: number | null } = {}) {
     storage.setItem(CONCURRENCY_KEY, options.stored)
   }
   let clock = 1_000
+  let batches = 0
   const queue = new UploadQueue({
     transport,
     storage,
+    newBatchId: () => `batch-${++batches}`,
     now: () => clock,
     setTimer: timers.set,
     clearTimer: timers.clear,
@@ -826,7 +839,7 @@ describe('clearing', () => {
     transport.startOf('b').progress(1000, 1000)
     const sending = transport.startOf('c')
     const answers = new Map<string, Deferred<boolean>>()
-    transport.cancel = (jobId) => {
+    transport.dismiss = (jobId) => {
       transport.cancelled.push(jobId)
       const answer = deferred<boolean>()
       answers.set(jobId, answer)
@@ -853,5 +866,213 @@ describe('clearing', () => {
     answers.get('job-b')?.reject(new Error('Network'))
     await flush()
     expect(settled).toBe(true)
+  })
+})
+
+// --- Server jobs from other pages ------------------------------------------
+
+describe('adopting server jobs', () => {
+  it('adds rows in the job’s state, grouped by batch, without a file', async () => {
+    const { queue, statuses } = setup()
+    const keys = queue.adopt(
+      [
+        job('j1', 'succeeded', {
+          ...succeeded('j1', 7),
+          filename: 'a.jpg',
+          batch: 'x',
+        }),
+        job('j2', 'processing', { filename: 'b.jpg', batch: 'x', folder: 15 }),
+        job('j4', 'failed', {
+          filename: 'd.pdf',
+          mime: 'application/pdf',
+          error: { code: 'wp_error', message: 'WordPress said no.' },
+        }),
+      ],
+      'before',
+    )
+    keys.push(
+      ...queue.adopt(
+        [
+          job('j3', 'queued', {
+            filename: 'c.png',
+            batch: 'y',
+            mime: 'image/png',
+            width: 400,
+            height: 300,
+            createdAt: '2026-11-22T12:01:00Z',
+          }),
+          // A batch keeps the origin it was first seen with.
+          job('j5', 'processing', { filename: 'e.jpg', batch: 'x' }),
+        ],
+        'elsewhere',
+      ),
+    )
+    expect(keys).toHaveLength(5)
+    expect(statuses()).toEqual([
+      'a.jpg:success',
+      'b.jpg:processing',
+      'd.pdf:error',
+      'c.png:waiting',
+      'e.jpg:processing',
+    ])
+    const [a, b, d, c, e] = keys.map((key) => queue.get(key))
+    expect(e).toMatchObject({ origin: 'before', batch: a?.batch })
+    expect(a).toMatchObject({ file: null, origin: 'before', itemId: 7 })
+    expect(b).toMatchObject({ folder: 15, batch: a?.batch, jobId: 'j2' })
+    expect(c).toMatchObject({
+      origin: 'elsewhere',
+      kind: 'image',
+      width: 400,
+      height: 300,
+      startedAt: Date.parse('2026-11-22T12:01:00Z'),
+    })
+    expect(c?.batch).not.toBe(a?.batch)
+    expect(d).toMatchObject({
+      kind: 'document',
+      retryable: false,
+      error: { message: 'WordPress said no.' },
+    })
+  })
+
+  it('follows adopted jobs with the poll, outside the parallel-uploads setting', async () => {
+    const { queue, transport, poll, statuses } = setup({ stored: '1' })
+    queue.adopt([job('j1', 'processing', { filename: 'a.jpg' })], 'before')
+    expect(queue.busySlots).toBe(0)
+    queue.add(uploads('mine'))
+    await transport.clearChecks()
+    expect(transport.starts.map((start) => start.name)).toEqual(['mine'])
+    const call = await poll([succeeded('j1', 3)])
+    expect(call.ids).toEqual(['j1'])
+    expect(statuses()).toEqual(['a.jpg:success', 'mine:uploading'])
+  })
+
+  it('never adopts a job twice, one it dropped, or one from its own batches', async () => {
+    const { queue, transport, accept } = setup()
+    const [mine] = queue.add(uploads('mine')) as [string]
+    await transport.clearChecks()
+    const own = transport.startOf('mine')
+    // Listed before its 202 arrived: its batch gives it away.
+    expect(
+      queue.adopt(
+        [job('job-mine', 'running', { batch: own.batch })],
+        'elsewhere',
+      ),
+    ).toEqual([])
+    await accept('mine', 'job-mine')
+    expect(queue.get(mine)?.jobId).toBe('job-mine')
+
+    const [other] = queue.adopt([succeeded('j1', 1)], 'before') as [string]
+    expect(queue.adopt([succeeded('j1', 1)], 'before')).toEqual([])
+    queue.clearFinished()
+    expect(queue.get(other)).toBeNull()
+    expect(queue.adopt([succeeded('j1', 1)], 'before')).toEqual([])
+  })
+
+  it('adopts again after a logout: a new session starts from the list afresh', () => {
+    const { queue, statuses } = setup()
+    queue.adopt([succeeded('j1', 1)], 'before')
+    queue.reset()
+    expect(statuses()).toEqual([])
+    expect(queue.adopt([succeeded('j1', 1)], 'before')).toHaveLength(1)
+  })
+
+  it('drops a settled row whose job was removed in another tab, but keeps one a restart lost', async () => {
+    const { queue, transport, statuses } = setup()
+    queue.adopt(
+      [
+        job('j1', 'succeeded', { ...succeeded('j1', 1), filename: 'a.jpg' }),
+        job('j2', 'failed', { filename: 'b.jpg' }),
+        job('j3', 'processing', { filename: 'c.jpg' }),
+      ],
+      'before',
+    )
+    queue.adopt([job('j3', 'processing', { filename: 'c.jpg' })], 'before')
+    const lookup = transport.polls.at(-1)
+    expect(lookup?.ids).toEqual(['j1', 'j2'])
+    lookup?.resolve({
+      jobs: [
+        { id: 'j1', state: 'dismissed' },
+        { id: 'j2', state: 'not_found' },
+      ],
+    })
+    await flush()
+    expect(statuses()).toEqual(['b.jpg:error', 'c.jpg:processing'])
+  })
+
+  it('drops a polled row whose job was dismissed elsewhere, without telling the server', async () => {
+    const { queue, transport, poll, statuses } = setup()
+    queue.adopt([job('j1', 'processing')], 'before')
+    await poll([{ id: 'j1', state: 'dismissed' }])
+    expect(statuses()).toEqual([])
+    expect(transport.cancelled).toEqual([])
+  })
+
+  it('reports a lost adopted job without Retry', async () => {
+    const { queue, poll } = setup()
+    const [key] = queue.adopt([job('j1', 'processing')], 'before') as [string]
+    await poll([{ id: 'j1', state: 'not_found' }])
+    expect(queue.get(key)).toMatchObject({
+      status: 'error',
+      retryable: false,
+      error: { message: JOB_LOST_MESSAGE },
+    })
+    queue.retryAllFailed()
+    expect(queue.get(key)?.status).toBe('error')
+  })
+})
+
+describe('removing rows from the server’s list', () => {
+  it('a logout cancels this page’s uploads, not those other pages started', async () => {
+    const { queue, transport, accept } = setup()
+    queue.adopt([job('j-other', 'processing')], 'elsewhere')
+    queue.add(uploads('mine'))
+    await transport.clearChecks()
+    await accept('mine', 'job-mine')
+    await queue.cancelAll()
+    expect(transport.cancelled).toEqual(['job-mine'])
+  })
+
+  it('removing an adopted row that is still running cancels it everywhere', () => {
+    const { queue, transport } = setup()
+    const [key] = queue.adopt([job('j1', 'processing')], 'elsewhere') as [
+      string,
+    ]
+    queue.remove([key], { forget: true })
+    expect(transport.cancelled).toEqual(['j1'])
+  })
+
+  it('sends the batch id and measured size with each file', async () => {
+    const { queue, transport } = setup()
+    queue.add([
+      { file: file('a'), kind: 'image', folder: 0, width: 640, height: 480 },
+    ])
+    queue.add(uploads('b'))
+    await transport.clearChecks()
+    expect(transport.startOf('a')).toMatchObject({
+      batch: 'batch-1',
+      width: 640,
+    })
+    expect(transport.startOf('b')).toMatchObject({
+      batch: 'batch-2',
+      width: null,
+    })
+  })
+
+  it('a row’s removal and Close dismiss finished jobs; the tray hiding does not', async () => {
+    const { queue, transport } = setup()
+    const [a, b] = queue.adopt(
+      [succeeded('j1', 1), succeeded('j2', 2), succeeded('j3', 3)],
+      'before',
+    ) as [string, string]
+    queue.remove([a], { forget: true })
+    expect(transport.cancelled).toEqual(['j1'])
+    queue.remove([b])
+    expect(transport.cancelled).toEqual(['j1'])
+    queue.clearSettled()
+    expect(transport.cancelled).toEqual(['j1', 'j3'])
+
+    queue.adopt([succeeded('j4', 4)], 'before')
+    queue.clearFinished()
+    expect(transport.cancelled).toEqual(['j1', 'j3'])
   })
 })

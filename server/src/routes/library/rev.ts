@@ -6,6 +6,7 @@ import {
   sendNoStore,
 } from '../../lib/library/cache.ts'
 import { asyncRoute, queryParams } from '../../lib/library/errors.ts'
+import { uploadsRevision } from '../../lib/library/jobs.ts'
 import { TIMEOUTS } from '../../lib/library/pluginClient.ts'
 import { triggerMaintenance } from './bootstrap.ts'
 
@@ -24,7 +25,11 @@ revRouter.get(
       throw new Error('The plugin answered /rev without its index state.')
     }
     triggerMaintenance(index, 'rev')
-    const body: RevResponse = { rev: state.rev, index }
+    const body: RevResponse = {
+      rev: state.rev,
+      index,
+      uploads: uploadsRevision(),
+    }
     sendNoStore(res, body, { rev: state.rev })
   }),
 )

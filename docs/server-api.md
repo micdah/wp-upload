@@ -210,6 +210,7 @@ All in `LIMITS` in `shared/library-api.ts`. Over a limit → **400 `invalid_requ
 | `deleteIds` | 100 | `items/delete`, `trash/restore` |
 | `usageIds` | 100 | `usage?ids=` |
 | `jobIds` | 100 | `jobs?ids=`, `upload/jobs?ids=` |
+| `uploadDimension` | 100000 | `POST upload` `width` and `height`, in pixels |
 | `regenerateIds` | 1000 | `items/regenerate` |
 | `assignIds` | 5000 | `folders/assign` |
 | `postsLimit` | 20 | `posts?limit=` |
@@ -431,13 +432,18 @@ app"; `update-available` → the app, with a dismissible notice, and features in
 ### GET `rev`
 
 Cheap change detection. The client polls it every **15 s** while the page is visible, and on focus and
-reconnect. When `rev` differs from the one it holds, it invalidates its queries.
+reconnect. When `rev` differs from the one it holds, it invalidates its queries. When `uploads` differs, it
+reads the upload list again ([GET `upload/jobs`](#get-uploadjobs)).
 
 **Params:** none. **Response:** `RevResponse`, `no-store`.
 
 ```json
-{ "rev": "1795867200000", "index": { "media": { "state": "ready", "done": 20, "total": 20 }, "usage": { "state": "ready", "done": 8, "total": 8 } } }
+{ "rev": "1795867200000", "index": { "media": { "state": "ready", "done": 20, "total": 20 }, "usage": { "state": "ready", "done": 8, "total": 8 } },
+  "uploads": "3f0c…:4" }
 ```
+
+`uploads` is an opaque value that changes whenever the server's upload list gains or loses a job (and with
+every restart). It is `null` while the list is empty.
 
 **Errors:** [Mapping upstream errors](#mapping-upstream-errors) rows 1–6 and 12; 409
 `plugin_missing`, `plugin_incompatible`. The client uses its connectivity failures (`wp_unreachable`,
@@ -1025,7 +1031,7 @@ same job registry.
 **Response 200:** `JobsResponse` = `{ jobs: JobLookup[] }`, in request order. `no-store`.
 
 ```ts
-type JobLookup = Job | { id: string; state: 'not_found' }
+type JobLookup = Job | { id: string; state: 'not_found' } | { id: string; state: 'dismissed' }
 type Job = UploadJob | ImageJob | RegenerateJob
 
 interface JobCommon {
@@ -1036,7 +1042,17 @@ interface JobCommon {
   progress: { done: number; total: number; unit: 'bytes' | 'items' } | null
   error: ApiError | null                 // set when failed; mapped as in "Mapping upstream errors"
 }
-interface UploadJob extends JobCommon { kind: 'upload'; filename: string; result: UploadJobResult | null }
+interface UploadJob extends JobCommon {
+  kind: 'upload'
+  filename: string
+  folder: number | null                  // null = Uncategorized
+  size: number                           // bytes
+  mime: string
+  width: number | null                   // as the browser measured it; null when unknown
+  height: number | null
+  batch: string | null                   // groups the files of one drop
+  result: UploadJobResult | null
+}
 interface ImageJob extends JobCommon { kind: 'edit' | 'edit-undo' | 'restore' | 'replace'; itemId: number; result: ImageJobResult | null }
 interface RegenerateJob extends JobCommon { kind: 'regenerate'; itemIds: number[]; result: RegenerateJobResult | null }
 ```
@@ -1051,7 +1067,9 @@ interface RegenerateJob extends JobCommon { kind: 'regenerate'; itemIds: number[
 
 - Finished jobs stay readable for 10 minutes, then read `not_found`. A server restart loses all jobs
   (they read `not_found`); the client says it lost track and refetches the item.
-- Example: fixture `jobsEveryState` (one job per state, plus `not_found`).
+- An upload a user removed ([DELETE `upload/jobs/:id`](#delete-uploadjobsid)) reads `dismissed` until it
+  would have expired, so other tabs following it drop it too.
+- Example: fixture `jobsEveryState` (one job per state, plus `not_found` and `dismissed`).
 
 **Errors:** 400 `invalid_request`.
 
@@ -1116,6 +1134,8 @@ image jobs ([Image operations](#image-operations)).
 |---|---|---|
 | `file` | yes | The file. UTF-8 file names are kept |
 | `folder` | no | Folder id to file it in. Absent, empty or `0` = Uncategorized. Without active FileBird the field is ignored and `result.folder` is null |
+| `batch` | no | 1–64 letters, digits and dashes. Groups the files of one drop in the upload list. Absent or empty = none |
+| `width`, `height` | no | The image's size in pixels (1–100000) as the browser measured it, for other tabs' placeholder tiles. Absent or empty = unknown |
 
 **Response 202:** `{ "jobId": "6f1c2a4e-…" }`, as soon as the file is on the server's disk.
 
@@ -1171,17 +1191,19 @@ image jobs ([Image operations](#image-operations)).
   uploads nothing.
 
 **Errors:** 400 `upload_error` (no `file`); 413 `file_too_large`; 400 `invalid_request` (`folder` not a
-non-negative integer); 409 `plugin_incompatible`; 401 session.
+non-negative integer, or a bad `batch`, `width` or `height`; `details.param` names it); 409
+`plugin_incompatible`; 401 session.
 
 #### GET `upload/jobs`
 
-**Params:** `ids` (1–100). **Response 200:** `JobsResponse`, like `jobs`, but only upload jobs are found
-(other kinds read `not_found`). The client polls every 1 s while uploads run.
+**With `ids`** (1–100): **Response 200** `JobsResponse`, like `jobs`, but only upload jobs are found (other
+kinds read `not_found`). The client polls every 1 s while uploads run.
 
 ```json
 { "jobs": [
   { "id": "6f1c2a4e-…-0a02", "kind": "upload", "state": "running", "createdAt": "2026-11-22T11:59:50Z", "updatedAt": "2026-11-22T11:59:57Z",
-    "progress": { "done": 1572864, "total": 4194304, "unit": "bytes" }, "error": null, "filename": "team-offsite.png", "result": null },
+    "progress": { "done": 1572864, "total": 4194304, "unit": "bytes" }, "error": null, "filename": "team-offsite.png",
+    "folder": 15, "size": 4194304, "mime": "image/png", "width": 3000, "height": 2000, "batch": "b7d1c0de-…-0001", "result": null },
   { "id": "d0000000-…-0009", "state": "not_found" }
 ] }
 ```
@@ -1189,12 +1211,18 @@ non-negative integer); 409 `plugin_incompatible`; 401 session.
 A succeeded upload's `result` is `{ item: LibraryItemTile, folder: FolderAssignment | null, warning?:
 string }` (`jobUploadSucceeded`; `warning` above).
 
+**Without params:** **Response 200** `UploadJobList` = `{ jobs: UploadJob[] }`: every upload job the server
+still knows (running, or finished within 10 minutes) that no user removed, in the order they started. Every
+tab reads it when `rev`'s `uploads` changes, so a reload, or an upload started in another tab or on another
+device, shows up there (example: fixture `uploadJobList`).
+
 #### DELETE `upload/jobs/:id`
 
-Cancels an upload: a queued job never starts; a running one is aborted (WordPress may already have created the
-item: its token or item is kept, so a re-upload of the same file finishes that item instead of uploading it
-again, as a retry above). **204**, or **404 `job_not_found`**. A cancelled job is forgotten at once: later
-polls read it as `not_found`.
+Removes an upload from the upload list, for every tab. A queued job never starts; a running one is aborted
+(WordPress may already have created the item: its token or item is kept, so a re-upload of the same file
+finishes that item instead of uploading it again, as a retry above); a finished one stays as it is. Until it
+would have expired, polls read it as `dismissed`. **204** for any job the server still knows, finished ones
+included; **404 `job_not_found`** for an unknown or expired one.
 
 #### GET `upload/check`
 
@@ -1461,8 +1489,9 @@ Relative to `<mount>/api/library/`.
 | GET | `trash` | — | 200 `TrashSummary` |
 | POST | `trash/restore` | `RestoreRequest` | 200 `RestoreResponse` |
 | POST | `trash/empty` | — | 200 `EmptyTrashResponse` |
-| POST | `upload` | multipart `file`, `folder` | 202 `JobAccepted` |
+| POST | `upload` | multipart `file`, `folder`, `batch`, `width`, `height` | 202 `JobAccepted` |
 | GET | `upload/jobs` | `ids` | 200 `JobsResponse` |
+| GET | `upload/jobs` | — | 200 `UploadJobList` |
 | DELETE | `upload/jobs/:id` | — | 204 |
 | GET | `upload/check` | `filename` | 200 `UploadCheckResponse` |
 | GET | `plugin/download` | — | 200 zip |

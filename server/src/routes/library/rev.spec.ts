@@ -3,6 +3,12 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { pluginInfo } from '../../../../shared/fixtures/index.ts'
 import { RevResponseSchema } from '../../../../shared/library-api.schema.ts'
 import {
+  dismissUploadJob,
+  jobsSettled,
+  resetJobsForTests,
+  startJob,
+} from '../../lib/library/jobs.ts'
+import {
   callsTo,
   fakeLibrary,
   libraryApp,
@@ -14,10 +20,39 @@ import {
 import { maintenanceIdle } from './bootstrap.ts'
 
 afterEach(async () => {
+  await jobsSettled()
+  resetJobsForTests()
   await resetLibrary()
 })
 
 describe('GET rev', () => {
+  it('carries the uploads revision, which follows the upload list', async () => {
+    fakeLibrary()
+    const uploads = async () =>
+      RevResponseSchema.parse((await request(libraryApp()).get('/rev')).body)
+        .uploads
+    expect(await uploads()).toBeNull()
+    const id = startJob({
+      kind: 'upload',
+      filename: 'a.jpg',
+      folder: null,
+      size: 1,
+      mime: 'image/jpeg',
+      width: null,
+      height: null,
+      batch: null,
+      run: async () => {
+        throw new Error('stop')
+      },
+    })
+    const started = await uploads()
+    expect(started).not.toBeNull()
+    await jobsSettled()
+    expect(await uploads()).toBe(started)
+    dismissUploadJob(id)
+    expect(await uploads()).toBeNull()
+  })
+
   it('answers the plugin’s rev and index state, never cached', async () => {
     fakeLibrary()
     const res = await request(libraryApp()).get('/rev')
@@ -25,6 +60,7 @@ describe('GET rev', () => {
     expect(RevResponseSchema.parse(res.body)).toEqual({
       rev: pluginInfo.rev,
       index: pluginInfo.index,
+      uploads: null,
     })
     expect(res.headers['cache-control']).toBe('no-store')
     expect(res.headers['x-library-rev']).toBe(pluginInfo.rev)

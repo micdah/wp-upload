@@ -5,11 +5,13 @@
 
 import type {
   ImageJob,
+  JobDismissed,
   JobLookup,
   JobNotFound,
   JobsResponse,
   RegenerateJob,
   UploadJob,
+  UploadJobList,
 } from '../library-api.ts'
 
 export const jobUploadQueued = {
@@ -21,6 +23,12 @@ export const jobUploadQueued = {
   progress: null,
   error: null,
   filename: 'harbour-at-dawn.jpg',
+  folder: 15,
+  size: 3021337,
+  mime: 'image/jpeg',
+  width: 4000,
+  height: 2667,
+  batch: 'b7d1c0de-0000-4000-8000-000000000001',
   result: null,
 } satisfies UploadJob
 
@@ -37,6 +45,12 @@ export const jobUploadRunning = {
   },
   error: null,
   filename: 'team-offsite.png',
+  folder: 15,
+  size: 4194304,
+  mime: 'image/png',
+  width: 3000,
+  height: 2000,
+  batch: 'b7d1c0de-0000-4000-8000-000000000001',
   result: null,
 } satisfies UploadJob
 
@@ -54,6 +68,12 @@ export const jobUploadProcessing = {
   },
   error: null,
   filename: 'portrait-philipp-henzler-411.png',
+  folder: 15,
+  size: 2964080,
+  mime: 'image/png',
+  width: 2560,
+  height: 1207,
+  batch: 'b7d1c0de-0000-4000-8000-000000000001',
   result: null,
 } satisfies UploadJob
 
@@ -70,6 +90,12 @@ export const jobUploadSucceeded = {
   },
   error: null,
   filename: 'portrait-philipp-henzler-411.png',
+  folder: 15,
+  size: 2964080,
+  mime: 'image/png',
+  width: 2560,
+  height: 1207,
+  batch: 'b7d1c0de-0000-4000-8000-000000000001',
   result: {
     item: {
       id: 1029,
@@ -394,6 +420,12 @@ export const jobNotFound = {
   state: 'not_found',
 } satisfies JobNotFound
 
+/** An upload a user removed from the tray. */
+export const jobDismissed = {
+  id: '6f1c2a4e-0c55-4f4f-9a49-6d2f8c1b0a05',
+  state: 'dismissed',
+} satisfies JobDismissed
+
 /** One job in each state, as `jobs?ids=…` returns them. */
 export const jobsEveryState = {
   jobs: [
@@ -404,5 +436,16 @@ export const jobsEveryState = {
     jobEditFailedStale,
     jobRegenerateRunning,
     jobNotFound,
+    jobDismissed,
   ] satisfies JobLookup[],
 } satisfies JobsResponse
+
+/** `upload/jobs` without `ids`: the upload jobs in start order. */
+export const uploadJobList = {
+  jobs: [
+    jobUploadSucceeded,
+    jobUploadProcessing,
+    jobUploadRunning,
+    jobUploadQueued,
+  ],
+} satisfies UploadJobList

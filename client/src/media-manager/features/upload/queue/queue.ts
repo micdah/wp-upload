@@ -12,7 +12,12 @@
 //   poll is transient and simply tries again next tick;
 // - cancel: a queued file leaves the queue; a transfer still sending is
 //   aborted; one whose body was fully sent waits for the 202 and cancels
-//   that job; a processing job is cancelled. Its slot frees the next file.
+//   that job; a processing job is cancelled. Its slot frees the next file;
+// - server jobs this page didn't start (a reload, another tab or device) are
+//   adopted: followed by the same poll, outside the parallel-uploads
+//   setting, and never sent again (the page has no file);
+// - removing a row (Close included) removes its job from the server's list
+//   for every tab; the tray hiding by itself only drops rows here.
 //
 // What the app does around it (tiles, pending rows, folder counts, the
 // cache) watches the snapshot; see runtime.ts.
@@ -24,6 +29,7 @@ import type {
   UploadCheckResponse,
   UploadJob,
 } from '../../../../../../shared/library-api'
+import { kindOfMime } from '../files'
 import {
   clampConcurrency,
   isActive,
@@ -40,6 +46,7 @@ import {
   storeConcurrency,
   type UploadEntry,
   type UploadFailure,
+  type UploadOrigin,
 } from './model'
 
 /** The wire, as core/uploads provides it. */
@@ -48,13 +55,20 @@ export interface UploadTransport {
     file: File,
     options: {
       folder: number
+      batch: string
+      width: number | null
+      height: number | null
       onProgress(progress: { loaded: number; total: number }): void
       signal: AbortSignal
     },
   ): Promise<JobAccepted>
   jobs(ids: readonly string[], signal: AbortSignal): Promise<JobsResponse>
-  /** Fire and forget: false or a failure only means it had already finished. */
-  cancel(jobId: string): Promise<unknown>
+  /**
+   * Removes a job from the server's list (cancelling it while it runs).
+   * Fire and forget: false or a failure only means the server no longer
+   * knows it.
+   */
+  dismiss(jobId: string): Promise<unknown>
   check(filename: string, signal: AbortSignal): Promise<UploadCheckResponse>
 }
 
@@ -74,6 +88,14 @@ export interface QueueOptions {
    * tile and no Retry. Null for an ordinary, retryable failure.
    */
   rejectionFor?(error: unknown, entry: UploadEntry): UploadFailure | null
+  /** The batch id sent with each file. Default: 128 random bits. */
+  newBatchId?(): string
+}
+
+/** crypto.randomUUID needs a secure context; a LAN URL over http isn't one. */
+function randomBatchId(): string {
+  const bytes = crypto.getRandomValues(new Uint8Array(16))
+  return [...bytes].map((byte) => byte.toString(16).padStart(2, '0')).join('')
 }
 
 export interface NewUpload {
@@ -83,6 +105,9 @@ export interface NewUpload {
   /** Refused before sending (type or size from bootstrap). */
   rejection?: UploadFailure | null
   previewUrl?: string | null
+  /** The image's pixel size, when measured. */
+  width?: number | null
+  height?: number | null
 }
 
 export type DuplicateDecision = 'upload' | 'skip'
@@ -142,6 +167,7 @@ export class UploadQueue {
   private readonly clearTimer: (timer: Timer) => void
   private readonly pollMs: () => number
   private readonly rejectionFor: NonNullable<QueueOptions['rejectionFor']>
+  private readonly newBatchId: () => string
 
   /** Insertion order is the pick order. */
   private readonly entries = new Map<string, UploadEntry>()
@@ -179,6 +205,20 @@ export class UploadQueue {
 
   private pollTimer: Timer | null = null
   private pollInFlight = false
+  private holding = false
+  private heldChange = false
+
+  // Adopting: every job id this queue has had a row for (a row the tray
+  // dropped must not come back), the batch ids it sent itself (its own jobs
+  // may be listed before their 202 arrives), the adopted rows (outside the
+  // parallel-uploads setting) and the local batch of each server batch.
+  private readonly knownJobs = new Set<string>()
+  private readonly ownBatches = new Set<string>()
+  private readonly adopted = new Set<string>()
+  private readonly serverBatches = new Map<
+    string,
+    { batch: number; origin: UploadOrigin; startedAt: number }
+  >()
 
   constructor(options: QueueOptions) {
     this.transport = options.transport
@@ -188,6 +228,7 @@ export class UploadQueue {
     this.clearTimer = options.clearTimer ?? ((timer) => clearTimeout(timer))
     this.pollMs = options.pollMs ?? (() => JOB_POLL_INTERVAL_MS)
     this.rejectionFor = options.rejectionFor ?? (() => null)
+    this.newBatchId = options.newBatchId ?? randomBatchId
     this.stored = readStoredConcurrency(this.storage)
   }
 
@@ -217,9 +258,13 @@ export class UploadQueue {
     return this.entries.get(key) ?? null
   }
 
-  /** Slots in use: transfers plus server jobs not settled yet. */
+  /** Slots in use: transfers plus this page's server jobs not settled yet. */
   get busySlots(): number {
-    return this.transferring.size + this.processing.size
+    let jobs = 0
+    for (const key of this.processing.keys()) {
+      if (!this.adopted.has(key)) jobs += 1
+    }
+    return this.transferring.size + jobs
   }
 
   get transfers(): number {
@@ -237,7 +282,25 @@ export class UploadQueue {
 
   private changed(): void {
     this.snapshot = null
+    if (this.holding) {
+      this.heldChange = true
+      return
+    }
     for (const listener of [...this.listeners]) listener()
+  }
+
+  /** Runs `work` with one change notice at the end, so its rows arrive together. */
+  private together<T>(work: () => T): T {
+    this.holding = true
+    try {
+      return work()
+    } finally {
+      this.holding = false
+      if (this.heldChange) {
+        this.heldChange = false
+        this.changed()
+      }
+    }
   }
 
   private update(key: string, patch: Partial<UploadEntry>): void {
@@ -253,13 +316,20 @@ export class UploadQueue {
   add(files: readonly NewUpload[]): string[] {
     if (files.length === 0) return []
     const batch = ++this.batchSequence
+    const serverBatch = this.newBatchId()
+    const startedAt = this.now()
+    this.ownBatches.add(serverBatch)
     const keys: string[] = []
-    for (const { file, kind, folder, rejection, previewUrl } of files) {
+    for (const upload of files) {
+      const { file, kind, folder, rejection, previewUrl } = upload
       const key = `upload-${++this.sequence}`
       keys.push(key)
       this.entries.set(key, {
         key,
         batch,
+        serverBatch,
+        origin: 'here',
+        startedAt,
         file,
         name: file.name,
         size: file.size,
@@ -275,12 +345,149 @@ export class UploadQueue {
         itemId: null,
         result: null,
         previewUrl: previewUrl ?? null,
+        width: upload.width ?? null,
+        height: upload.height ?? null,
       })
       if (!rejection) this.toCheck.push(key)
     }
     this.changed()
     this.runChecks()
     return keys
+  }
+
+  /**
+   * Adds rows for server jobs this queue has never had (the server's upload
+   * list), in the list's order; returns their keys. Settled rows whose job
+   * the list no longer has leave if the server says they were removed in
+   * another tab (pruneDismissed). `origin` says whether the jobs came before
+   * this page (the first list it read) or from another tab since; a batch
+   * keeps the origin it was first seen with.
+   */
+  adopt(
+    jobs: readonly UploadJob[],
+    origin: Exclude<UploadOrigin, 'here'>,
+  ): string[] {
+    return this.together(() => this.adoptAll(jobs, origin))
+  }
+
+  private adoptAll(
+    jobs: readonly UploadJob[],
+    origin: Exclude<UploadOrigin, 'here'>,
+  ): string[] {
+    const keys: string[] = []
+    for (const job of jobs) {
+      if (this.knownJobs.has(job.id)) continue
+      if (job.batch !== null && this.ownBatches.has(job.batch)) continue
+      this.knownJobs.add(job.id)
+      const key = `upload-${++this.sequence}`
+      keys.push(key)
+      const group = this.serverBatchOf(job, origin)
+      this.entries.set(key, {
+        key,
+        batch: group.batch,
+        serverBatch: job.batch,
+        origin: group.origin,
+        startedAt: group.startedAt,
+        file: null,
+        name: job.filename,
+        size: job.size,
+        kind: kindOfMime(job.mime),
+        folder: job.folder ?? 0,
+        status: 'processing',
+        progress: 1,
+        error: null,
+        retryable: false,
+        jobId: job.id,
+        processingSince: null,
+        matches: [],
+        itemId: null,
+        result: null,
+        previewUrl: null,
+        width: job.width,
+        height: job.height,
+      })
+      this.apply(key, job)
+    }
+    if (keys.length > 0) this.changed()
+    this.schedulePoll()
+    this.pruneDismissed(new Set(jobs.map((job) => job.id)))
+    return keys
+  }
+
+  /**
+   * Settled rows whose job left the list: the ones a user removed in another
+   * tab (`dismissed`) leave here too. One that expired or that a restart
+   * lost stays, so a failure keeps its message and Retry.
+   */
+  private pruneDismissed(listed: ReadonlySet<string>): void {
+    const missing = new Map<string, string>()
+    for (const entry of this.entries.values()) {
+      if (
+        entry.jobId !== null &&
+        !listed.has(entry.jobId) &&
+        !this.processing.has(entry.key) &&
+        (entry.status === 'success' || entry.status === 'error')
+      ) {
+        missing.set(entry.jobId, entry.key)
+      }
+    }
+    if (missing.size === 0) return
+    const controller = new AbortController()
+    const timeout = this.setTimer(() => controller.abort(), JOB_POLL_TIMEOUT_MS)
+    this.transport
+      .jobs([...missing.keys()], controller.signal)
+      .then(({ jobs }) => {
+        const gone: string[] = []
+        for (const job of jobs) {
+          const key = missing.get(job.id)
+          if (
+            job.state === 'dismissed' &&
+            key !== undefined &&
+            this.entries.get(key)?.jobId === job.id
+          ) {
+            gone.push(key)
+          }
+        }
+        if (gone.length > 0) this.remove(gone)
+      })
+      .catch(() => {
+        // The next change of the list asks again.
+      })
+      .finally(() => this.clearTimer(timeout))
+  }
+
+  private serverBatchOf(
+    job: UploadJob,
+    origin: UploadOrigin,
+  ): { batch: number; origin: UploadOrigin; startedAt: number } {
+    const id = job.batch ?? `job:${job.id}`
+    let group = this.serverBatches.get(id)
+    if (!group) {
+      // The list is in start order: a batch's first job is its start.
+      group = {
+        batch: ++this.batchSequence,
+        origin,
+        startedAt: Date.parse(job.createdAt),
+      }
+      this.serverBatches.set(id, group)
+    }
+    return group
+  }
+
+  /** An adopted row takes its job's state, as a poll would give it. */
+  private apply(key: string, job: UploadJob): void {
+    if (job.state === 'succeeded') {
+      this.succeed(key, job)
+    } else if (job.state === 'failed') {
+      this.jobFailed(key, job)
+    } else {
+      this.processing.set(key, job.id)
+      this.adopted.add(key)
+      this.update(key, {
+        status: job.state === 'queued' ? 'waiting' : 'processing',
+        processingSince: job.state === 'queued' ? null : this.now(),
+      })
+    }
   }
 
   // --- Duplicate checks -----------------------------------------------------
@@ -383,7 +590,7 @@ export class UploadQueue {
 
   private runUpload(key: string): void {
     const entry = this.entries.get(key)
-    if (!entry) return
+    if (!entry?.file) return
     this.transferring.add(key)
     const controller = new AbortController()
     this.controllers.set(key, controller)
@@ -392,6 +599,9 @@ export class UploadQueue {
     const transfer = this.transport
       .start(entry.file, {
         folder: entry.folder,
+        batch: entry.serverBatch ?? '',
+        width: entry.width,
+        height: entry.height,
         signal: controller.signal,
         onProgress: ({ loaded, total }) => {
           if (!this.entries.has(key) || controller.signal.aborted) return
@@ -405,6 +615,7 @@ export class UploadQueue {
       })
       .then(
         ({ jobId }) => {
+          this.knownJobs.add(jobId)
           // Removed once the body was sent (or right as the transfer
           // completed): too late to stop the server creating the job, so
           // cancel that instead.
@@ -462,14 +673,16 @@ export class UploadQueue {
   }
 
   private fail(key: string, error: UploadFailure): void {
-    this.update(key, { status: 'error', error, retryable: true })
+    // A row without its file can't be sent again.
+    const retryable = this.entries.get(key)?.file != null
+    this.update(key, { status: 'error', error, retryable })
   }
 
   private cancelJob(jobId: string): void {
     // Fire and forget: if it fails, the upload simply finishes in
     // WordPress; the row is gone either way.
     const cancel = this.transport
-      .cancel(jobId)
+      .dismiss(jobId)
       .catch(() => {})
       .finally(() => this.cancels.delete(cancel))
     this.cancels.add(cancel)
@@ -506,14 +719,21 @@ export class UploadQueue {
           if (!key || this.processing.get(key) !== job.id) continue
           if (job.state === 'not_found') {
             this.processing.delete(key)
+            this.adopted.delete(key)
             this.fail(key, JOB_LOST)
+          } else if (job.state === 'dismissed') {
+            // Removed in another tab: it leaves here too.
+            this.processing.delete(key)
+            this.remove([key])
           } else if (job.kind !== 'upload') {
             // upload/jobs only finds upload jobs.
           } else if (job.state === 'succeeded') {
             this.processing.delete(key)
+            this.adopted.delete(key)
             this.succeed(key, job)
           } else if (job.state === 'failed') {
             this.processing.delete(key)
+            this.adopted.delete(key)
             this.jobFailed(key, job)
           } else if (job.state === 'queued') {
             if (this.get(key)?.status !== 'waiting') {
@@ -626,13 +846,23 @@ export class UploadQueue {
     for (const batch of batches) this.batchDecisions.set(batch, decision)
   }
 
-  /** Cancels (when still going) and drops these entries. */
-  remove(keys: readonly string[]): UploadEntry[] {
+  /**
+   * Cancels this page's unfinished uploads and drops these entries. With
+   * `forget`, their jobs leave the server's list, adopted and finished ones
+   * included, so they leave every tab.
+   */
+  remove(
+    keys: readonly string[],
+    { forget = false }: { forget?: boolean } = {},
+  ): UploadEntry[] {
     const removed: UploadEntry[] = []
     for (const key of keys) {
       const entry = this.entries.get(key)
       if (!entry) continue
       removed.push(entry)
+      // A job another page started runs on unless a user removes its row
+      // (a logout here mustn't cancel another device's uploads).
+      const adopted = this.adopted.delete(key)
       const transfer = this.controllers.get(key)
       if (transfer) {
         if (this.bodySent.has(key)) this.removedAfterSend.add(key)
@@ -641,7 +871,9 @@ export class UploadQueue {
       const jobId = this.processing.get(key)
       if (jobId !== undefined) {
         this.processing.delete(key)
-        this.cancelJob(jobId)
+        if (forget || !adopted) this.cancelJob(jobId)
+      } else if (forget && entry.jobId !== null) {
+        this.cancelJob(entry.jobId)
       }
       this.checks.get(key)?.abort()
       this.entries.delete(key)
@@ -666,12 +898,16 @@ export class UploadQueue {
     )
   }
 
-  /** Drops every row that isn't going anymore (close clears the failures). */
+  /**
+   * Drops every row that isn't going anymore (close clears the failures),
+   * from the server's list too.
+   */
   clearSettled(): UploadEntry[] {
     return this.remove(
       [...this.entries.values()]
         .filter((entry) => !isActive(entry.status))
         .map((entry) => entry.key),
+      { forget: true },
     )
   }
 
@@ -683,7 +919,12 @@ export class UploadQueue {
     }
     this.batchDecisions.clear()
     this.toCheck.length = 0
-    return this.remove([...this.entries.keys()])
+    const removed = this.remove([...this.entries.keys()])
+    // A new session starts from the server's list afresh.
+    this.knownJobs.clear()
+    this.ownBatches.clear()
+    this.serverBatches.clear()
+    return removed
   }
 
   /**

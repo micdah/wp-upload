@@ -23,6 +23,7 @@ export {
   IconCircle as ColorNoneIcon,
   IconCircleArrowUp as UpdateIcon,
   IconCircleCheck as DoneIcon,
+  IconCloudCheck as CloudDoneIcon,
   IconCloudUpload as UploadArtIcon,
   IconCopy as CopyIcon,
   IconCrop as CropIcon,
