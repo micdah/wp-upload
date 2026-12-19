@@ -8,6 +8,7 @@ import { commandAvailability } from '../../core/commands/registry'
 import { coreStore } from '../../core/state'
 import { recordAttribute } from '../../test/attributeLog'
 import { failOnReactWarnings } from '../../test/consoleErrors'
+import { input } from '../../test/input'
 import { cleanupLibrary, renderLibrary } from '../../test/renderLibrary'
 import { afterFrames, settled } from '../../test/settle'
 import { zoomedSize } from './fit'
@@ -501,6 +502,30 @@ describe('pinch claims the gesture from the page', () => {
     )
     expect(coreStore.getState().zoom).not.toBe('fit')
     expect(slotOf(await findStageMedia()).style.transform).toBe('')
+  })
+
+  it('real ctrl+wheel input zooms the stage and leaves the page at its scale; a real wheel then scrolls the zoomed picture', async () => {
+    const { centre } = await openImage()
+    await input([
+      { type: 'move', ...centre },
+      { type: 'keyDown', key: 'Control' },
+      ...Array.from({ length: 6 }, () => ({
+        type: 'wheel' as const,
+        deltaX: 0,
+        deltaY: -25,
+      })),
+      { type: 'keyUp', key: 'Control' },
+    ])
+    await waitFor(() => expect(coreStore.getState().zoom).not.toBe('fit'))
+    expect(window.visualViewport?.scale ?? 1).toBe(1)
+    const scroller = stageScroller()
+    await waitFor(() =>
+      expect(scroller.scrollHeight).toBeGreaterThan(scroller.clientHeight),
+    )
+    await settled()
+    const before = scroller.scrollTop
+    await input([{ type: 'wheel', deltaX: 0, deltaY: 120 }])
+    await waitFor(() => expect(scroller.scrollTop).toBeGreaterThan(before))
   })
 
   it('a trackpad pinch in Safari (gesture events, no touches) zooms around the pointer', async () => {

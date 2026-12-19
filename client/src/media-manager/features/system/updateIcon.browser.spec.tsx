@@ -82,6 +82,37 @@ describe('the plugin update icon', () => {
     expect(document.activeElement).toBe(button)
   })
 
+  it('sits after the theme toggle and outlives the dismissed banner', async () => {
+    const user = userEvent.setup()
+    await renderLibrary({ scenario: 'plugin-update-available' })
+    const button = await screen.findByRole('button', { name: LABEL })
+    expect(button.previousElementSibling?.getAttribute('aria-label')).toMatch(
+      /^(Light|Dark) theme$/,
+    )
+    const banner = await screen.findByRole('region', { name: 'Plugin update' })
+    await user.click(
+      within(banner).getByRole('button', {
+        name: 'Dismiss the plugin update notice',
+      }),
+    )
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('region', { name: 'Plugin update' }),
+      ).toBeNull(),
+    )
+    expect(screen.getByRole('button', { name: LABEL })).toBe(button)
+    expect(button.checkVisibility()).toBe(true)
+  })
+
+  it('keeps the tablet toolbar on one row', async () => {
+    await page.viewport(834, 1194)
+    await renderLibrary({ scenario: 'plugin-update-available' })
+    const button = await screen.findByRole('button', { name: LABEL })
+    expect(button.checkVisibility()).toBe(true)
+    const toolbar = screen.getByRole('banner')
+    expect(toolbar.scrollWidth).toBeLessThanOrEqual(toolbar.clientWidth)
+  })
+
   it('moves into the More menu on a phone', async () => {
     const user = userEvent.setup()
     await page.viewport(390, 844)

@@ -151,7 +151,7 @@ function wpu_seed_vp_insert_post( $post_type, $title, $content, $position ) {
  */
 function wpu_seed_visual_portfolio( array $image_ids ) {
 	if ( ! class_exists( 'Visual_Portfolio_Loop_Gallery' ) ) {
-		WP_CLI::error( 'Visual Portfolio must be active to seed its galleries. Run `dev/run variant vp=on` or `dev/run up` first.' );
+		WP_CLI::error( 'Visual Portfolio must be active to seed its galleries. Switch `vp=on` or run dev/seed.sh.' );
 	}
 
 	$block_images         = wpu_seed_vp_pick_images( $image_ids, 40 );

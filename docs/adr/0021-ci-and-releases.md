@@ -10,9 +10,9 @@ anything, and every merge to `master` must publish what was tested.
 ## Decision
 
 - **Two workflows:**
-  - **CI Test** runs every gate on every pull request, into any branch: the repository's checks, the Docker
-    stack suites (`dev/run`, ADR 0020) as parallel jobs, the dependency audit (ADR 0012) and an opt-in,
-    report-only performance job. It never publishes.
+  - **CI Test** runs every gate on every pull request, into any branch: the repository's checks, the unit
+    tests, the integration suite on the Compose stack split over parallel jobs (ADR 0020), its API tests
+    against the oldest supported plugin (ADR 0010), and the dependency audit (ADR 0012). It never publishes.
   - **CI Build** runs on every merge to `master`: the fast checks and a smoke test of the Docker image, then
     the release below. It runs one at a time and is never cancelled part-way through.
 

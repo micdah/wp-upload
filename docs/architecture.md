@@ -188,7 +188,7 @@ plugin/
                           FileBird/Adapter, Images, Usage, Field, Mutation, Support)
   scripts/build.mjs       builds one PHP file, its zip, plugin.json and changelog.json into plugin/dist/
   scripts/check-version-bump.mjs
-  tests/contract/         Vitest contract tests over HTTP against the dev stack's WordPress
+  scripts/build-oldest.mjs  builds the oldest release the server still supports, for CI's compatibility run
   tests/phpstan/          a PHPStan rule that fails on SQL interpolating a value outside prepare()
   CHANGELOG.md            user-facing release notes; the build turns dated sections into changelog.json
 ```
@@ -233,19 +233,19 @@ ADR 0010; releasing is in [development.md](development.md#releasing).
 
 The same word names the same thing in every layer, so it is clear what belongs together.
 
-| Concept | Client feature (`features/`) | Client data (`core/data/`) | Server route (`routes/library/`) | Plugin (`src/Rest/`, `src/`) | e2e specs |
+| Concept | Client feature (`features/`) | Client data (`core/data/`) | Server route (`routes/library/`) | Plugin (`src/Rest/`, `src/`) | Integration tests (`test/`) |
 |---|---|---|---|---|---|
-| The grid, its selection, filters and quick peek | `grid`, `filters`, `peek` | `collection`, `facets` | `collection`, `facets`, `items` | `CollectionController`, `Query/` | `grid*` |
-| Detail mode | `detail` | `items` | `items` | `Field/` (the `wpu` field) | `detail*` |
-| Folders and the breadcrumb | `folders`, `breadcrumb` | `folders`, `folderTree` | `folders` | `FoldersController`, `FileBird/` | `folders*`, `breadcrumb*` |
-| Inspector (Info, Edit and Usage tabs; batch edit) | `inspector` | `inspector`, `items`, `itemWrites` | `items`, `batch`, `usage`, `posts` | `MediaController`, `UsageController`, `Usage/`, `Index/UsageIndex` | `inspector*` |
-| Image editor | `editor` | `editor` | `images`, `jobs` | `ImagesController`, `Images/` | `editor*` |
-| Upload | `upload` | `core/uploads/` | `upload` | `UploadTokenController` | `upload*` |
-| Trash, delete and download | `trash` | `trash` | `trash`, `delete`, `download` | `TrashController`, `MediaController` (delete) | `trash*` |
-| System: boot, onboarding, plugin state, banners, revision polling | `system` (and `app/boot`) | `system` | `bootstrap`, `rev`, `pluginDownload` | `InfoController`, `MaintenanceController`, `Rev` | `system*` |
-| The item menu (media items' context menu) | `item-menu` | — | — | — | `item-menu*` |
-| Command palette and shortcut sheet | `command-ui` | `command-ui` | — | — | `command-ui*` |
-| Layout by width (phone, tablet, desktop) | `phone` (and `shell/`) | — | — | — | `responsive*` |
+| The grid, its selection, filters and quick peek | `grid`, `filters`, `peek` | `collection`, `facets` | `collection`, `facets`, `items` | `CollectionController`, `Query/` | `grid/` |
+| Detail mode | `detail` | `items` | `items` | `Field/` (the `wpu` field) | `detail/` |
+| Folders and the breadcrumb | `folders`, `breadcrumb` | `folders`, `folderTree` | `folders` | `FoldersController`, `FileBird/` | `folders/` |
+| Inspector (Info, Edit and Usage tabs; batch edit) | `inspector` | `inspector`, `items`, `itemWrites` | `items`, `batch`, `usage`, `posts` | `MediaController`, `UsageController`, `Usage/`, `Index/UsageIndex` | `inspector/` |
+| Image editor | `editor` | `editor` | `images`, `jobs` | `ImagesController`, `Images/` | `editor/` |
+| Upload | `upload` | `core/uploads/` | `upload` | `UploadTokenController` | `upload/` |
+| Trash, delete and download | `trash` | `trash` | `trash`, `delete`, `download` | `TrashController`, `MediaController` (delete) | `trash/` |
+| System: boot, onboarding, plugin state, banners, revision polling | `system` (and `app/boot`) | `system` | `bootstrap`, `rev`, `pluginDownload` | `InfoController`, `MaintenanceController`, `Rev` | `system/` |
+| The item menu (media items' context menu) | `item-menu` | — | — | — | — |
+| Command palette and shortcut sheet | `command-ui` | `command-ui` | — | — | `command-ui/` |
+| Layout by width (phone, tablet, desktop) | `phone` (and `shell/`) | — | — | — | — |
 
 Two differences are deliberate. The image editor is `editor` in the client, because the user sees an
 editor, while the API resource is `images`. Delete and download live in the client's `trash` feature,

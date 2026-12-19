@@ -251,9 +251,8 @@ See ADR 0016.
 
 ## Accessibility
 
-The target is WCAG 2.2 AA (ADR 0019). Axe runs in both colour schemes at every end-to-end checkpoint;
-keyboard-only, focus-order, screen-reader-semantics and display-adaptation specs cover what axe can't. What a
-change must keep:
+The design goal is WCAG 2.2 AA (ADR 0019); one axe sweep checks the main screens in both colour schemes
+(`test/a11y/`). What a change must keep:
 
 - **Structure:** the grid is an ARIA grid with a roving tabindex and `aria-selected`; the folder tree an
   ARIA tree; the wordmark is the page's `h1` (visually hidden below 1200 px) and the panels have `h2`s; every

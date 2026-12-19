@@ -1,7 +1,7 @@
 <?php
 /**
  * Plugin Name: wp-upload dev variants
- * Description: Dev/test-stack switches for the media manager. Mounted by dev/compose.yml only. Never shipped.
+ * Description: Dev/test-stack switches for the media manager. Mounted by dev/stack.yml only. Never shipped.
  *
  * Variants live in one option, so a DB snapshot restore also restores them, and every switch
  * takes effect on the next request without a restart:
@@ -13,9 +13,9 @@
  *   vp=on|off         hides Visual Portfolio from the active plugins (its data stays)
  *   role=editor|author switches the one app user's role
  *
- * Drive it with `dev/run variant ...` (which calls `wp wpu-dev variant ...`), or, where there is
- * no Docker (the test runner), with `POST /wp-json/wpu-dev/v1/variant` as the app user.
- * `POST /wp-json/wpu-dev/v1/eval` stands in for `dev/run wp eval` there (administrators only).
+ * Drive it with `POST /wp-json/wpu-dev/v1/variant` as the app user, or with
+ * `wp wpu-dev variant ...` (`dev/compose run --rm wpcli wp wpu-dev variant trash=on`).
+ * `POST /wp-json/wpu-dev/v1/eval` runs PHP over HTTP (administrators only).
  * Both routes exist only while WP_ENVIRONMENT_TYPE is `local`.
  *
  * FileBird itself is never modified: no writes to its tables or options. Per-user mode is
@@ -25,18 +25,23 @@
 
 defined( 'ABSPATH' ) || exit;
 
-/*
- * `X-WPU-Dev-Die-In-Subsizes: 1` makes that request die the way big photos do under load: PHP hits
- * max_execution_time while WordPress makes the sub-sizes, after the attachment is inserted. Small
- * images then prove upload resume in seconds (server/src/routes/library/upload.live.spec.ts,
- * plugin/tests/contract/upload-token.spec.ts).
+/**
+ * Makes this request die the way big photos do under load: PHP hits max_execution_time while
+ * WordPress makes the sub-sizes, after the attachment is inserted. Small images then prove
+ * upload resume in seconds. With `$drop_attachment_id`, the answer also loses WordPress's
+ * X-WP-Upload-Attachment-ID header, as when PHP is killed outright and a proxy answers 502.
+ *
+ * @param bool $drop_attachment_id Whether the answer loses the attachment-id header.
  */
-if ( 'local' === wp_get_environment_type() && ! empty( $_SERVER['HTTP_X_WPU_DEV_DIE_IN_SUBSIZES'] ) ) {
+function wpu_dev_die_in_subsizes( $drop_attachment_id ) {
 	add_filter(
 		'wp_update_attachment_metadata',
-		function ( $data ) {
+		function ( $data ) use ( $drop_attachment_id ) {
 			// The first save with a sub-size in it; the save without sizes before it is kept.
 			if ( ! empty( $data['sizes'] ) ) {
+				if ( $drop_attachment_id ) {
+					header_remove( 'X-WP-Upload-Attachment-ID' );
+				}
 				set_time_limit( 1 );
 				// phpcs:ignore Generic.CodeAnalysis.EmptyStatement -- spins until the time limit kills PHP.
 				for ( ;; ) {
@@ -47,17 +52,137 @@ if ( 'local' === wp_get_environment_type() && ! empty( $_SERVER['HTTP_X_WPU_DEV_
 	);
 }
 
+// `X-WPU-Dev-Die-In-Subsizes: 1` makes that one request die in its sub-sizes, for callers that
+// talk to WordPress directly.
+if ( 'local' === wp_get_environment_type() && ! empty( $_SERVER['HTTP_X_WPU_DEV_DIE_IN_SUBSIZES'] ) ) {
+	wpu_dev_die_in_subsizes( false );
+}
+
 /*
- * `X-WPU-Dev-Time-Limit: <1-29>` lowers max_execution_time (30 s) for that one request, so a real
- * 24 MP photo outlasts it while WordPress makes the sub-sizes, as such photos do under parallel
- * load (the perf tier's server/src/routes/library/upload.heavy.live.spec.ts).
+ * Faults for requests the app server makes, where a test can't add a header. Each is a count
+ * that the next matching requests use up, armed with `POST /wp-json/wpu-dev/v1/faults`:
+ *
+ *   die_in_subsizes     a media create (`POST /wp/v2/media`) dies in its sub-sizes
+ *   drop_attachment_id  ... and such a create's answer loses the attachment-id header
+ *   fail_post_process   `POST /wp/v2/media/<id>/post-process` answers 503
+ *   refuse_create       a media create that succeeded answers 400 (rest_invalid_param) instead,
+ *                       without the attachment-id header, as a refusal after the insert does
+ *
+ * Every count is its own option row, used up by one conditional UPDATE, so parallel requests
+ * never take the same one.
  */
-if ( 'local' === wp_get_environment_type() && isset( $_SERVER['HTTP_X_WPU_DEV_TIME_LIMIT'] ) ) {
-	$wpu_dev_time_limit = (int) $_SERVER['HTTP_X_WPU_DEV_TIME_LIMIT'];
-	if ( $wpu_dev_time_limit >= 1 && $wpu_dev_time_limit < 30 ) {
-		set_time_limit( $wpu_dev_time_limit );
+const WPU_DEV_FAULTS = array( 'die_in_subsizes', 'drop_attachment_id', 'fail_post_process', 'refuse_create' );
+
+/**
+ * The option row that holds a fault's count.
+ *
+ * @param string $fault One of WPU_DEV_FAULTS.
+ * @return string
+ */
+function wpu_dev_fault_option( $fault ) {
+	return 'wpu_dev_fault_' . $fault;
+}
+
+/**
+ * Uses up one of a fault's count; true when this request got one.
+ *
+ * @param string $fault One of WPU_DEV_FAULTS.
+ * @return bool
+ */
+function wpu_dev_take_fault( $fault ) {
+	global $wpdb;
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+	$taken = $wpdb->query(
+		$wpdb->prepare(
+			"UPDATE {$wpdb->options} SET option_value = CAST(option_value AS UNSIGNED) - 1
+			WHERE option_name = %s AND CAST(option_value AS UNSIGNED) > 0",
+			wpu_dev_fault_option( $fault )
+		)
+	);
+	return 1 === $taken;
+}
+
+/**
+ * Every fault's remaining count.
+ *
+ * @return array<string, int>
+ */
+function wpu_dev_fault_counts() {
+	global $wpdb;
+	$counts = array();
+	foreach ( WPU_DEV_FAULTS as $fault ) {
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		$value            = $wpdb->get_var(
+			$wpdb->prepare( "SELECT option_value FROM {$wpdb->options} WHERE option_name = %s", wpu_dev_fault_option( $fault ) )
+		);
+		$counts[ $fault ] = (int) $value;
 	}
-	unset( $wpu_dev_time_limit );
+	return $counts;
+}
+
+/**
+ * Sets the counts of the faults named (`fault => count`); the others stay as they are.
+ *
+ * @param array<string, mixed> $requested Counts to set.
+ * @return true|WP_Error
+ */
+function wpu_dev_arm_faults( array $requested ) {
+	global $wpdb;
+	foreach ( $requested as $fault => $count ) {
+		if ( ! in_array( $fault, WPU_DEV_FAULTS, true ) ) {
+			return new WP_Error( 'wpu_dev_unknown_fault', "Unknown fault '$fault'. Use " . implode( ', ', WPU_DEV_FAULTS ) . '.' );
+		}
+		if ( ! is_int( $count ) || $count < 0 ) {
+			return new WP_Error( 'wpu_dev_invalid_fault', "The count for $fault must be a whole number from 0." );
+		}
+	}
+	foreach ( $requested as $fault => $count ) {
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		$wpdb->query(
+			$wpdb->prepare(
+				"INSERT INTO {$wpdb->options} (option_name, option_value, autoload) VALUES (%s, %s, 'off')
+				ON DUPLICATE KEY UPDATE option_value = VALUES(option_value)",
+				wpu_dev_fault_option( $fault ),
+				(string) $count
+			)
+		);
+	}
+	return true;
+}
+
+if ( 'local' === wp_get_environment_type() ) {
+	add_filter(
+		'rest_request_before_callbacks',
+		function ( $response, $handler, $request ) {
+			if ( 'POST' !== $request->get_method() ) {
+				return $response;
+			}
+			$route = $request->get_route();
+			if ( '/wp/v2/media' === $route && wpu_dev_take_fault( 'die_in_subsizes' ) ) {
+				wpu_dev_die_in_subsizes( wpu_dev_take_fault( 'drop_attachment_id' ) );
+			}
+			if ( preg_match( '#^/wp/v2/media/\d+/post-process$#', $route ) && wpu_dev_take_fault( 'fail_post_process' ) ) {
+				return new WP_Error( 'wpu_dev_unavailable', 'Service Unavailable', array( 'status' => 503 ) );
+			}
+			return $response;
+		},
+		10,
+		3
+	);
+
+	add_filter(
+		'rest_request_after_callbacks',
+		function ( $response, $handler, $request ) {
+			$created = 'POST' === $request->get_method() && '/wp/v2/media' === $request->get_route() && ! is_wp_error( $response );
+			if ( $created && wpu_dev_take_fault( 'refuse_create' ) ) {
+				header_remove( 'X-WP-Upload-Attachment-ID' );
+				return new WP_Error( 'rest_invalid_param', 'Invalid parameter(s): terms', array( 'status' => 400 ) );
+			}
+			return $response;
+		},
+		10,
+		3
+	);
 }
 
 const WPU_DEV_VARIANT_OPTION  = 'wpu_dev_variant';
@@ -183,23 +308,7 @@ add_filter(
 );
 
 /**
- * `test` mode: the WordPress HTTP API verifies TLS against a bundle that also holds the dev CA,
- * so requests to https://wp.wpu.test (loopback, REST preloads) work. The CA is trusted nowhere
- * outside the stack.
- */
-$wpu_dev_ca_bundle = getenv( 'WPU_DEV_CA_BUNDLE' );
-if ( $wpu_dev_ca_bundle && is_readable( $wpu_dev_ca_bundle ) ) {
-	add_filter(
-		'http_request_args',
-		function ( $args ) use ( $wpu_dev_ca_bundle ) {
-			$args['sslcertificates'] = $wpu_dev_ca_bundle;
-			return $args;
-		}
-	);
-}
-
-/**
- * The app user, recorded by dev/wordpress/setup/users.php. Null before `dev/run up`.
+ * The app user, recorded by dev/wordpress/setup/users.php. Null before the stack is seeded.
  *
  * @return WP_User|null
  */
@@ -245,7 +354,7 @@ function wpu_dev_apply_variant( array $requested ) {
 	if ( isset( $requested['role'] ) ) {
 		$app_user = wpu_dev_find_app_user();
 		if ( ! $app_user ) {
-			return new WP_Error( 'wpu_dev_no_app_user', 'The app user is not set up yet. Run `dev/run up` first.' );
+			return new WP_Error( 'wpu_dev_no_app_user', 'The app user is not set up yet. Run dev/seed.sh first.' );
 		}
 		$app_user->set_role( $requested['role'] );
 		unset( $requested['role'] );
@@ -275,7 +384,7 @@ function wpu_dev_variant_state() {
 }
 
 /**
- * `GET|POST /wp-json/wpu-dev/v1/variant`: the same switches as `dev/run variant`, reachable from
+ * `GET|POST /wp-json/wpu-dev/v1/variant`: the same switches as `wp wpu-dev variant`, reachable from
  * the test runner, which has no Docker. Only on a `local` environment (the
  * dev/test stack), and only for the app user or an administrator: the app user may switch its
  * own role between Editor and Author and back. The body is a JSON object such as
@@ -314,6 +423,43 @@ add_action(
 );
 
 /**
+ * `GET|POST /wp-json/wpu-dev/v1/faults`: arms the faults above with a JSON object of counts such
+ * as `{"die_in_subsizes": 4}`; `0` disarms one. Both methods answer every remaining count. Same
+ * conditions as the variant route.
+ */
+add_action(
+	'rest_api_init',
+	function () {
+		if ( 'local' !== wp_get_environment_type() ) {
+			return;
+		}
+		register_rest_route(
+			'wpu-dev/v1',
+			'/faults',
+			array(
+				'methods'             => array( 'GET', 'POST' ),
+				'permission_callback' => function () {
+					$app_user = wpu_dev_find_app_user();
+					$is_app   = $app_user && get_current_user_id() === $app_user->ID;
+					return $is_app || current_user_can( 'manage_options' );
+				},
+				'callback'            => function ( WP_REST_Request $request ) {
+					if ( 'POST' === $request->get_method() ) {
+						$body  = $request->get_json_params();
+						$armed = wpu_dev_arm_faults( is_array( $body ) ? $body : array() );
+						if ( is_wp_error( $armed ) ) {
+							$armed->add_data( array( 'status' => 400 ) );
+							return $armed;
+						}
+					}
+					return rest_ensure_response( wpu_dev_fault_counts() );
+				},
+			)
+		);
+	}
+);
+
+/**
  * Runs PHP the way `wp eval` does, for `POST /wpu-dev/v1/eval`: the admin includes are loaded
  * (wp-cli has them, a REST request doesn't), the code runs as no user (as `wp eval` without
  * `--user`), and what it prints is returned. A Throwable becomes a 500 with its message and
@@ -343,8 +489,8 @@ function wpu_dev_eval( $php ) {
 }
 
 /**
- * `POST /wp-json/wpu-dev/v1/eval` with `{"php": "..."}`: what `dev/run wp eval` does, reachable
- * from the test runner, which has no Docker. The contract tests use it for PHP-level checks and
+ * `POST /wp-json/wpu-dev/v1/eval` with `{"php": "..."}`: what `wp eval` does, reachable from the
+ * tests container, which has no Docker. The API tests use it for PHP-level checks and
  * lifecycle steps (deactivate, uninstall, stale marks) that HTTP can't provoke. Answers
  * `{"output": "..."}`.
  *

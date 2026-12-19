@@ -10,8 +10,8 @@
 // Each record also says how the page sent the body: as bytes (the mock
 // build's own send, multipartBytes.ts) or as FormData (any other sender).
 //
-// The records are kept whether or not the panel shows, for e2e tests
-// (`__wpuMock.uploads()`). Plain DOM, outside React, like the key log.
+// The records are kept whether or not the panel shows, for the parser's
+// specs. Plain DOM, outside React, like the key log.
 
 export interface UploadRecord {
   at: number
@@ -80,8 +80,6 @@ export function uploadRecords(): UploadRecord[] {
 function createPanel(): HTMLElement {
   const element = document.createElement('div')
   element.id = PANEL_ID
-  // The e2e axe checks skip the mock's own dev UI.
-  element.dataset.mockDevtools = ''
   element.setAttribute('aria-hidden', 'true')
   Object.assign(element.style, {
     position: 'fixed',

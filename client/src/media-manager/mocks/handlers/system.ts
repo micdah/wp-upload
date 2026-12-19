@@ -8,26 +8,9 @@ import { apiError } from '../respond'
 // own wording): the `wp-auth-failed` scenario makes bootstrap report it, so
 // the app never starts. This switch makes every library route but bootstrap
 // answer 502 `wp_auth_failed` from now on, as the server does when WordPress
-// starts answering 401:
-//
-//   __wpuMockSystem.rejectAppPassword(true)   // e2e, the browser console
-//   systemMock.appPasswordRejected = true      // browser specs
+// starts answering 401. Specs set `systemMock.appPasswordRejected`.
 
 export const systemMock = { appPasswordRejected: false }
-
-declare global {
-  interface Window {
-    __wpuMockSystem?: { rejectAppPassword(rejected: boolean): void }
-  }
-}
-
-if (typeof window !== 'undefined') {
-  window.__wpuMockSystem = {
-    rejectAppPassword(rejected) {
-      systemMock.appPasswordRejected = rejected
-    },
-  }
-}
 
 export const handlers: HttpHandler[] = [
   http.all('*/api/library/*', ({ request }) => {

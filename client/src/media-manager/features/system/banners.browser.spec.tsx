@@ -2,7 +2,7 @@ import { act, screen, waitFor, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 import { http } from 'msw'
 import { afterEach, describe, expect, it } from 'vitest'
-import { page } from 'vitest/browser'
+import { cdp, page } from 'vitest/browser'
 import { connectivityStore } from '../../core/data/connectivity'
 import { blocksSelectionAt } from '../../core/ui/noSelect'
 import { urlStore } from '../../core/url/useUrlState'
@@ -418,6 +418,8 @@ describe('loading hairline', () => {
       waitForGrid: false,
     })
     await waitFor(() => expect(hairline()).not.toBeNull())
+    const bar = hairline()?.firstElementChild as HTMLElement
+    expect(getComputedStyle(bar).animationName).not.toBe('none')
     await screen.findAllByRole('gridcell', {}, { timeout: 5000 })
     await waitFor(() => expect(hairline()).toBeNull())
 
@@ -442,5 +444,28 @@ describe('loading hairline', () => {
     await revSettled(mock.library.rev)
     observer.disconnect()
     expect(sawHairline).toBe(false)
+  })
+
+  it('stands still under reduced motion', async () => {
+    const session = cdp()
+    await session.send('Emulation.setEmulatedMedia', {
+      features: [{ name: 'prefers-reduced-motion', value: 'reduce' }],
+    })
+    try {
+      await renderLibrary({
+        settings: { latency: { read: 300, write: 0 } },
+        waitForGrid: false,
+      })
+      const bar = await waitFor(() => {
+        const shown = hairline()?.firstElementChild
+        expect(shown).toBeTruthy()
+        return shown as HTMLElement
+      })
+      expect(getComputedStyle(bar).animationName).toBe('none')
+      await screen.findAllByRole('gridcell', {}, { timeout: 5000 })
+      await waitFor(() => expect(hairline()).toBeNull())
+    } finally {
+      await session.send('Emulation.setEmulatedMedia', { features: [] })
+    }
   })
 })

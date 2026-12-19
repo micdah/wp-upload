@@ -2,16 +2,21 @@ import { act, screen, waitFor, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 import { http } from 'msw'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { page } from 'vitest/browser'
+import { userEvent as browserUserEvent, page } from 'vitest/browser'
 import { runCommand } from '../../core/commands/registry'
 import { subscribeAnnouncements } from '../../core/ui/announce'
 import { toast } from '../../core/ui/toast'
 import { getPendingRows } from '../../core/uploads/pending'
 import { getTileUploadState } from '../../core/uploads/tileState'
 import { failOnReactWarnings } from '../../test/consoleErrors'
+import { pickFiles } from '../../test/input'
 import { cleanupLibrary, renderLibrary } from '../../test/renderLibrary'
-import { afterFrames } from '../../test/settle'
-import { CONCURRENCY_KEY } from './queue/model'
+import { afterFrames, gate } from '../../test/settle'
+import {
+  CONCURRENCY_KEY,
+  STILL_PROCESSING_AFTER_MS,
+  type UploadStatus,
+} from './queue/model'
 import { queue, resetUploads } from './runtime'
 
 // The upload feature in Chromium over the mock library: drops, pending
@@ -373,6 +378,189 @@ describe('upload', () => {
     await waitFor(
       () => expect(tray().textContent).toContain('Done · 1 uploaded'),
       { timeout: 10_000 },
+    )
+    await waitFor(() => expect(pendingTiles()).toHaveLength(0))
+  })
+})
+
+describe('the drop overlay', () => {
+  it('names the destination folder and the size limit, and leaves once dragover stops', async () => {
+    await renderLibrary({ search: '?folder=7' })
+    const [file] = [await png('overlay.png')]
+    const transfer = new DataTransfer()
+    transfer.items.add(file as File)
+    // A browser repeats dragover while a drag lasts; the overlay's chunk
+    // loads on the first one.
+    const overlay = await waitFor(() => {
+      document.body.dispatchEvent(
+        new DragEvent('dragover', {
+          dataTransfer: transfer,
+          bubbles: true,
+          cancelable: true,
+        }),
+      )
+      const shown = document.querySelector<HTMLElement>(
+        '[data-mm-drop-overlay]',
+      )
+      expect(shown).not.toBeNull()
+      return shown as HTMLElement
+    })
+    expect(overlay.textContent).toContain('Drop to upload to “Spring campaign”')
+    expect(overlay.textContent).toContain('up to 64 MB each')
+    // The drag left the window: no more dragover, no overlay a second later.
+    await waitFor(
+      () => expect(document.querySelector('[data-mm-drop-overlay]')).toBeNull(),
+      { timeout: 3000 },
+    )
+  })
+})
+
+describe('the file picker', () => {
+  it('opens from the Upload button and with U, limited to the site’s types', async () => {
+    await renderLibrary({ settings: { jobSpeed: 0.2 } })
+    const button = within(screen.getByRole('banner')).getByRole('button', {
+      name: 'Upload',
+    })
+    await pickFiles([await png('picked.png')], () =>
+      browserUserEvent.click(button),
+    )
+    await waitFor(() => expect(row('picked.png')).toBeVisible())
+    const picker = document.querySelector<HTMLInputElement>(
+      'input[data-mm-upload-picker]',
+    )
+    expect(picker?.accept).toMatch(/(^|,)\.jpg(,|$)/)
+    await waitFor(
+      () => expect(tray().textContent).toContain('Done · 1 uploaded'),
+      { timeout: 10_000 },
+    )
+    // A done row's name reveals and focuses its tile.
+    const id = queue.getSnapshot().entries[0]?.itemId as number
+    await browserUserEvent.click(
+      within(row('picked.png')).getByRole('button', { name: 'picked.png' }),
+    )
+    await waitFor(() =>
+      expect(document.activeElement?.getAttribute('data-mm-tile')).toBe(
+        String(id),
+      ),
+    )
+
+    await browserUserEvent.click(
+      within(tray()).getByRole('button', { name: 'Close uploads' }),
+    )
+    await waitFor(() =>
+      expect(screen.queryByRole('region', { name: 'Uploads' })).toBeNull(),
+    )
+    await pickFiles([await png('keyed.png')], () =>
+      browserUserEvent.keyboard('u'),
+    )
+    await waitFor(() => expect(row('keyed.png')).toBeVisible())
+    await waitFor(
+      () => expect(tray().textContent).toContain('Done · 1 uploaded'),
+      { timeout: 10_000 },
+    )
+    await waitFor(() => expect(pendingTiles()).toHaveLength(0))
+  })
+})
+
+describe('the parallel-uploads setting', () => {
+  const BUSY: readonly UploadStatus[] = ['uploading', 'waiting', 'processing']
+
+  function busy(): number {
+    return queue
+      .getSnapshot()
+      .entries.filter((entry) => BUSY.includes(entry.status)).length
+  }
+
+  it('holds uploads back, and starts the rest once it is raised', async () => {
+    const held = gate()
+    await renderLibrary({
+      settings: { jobSpeed: 0.2 },
+      handlers: [
+        http.post('*/api/library/upload', async () => {
+          await held.held
+          return undefined
+        }),
+      ],
+    })
+    act(() => queue.setConcurrency(1))
+    let mostBusy = 0
+    const stop = queue.subscribe(() => {
+      mostBusy = Math.max(mostBusy, busy())
+    })
+    try {
+      drop([await png('one.png'), await png('two.png'), await png('three.png')])
+      await waitFor(() => expect(busy()).toBe(1))
+      await waitFor(() =>
+        expect(
+          queue
+            .getSnapshot()
+            .entries.filter((entry) => entry.status === 'queued'),
+        ).toHaveLength(2),
+      )
+      expect(mostBusy).toBe(1)
+
+      await userEvent.click(
+        within(tray()).getByRole('button', { name: 'Upload settings' }),
+      )
+      const menu = await screen.findByRole('menu')
+      expect(menu.textContent).toContain('Parallel uploads: 1')
+      await userEvent.click(
+        within(menu).getByRole('menuitem', { name: '3 at a time' }),
+      )
+      await waitFor(() => expect(busy()).toBe(3))
+      expect(localStorage.getItem(CONCURRENCY_KEY)).toBe('3')
+      held.release()
+      await waitFor(
+        () => expect(tray().textContent).toContain('Done · 3 uploaded'),
+        { timeout: 10_000 },
+      )
+      await waitFor(() => expect(pendingTiles()).toHaveLength(0))
+    } finally {
+      stop()
+      held.release()
+      act(() => queue.setConcurrency(3))
+    }
+  })
+})
+
+describe('slow processing', () => {
+  it('says when processing takes long, and Cancel drops the upload and its tile', async () => {
+    await renderLibrary()
+    drop([await png('slow-mock-slow.png')])
+    await waitFor(
+      () =>
+        expect(row('slow-mock-slow.png').textContent).toContain(
+          'Processing · generating thumbnail sizes',
+        ),
+      { timeout: 5000 },
+    )
+    expect(pendingTiles()).toHaveLength(1)
+    // The tray's clock jumps past the "still processing" point instead of
+    // waiting for it; the queue and the fake keep their own clocks.
+    const realNow = Date.now.bind(Date)
+    const clock = vi
+      .spyOn(Date, 'now')
+      .mockImplementation(() => realNow() + STILL_PROCESSING_AFTER_MS + 1000)
+    try {
+      await waitFor(
+        () =>
+          expect(row('slow-mock-slow.png').textContent).toContain(
+            'Still processing — busy sites can take a few minutes',
+          ),
+        { timeout: 3000 },
+      )
+    } finally {
+      clock.mockRestore()
+    }
+    await userEvent.click(
+      within(row('slow-mock-slow.png')).getByRole('button', {
+        name: 'Cancel slow-mock-slow.png',
+      }),
+    )
+    // Its only row gone, the tray goes too.
+    await waitFor(() => expect(queue.getSnapshot().entries).toHaveLength(0))
+    await waitFor(() =>
+      expect(screen.queryByRole('region', { name: 'Uploads' })).toBeNull(),
     )
     await waitFor(() => expect(pendingTiles()).toHaveLength(0))
   })

@@ -1,0 +1,29 @@
+#!/bin/sh
+# `docker compose` for this worktree's stack: dev/compose ps, dev/compose logs app, ...
+#
+# Why: the repo root's docker-compose.yml is the deployment example for users, so the stack's
+# files live in dev/. This picks them and names the project after the worktree, so parallel
+# worktrees never share a stack. WPU_STACK=dev selects the dev stack (stack.dev.yml) under its
+# own name; CI=true adds the build cache (stack.ci.yml).
+set -eu
+
+dev_dir="$(cd "$(dirname "$0")" && pwd)"
+repo_dir="$(dirname "$dev_dir")"
+worktree_name="$(basename "$repo_dir" | tr '[:upper:]' '[:lower:]' | tr -c 'a-z0-9\n' '-')"
+# Two clones can share a directory name; the path's hash keeps their stacks apart.
+path_hash="$(printf '%s' "$repo_dir" | sha256sum | cut -c1-8)"
+stack="${WPU_STACK:-test}"
+
+compose_files="$dev_dir/stack.yml"
+project_name="wpu-$worktree_name-$path_hash"
+
+if [ "$stack" = "dev" ]; then
+  compose_files="$compose_files:$dev_dir/stack.dev.yml"
+  project_name="$project_name-dev"
+fi
+
+if [ "${CI:-false}" = "true" ]; then
+  compose_files="$compose_files:$dev_dir/stack.ci.yml"
+fi
+
+COMPOSE_FILE="$compose_files" COMPOSE_PROJECT_NAME="$project_name" exec docker compose "$@"

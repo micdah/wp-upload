@@ -1,5 +1,5 @@
 // A small seeded PRNG (mulberry32), so generated libraries are identical on
-// every run and in every browser: e2e screenshots and perf numbers compare.
+// every run and in every browser: tests and screenshots see the same library.
 
 export interface Random {
   /** [0, 1) */

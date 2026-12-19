@@ -1,7 +1,7 @@
 import { act, screen, waitFor, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 import { afterEach, describe, expect, it } from 'vitest'
-import { page } from 'vitest/browser'
+import { userEvent as browserUserEvent, page } from 'vitest/browser'
 import { coreStore } from '../../core/state'
 import { subscribeAnnouncements } from '../../core/ui/announce'
 import { urlStore } from '../../core/url/useUrlState'
@@ -303,6 +303,36 @@ describe('the folder breadcrumb', () => {
 
     spacer.remove()
     await waitFor(() => expect(segments()).toEqual(whole))
+  })
+
+  it('keeps the toolbar breadcrumb on a tablet, in one row', async () => {
+    await page.viewport(834, 1194)
+    const library = await renderLibrary({ search: SPRING })
+    await waitFor(() => expect(coreStore.getState().viewport).toBe('narrow'))
+    await openDeepFolder(library.mock)
+    await waitFor(() => {
+      const list = nav().querySelector('ol') as HTMLElement
+      expect(list.scrollWidth).toBeLessThanOrEqual(list.clientWidth)
+      expect(toolbar().scrollWidth).toBeLessThanOrEqual(toolbar().clientWidth)
+    })
+    const bar = toolbar().getBoundingClientRect()
+    for (const child of toolbar().children) {
+      const box = child.getBoundingClientRect()
+      if (box.width === 0) continue
+      expect(box.bottom).toBeLessThanOrEqual(bar.bottom)
+    }
+    expect(segments()[0]).toBe('All files')
+    expect(segments().at(-1)).toBe('Large')
+  })
+
+  it('is reached with Shift+Tab from search, at the nearest ancestor', async () => {
+    await renderLibrary({ search: SPRING })
+    await within(nav()).findByRole('button', { name: '2026' })
+    screen.getByRole('searchbox', { name: 'Search media' }).focus()
+    await browserUserEvent.keyboard('{Shift>}{Tab}{/Shift}')
+    expect(document.activeElement).toBe(
+      within(nav()).getByRole('button', { name: '2026' }),
+    )
   })
 
   it('leaves the phone its own breadcrumb', async () => {

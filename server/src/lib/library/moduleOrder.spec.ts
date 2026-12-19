@@ -8,7 +8,8 @@ import { describe, expect, it } from 'vitest'
 // binding of another one at load time before it is initialised, or loading
 // throws e.g. "Cannot access 'revObserver' before initialization". Which
 // module loads first decides the order, so each one is loaded as the entry of
-// a fresh Node process: the live specs start from pluginClient.ts, the server
+// a fresh Node process: the integration suite's in-process specs
+// (test/support/server-in-process.ts) start from library modules, the server
 // from index.ts.
 
 const serverDir = path.resolve(
@@ -21,6 +22,8 @@ const ENTRIES = [
   'src/lib/library/cache.ts',
   'src/lib/library/errors.ts',
   'src/lib/library/jobs.ts',
+  'src/lib/library/normalise/items.ts',
+  'src/lib/uploadResume.ts',
   'src/routes/library/index.ts',
   'src/app.ts',
 ]

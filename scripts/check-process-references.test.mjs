@@ -1,4 +1,4 @@
-// node --test 'scripts/*.test.mjs' (run by `dev/run test unit`).
+// node --test 'scripts/*.test.mjs' (run by `npm run test:scripts`).
 
 import assert from 'node:assert/strict'
 import { execFileSync, spawnSync } from 'node:child_process'

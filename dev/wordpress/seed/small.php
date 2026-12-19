@@ -1,7 +1,7 @@
 <?php
 /**
- * The `small` seed profile. Run by `dev/run seed small` through
- * `wp eval-file`, always on top of the freshly restored `base` snapshot. Never shipped.
+ * The seeded library. Run by dev/seed.sh through `wp eval-file`, always on a fresh install.
+ * Never shipped.
  *
  * What it creates, deterministically (a fixed random seed with its own generator, fixed dates):
  * - 200 generated images (JPEG, PNG with alpha, WebP, GIF) in varied aspect ratios and sizes,
@@ -24,7 +24,7 @@
  */
 
 if ( ! class_exists( '\FileBird\Model\Folder' ) ) {
-	WP_CLI::error( 'FileBird must be active to seed folders. Run `dev/run variant filebird=on` or `dev/run up` first.' );
+	WP_CLI::error( 'FileBird must be active to seed folders. Switch `filebird=on` or run dev/seed.sh.' );
 }
 
 require_once ABSPATH . 'wp-admin/includes/image.php';

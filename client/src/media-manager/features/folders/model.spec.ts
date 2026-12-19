@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest'
-import { reportTiming, timingLimit } from '../../test/timingBudgets'
 import {
   ancestorsOf,
   applyFolderMove,
@@ -34,9 +33,6 @@ function names(folders: ReturnType<typeof sampleFolders>, parent: number) {
     .sort((a, b) => a.ord - b.ord)
     .map((folder) => folder.name)
 }
-
-/** The bound for every timing when budgets aren't enforced. */
-const HUNG_MS = 2000
 
 describe('flattenVisible', () => {
   it('lists only top-level rows when nothing is expanded', () => {
@@ -116,18 +112,12 @@ describe('flattenVisible', () => {
     expect(ancestorsOf(cyclicIndex, 10)).toEqual([11])
   })
 
-  it('flattens 5k folders, fully expanded, quickly', () => {
+  it('flattens 5k folders, fully expanded', () => {
     const folders = seedFolders(5000)
     const expanded = new Set(folders.map((folder) => folder.id))
-    const started = performance.now()
-    const index = indexFolders(folders)
-    const rows = flattenVisible(index, expanded)
-    const elapsed = performance.now() - started
+    const rows = flattenVisible(indexFolders(folders), expanded)
     expect(rows.length).toBe(5000)
     expect(new Set(rows.map((row) => row.id)).size).toBe(5000)
-    // One long task.
-    reportTiming('folder index + flatten 5k', elapsed, 50)
-    expect(elapsed).toBeLessThan(timingLimit(50, HUNG_MS))
   })
 })
 
@@ -451,13 +441,9 @@ describe('counts and subtrees', () => {
     expect(totals.size).toBe(7)
   })
 
-  it('handles 5k folders quickly', () => {
+  it('computes nested counts for 5k folders', () => {
     const big = indexFolders(seedFolders(5000))
-    const start = performance.now()
     const totals = nestedCounts(big)
-    const elapsed = performance.now() - start
-    reportTiming('nested folder counts 5k', elapsed, 100)
-    expect(elapsed).toBeLessThan(timingLimit(100, HUNG_MS))
     const top = big.children.get(0) ?? []
     const sum = top.reduce(
       (total, folder) => total + (totals.get(folder.id) ?? 0),

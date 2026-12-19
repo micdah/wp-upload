@@ -43,7 +43,7 @@ export interface MockContext {
   settings: MockSettings
   library: FakeLibrary
   session: { loggedIn: boolean; username: string }
-  /** `auto` follows `settings.offlineAfterMs`; devtools force the others */
+  /** `auto` follows `settings.offlineAfterMs`; tests force the others */
   network: 'auto' | 'online' | 'offline'
   startedAt: number
   now: () => number

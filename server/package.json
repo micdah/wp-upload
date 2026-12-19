@@ -8,7 +8,7 @@
     "node": ">=24"
   },
   "scripts": {
-    "dev": "node --env-file-if-exists=../dev/.env.wp --watch src/index.ts",
+    "dev": "node --env-file=../dev/dev.env --watch src/index.ts",
     "start": "node src/index.ts",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",

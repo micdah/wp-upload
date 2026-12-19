@@ -1,20 +1,18 @@
 // The contract suite: the same request/response checks against the fake
-// (fake.contract.spec.ts, in the client's Vitest) and against the real
-// server (server-live: server/src/routes/library/contract.live.spec.ts), so
-// mock and live can't drift.
+// (fake.contract.spec.ts, in the client's Vitest) and against the production
+// app (test/system/library-contract.api.spec.ts, in Playwright), so mock and
+// real app can't drift.
 //
 // The checks assume only what the contract promises, never specific data:
 // they read the library first (bootstrap, collection) and check the rest
 // against it. Mutating checks are opt-in (`mutations: true`) and put back
 // what they change.
 //
-// Runs in plain Node too: imports use `.ts` extensions and nothing from the
-// client (no MSW, no React). From the server:
-//
-//   import { defineLibraryContract } from '../../client/src/media-manager/mocks/contract/checks.ts'
-//   defineLibraryContract({ name: 'live', fetch: liveFetch, mutations: true })
+// The caller passes its runner's `describe`, `it` and `expect`, so the checks
+// import no test runner, nothing from the client (no MSW, no React), and use
+// `.ts` import extensions that plain Node resolves. The tests share state and
+// must run in order.
 
-import { describe, expect, it } from 'vitest'
 import type { z } from 'zod'
 import * as S from '../../../../../shared/library-api.schema.ts'
 import {
@@ -27,6 +25,32 @@ import {
   SORT_KEYS,
 } from '../../../../../shared/library-api.ts'
 
+/** The matchers the checks use; Vitest's and Playwright's `expect` both fit. */
+export interface ContractMatchers {
+  toBe(expected: unknown): void
+  toEqual(expected: unknown): void
+  toContain(expected: unknown): void
+  toBeDefined(): void
+  toBeUndefined(): void
+  toBeNull(): void
+  toMatch(expected: string | RegExp): void
+  toBeGreaterThanOrEqual(expected: number): void
+  toBeLessThanOrEqual(expected: number): void
+  not: Omit<ContractMatchers, 'not'>
+}
+
+export type ContractExpect = (
+  actual: unknown,
+  message?: string,
+) => ContractMatchers
+
+/** The test runner the suite registers its tests with. */
+export interface ContractRunner {
+  describe: (name: string, body: () => void) => void
+  it: (name: string, body: () => Promise<void>) => void
+  expect: ContractExpect
+}
+
 export interface ContractTarget {
   name: string
   /** `path` is relative to `api/library/` (e.g. `items?ids=1`). */
@@ -35,6 +59,8 @@ export interface ContractTarget {
   mutations?: boolean
 }
 
+type CheckedTarget = ContractTarget & { expect: ContractExpect }
+
 interface Reply<T> {
   status: number
   headers: Headers
@@ -42,7 +68,7 @@ interface Reply<T> {
 }
 
 async function call(
-  target: ContractTarget,
+  target: CheckedTarget,
   path: string,
   init?: RequestInit,
 ): Promise<Reply<unknown>> {
@@ -64,17 +90,19 @@ async function call(
 
 /** 2xx with a body that satisfies the schema. */
 async function ok<T>(
-  target: ContractTarget,
+  target: CheckedTarget,
   schema: z.ZodType<T>,
   path: string,
   init?: RequestInit,
   status = 200,
 ): Promise<Reply<T>> {
   const reply = await call(target, path, init)
-  expect(
-    reply.status,
-    `${init?.method ?? 'GET'} ${path}: ${JSON.stringify(reply.body)}`,
-  ).toBe(status)
+  target
+    .expect(
+      reply.status,
+      `${init?.method ?? 'GET'} ${path}: ${JSON.stringify(reply.body)}`,
+    )
+    .toBe(status)
   const parsed = schema.safeParse(reply.body)
   if (!parsed.success) {
     throw new Error(
@@ -86,16 +114,18 @@ async function ok<T>(
 
 /** A non-2xx with the `ApiError` envelope and this code. */
 async function fails(
-  target: ContractTarget,
+  target: CheckedTarget,
   path: string,
   status: number,
   code: string,
   init?: RequestInit,
 ): Promise<Reply<z.infer<typeof S.ApiErrorSchema>>> {
   const reply = await call(target, path, init)
-  expect(reply.status, `${path}: ${JSON.stringify(reply.body)}`).toBe(status)
+  target
+    .expect(reply.status, `${path}: ${JSON.stringify(reply.body)}`)
+    .toBe(status)
   const parsed = S.ApiErrorSchema.parse(reply.body)
-  expect(parsed.code).toBe(code)
+  target.expect(parsed.code).toBe(code)
   return { ...reply, body: parsed }
 }
 
@@ -127,12 +157,12 @@ const MONTHS_CHECKED = 3
  * total with that dimension's own filter replaced.
  */
 async function checkControls(
-  target: ContractTarget,
+  target: CheckedTarget,
   query: string,
 ): Promise<void> {
   const facets = await ok(target, S.FacetsSchema, `facets?${query}`)
   const controls = facets.body.controls
-  expect(controls, `facets?${query}: controls`).toBeDefined()
+  target.expect(controls, `facets?${query}: controls`).toBeDefined()
   if (!controls) {
     return
   }
@@ -152,7 +182,9 @@ async function checkControls(
     count: number,
   ) => {
     const expected = await total(filter, value)
-    expect(count, `facets?${query} vs ${expected.path}`).toBe(expected.total)
+    target
+      .expect(count, `facets?${query} vs ${expected.path}`)
+      .toBe(expected.total)
   }
   for (const [type, count] of Object.entries(controls.types)) {
     await expectTotal('type', type, count)
@@ -166,9 +198,9 @@ async function checkControls(
   }
   // Newest first, only months with items, and together every item.
   const months = controls.months.map((entry) => entry.month)
-  expect(months).toEqual([...months].sort().reverse())
-  expect(new Set(months).size).toBe(months.length)
-  expect(controls.months.every((entry) => entry.count > 0)).toBe(true)
+  target.expect(months).toEqual([...months].sort().reverse())
+  target.expect(new Set(months).size).toBe(months.length)
+  target.expect(controls.months.every((entry) => entry.count > 0)).toBe(true)
   await expectTotal(
     'month',
     null,
@@ -180,7 +212,15 @@ async function checkControls(
 }
 
 /** Registers the contract suite for one target. */
-export function defineLibraryContract(target: ContractTarget): void {
+export function defineLibraryContract(
+  contractTarget: ContractTarget,
+  runner: ContractRunner,
+): void {
+  const { describe, it, expect } = runner
+  const target: CheckedTarget = { ...contractTarget, expect }
+  // `it` itself, so a runner reports each check at its own line.
+  const mutating: ContractRunner['it'] =
+    target.mutations === true ? it : () => {}
   describe(`library contract (${target.name})`, () => {
     let bootstrap: Bootstrap
     let collection: CollectionResponse
@@ -589,7 +629,7 @@ export function defineLibraryContract(target: ContractTarget): void {
       )
     })
 
-    it.runIf(target.mutations === true)(
+    mutating(
       'PATCH items/:id: previous, snapshot and a new rev; then restored',
       async () => {
         const ids = idsOf(collection).slice(0, LIMITS.itemIds)
@@ -625,7 +665,7 @@ export function defineLibraryContract(target: ContractTarget): void {
       },
     )
 
-    it.runIf(target.mutations === true)(
+    mutating(
       'folders: create (auto-suffix), rename, assign and delete',
       async () => {
         if (

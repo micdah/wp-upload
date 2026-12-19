@@ -184,11 +184,11 @@ Within a major version:
   requirement: without upload tokens an interrupted upload can't be matched to its item) and
   `PLUGIN_FEATURES_OPTIONAL`; its bootstrap derives `plugin.state` from `/info` ([server-api.md, “GET
   `bootstrap`”](server-api.md#get-bootstrap)).
-- **Contract tests assert `api >=` the level they need, never equality**, and skip feature-specific
+- **The API tests assert `api >=` the level they need, never equality**, and skip feature-specific
   tests when the feature is absent. A new route's tests therefore pass before the level is raised.
-- CI runs the contract tests against the current build and against the oldest supported build (the
-  oldest `plugin-v*` release tag whose `WPU_API` meets `PLUGIN_API_REQUIRED`, or the current build while
-  there is none), installed as a regular plugin and once in `mu-plugins/`.
+- CI runs the integration suite's API tests (`test/**/*.api.spec.ts`) against the current build and against
+  the oldest supported build (the oldest `plugin-v*` release tag whose `WPU_API` meets
+  `PLUGIN_API_REQUIRED`, or the current build while there is none).
 
 ## `GET /info`
 
@@ -1283,7 +1283,7 @@ are not tested.
   `fbv_folder_colors` and `njt_fbv_folder_per_user` options.
 - FileBird's REST routes (`filebird/v1`, `filebird/public/v1`) are not used.
 - One adapter feature-detects FileBird's classes and methods and is the only code that touches
-  FileBird. Contract tests are pinned to FileBird Lite 6.5.9.
+  FileBird. The test stack pins FileBird Lite 6.5.9.
 
 ### Detection (`/info.filebird`)
 

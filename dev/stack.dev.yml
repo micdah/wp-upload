@@ -1,0 +1,21 @@
+# The dev stack: only the database and WordPress, with the companion plugin's source mounted.
+# The server and Vite run on the host (`npm run dev`) and read dev/dev.env.
+# dev/compose adds this file on top of stack.yml when WPU_STACK=dev, under its own project name.
+x-dev-site-url: &dev-site-url
+  WPU_SITE_URL: http://localhost:${WPU_WP_PORT:-8080}
+
+services:
+  wordpress:
+    environment:
+      <<: *dev-site-url
+    ports:
+      - "${WPU_BIND_ADDRESS:-127.0.0.1}:${WPU_WP_PORT:-8080}:80"
+    volumes:
+      - ../plugin/wp-upload-companion:/var/www/html/wp-content/plugins/wp-upload-companion:ro
+
+  wpcli:
+    environment:
+      <<: *dev-site-url
+    volumes:
+      - ../plugin/wp-upload-companion:/var/www/html/wp-content/plugins/wp-upload-companion:ro
+      - ./.cache/snapshots/dev:/snapshots

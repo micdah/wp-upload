@@ -327,7 +327,7 @@ export class FakeLibrary {
     }
   }
 
-  /** Item records (devtools, tests). */
+  /** Item records (tests). */
   item(id: number): FakeItem | undefined {
     return this.itemMap.get(id)
   }
@@ -1521,7 +1521,7 @@ export class FakeLibrary {
     }
   }
 
-  /** Changes an item behind the client's back (devtools: test the rev poll). */
+  /** Changes an item behind the client's back (tests of the rev poll). */
   externalEdit(
     id: number,
     patch: Partial<Pick<FakeItem, 'title' | 'alt'>>,

@@ -5,7 +5,7 @@
   "workspaces": [
     "server",
     "client",
-    "e2e",
+    "test",
     "plugin"
   ],
   "engines": {
@@ -16,7 +16,7 @@
     "build": "npm run build -w client",
     "start": "npm run start -w server",
     "serve": "npm run build && npm run start",
-    "typecheck": "npm run typecheck -w server && npm run typecheck -w client",
+    "typecheck": "npm run typecheck --workspaces --if-present",
     "test": "npm run test -w server",
     "format": "biome format --write .",
     "format:check": "biome format .",
@@ -25,7 +25,17 @@
     "check": "biome ci . && node scripts/check-process-references.mjs",
     "check:fix": "biome check --write .",
     "audit:deps": "node scripts/audit-dependencies.mjs",
-    "prepare": "husky || true"
+    "prepare": "husky || true",
+    "stack:up": "dev/compose --profile tests build app tests && dev/compose up --detach --wait && dev/seed.sh",
+    "stack:down": "dev/compose --profile tests --profile tools --profile php down",
+    "stack:reset": "dev/seed.sh",
+    "stack:dev": "WPU_STACK=dev dev/compose up --detach --wait db wordpress && WPU_STACK=dev dev/seed.sh --keep-existing",
+    "stack:dev:down": "WPU_STACK=dev dev/compose down",
+    "test:integration": "dev/seed.sh && dev/compose --progress quiet run --rm --user \"$(id -u):$(id -g)\" tests npx playwright test --config test/playwright.config.ts",
+    "check:plugin": "dev/check-plugin.sh",
+    "test:scripts": "mkdir -p test-results/junit && node --test --test-reporter=spec --test-reporter-destination=stdout --test-reporter=junit --test-reporter-destination=test-results/junit/scripts.xml 'scripts/*.test.mjs' 'plugin/scripts/*.test.mjs'",
+    "test:client:container": "dev/compose --progress quiet run --rm --no-deps --user \"$(id -u):$(id -g)\" unit npm run test -w client",
+    "stack:dev:reset": "WPU_STACK=dev dev/seed.sh"
   },
   "devDependencies": {
     "@biomejs/biome": "2.5.14",

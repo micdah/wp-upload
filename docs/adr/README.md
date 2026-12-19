@@ -53,7 +53,7 @@ decision into its alternatives, and delete the old ADR; its number stays retired
 | 0016 | [Delete means Trash; permanent delete is explicit](0016-delete-means-trash.md) |
 | 0017 | [Undo outlives its toast and never overwrites later changes](0017-undo.md) |
 | 0018 | [Keyboard shortcuts work on US and Danish layouts](0018-keyboard-layouts.md) |
-| 0019 | [Accessibility target: WCAG 2.2 AA](0019-accessibility-target.md) |
-| 0020 | [Testing strategy; local Docker equals CI](0020-testing-strategy.md) |
+| 0019 | [Accessibility goal: WCAG 2.2 AA](0019-accessibility-target.md) |
+| 0020 | [Testing strategy: unit and integration tests on one Compose stack](0020-testing-strategy.md) |
 | 0021 | [CI and releases](0021-ci-and-releases.md) |
 | 0022 | [Target devices](0022-target-devices.md) |

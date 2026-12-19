@@ -15,10 +15,9 @@
 // - `slow`: the change happens, but the job reads `running` for `slowMs`;
 // - `url-changed`: the change happens, and `result.urlChanged` is true.
 //
-// Queue them from a test (`failNextImageJob('stale', 'edit')`), from the page
-// (`window.wpuMockEditor.failNext('stale')`, e.g. in Playwright's
-// page.evaluate), or by hand with `?mock-editor-fault=stale`,
-// which fails every image job of the tab that way.
+// Queue them from a test (`failNextImageJob('stale', 'edit')`), or by hand
+// with `?mock-editor-fault=stale`, which fails every image job of the tab
+// that way.
 
 import { delay, type HttpHandler, http } from 'msw'
 import type { ApiError, JobLookup } from '../../../../../shared/library-api'
@@ -131,14 +130,6 @@ function takeFault(route: FaultRoute): EditorFault | null {
     sticky ??= readStickyFault()
   }
   return sticky
-}
-
-if (typeof window !== 'undefined') {
-  ;(window as unknown as { wpuMockEditor: unknown }).wpuMockEditor = {
-    failNext: failNextImageJob,
-    setSlowMs: setSlowJobMs,
-    clear: clearEditorFaults,
-  }
 }
 
 function idOf(value: string | readonly string[] | undefined): number {

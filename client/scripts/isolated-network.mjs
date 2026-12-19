@@ -6,10 +6,10 @@
 // Why: Chromium fails the requests waiting for a connection with
 // ERR_NETWORK_CHANGED whenever the host's network interfaces change, and
 // Docker adds and removes a veth interface for every container it starts or
-// stops. With dev/run stacks busy on the same machine, the browser specs'
+// stops. With test stacks busy on the same machine, the browser specs'
 // module requests to Vite failed that way ("Failed to fetch dynamically
 // imported module"). In its own namespace the browser sees no such change.
-// Inside a container (dev/run's runner, CI) or off Linux there is nothing
+// Inside a container (the tests image, CI) or off Linux there is nothing
 // to isolate from, and unshare is usually not allowed: the command runs
 // directly.
 
@@ -58,7 +58,7 @@ function canIsolate() {
   return false
 }
 
-/** dev/run's runner and CI run in containers, where falling back is expected. */
+/** The tests image and CI run in containers, where falling back is expected. */
 function inContainer() {
   return existsSync('/.dockerenv') || existsSync('/run/.containerenv')
 }
