@@ -9,7 +9,7 @@
 //   plugin/dist/changelog.json            plugin/CHANGELOG.md as [{version, date, changes}]
 //
 // Usage: node plugin/scripts/build.mjs
-// No PHP is needed: `dev/run test plugin-static` lints the result separately.
+// No PHP is needed: `npm run check:plugin` lints the result separately.
 import {
   mkdirSync,
   readdirSync,

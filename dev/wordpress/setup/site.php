@@ -1,6 +1,6 @@
 <?php
 /**
- * One-time site settings after `wp core install`. Run by `dev/run up` through `wp eval-file`.
+ * One-time site settings after `wp core install`. Run by dev/seed.sh through `wp eval-file`.
  * Never shipped.
  *
  * Why: a fixed, minimal baseline (UTC, pretty permalinks, no sample content, default variants)
@@ -32,9 +32,9 @@ foreach ( get_comments( array( 'fields' => 'ids' ) ) as $sample_comment_id ) {
 }
 
 // The block theme creates a fallback navigation menu (a `wp_navigation` post) the first time
-// it renders a page. In `test` mode the installer's pretty-permalink loopback renders one, in
-// `dev` mode (no working loopback) nothing does. Create it here in both modes, with a fixed
-// date, so both modes get the same post ids and nothing appears later during a test.
+// it renders a page. Whether the installer's pretty-permalink loopback renders one depends on
+// the stack (the dev stack's site URL doesn't loop back). Create it here, with a fixed date, so
+// both stacks get the same post ids and nothing appears later during a test.
 if ( class_exists( 'WP_Navigation_Fallback' ) ) {
 	WP_Navigation_Fallback::get_fallback();
 	$wpu_dev_navigation_ids = get_posts(

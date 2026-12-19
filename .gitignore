@@ -13,7 +13,7 @@ dist/
 .vscode/
 .idea/
 
-# The dev/test stack (dev/run)
+# Test results and caches of the stack and the plugin checks
 test-results/
 playwright-report/
 .cache/

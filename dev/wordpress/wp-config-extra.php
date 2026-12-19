@@ -1,31 +1,24 @@
 <?php
 /**
  * Extra wp-config.php settings for the dev/test stack, shared by the `wordpress` and `wpcli`
- * containers through WORDPRESS_CONFIG_EXTRA (dev/compose.yml). Never shipped.
+ * containers through WORDPRESS_CONFIG_EXTRA (dev/stack.yml). Never shipped.
  */
 
-// The site URL comes from dev/run (a per-worktree port in `dev`, https://wp.wpu.test in
-// `test`). Defining it here instead of relying on the database keeps snapshots valid when the
-// port block changes.
+// The site URL comes from the compose files (http://wordpress in the test stack, a host port
+// in the dev stack). Defining it here instead of relying on the database keeps it in one place.
 $wpu_site_url = getenv( 'WPU_SITE_URL' );
 if ( $wpu_site_url ) {
 	define( 'WP_HOME', $wpu_site_url );
 	define( 'WP_SITEURL', $wpu_site_url );
 }
 
-// `local` allows Application Passwords over plain HTTP in `dev` mode.
+// `local` allows Application Passwords over plain HTTP.
 if ( ! defined( 'WP_ENVIRONMENT_TYPE' ) ) {
 	define( 'WP_ENVIRONMENT_TYPE', 'local' );
 }
 
-// In `test` mode TLS ends at the proxy. The image's wp-config.php handles this too; keep it
-// explicit so the stack doesn't depend on that detail.
-if ( isset( $_SERVER['HTTP_X_FORWARDED_PROTO'] ) && 'https' === $_SERVER['HTTP_X_FORWARDED_PROTO'] ) {
-	$_SERVER['HTTPS'] = 'on';
-}
-
-// WP_DEBUG itself comes from WORDPRESS_DEBUG. The log lands in wp-content, where
-// `dev/run logs` collects it into test-results/.
+// WP_DEBUG itself comes from WORDPRESS_DEBUG. The log lands in wp-content
+// (`docker compose exec wordpress cat wp-content/debug.log`).
 define( 'WP_DEBUG_LOG', '/var/www/html/wp-content/debug.log' );
 define( 'WP_DEBUG_DISPLAY', false );
 
@@ -62,7 +55,7 @@ if ( ! defined( 'MEDIA_TRASH' ) ) {
 // on published posts, plugin checks, Visual Portfolio's backfills) would change rows at random
 // moments, so seeds and snapshots wouldn't be repeatable and tests would race them. The
 // companion plugin doesn't use WP-Cron (its maintenance is server-driven). A
-// test that needs cron runs it explicitly (`dev/run wp cron event run --due-now`).
+// test that needs cron runs it explicitly (`wp cron event run --due-now`).
 define( 'DISABLE_WP_CRON', true );
 
 // The stack is pinned: nothing may update itself behind our back.

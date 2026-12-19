@@ -1,13 +1,12 @@
 <?php
 /**
  * Activates the stack's third-party plugins (FileBird, Visual Portfolio) unless they are active
- * already or hidden by a variant. Run by `dev/run up` and after every snapshot restore, through
- * `wp eval-file`. Never shipped.
+ * already or hidden by a variant. Run by dev/seed.sh through `wp eval-file`. Never shipped.
  *
  * Arguments: <plugin slug> ...
  *
- * Why a script instead of `wp plugin activate`: one wp-cli call for every plugin keeps
- * `dev/run reset` fast, and a plugin that a variant hides (`filebird=off`, `vp=off`) must not be
+ * Why a script instead of `wp plugin activate`: one wp-cli call for every plugin keeps the
+ * seed fast, and a plugin that a variant hides (`filebird=off`, `vp=off`) must not be
  * activated for real, because that would run its activation hook (FileBird's options are
  * never written by the stack).
  */
@@ -32,7 +31,7 @@ function wpu_dev_plugin_file( $slug ) {
 foreach ( $args as $wpu_dev_slug ) {
 	$wpu_dev_plugin_file = wpu_dev_plugin_file( $wpu_dev_slug );
 	if ( null === $wpu_dev_plugin_file ) {
-		WP_CLI::error( "The plugin '$wpu_dev_slug' isn't installed. Run `dev/run up` first." );
+		WP_CLI::error( "The plugin '$wpu_dev_slug' isn't installed. Run dev/seed.sh." );
 	}
 	if ( wpu_dev_plugin_is_hidden( $wpu_dev_plugin_file ) ) {
 		WP_CLI::log( "Plugin '$wpu_dev_slug' is hidden by a variant; leaving it as it is." );

@@ -5,7 +5,7 @@
 // ship, so they never force a release.
 //
 // Usage: node plugin/scripts/check-version-bump.mjs --base <commit>
-// Run by `dev/run test version-bump`; CI passes the pull request's base commit.
+// CI Test's static job runs it with the pull request's base commit.
 import { execFileSync } from 'node:child_process'
 
 const SHIPPED_SOURCE = 'plugin/wp-upload-companion/'
@@ -57,7 +57,7 @@ function isCommitInRepository(commit) {
 }
 
 // A base that isn't in the repository (a force-push dropped it) falls back to
-// the merge base with origin/master, like an empty base in `dev/run`.
+// the merge base with origin/master.
 function resolveBaseCommit(baseCommit) {
   if (isCommitInRepository(baseCommit)) {
     return baseCommit
