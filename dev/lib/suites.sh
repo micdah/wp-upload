@@ -30,10 +30,41 @@ prepare_runner_volumes() {
     runner "$WPU_UID:$WPU_GID" "$REPO_ROOT/node_modules" >/dev/null
 }
 
-# Builds the runner image (cached; in CI with the buildx GitHub Actions cache).
+RUNNER_IMAGE_INPUTS_LABEL="wpu.runner-inputs"
+
+# What the runner image is built from (dev/compose.yml holds its build settings). Its hash is
+# stamped on the image as a label, so a later dev/run can skip the build: even an all-cached
+# build takes seconds to load the image into Docker again.
+runner_image_inputs_hash() {
+  {
+    hash_input_files dev/runner dev/compose.yml
+    printf 'PLAYWRIGHT_VERSION=%s\n' "$PLAYWRIGHT_VERSION"
+    printf 'PLAYWRIGHT_IMAGE=%s\n' "$PLAYWRIGHT_IMAGE"
+    printf 'NODE_IMAGE=%s\n' "$NODE_IMAGE"
+  } | sha256_of_stdin
+}
+
+runner_image_is_current() {
+  local expected_hash="$1"
+  local label_template="{{ index .Config.Labels \"$RUNNER_IMAGE_INPUTS_LABEL\" }}"
+  local stamped_hash
+  stamped_hash="$(docker image inspect --format "$label_template" "$RUNNER_IMAGE" 2>/dev/null || true)"
+  [ "$stamped_hash" = "$expected_hash" ]
+}
+
+# Builds the runner image unless Docker already has one built from the current inputs. It uses
+# Docker's own builder: a buildx docker-container builder (CI's) would load the whole ~2 GB image
+# into Docker as a tarball, which takes longer than building the small layers on top of the base.
+# That builder is named after the current Docker context; "default" may be another daemon.
 build_runner_image() {
+  export WPU_RUNNER_INPUTS_HASH
+  WPU_RUNNER_INPUTS_HASH="$(runner_image_inputs_hash)"
+  if runner_image_is_current "$WPU_RUNNER_INPUTS_HASH"; then
+    log_info "The runner image (Playwright $PLAYWRIGHT_VERSION + Node 24) is current."
+    return 0
+  fi
   log_step "Building the runner image (Playwright $PLAYWRIGHT_VERSION + Node 24)"
-  compose build runner
+  BUILDX_BUILDER="$(docker context show)" compose build runner
 }
 
 # Why: the browsers in the runner image must match @playwright/test exactly. Checked on every

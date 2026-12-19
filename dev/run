@@ -71,6 +71,8 @@ source "$DEV_DIR/lib/parallel.sh"
 source "$DEV_DIR/lib/suites.sh"
 # shellcheck source=dev/lib/changed.sh
 source "$DEV_DIR/lib/changed.sh"
+# shellcheck source=dev/lib/up-builds.sh
+source "$DEV_DIR/lib/up-builds.sh"
 
 # ---- up ------------------------------------------------------------------------------------
 # Idempotent: safe to run again on a running stack. It keeps the ports, the install and a
@@ -92,7 +94,10 @@ bring_up_stack() {
 
   log_step "Starting the $mode stack ($COMPOSE_PROJECT_NAME)"
   if [ "$mode" = "test" ]; then
+    # The CA step creates the project's network, so the background jobs' `compose run` and
+    # `compose up` don't race to create it.
     ensure_dev_ca
+    start_builds_beside_wordpress
     compose up --detach --wait db wordpress proxy
   else
     compose up --detach --wait db wordpress
@@ -114,6 +119,9 @@ bring_up_stack() {
     write_env_wp_file
   fi
 
+  if [ "$mode" = "test" ]; then
+    finish_builds_beside_wordpress
+  fi
   ensure_plugin_build_current up
   activate_companion_plugin_if_present
 
@@ -138,6 +146,11 @@ bring_up_stack() {
 start_test_app() {
   if [ "$WPU_STACK_INDEX" -gt 1 ]; then
     log_step "Starting the production image (app) under /wp-upload/ (test stack $WPU_STACK_INDEX)"
+    compose --profile app up --detach --wait --no-build app
+    return 0
+  fi
+  if [ "$APP_IMAGE_BUILT" = "true" ]; then
+    log_step "Starting the production image (app) under /wp-upload/"
     compose --profile app up --detach --wait --no-build app
     return 0
   fi

@@ -4,7 +4,8 @@
 # caches -> `dev/run up <mode>` (not for `static` and `unit`) -> `dev/run test <suite>` -> upload
 # test-results/. If CI ever needs a step that local runs don't have, it goes into dev/run.
 # The one CI-only difference: with CI=true, dev/run adds the buildx GitHub Actions cache to
-# image builds, which only affects speed.
+# the app image build, which only affects speed. Only the stack jobs build that image, so only
+# they set up buildx and expose the Actions cache token (ghaction-github-runtime).
 #
 # Jobs, in parallel, none much over 7 minutes: `static` and `unit` (no stack), `e2e-mock` (stack,
 # no seed, three shards), `live` (server-live and e2e-live on two stacks) and `contract`
@@ -58,11 +59,6 @@ jobs:
           path: dev/.cache/composer
           key: composer-${{ runner.os }}-${{ hashFiles('plugin/composer.lock') }}
           restore-keys: composer-${{ runner.os }}-
-
-      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
-
-      # Exposes the Actions cache token to `docker compose build` (type=gha cache).
-      - uses: crazy-max/ghaction-github-runtime@04d248b84655b509d8c44dc1d6f990c879747487 # v4.0.0
 
       - name: lint
         run: dev/run test lint
@@ -118,10 +114,6 @@ jobs:
           path: dev/.cache/npm
           key: npm-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
           restore-keys: npm-${{ runner.os }}-
-
-      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
-
-      - uses: crazy-max/ghaction-github-runtime@04d248b84655b509d8c44dc1d6f990c879747487 # v4.0.0
 
       - name: unit
         run: dev/run test unit

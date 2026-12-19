@@ -86,7 +86,8 @@ commands. `dev/run --help` lists everything; the main parts:
   plugin, a `runner` container in which every test command runs (Node and the pinned Playwright browsers),
   the **production image** of the app, and an nginx proxy that serves the app under `/wp-upload/` with the
   prefix stripped, the mock build under its own sub-path, and WordPress over TLS signed by a dev CA that only
-  the stack trusts.
+  the stack trusts. `up test` builds what it needs (the app image, and a stale plugin build with the runner
+  image) while WordPress starts. A runner image built from the current inputs isn't built again.
 - **Isolation.** Each worktree gets its own Compose project and port block, derived from its path, so
   parallel worktrees and CI jobs never share a stack.
 - **Deterministic data.** `dev/run seed small|large` seeds with fixed randomness and dates, then snapshots the
@@ -277,8 +278,8 @@ A new push to the pull request cancels the run in progress. It runs the `dev/run
 Steps after a failed one still run where they can, then the logs and `test-results/` are uploaded and the
 stack is removed.
 
-What CI adds, and nothing else: `CI=true` makes `dev/run` use the GitHub Actions build cache for the runner
-and app images, and makes Playwright refuse `.only`; caches hold the npm and composer downloads, the seed
+What CI adds, and nothing else: `CI=true` makes `dev/run` use the GitHub Actions build cache for the app
+image, and makes Playwright refuse `.only`; caches hold the npm and composer downloads, the seed
 snapshot, and the verified plugin downloads (saved only after a stack started, so they never hold a file
 that failed verification). Caches only affect speed. Only the caches and real runner speed can't be checked
 locally.
