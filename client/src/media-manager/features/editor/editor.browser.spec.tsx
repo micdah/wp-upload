@@ -171,6 +171,25 @@ describe('the canvas', () => {
     expect(crop.getAttribute('aria-label')).toMatch(/^Crop area, \d+ × \d+/)
   })
 
+  it('commits a nudge when focus leaves the crop box, so the fields are current at once', async () => {
+    const user = userEvent.setup()
+    await openEditor()
+    const x = within(panel()).getByRole('textbox', {
+      name: 'X, crop left edge in pixels',
+    }) as HTMLInputElement
+    expect(x.disabled).toBe(true)
+    // Tab well within the nudge's quiet period: nothing waits for it.
+    await user.keyboard('{Control>}{Shift>}{ArrowLeft}{/Shift}{/Control}')
+    await user.keyboard('{Shift>}{ArrowRight}{/Shift}')
+    await user.keyboard('{Tab}')
+    const session = editorStore.getState().session
+    expect(session?.crop.w).toBeLessThan(1572)
+    expect(session?.crop.x).toBeGreaterThan(0)
+    expect(session?.history.length).toBe(2)
+    expect(x.disabled).toBe(false)
+    expect(x.value).toBe(String(Math.round(session?.crop.x ?? 0)))
+  })
+
   it('drags a corner handle and the box with the pointer, then Enter saves', async () => {
     const user = userEvent.setup()
     const { canvas, mock } = await openEditor()
