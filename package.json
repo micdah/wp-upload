@@ -26,7 +26,7 @@
     "check:fix": "biome check --write .",
     "audit:deps": "node scripts/audit-dependencies.mjs",
     "prepare": "husky || true",
-    "stack:up": "dev/compose pull --quiet db wordpress proxy & dev/compose --profile tests build app tests && wait $! && dev/compose up --detach --wait && dev/seed.sh",
+    "stack:up": "dev/compose --profile tests build app tests && dev/compose up --detach --wait && dev/seed.sh",
     "stack:down": "dev/compose --profile tests --profile tools --profile php down",
     "stack:reset": "dev/seed.sh",
     "stack:dev": "WPU_STACK=dev dev/compose up --detach --wait db wordpress && WPU_STACK=dev dev/seed.sh --keep-existing",
