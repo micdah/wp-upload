@@ -20,7 +20,7 @@
 //   node scripts/bundle-budget.mjs --json   the same as JSON, for tests
 //
 // The unit test client/src/media-manager/test/bundle-budget.spec.ts runs it,
-// so `npm run test -w client` (and `dev/run test unit`) enforce it.
+// so `npm run test -w client` enforces it.
 //
 // Sizes are gzip at zlib's default level, as Vite's build report prints them,
 // in kB of 1000 bytes. Font files are reported but not counted: browsers

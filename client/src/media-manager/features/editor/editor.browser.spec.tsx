@@ -255,6 +255,27 @@ describe('the canvas', () => {
     expect(editorStore.getState().session?.crop.w).toBe(800)
   })
 
+  it('scales the output proportionally from a typed width, applied on blur', async () => {
+    const user = userEvent.setup()
+    const { canvas } = await openEditor()
+    const width = within(panel()).getByRole('textbox', {
+      name: 'W, output width in pixels',
+    })
+    await user.clear(width)
+    await user.type(width, '600')
+    await user.tab()
+    const dims = within(canvas).getByTestId('editor-dims')
+    expect(dims.textContent).toBe('1572 × 1179 → 600 × 450')
+    expect(
+      (
+        within(panel()).getByRole('textbox', {
+          name: 'H, output height in pixels',
+        }) as HTMLInputElement
+      ).value,
+    ).toBe('450')
+    expect(saveButton(canvas).disabled).toBe(false)
+  })
+
   it('moves the crop to a typed X and Y, inside the picture, off while it spans that way, and Esc drops the draft', async () => {
     const user = userEvent.setup()
     await openEditor()

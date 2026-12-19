@@ -13,9 +13,9 @@
 // later runs read the cache. It also needs Playwright's Chromium
 // (`npx playwright install chromium`).
 //
-//   npm run screenshots -w e2e                  # everything
-//   npm run screenshots -w e2e -- editor usage  # only these stills
-//   npm run screenshots -w e2e -- demo          # only the demo
+//   npm run screenshots -w client                  # everything
+//   npm run screenshots -w client -- editor usage  # only these stills
+//   npm run screenshots -w client -- demo          # only the demo
 
 import { createHash } from 'node:crypto'
 import { existsSync } from 'node:fs'
@@ -28,7 +28,7 @@ import {
   chromium,
   type Locator,
   type Page,
-} from '@playwright/test'
+} from 'playwright'
 import sharp from 'sharp'
 import { createServer, type ViteDevServer } from 'vite'
 

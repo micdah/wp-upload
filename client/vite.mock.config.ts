@@ -1,5 +1,5 @@
 // The `VITE_MOCK` build: the real app plus the mock backend
-// (src/media-manager/mocks), for e2e-mock and for working without WordPress.
+// (src/media-manager/mocks), for working without WordPress.
 //
 //   npx vite --config vite.mock.config.ts          # dev server with mocks
 //   npx vite build --config vite.mock.config.ts    # → dev/.build/mock-dist/
@@ -141,7 +141,7 @@ const REPO_ROOT = fileURLToPath(new URL('..', import.meta.url))
 // open the mock (service workers need a secure context). Both paths are PEM
 // files, absolute or relative to the repository root (npm runs this from
 // client/, so a path relative to the working directory would be wrong);
-// client/scripts/mock-lan-cert.sh makes them from the dev CA.
+// client/scripts/mock-lan-cert.sh makes them, signed by its own local CA.
 function devServerHttps() {
   const cert = process.env.WPU_MOCK_HTTPS_CERT
   const key = process.env.WPU_MOCK_HTTPS_KEY

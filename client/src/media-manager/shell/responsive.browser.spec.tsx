@@ -1,9 +1,11 @@
+import { notifications } from '@mantine/notifications'
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 import { afterEach, describe, expect, it } from 'vitest'
 import { page } from 'vitest/browser'
 import { topKeyLayer } from '../core/keymap/layers'
 import { coreStore, isFoldersOpen, isInspectorOpen } from '../core/state'
+import { toast } from '../core/ui/toast'
 import { failOnReactWarnings } from '../test/consoleErrors'
 import { cleanupLibrary, renderLibrary } from '../test/renderLibrary'
 
@@ -107,6 +109,37 @@ describe('at 1200 px and wider', () => {
     expect(screen.queryByRole('button', { name: 'More' })).toBeNull()
     expect(screen.getByRole('button', { name: 'Inspector' })).toBeTruthy()
     expect(app().dataset.overlay).toBeUndefined()
+  })
+})
+
+describe('from 900 to 1199 px (an iPad in landscape)', () => {
+  it('keeps the desktop toolbar and the folder column, with the inspector collapsed', async () => {
+    await renderAt([1194, 834])
+    expect(visible(byLabel('Thumbnail size'))).toBe(true)
+    expect(visible(byLabel('Search media'))).toBe(true)
+    expect(screen.queryByRole('button', { name: 'More' })).toBeNull()
+    expect(isInspectorOpen(coreStore.getState())).toBe(false)
+    expect(
+      visible(screen.getByRole('complementary', { name: 'Folders' })),
+    ).toBe(true)
+    expectNoPageOverflow()
+  })
+
+  it('keeps detail’s zoom, with no Info button', async () => {
+    const user = userEvent.setup()
+    await renderAt([1194, 834])
+    await user.click(tiles()[1] as HTMLElement)
+    await user.keyboard('{Enter}')
+    const detail = await screen.findByRole(
+      'region',
+      { name: 'Detail' },
+      { timeout: 5000 },
+    )
+    expect(visible(within(detail).getByRole('button', { name: /^Zoom/ }))).toBe(
+      true,
+    )
+    expect(within(detail).queryByRole('button', { name: 'Info' })).toBeNull()
+    expectNoPageOverflow()
   })
 })
 
@@ -430,6 +463,28 @@ describe('a phone (< 600 px)', () => {
       ),
     )
     expectNoPageOverflow()
+  })
+})
+
+describe('toasts on a phone', () => {
+  // The widest phone layout: there Mantine's default container would be
+  // narrower than the screen.
+  const WIDE_PHONE = [580, 844] as const
+
+  it('span the width, less the margins', async () => {
+    await renderAt(WIDE_PHONE)
+    try {
+      act(() => {
+        toast({ message: 'URL copied', autoClose: false })
+      })
+      const message = await screen.findByText('URL copied')
+      const box = message
+        .closest('.mantine-Notification-root')
+        ?.getBoundingClientRect()
+      expect(box?.width ?? 0).toBeGreaterThanOrEqual(WIDE_PHONE[0] - 2 * 16 - 1)
+    } finally {
+      act(() => notifications.clean())
+    }
   })
 })
 

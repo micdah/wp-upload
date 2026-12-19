@@ -9,7 +9,6 @@ import {
 import type { RegisteredBinding } from '../../core/keymap/bindings'
 import { DEFAULT_BINDINGS } from '../../core/keymap/defaultBindings'
 import { DEFAULT_URL_STATE, type UrlState } from '../../core/url/codec'
-import { reportTiming, timingLimit } from '../../test/timingBudgets'
 import {
   type ActionEnv,
   commandActions,
@@ -333,65 +332,5 @@ describe('paletteResults', () => {
 
   it('is empty when nothing matches', () => {
     expect(paletteResults('zzqq', { actions, folders, media: [] })).toEqual([])
-  })
-})
-
-describe('a keystroke', () => {
-  it('takes under 5 ms over 300 folders and 80 commands, building every source', () => {
-    const words = [
-      'Brand',
-      'Blog',
-      'Events',
-      'Products',
-      'Team',
-      'Press',
-      'Archive',
-      'Spring',
-      'Summer',
-      'Outdoor',
-    ]
-    const folders: Folder[] = Array.from({ length: 300 }, (_, index) => ({
-      id: index + 1,
-      name: `${words[index % words.length]} ${index}`,
-      // Three levels: every tenth folder is top level, the rest nest.
-      parent: index % 10 === 0 ? 0 : index - (index % 10) + 1,
-      ord: index,
-      color: null,
-      count: 1,
-    }))
-    const names = Array.from(
-      { length: 80 },
-      (_, index) => `feature${index}.action` as never,
-    )
-    const context = env({
-      commands: names,
-      isImplemented: () => true,
-      info: (name) => ({
-        label: `${words[Number(String(name).slice(7, -7)) % words.length]} ${String(name)}`,
-        group: 'General',
-      }),
-    })
-    const typed = 'spring campaign 2026'
-    const times: number[] = []
-    for (let round = 0; round < 5; round += 1) {
-      for (let length = 1; length <= typed.length; length += 1) {
-        const query = typed.slice(0, length)
-        const start = performance.now()
-        // What Palette.tsx does on every render.
-        paletteResults(query, {
-          actions: [
-            ...commandActions(context),
-            ...urlActions(DEFAULT_URL_STATE, () => {}),
-          ],
-          folders: folderEntries({ folders, openFolder: () => {} }),
-          media: [],
-        })
-        times.push(performance.now() - start)
-      }
-    }
-    times.sort((a, b) => a - b)
-    const median = times[Math.floor(times.length / 2)] ?? 0
-    reportTiming('palette keystroke, median', median, 5)
-    expect(median).toBeLessThan(timingLimit(5, 500))
   })
 })

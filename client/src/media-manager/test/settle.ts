@@ -45,6 +45,26 @@ export async function afterFrames(count = 2): Promise<void> {
   }
 }
 
+/**
+ * Plays the page's finite running animations and transitions to their end,
+ * as if they had run their course, instead of waiting out their duration
+ * (slow on a loaded machine): two frames for what the last step started to
+ * begin, then each one finished, then a frame for what reacts to its end.
+ * Endless ones (a shimmer) are left alone.
+ */
+export async function finishAnimations(): Promise<void> {
+  await afterFrames(2)
+  act(() => {
+    for (const animation of document.getAnimations()) {
+      const end = Number(animation.effect?.getComputedTiming().endTime)
+      if (animation.playState === 'running' && Number.isFinite(end)) {
+        animation.finish()
+      }
+    }
+  })
+  await afterFrames(1)
+}
+
 /** A request handler's pause that the test ends: `await gate.held`, then `gate.release()`. */
 export function gate(): { held: Promise<void>; release(): void } {
   let release: () => void = () => {}

@@ -7,11 +7,12 @@
     "dev": "vite",
     "build": "tsc -b --noEmit && vite build",
     "preview": "vite preview",
-    "typecheck": "tsc -b --noEmit",
+    "typecheck": "tsc -b --noEmit && tsc -p scripts/tsconfig.json",
     "test": "node scripts/isolated-network.mjs vitest run --passWithNoTests",
     "test:unit": "node scripts/isolated-network.mjs vitest run --project unit",
     "test:browser": "node scripts/isolated-network.mjs vitest run --project browser",
     "budget": "node scripts/bundle-budget.mjs",
+    "screenshots": "node scripts/screenshots.ts",
     "dev:mock": "vite --config vite.mock.config.ts",
     "build:mock": "vite build --config vite.mock.config.ts"
   },
@@ -42,6 +43,7 @@
     "@vitest/browser-playwright": "^5.1.1",
     "msw": "^3.0.7",
     "playwright": "1.65.1",
+    "sharp": "^0.35.6",
     "vite": "^8.3.8",
     "vitest": "^5.1.1"
   }

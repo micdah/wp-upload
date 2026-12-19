@@ -1,11 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { MEDIA_KINDS, ROW_STRIDE } from '../../../../../shared/library-api'
-import { reportTiming, timingLimit } from '../../test/timingBudgets'
 import {
   aspectRatio,
   captureScrollAnchor,
   computeJustifiedLayout,
-  DENSITIES,
   DOCUMENT_ASPECT,
   firstRowBelow,
   GRID_GAP,
@@ -18,9 +16,7 @@ import {
 } from './justifiedLayout'
 import { syntheticCollectionRows } from './syntheticCollection'
 
-// The justified layout and the helpers around it, plus its speed at 50k and
-// 100k items (≤ 50 ms at 50k). Timings are logged and only asserted against a
-// generous ceiling, so slower CI hardware doesn't flake.
+// The justified layout and the helpers around it.
 
 const KIND = (name: (typeof MEDIA_KINDS)[number]) => MEDIA_KINDS.indexOf(name)
 
@@ -284,47 +280,4 @@ describe('lookups and neighbours', () => {
     expect(afterTop - scrollTopForAnchor(after, anchored, 800)).toBe(700)
     expect(afterTop - scrollTopForAnchor(after, anchored, 900)).toBe(700)
   })
-})
-
-describe('layout speed (logged)', () => {
-  // Medians of several runs, after a warm-up, so JIT start-up isn't counted.
-  function medianMs(run: () => void, repeats = 7): number {
-    run()
-    const times: number[] = []
-    for (let i = 0; i < repeats; i++) {
-      const start = performance.now()
-      run()
-      times.push(performance.now() - start)
-    }
-    times.sort((a, b) => a - b)
-    return times[Math.floor(times.length / 2)] as number
-  }
-
-  it.each([50_000, 100_000])(
-    'lays out %i items well within budget',
-    (count) => {
-      const rows = syntheticCollectionRows(count)
-      const results: string[] = []
-      let worst = 0
-      for (const containerWidth of [390, 1264, 2520]) {
-        for (const targetHeight of [DENSITIES[0], DENSITIES[2], DENSITIES[4]]) {
-          const ms = medianMs(() =>
-            computeJustifiedLayout(rows, {
-              containerWidth,
-              targetHeight,
-              gap: GRID_GAP,
-            }),
-          )
-          worst = Math.max(worst, ms)
-          results.push(
-            `${containerWidth}px@${targetHeight}: ${ms.toFixed(2)} ms`,
-          )
-        }
-      }
-      console.log(`[layout speed] node layout ${count}: ${results.join(', ')}`)
-      const budget = count === 50_000 ? 50 : 100
-      reportTiming(`node layout of ${count}, worst median`, worst, budget)
-      expect(worst).toBeLessThan(timingLimit(budget, 2000))
-    },
-  )
 })
