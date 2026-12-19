@@ -21,7 +21,12 @@ import {
   trashTileById,
   trashView,
 } from '../support/trash.ts'
-import { expectDone, pickFiles, png } from '../support/upload.ts'
+import {
+  expectDone,
+  forgetServerUploads,
+  pickFiles,
+  png,
+} from '../support/upload.ts'
 import {
   restoreDefaultVariant,
   switchVariant,
@@ -85,6 +90,7 @@ test.beforeEach(({ page }) => {
 
 test.afterEach(async ({ page }) => {
   await leaveApp(page)
+  await forgetServerUploads(page.request)
   await data.remove()
 })
 

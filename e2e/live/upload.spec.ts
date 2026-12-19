@@ -2,7 +2,13 @@ import type { Page } from '@playwright/test'
 import { expect, test } from '../support/fixtures.ts'
 import { logIn } from '../support/session.ts'
 import { openLibrary } from '../support/settled.ts'
-import { expectDone, pickFiles, png, trayRow } from '../support/upload.ts'
+import {
+  expectDone,
+  forgetServerUploads,
+  pickFiles,
+  png,
+  trayRow,
+} from '../support/upload.ts'
 import { leaveApp, wpJson } from '../support/wordpress.ts'
 
 // Upload against the production image under /wp-upload/ on the
@@ -55,6 +61,7 @@ test.beforeEach(async ({ page }) => {
 
 test.afterEach(async ({ page }) => {
   await leaveApp(page)
+  await forgetServerUploads(page.request)
   for (const name of uploaded) {
     const ids = await idsNamed(page, name)
     if (ids.length > 0) {

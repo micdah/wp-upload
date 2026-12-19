@@ -54,6 +54,7 @@ const cases: [string, { parse: (v: unknown) => unknown }, unknown][] = [
   ['fullItems', S.LibraryItemFullSchema.array(), fx.fullItems],
   ['trashItems', S.TrashItemSchema.array(), fx.trashItems],
   ['jobsEveryState', S.JobsResponseSchema, fx.jobsEveryState],
+  ['uploadJobList', S.UploadJobListSchema, fx.uploadJobList],
   ['jobRestoreSucceeded', S.JobSchema, fx.jobRestoreSucceeded],
   ['jobRegenerateSucceeded', S.JobSchema, fx.jobRegenerateSucceeded],
   ['patchAlt', S.ItemPatchResponseSchema, fx.patchAlt],

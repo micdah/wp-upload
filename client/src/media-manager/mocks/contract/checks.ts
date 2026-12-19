@@ -548,6 +548,17 @@ export function defineLibraryContract(target: ContractTarget): void {
       await fails(target, 'jobs', 400, 'invalid_request')
     })
 
+    it('upload/jobs without ids lists upload jobs; an unknown one can’t be removed', async () => {
+      await ok(target, S.UploadJobListSchema, 'upload/jobs')
+      await fails(
+        target,
+        'upload/jobs/00000000-0000-4000-8000-000000000000',
+        404,
+        'job_not_found',
+        { method: 'DELETE' },
+      )
+    })
+
     it('upload/check: schema', async () => {
       await ok(
         target,

@@ -74,12 +74,25 @@ export interface UploadFailure {
   message: string
 }
 
+/**
+ * - `here`: added in this page.
+ * - `before`: a server job that started before this page opened (a reload).
+ * - `elsewhere`: a server job another tab or device started meanwhile.
+ */
+export type UploadOrigin = 'here' | 'before' | 'elsewhere'
+
 export interface UploadEntry {
   /** Also the tile upload state's and the pending row's key. */
   key: string
   /** Files added together share a batch; later batches have higher numbers. */
   batch: number
-  file: File
+  /** The batch id sent with each file, so other tabs can group them. */
+  serverBatch: string | null
+  origin: UploadOrigin
+  /** When the batch started (ms): a drop here, or another page's server job. */
+  startedAt: number | null
+  /** Null for a server job this page didn't start: it can't be sent again. */
+  file: File | null
   name: string
   size: number
   kind: MediaKind
@@ -105,6 +118,9 @@ export interface UploadEntry {
   result: UploadJobResult | null
   /** The local picture's object URL (the app's; the queue only carries it). */
   previewUrl: string | null
+  /** The image's pixel size when known, for the pending tile. */
+  width: number | null
+  height: number | null
 }
 
 export function isActive(status: UploadStatus): boolean {
@@ -198,6 +214,82 @@ export function computeUploadStats(
     stats.bytes += entry.size
   }
   return stats
+}
+
+/** Files only this browser has: a reload or a closed page loses them. */
+export function sendingCount(entries: readonly UploadEntry[]): number {
+  let count = 0
+  for (const entry of entries) {
+    if (
+      entry.status === 'checking' ||
+      entry.status === 'duplicate' ||
+      entry.status === 'queued' ||
+      entry.status === 'uploading'
+    ) {
+      count += 1
+    }
+  }
+  return count
+}
+
+/** The tray's line on whether the page may be closed; null when nothing runs. */
+export function trayNote(
+  entries: readonly UploadEntry[],
+): { tone: 'busy' | 'ok'; text: string } | null {
+  const sending = sendingCount(entries)
+  if (sending > 0) {
+    return {
+      tone: 'busy',
+      text:
+        sending === 1
+          ? '1 file is still being sent from this browser. Keep this page open until it reaches the server.'
+          : `${sending} files are still being sent from this browser. Keep this page open until they reach the server.`,
+    }
+  }
+  const running = entries.filter(
+    (entry) => entry.status === 'waiting' || entry.status === 'processing',
+  )
+  if (running.length === 0) return null
+  const counted = entries.filter(
+    (entry) =>
+      entry.status === 'waiting' ||
+      entry.status === 'processing' ||
+      entry.status === 'success',
+  )
+  if (counted.every((entry) => entry.origin !== 'here')) {
+    return {
+      tone: 'ok',
+      text: 'These uploads run on the server. You can close this page, and they finish without it.',
+    }
+  }
+  return {
+    tone: 'ok',
+    text:
+      counted.length === 1
+        ? 'The file is on the server. You can close this page, and it finishes uploading without it.'
+        : `All ${counted.length} files are on the server. You can close this page, and they finish uploading without it.`,
+  }
+}
+
+/**
+ * Where and when a batch started: "Started before this page opened · 14:02",
+ * "Started in another window or device · 14:31" or "Started on this page ·
+ * 14:35". The tray labels batches only while one came from another page.
+ */
+export function batchLabel(entry: UploadEntry): string | null {
+  if (entry.startedAt === null) return null
+  const time = new Date(entry.startedAt).toLocaleTimeString([], {
+    hour: '2-digit',
+    minute: '2-digit',
+  })
+  switch (entry.origin) {
+    case 'before':
+      return `Started before this page opened · ${time}`
+    case 'elsewhere':
+      return `Started in another window or device · ${time}`
+    case 'here':
+      return `Started on this page · ${time}`
+  }
 }
 
 export type TrayTone = 'busy' | 'ok' | 'error' | 'ask'

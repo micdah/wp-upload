@@ -9,7 +9,13 @@ import {
 } from '../support/library.ts'
 import { logIn } from '../support/session.ts'
 import { folderRow, mediaTiles, tileById, toast } from '../support/trash.ts'
-import { expectDone, pickFiles, png, trayRow } from '../support/upload.ts'
+import {
+  expectDone,
+  forgetServerUploads,
+  pickFiles,
+  png,
+  trayRow,
+} from '../support/upload.ts'
 import {
   restoreDefaultVariant,
   setVariant,
@@ -112,6 +118,7 @@ test.beforeEach(() => {
 
 test.afterEach(async ({ page }) => {
   await leaveApp(page)
+  await forgetServerUploads(page.request)
   await data.remove()
 })
 

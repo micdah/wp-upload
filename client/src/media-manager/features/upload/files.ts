@@ -24,6 +24,11 @@ export function kindOf(file: File, config: UploadConfig | null): MediaKind {
     config?.mimes.find((entry) => entry.extensions.includes(extension))?.mime ??
     file.type ??
     ''
+  return kindOfMime(mime)
+}
+
+/** The kind of a MIME type (a server job's file, which this page doesn't have). */
+export function kindOfMime(mime: string): MediaKind {
   if (mime === 'image/svg+xml') return 'svg'
   if (mime.startsWith('image/')) return 'image'
   if (mime.startsWith('video/')) return 'video'

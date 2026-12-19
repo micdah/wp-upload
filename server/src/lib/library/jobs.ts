@@ -17,6 +17,7 @@ import {
   type LibraryItemFull,
   type LibraryItemTile,
   type RegenerateJobResult,
+  type UploadJob,
   type UploadJobResult,
 } from '../../../../shared/library-api.ts'
 import { env } from '../../config/env.ts'
@@ -28,7 +29,8 @@ import type { MultipartBody } from './pluginClient.ts'
 
 // The job registry of /api/library/*: uploads and the
 // long image operations run as in-memory background jobs that the client
-// polls with `jobs` and `upload/jobs`. A job waits in `queued` for a slot of
+// polls with `jobs` and `upload/jobs`, and the upload jobs can also be
+// listed, so any tab finds them again (ADR 0006). A job waits in `queued` for a slot of
 // the server's WordPress concurrency budget (acquireSlot/releaseSlot in
 // concurrency.ts). Most jobs hold that slot until they finish; a long job of
 // many small steps (regenerate) takes it per step instead, so uploads
@@ -71,13 +73,18 @@ type ImageKind = ImageJob['kind']
  */
 export type SlotUse = 'per-job' | 'per-step'
 
+/** What an upload job records about its file, as `upload/jobs` lists it. */
+export type UploadFacts = Pick<
+  UploadJob,
+  'filename' | 'folder' | 'size' | 'mime' | 'width' | 'height' | 'batch'
+>
+
 /** What to run, by job kind. `run` resolves with the job's `result`. */
 export type JobSpec = { slots?: SlotUse } & (
-  | {
+  | ({
       kind: 'upload'
-      filename: string
       run: (context: JobContext) => Promise<UploadJobResult>
-    }
+    } & UploadFacts)
   | {
       kind: ImageKind
       itemId: number
@@ -96,10 +103,17 @@ interface JobRecord {
   controller: AbortController
   /** releases what the job holds (a temp file); idempotent, may be null */
   cleanup: (() => void) | null
+  /** an upload a user removed: unlisted, and looked up as `dismissed` */
+  dismissed: boolean
 }
 
 const jobs = new Map<string, JobRecord>()
 const running = new Set<Promise<void>>()
+
+// The uploads revision: changes whenever the upload list gains or loses a
+// job. The boot id makes a restart a change too.
+const bootId = randomUUID()
+let uploadListChanges = 0
 
 /** ISO 8601 UTC with whole seconds. */
 export function isoNow(): string {
@@ -118,8 +132,10 @@ function newJob(spec: JobSpec, id: string): Job {
     result: null,
   }
   switch (spec.kind) {
-    case 'upload':
-      return { ...base, kind: 'upload', filename: spec.filename }
+    case 'upload': {
+      const { kind, run, slots, ...facts } = spec
+      return { ...base, kind, ...facts }
+    }
     case 'regenerate':
       return { ...base, kind: 'regenerate', itemIds: spec.itemIds }
     default:
@@ -142,8 +158,10 @@ export function startJob(
     job: newJob(spec, id),
     controller: new AbortController(),
     cleanup,
+    dismissed: false,
   }
   jobs.set(id, record)
+  if (spec.kind === 'upload') uploadListChanges++
   const run = runJob(
     record,
     spec.run as (c: JobContext) => Promise<unknown>,
@@ -193,7 +211,7 @@ async function runJob(
     record.job.state = 'succeeded'
   } catch (err) {
     record.job.state = 'failed'
-    // A cancelled upload is already forgotten: nothing to report or log.
+    // A cancelled upload is dismissed: nothing to report or log.
     record.job.error = signal.aborted ? toLibraryError(err).body : jobError(err)
   } finally {
     touch(record)
@@ -238,39 +256,69 @@ function runCleanup(record: JobRecord): void {
 
 function forgetLater(record: JobRecord): void {
   setTimeout(() => {
-    if (jobs.get(record.job.id) === record) jobs.delete(record.job.id)
+    if (jobs.get(record.job.id) !== record) return
+    jobs.delete(record.job.id)
+    if (record.job.kind === 'upload' && !record.dismissed) uploadListChanges++
   }, LIMITS.finishedJobTtlMs).unref()
 }
 
 /**
  * A job by id as `jobs` and `upload/jobs` return it: `not_found` for an
- * unknown or expired id, or a job whose kind isn't in `kinds`.
+ * unknown or expired id, or a job whose kind isn't in `kinds`; `dismissed`
+ * for an upload a user removed.
  */
 export function lookupJob(id: string, kinds?: readonly JobKind[]): JobLookup {
   const record = jobs.get(id)
   if (!record || (kinds && !kinds.includes(record.job.kind))) {
     return { id, state: 'not_found' }
   }
+  if (record.dismissed) return { id, state: 'dismissed' }
   // A copy, so later updates never change an answer being serialised.
   return structuredClone(record.job)
 }
 
+/** The upload jobs a user hasn't removed, in the order they started. */
+export function listUploadJobs(): UploadJob[] {
+  const list: UploadJob[] = []
+  for (const record of jobs.values()) {
+    if (record.job.kind === 'upload' && !record.dismissed) {
+      list.push(structuredClone(record.job))
+    }
+  }
+  return list
+}
+
 /**
- * Cancels an upload job that hasn't finished: a queued one never starts, a
- * running one is aborted (WordPress may already have created the item). The
- * job is forgotten at once. False for an unknown, finished or non-upload job.
+ * Changes whenever `listUploadJobs()` gains or loses a job, and with every
+ * restart; null while the list is empty.
  */
-export function cancelUploadJob(id: string): boolean {
+export function uploadsRevision(): string | null {
+  for (const record of jobs.values()) {
+    if (record.job.kind === 'upload' && !record.dismissed) {
+      return `${bootId}:${uploadListChanges}`
+    }
+  }
+  return null
+}
+
+/**
+ * Removes an upload job from the list: a queued one never starts, a running
+ * one is aborted (WordPress may already have created the item), a finished
+ * one stays as it is. Until it would have expired, lookups answer
+ * `dismissed`, so other tabs polling it drop it too. False for an unknown or
+ * non-upload job.
+ */
+export function dismissUploadJob(id: string): boolean {
   const record = jobs.get(id)
   if (record?.job.kind !== 'upload') return false
-  if (record.job.state === 'succeeded' || record.job.state === 'failed') {
-    return false
-  }
-  jobs.delete(id)
-  const wasQueued = record.job.state === 'queued'
+  if (record.dismissed) return true
+  record.dismissed = true
+  uploadListChanges++
+  const { state } = record.job
+  if (state === 'succeeded' || state === 'failed') return true
   record.controller.abort()
   // A queued job may wait minutes for a slot: free its temp file now.
-  if (wasQueued) runCleanup(record)
+  if (state === 'queued') runCleanup(record)
   return true
 }
 
@@ -282,6 +330,7 @@ export async function jobsSettled(): Promise<void> {
 /** Forgets every job (tests). */
 export function resetJobsForTests(): void {
   jobs.clear()
+  uploadListChanges = 0
 }
 
 // ---------------------------------------------------------------------------

@@ -254,9 +254,13 @@ export const BootstrapSchema = z.object({
   rev: rev.nullable(),
 })
 
-export const RevResponseSchema = z.object({
+export const PluginRevResponseSchema = z.object({
   rev,
   index: IndexStatusSchema,
+})
+
+export const RevResponseSchema = PluginRevResponseSchema.extend({
+  uploads: z.string().min(1).nullable(),
 })
 
 // ---------------------------------------------------------------------------
@@ -818,6 +822,12 @@ export const UploadJobSchema = z.object({
   ...jobBaseShape,
   kind: z.literal('upload'),
   filename: z.string().min(1),
+  folder: id.nullable(),
+  size: count,
+  mime: z.string(),
+  width: id.max(LIMITS.uploadDimension).nullable(),
+  height: id.max(LIMITS.uploadDimension).nullable(),
+  batch: z.string().min(1).nullable(),
   result: UploadJobResultSchema.nullable(),
 })
 
@@ -846,10 +856,23 @@ export const JobNotFoundSchema = z.object({
   state: z.literal('not_found'),
 })
 
-export const JobLookupSchema = z.union([JobSchema, JobNotFoundSchema])
+export const JobDismissedSchema = z.object({
+  id: z.string().min(1),
+  state: z.literal('dismissed'),
+})
+
+export const JobLookupSchema = z.union([
+  JobSchema,
+  JobNotFoundSchema,
+  JobDismissedSchema,
+])
 
 export const JobsResponseSchema = z.object({
   jobs: z.array(JobLookupSchema),
+})
+
+export const UploadJobListSchema = z.object({
+  jobs: z.array(UploadJobSchema),
 })
 
 // ---------------------------------------------------------------------------
@@ -1035,6 +1058,7 @@ export type SchemaDriftChecks = [
   Check<Same<typeof PluginStatusSchema, Api.PluginStatus>>,
   Check<Same<typeof SiteInfoSchema, Api.SiteInfo>>,
   Check<Same<typeof BootstrapSchema, Api.Bootstrap>>,
+  Check<Same<typeof PluginRevResponseSchema, Api.PluginRevResponse>>,
   Check<Same<typeof RevResponseSchema, Api.RevResponse>>,
   Check<Same<typeof CollectionQuerySchema, Api.CollectionQuery>>,
   Check<Same<typeof CollectionResponseSchema, Api.CollectionResponse>>,
@@ -1107,8 +1131,10 @@ export type SchemaDriftChecks = [
   Check<Same<typeof RegenerateJobSchema, Api.RegenerateJob>>,
   Check<Same<typeof JobSchema, Api.Job>>,
   Check<Same<typeof JobNotFoundSchema, Api.JobNotFound>>,
+  Check<Same<typeof JobDismissedSchema, Api.JobDismissed>>,
   Check<Same<typeof JobLookupSchema, Api.JobLookup>>,
   Check<Same<typeof JobsResponseSchema, Api.JobsResponse>>,
+  Check<Same<typeof UploadJobListSchema, Api.UploadJobList>>,
   Check<Same<typeof DuplicateMatchSchema, Api.DuplicateMatch>>,
   Check<Same<typeof UploadCheckResponseSchema, Api.UploadCheckResponse>>,
   Check<Same<typeof PluginInfoSchema, Plugin.PluginInfo>>,

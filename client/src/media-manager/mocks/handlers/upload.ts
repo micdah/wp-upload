@@ -14,6 +14,7 @@ import { sniffDimensions } from '../fake/sniff'
 import { readMultipartForm } from '../multipart'
 import { apiError, jobIdsParam, json } from '../respond'
 import { libraryRoute } from '../routes/define'
+import { batchField } from '../routes/jobs'
 
 // MSW handlers for the `upload` feature: the core upload routes,
 // plus failures the upload tray must handle, chosen by a marker in the file
@@ -37,6 +38,7 @@ interface ScriptedJob {
   script: Script
   input: UploadInput
   folder: number
+  batch: string | null
   startedAt: number
   /** The fake library's job once a slow or waiting upload really starts. */
   realId: string | null
@@ -57,7 +59,7 @@ function scriptOf(name: string): Script | null {
 async function readUpload(
   request: Request,
   maxBytes: number,
-): Promise<{ input: UploadInput; folder: number }> {
+): Promise<{ input: UploadInput; folder: number; batch: string | null }> {
   const form = await readMultipartForm(request, 'upload')
   const file = form.get('file')
   if (!(file instanceof File)) {
@@ -90,6 +92,7 @@ async function readUpload(
       height,
     },
     folder,
+    batch: batchField(form),
   }
 }
 
@@ -112,6 +115,12 @@ function syntheticJob(
         : null,
     error,
     filename: job.input.name,
+    folder: job.folder === 0 ? null : job.folder,
+    size: job.input.size,
+    mime: job.input.type,
+    width: job.input.width > 0 ? job.input.width : null,
+    height: job.input.height > 0 ? job.input.height : null,
+    batch: job.batch,
     result: null,
   }
 }
@@ -142,7 +151,7 @@ function lookup(mock: MockContext, id: string): JobLookup {
       const hold = job.script === 'slow' ? SLOW_MS : WAIT_MS
       if (elapsed < hold || job.realId === null) {
         if (elapsed >= hold) {
-          job.realId = library.startUpload(job.input, job.folder)
+          job.realId = library.startUpload(job.input, job.folder, job.batch)
         }
         return syntheticJob(
           id,
@@ -163,7 +172,7 @@ export const handlers: HttpHandler[] = [
     path: 'upload',
     write: true,
     handle: async ({ mock, library, request }) => {
-      const { input, folder } = await readUpload(
+      const { input, folder, batch } = await readUpload(
         request,
         library.config.upload.maxBytes,
       )
@@ -174,12 +183,13 @@ export const handlers: HttpHandler[] = [
       const script = scriptOf(input.name)
       const jobId = script
         ? `d0b2b2b2-0000-4000-8000-${(++sequence).toString(16).padStart(12, '0')}`
-        : library.startUpload(input, folder)
+        : library.startUpload(input, folder, batch)
       if (script) {
         scripted.set(jobId, {
           script,
           input,
           folder,
+          batch,
           startedAt: mock.now(),
           realId: null,
         })
@@ -192,10 +202,16 @@ export const handlers: HttpHandler[] = [
     method: 'get',
     path: 'upload/jobs',
     query: ['ids'],
-    handle: ({ mock, search }) =>
-      json(S.JobsResponseSchema, {
-        jobs: jobIdsParam(search, LIMITS.jobIds).map((id) => lookup(mock, id)),
-      }),
+    // The list holds the fake library's jobs; a scripted job joins it once
+    // it really starts (under its real id).
+    handle: ({ mock, library, search }) =>
+      search.has('ids')
+        ? json(S.JobsResponseSchema, {
+            jobs: jobIdsParam(search, LIMITS.jobIds).map((id) =>
+              lookup(mock, id),
+            ),
+          })
+        : json(S.UploadJobListSchema, library.uploadJobList()),
   }),
 
   libraryRoute({
@@ -210,9 +226,9 @@ export const handlers: HttpHandler[] = [
       const job = scripted.get(id)
       if (job) {
         scripted.delete(id)
-        if (job.realId) library.cancelUpload(job.realId)
+        if (job.realId) library.dismissUpload(job.realId)
       } else {
-        library.cancelUpload(id)
+        library.dismissUpload(id)
       }
       return new HttpResponse(null, { status: 204 })
     },

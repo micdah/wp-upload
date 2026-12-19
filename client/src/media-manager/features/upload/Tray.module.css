@@ -125,6 +125,55 @@
   color: var(--text-1);
 }
 
+/* Whether the page may be closed: accent while files are only in this
+   browser, ok once all are on the server. */
+.note {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border-top: 1px solid var(--line-1);
+  background: var(--accent-subtle);
+  color: var(--text-1);
+  line-height: 1.4;
+}
+
+.noteIcon {
+  flex: none;
+  margin-top: 1px;
+  color: var(--text-accent);
+}
+
+.note[data-tone="ok"] .noteIcon {
+  color: var(--ok);
+}
+
+/* A batch this page didn't start: where and when it began. */
+.group {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3) var(--space-1);
+  color: var(--text-3);
+  font-family: var(--font-display);
+  font-size: var(--fs-11);
+  letter-spacing: var(--display-tracking);
+  text-transform: var(--display-transform);
+}
+
+.group::after {
+  flex: 1;
+  height: 1px;
+  background: var(--line-1);
+  content: "";
+}
+
+.hint {
+  display: block;
+  color: var(--text-2);
+}
+
 .list {
   position: relative;
   max-height: min(280px, 45vh);

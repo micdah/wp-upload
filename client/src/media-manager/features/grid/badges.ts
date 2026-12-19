@@ -123,6 +123,8 @@ export interface UploadLook {
   progress: number | null
   /** The ring's text: "42 %" while uploading. */
   text: string | null
+  /** An error that Retry can help with. */
+  retryable?: boolean
 }
 
 export function uploadLook(state: TileUploadState | null): UploadLook | null {
@@ -144,6 +146,11 @@ export function uploadLook(state: TileUploadState | null): UploadLook | null {
     case 'processing':
       return { phase: 'processing', progress: null, text: null }
     case 'error':
-      return { phase: 'error', progress: null, text: null }
+      return {
+        phase: 'error',
+        progress: null,
+        text: null,
+        retryable: state.retryable !== false,
+      }
   }
 }

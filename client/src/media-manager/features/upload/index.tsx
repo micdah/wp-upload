@@ -7,16 +7,27 @@
 // claims every file drop so the browser never opens the file. The queue,
 // the tray and the overlay are one lazy chunk (lazy.ts), fetched when the
 // browser is idle or when files arrive first.
+//
+// It also watches the rev poll's `uploads`: when the server's upload list
+// changes (a reload, another tab or device), the runtime reconnects.
 
 import { Button, Tooltip } from '@mantine/core'
-import { type QueryClient, useQueryClient } from '@tanstack/react-query'
+import {
+  hashKey,
+  type QueryClient,
+  useQueryClient,
+} from '@tanstack/react-query'
 import { useEffect, useSyncExternalStore } from 'react'
-import type { UploadConfig } from '../../../../../shared/library-api'
+import type {
+  RevResponse,
+  UploadConfig,
+} from '../../../../../shared/library-api'
 import {
   type Availability,
   implementCommand,
 } from '../../core/commands/registry'
 import { useCommand } from '../../core/commands/useCommand'
+import { libraryKeys } from '../../core/data/keys'
 import { can } from '../../core/perms'
 import { coreStore, useCore } from '../../core/state'
 import { UploadIcon } from '../../core/ui/icons'
@@ -58,6 +69,42 @@ function load(): Promise<Lazy> {
       notify()
     }
     return loaded
+  })
+}
+
+/**
+ * Reconnects whenever the rev poll's `uploads` changes. It starts out null,
+ * so a server without upload jobs costs nothing at boot. What the first
+ * answer lists came before this page (a reload); anything later, from
+ * another tab or device. The server's and the browser's clocks never meet.
+ */
+function watchServerUploads(client: QueryClient): () => void {
+  const revHash = hashKey(libraryKeys.rev())
+  let handled: string | null = null
+  let firstListed = false
+  const check = () => {
+    const rev = client.getQueryData<RevResponse>(libraryKeys.rev())
+    if (!rev) return
+    const uploads = rev.uploads ?? null
+    if (uploads === null) firstListed = true
+    if (uploads === handled) return
+    handled = uploads
+    const origin = firstListed ? 'elsewhere' : 'before'
+    // A failure (the chunk or the list didn't load) asks again at the next
+    // rev poll.
+    const retryLater = () => {
+      if (handled === uploads) handled = null
+    }
+    load()
+      .then((loaded) => loaded.reconnect(origin))
+      .then((listed) => {
+        if (listed) firstListed = true
+        else retryLater()
+      }, retryLater)
+  }
+  check()
+  return client.getQueryCache().subscribe((event) => {
+    if (event.type === 'updated' && event.query.queryHash === revHash) check()
   })
 }
 
@@ -196,6 +243,7 @@ export function UploadLayer() {
     }
   }, [client])
   useEffect(installDropListeners, [])
+  useEffect(() => watchServerUploads(client), [client])
   useEffect(() => {
     const idle = window.requestIdleCallback ?? ((run) => setTimeout(run, 300))
     // A failed fetch is retried when files arrive.

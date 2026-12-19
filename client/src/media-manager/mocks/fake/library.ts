@@ -58,6 +58,7 @@ import {
   type TrashConfig,
   type TrashSummary,
   type UploadCheckResponse,
+  type UploadJobList,
   type UsageResponse,
   type WpUser,
 } from '../../../../../shared/library-api.ts'
@@ -319,7 +320,11 @@ export class FakeLibrary {
   }
 
   revResponse(): RevResponse {
-    return { rev: this.rev, index: this.indexStatus() }
+    return {
+      rev: this.rev,
+      index: this.indexStatus(),
+      uploads: this.jobs.uploadsRevision(),
+    }
   }
 
   /** Item records (devtools, tests). */
@@ -1343,13 +1348,25 @@ export class FakeLibrary {
   // Upload
   // -------------------------------------------------------------------------
 
-  startUpload(file: UploadInput, folder: number): string {
+  startUpload(
+    file: UploadInput,
+    folder: number,
+    batch: string | null = null,
+  ): string {
     const bytesPerMs = 4000 // about 4 MB/s
     const image = file.type.startsWith('image/')
     return this.jobs.start(
       {
         kind: 'upload',
-        filename: file.name,
+        facts: {
+          filename: file.name,
+          folder: folder === 0 ? null : folder,
+          size: file.size,
+          mime: file.type,
+          width: file.width > 0 ? file.width : null,
+          height: file.height > 0 ? file.height : null,
+          batch,
+        },
         phases: {
           queued: Math.round(100 * this.jobSpeed),
           running: Math.round(
@@ -1446,14 +1463,20 @@ export class FakeLibrary {
     return { id: folder, assigned: true, message: null }
   }
 
-  cancelUpload(jobId: string): void {
-    if (!this.jobs.cancelUpload(jobId)) {
+  /** `DELETE upload/jobs/:id`: off the list, cancelled while unfinished. */
+  dismissUpload(jobId: string): void {
+    if (!this.jobs.dismissUpload(jobId, this.now())) {
       throw fakeError(
         404,
         'job_not_found',
-        `Upload ${jobId} is unknown or finished.`,
+        `Upload ${jobId} is unknown or has expired.`,
       )
     }
+  }
+
+  /** `upload/jobs` without ids. */
+  uploadJobList(): UploadJobList {
+    return { jobs: this.jobs.listUploads(this.now()) }
   }
 
   uploadCheck(filename: string): UploadCheckResponse {

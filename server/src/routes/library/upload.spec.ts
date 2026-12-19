@@ -22,11 +22,13 @@ import {
   JobAcceptedSchema,
   JobsResponseSchema,
   UploadCheckResponseSchema,
+  UploadJobListSchema,
   UploadJobSchema,
 } from '../../../../shared/library-api.schema.ts'
-import type {
-  FileBirdInfo,
-  FolderAssignResponse,
+import {
+  type FileBirdInfo,
+  type FolderAssignResponse,
+  LIMITS,
 } from '../../../../shared/library-api.ts'
 import { env } from '../../config/env.ts'
 import { activeSlotCount } from '../../lib/library/concurrency.ts'
@@ -124,6 +126,39 @@ async function settled(res: request.Response) {
 }
 
 describe('POST upload', () => {
+  it.each([
+    ['batch', 'has space'],
+    ['batch', 'x'.repeat(65)],
+    ['width', '0'],
+    ['width', '12.5'],
+    ['height', String(LIMITS.uploadDimension + 1)],
+  ])(
+    'answers 400 for a bad %s (%s) and keeps no temp file',
+    async (name, value) => {
+      fakeLibrary()
+      const tempDir = fs.mkdtempSync(
+        path.join(os.tmpdir(), 'wpu-upload-field-'),
+      )
+      const originalTmpdir = process.env.TMPDIR
+      process.env.TMPDIR = tempDir
+      onTestFinished(() => {
+        if (originalTmpdir === undefined) {
+          delete process.env.TMPDIR
+        } else {
+          process.env.TMPDIR = originalTmpdir
+        }
+        fs.rmSync(tempDir, { recursive: true, force: true })
+      })
+      const res = await upload({ [name]: value })
+      expect(res.status).toBe(400)
+      expect(res.body).toMatchObject({
+        code: 'invalid_request',
+        details: { param: name },
+      })
+      await vi.waitFor(() => expect(fs.readdirSync(tempDir)).toEqual([]))
+    },
+  )
+
   it('uploads, files into the folder through the plugin and reads the item back', async () => {
     const spy = fakeLibrary({
       [CREATE]: create,
@@ -372,7 +407,7 @@ describe('POST upload', () => {
     expect(filingConfig?.signal?.aborted ?? false).toBe(false)
     expect(activeSlotCount()).toBe(0)
     const poll = await request(libraryApp()).get(`/upload/jobs?ids=${jobId}`)
-    expect(poll.body.jobs[0]).toEqual({ id: jobId, state: 'not_found' })
+    expect(poll.body.jobs[0]).toEqual({ id: jobId, state: 'dismissed' })
   })
 
   it('goes from running to processing once every byte is sent', async () => {
@@ -700,7 +735,7 @@ describe('upload jobs', () => {
     expect(all.body.jobs[0]).toMatchObject({ id: edit, state: 'failed' })
   })
 
-  it('cancels a running upload (204), then it reads not_found; a re-upload finishes what WordPress made', async () => {
+  it('cancels a running upload (204), then it reads dismissed; a re-upload finishes what WordPress made', async () => {
     const BY_TOKEN = plugin('GET', '/media/by-upload-token/*')
     const spy = fakeLibrary({
       // WordPress created the item before the cancel reached it.
@@ -735,7 +770,7 @@ describe('upload jobs', () => {
     expect(cancel.status).toBe(204)
     expect(aborted).toBe(true)
     const poll = await request(libraryApp()).get(`/upload/jobs?ids=${jobId}`)
-    expect(poll.body.jobs[0]).toEqual({ id: jobId, state: 'not_found' })
+    expect(poll.body.jobs[0]).toEqual({ id: jobId, state: 'dismissed' })
     await jobsSettled()
     const lookups = () =>
       spy.mock.calls.filter(([config]) =>
@@ -750,17 +785,54 @@ describe('upload jobs', () => {
     expect(creates).toBe(1)
   })
 
-  it('answers 404 job_not_found for an unknown or finished job', async () => {
-    fakeLibrary({ [CREATE]: create, 'GET /wp-json/wp/v2/media': media })
+  it('answers 404 job_not_found for an unknown job', async () => {
+    fakeLibrary()
     const unknown = await request(libraryApp()).delete('/upload/jobs/nope')
     expect(unknown.status).toBe(404)
     expect(unknown.body.code).toBe('job_not_found')
+  })
 
+  it('dismisses a finished job (204): it leaves the list and reads dismissed', async () => {
+    fakeLibrary({ [CREATE]: create, 'GET /wp-json/wp/v2/media': media })
     const job = await settled(await upload())
     const finished = await request(libraryApp()).delete(
       `/upload/jobs/${job.id}`,
     )
-    expect(finished.status).toBe(404)
+    expect(finished.status).toBe(204)
+    const list = await request(libraryApp()).get('/upload/jobs')
+    expect(UploadJobListSchema.parse(list.body).jobs).toEqual([])
+    const poll = await request(libraryApp()).get(`/upload/jobs?ids=${job.id}`)
+    expect(poll.body.jobs[0]).toEqual({ id: job.id, state: 'dismissed' })
+  })
+
+  it('lists every upload job without ids, in start order, with the file’s facts', async () => {
+    fakeLibrary({ [CREATE]: create, 'GET /wp-json/wp/v2/media': media })
+    const first = await settled(
+      await upload({ batch: 'drop-1', width: '4000', height: '3000' }),
+    )
+    const second = await settled(await upload())
+    startJob({
+      kind: 'edit',
+      itemId: 1000,
+      run: async () => {
+        throw new Error('not listed')
+      },
+    })
+    const res = await request(libraryApp()).get('/upload/jobs')
+    expect(res.status).toBe(200)
+    expect(res.headers['cache-control']).toBe('no-store')
+    const { jobs } = UploadJobListSchema.parse(res.body)
+    expect(jobs.map((job) => job.id)).toEqual([first.id, second.id])
+    expect(jobs[0]).toMatchObject({
+      filename: 'Strand ved Skagen.jpg',
+      folder: null,
+      size: 10,
+      mime: 'image/jpeg',
+      width: 4000,
+      height: 3000,
+      batch: 'drop-1',
+    })
+    expect(jobs[1]).toMatchObject({ width: null, height: null, batch: null })
   })
 
   it.each([

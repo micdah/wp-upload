@@ -205,12 +205,15 @@ function RetryButton({ id }: { id: TileKey }) {
   )
 }
 
-/** The ring or arc over an uploading tile, and Retry after a failure. */
+/**
+ * The ring or arc over an uploading tile, and Retry after a failure (none
+ * for an upload from another page, which doesn't have the file).
+ */
 function UploadOverlay({ id, look }: { id: TileKey; look: UploadLook }) {
   if (look.phase === 'error') {
     return (
       <span className={classes.upload}>
-        <RetryButton id={id} />
+        {look.retryable !== false && <RetryButton id={id} />}
       </span>
     )
   }

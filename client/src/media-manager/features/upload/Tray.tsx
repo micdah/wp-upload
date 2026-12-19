@@ -5,9 +5,13 @@
 //   or "4 uploaded · 2 failed"; the destination, total size and how many
 //   wait for the server; an overall progress hairline; Retry all failed;
 //   the parallel-uploads setting; collapse; close.
+// - A line on whether the page may be closed: files still being sent from
+//   this browser, or all of them on the server.
 // - Rows: those waiting for the user (duplicates, failures) first, then the
 //   newest batch in pick order, each with its status and its actions
-//   (Retry, cancel, remove; Upload anyway / Skip for a likely duplicate).
+//   (Retry, cancel, remove; Upload anyway / Skip for a likely duplicate). A
+//   batch this page didn't start is labelled with where and when it began;
+//   its failures can't be retried (the page doesn't have the file).
 // - It hides 4 s after everything succeeded, never while hovered or
 //   focused or while a duplicate waits; with failures it stays until
 //   closed. Below 600 px it starts collapsed and spans the width.
@@ -16,6 +20,7 @@
 
 import { ActionIcon, Button, Menu, Tooltip } from '@mantine/core'
 import {
+  Fragment,
   type ReactNode,
   type RefObject,
   useEffect,
@@ -37,7 +42,9 @@ import {
   ChevronDownIcon,
   ChevronUpIcon,
   CloseIcon,
+  CloudDoneIcon,
   DoneIcon,
+  InfoIcon,
   MoreIcon,
   RetryIcon,
   UploadIcon,
@@ -48,12 +55,14 @@ import { urlStore, useUrlState } from '../../core/url/useUrlState'
 import { formatSize } from './files'
 import {
   allSucceeded,
+  batchLabel,
   computeUploadStats,
   isActive,
   overallProgress,
   STILL_PROCESSING_AFTER_MS,
   settled,
   trayHeading,
+  trayNote,
   trayOrder,
   type UploadEntry,
 } from './queue/model'
@@ -164,15 +173,11 @@ function openMatch(id: number): void {
 // --- Rows ------------------------------------------------------------------
 
 function Thumb({ entry }: { entry: UploadEntry }) {
-  if (entry.previewUrl) {
-    return (
-      <img
-        className={classes.thumb}
-        src={entry.previewUrl}
-        alt=''
-        draggable={false}
-      />
-    )
+  // A row from another page has no local picture; once WordPress has the
+  // item, its own thumbnail stands in.
+  const src = entry.previewUrl ?? entry.result?.item.thumb?.url ?? null
+  if (src) {
+    return <img className={classes.thumb} src={src} alt='' draggable={false} />
   }
   const KindIcon = KIND_ICONS[entry.kind]
   return (
@@ -225,8 +230,16 @@ function MatchLine({ entry }: { entry: UploadEntry }) {
 function statusLine(entry: UploadEntry, now: number): ReactNode {
   switch (entry.status) {
     case 'rejected':
-    case 'error':
       return entry.error?.message ?? 'The upload failed.'
+    case 'error':
+      return entry.file ? (
+        (entry.error?.message ?? 'The upload failed.')
+      ) : (
+        <>
+          {entry.error?.message ?? 'The upload failed.'}
+          <span className={classes.hint}>Drop the file again to retry.</span>
+        </>
+      )
     case 'checking':
       return 'Checking for duplicates…'
     case 'duplicate':
@@ -431,6 +444,35 @@ function Row({
   )
 }
 
+/**
+ * The rows in tray order. While a batch came from another page, a label
+ * starts each run of rows from one batch, this page's included (failures
+ * first can split a batch in two).
+ */
+function Rows({
+  entries,
+  now,
+  blocked,
+}: {
+  entries: readonly UploadEntry[]
+  now: number
+  blocked: string | null
+}) {
+  const labelled = entries.some((entry) => entry.origin !== 'here')
+  let previous: number | null = null
+  return trayOrder(entries).map((entry) => {
+    const label =
+      !labelled || entry.batch === previous ? null : batchLabel(entry)
+    previous = entry.batch
+    return (
+      <Fragment key={entry.key}>
+        {label && <li className={classes.group}>{label}</li>}
+        <Row entry={entry} now={now} blocked={blocked} />
+      </Fragment>
+    )
+  })
+}
+
 // --- Header ----------------------------------------------------------------
 
 function ParallelUploads({
@@ -587,7 +629,10 @@ export default function Tray() {
   ]
     .filter(Boolean)
     .join(' · ')
-  const failed = stats.failed
+  const retryable = entries.some(
+    (entry) => entry.status === 'error' && entry.retryable,
+  )
+  const note = trayNote(entries)
   const HeadingIcon =
     heading.tone === 'ok'
       ? DoneIcon
@@ -650,7 +695,7 @@ export default function Tray() {
           </span>
           <span className={classes.sub}>{sub}</span>
         </div>
-        {failed > 0 && (
+        {retryable && (
           <Button
             size='compact-xs'
             variant='default'
@@ -700,6 +745,16 @@ export default function Tray() {
           <span />
         </span>
       )}
+      {!collapsed && note && (
+        <p className={classes.note} data-tone={note.tone}>
+          {note.tone === 'ok' ? (
+            <CloudDoneIcon size={14} className={classes.noteIcon} aria-hidden />
+          ) : (
+            <InfoIcon size={14} className={classes.noteIcon} aria-hidden />
+          )}
+          <span>{note.text}</span>
+        </p>
+      )}
       {!collapsed && stats.duplicate >= 2 && (
         <div className={classes.applyAll}>
           <span>Apply to all remaining duplicates:</span>
@@ -720,9 +775,7 @@ export default function Tray() {
       )}
       {!collapsed && (
         <ul className={classes.list} aria-labelledby={titleId}>
-          {trayOrder(entries).map((entry) => (
-            <Row key={entry.key} entry={entry} now={now} blocked={blocked} />
-          ))}
+          <Rows entries={entries} now={now} blocked={blocked} />
         </ul>
       )}
     </section>

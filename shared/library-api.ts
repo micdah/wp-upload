@@ -190,6 +190,9 @@ export type JobKind = (typeof JOB_KINDS)[number]
  * - `processing`: uploads only: every byte is sent and WordPress is
  *   generating sub-sizes, which can take minutes.
  * - `succeeded` / `failed`: final. Kept for 10 minutes, then `not_found`.
+ *
+ * A lookup can also answer `not_found` (unknown, expired, or lost in a
+ * restart) or, for an upload a user removed from the tray, `dismissed`.
  */
 export const JOB_STATES = [
   'queued',
@@ -332,6 +335,8 @@ export const LIMITS = {
   usageIds: 100,
   /** `jobs?ids=` and `upload/jobs?ids=` */
   jobIds: 100,
+  /** the `width` and `height` fields of `POST upload`, in pixels */
+  uploadDimension: 100_000,
   /** `items/regenerate` ids */
   regenerateIds: 1000,
   /** `folders/assign` ids */
@@ -564,9 +569,18 @@ export interface Bootstrap {
 // GET rev
 // ---------------------------------------------------------------------------
 
-export interface RevResponse {
+/** The plugin's `GET /rev` (docs/plugin-api.md). */
+export interface PluginRevResponse {
   rev: string
   index: IndexStatus
+}
+
+export interface RevResponse extends PluginRevResponse {
+  /**
+   * Changes whenever the server's list of upload jobs (`GET upload/jobs`)
+   * gains or loses a job; null while the list is empty.
+   */
+  uploads: string | null
 }
 
 // ---------------------------------------------------------------------------
@@ -1141,6 +1155,16 @@ export interface UploadJob {
   progress: JobProgress | null
   error: ApiError | null
   filename: string
+  /** the destination folder; null for Uncategorized */
+  folder: number | null
+  /** in bytes */
+  size: number
+  mime: string
+  /** the image's pixel size as the browser measured it; null when unknown */
+  width: number | null
+  height: number | null
+  /** groups the files of one drop; null when the client sent none */
+  batch: string | null
   result: UploadJobResult | null
 }
 
@@ -1175,10 +1199,21 @@ export interface JobNotFound {
   state: 'not_found'
 }
 
-export type JobLookup = Job | JobNotFound
+/** An upload a user removed from the tray, until the job would have expired. */
+export interface JobDismissed {
+  id: string
+  state: 'dismissed'
+}
+
+export type JobLookup = Job | JobNotFound | JobDismissed
 
 export interface JobsResponse {
   jobs: JobLookup[]
+}
+
+/** `GET upload/jobs` without `ids`: every upload job the server still knows. */
+export interface UploadJobList {
+  jobs: UploadJob[]
 }
 
 // ---------------------------------------------------------------------------

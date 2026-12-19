@@ -22,6 +22,8 @@ export interface TileUploadState {
   progress: number | null
   /** What went wrong, when `phase` is `error`. */
   error: string | null
+  /** False when Retry can't help (the page doesn't have the file). */
+  retryable?: boolean
   /** An object URL of the local file, shown until the real thumbnail exists. */
   previewUrl: string | null
 }
