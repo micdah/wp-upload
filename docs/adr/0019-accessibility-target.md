@@ -1,4 +1,4 @@
-# 0019 — Accessibility target: WCAG 2.2 AA
+# 0019 — Accessibility goal: WCAG 2.2 AA
 
 ## Context
 
@@ -8,9 +8,10 @@ resizing the folder column, placing a crop) are drags by nature.
 
 ## Decision
 
-- The target is **WCAG 2.2 level AA.**
-- Axe runs in both colour schemes at every end-to-end checkpoint; keyboard-only, focus-order,
-  screen-reader-semantics and display-adaptation tests cover what axe can't see.
+- The design goal is **WCAG 2.2 level AA.** Features are designed and built to meet it; the app makes no
+  formal conformance claim.
+- **Verification is light:** one axe sweep over the main screens in both colour schemes, plus the keyboard
+  behaviour that feature tests already exercise. Anything else is checked by hand when a change calls for it.
 - **Every drag has a single-pointer and keyboard alternative,** for example Move to… for media and folders,
   or number fields for the crop's position. The current ones are listed in
   [behaviour.md](../behaviour.md#folders).
@@ -26,8 +27,13 @@ resizing the folder column, placing a crop) are drags by nature.
 - **Widening the folder column's resizer to a 24 px target.** Tried and reverted: it covered the grid's gutter,
   where scrolling then stopped working. The width presets meet the criterion instead.
 - **Disabling single-key shortcuts by default.** Would make the keyboard-first app worse for everyone else.
+- **Axe at every end-to-end checkpoint, plus keyboard-only, focus-order, screen-reader-semantics and
+  display-adaptation tests.** Replaced: it cost a large share of the end-to-end time and code for a goal that
+  is valuable but not essential to the app's users; one sweep catches most regressions axe can see.
 
 ## Consequences
 
-- Every new feature needs a keyboard path, a non-drag path, an accessible name and announcements, with tests.
-- The conformance status is kept with the tests; the 2.1.4 exception is the one known gap.
+- Every new feature is designed with a keyboard path, a non-drag path, an accessible name and announcements.
+- Regressions in focus order, announcements or display adaptation aren't caught automatically; they show up
+  in manual checks or reports.
+- The 2.1.4 exception is the one known gap against the goal.

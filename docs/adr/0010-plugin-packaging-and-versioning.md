@@ -27,9 +27,9 @@ activation hooks, and a regular plugin can be deactivated, missing hooks while i
   - new capabilities ship as optional features, so an older plugin degrades instead of blocking;
   - the minimum minor is raised only for a security or data-correctness fix;
   - releases are infrequent, each with user-facing notes.
-- **Compatibility is tested:** CI runs the plugin contract tests against the current build, against the
-  oldest supported release (built from its release tag), and the install-sensitive subset as a must-use
-  plugin. Shipped plugin source never changes without a version bump.
+- **Compatibility is tested:** CI runs the integration suite's API tests against the current build and
+  against the oldest supported release (built from its release tag). Shipped plugin source never changes
+  without a version bump.
 - **Minimums:** WordPress 7.0 and PHP 8.1. Below them the plugin registers no routes and logs why, so the app
   shows its setup screen instead of failing on missing functions.
 
@@ -42,6 +42,9 @@ activation hooks, and a regular plugin can be deactivated, missing hooks while i
 - **Requiring the exact bundled version.** Every app update would force a manual plugin update.
 - **Activation hooks for schema setup.** Must-use plugins never fire them.
 - **WP-Cron for index maintenance.** Unreliable on low-traffic sites; the server already polls the site.
+- **Testing the must-use install in CI** (the install-sensitive tests with the single file in
+  `mu-plugins/`). Dropped to keep one integration suite; the rule above that nothing relies on activation
+  hooks is what keeps that install working.
 - **Lower WordPress and PHP minimums.** More code paths and older APIs to test against, for sites the app
   can't test.
 
@@ -51,3 +54,5 @@ activation hooks, and a regular plugin can be deactivated, missing hooks while i
 - Every API addition needs a feature flag or a minor bump, and the server and client must handle its
   absence.
 - Older sites stay on the app's previous major release.
+- The must-use install isn't tested automatically; a change to how the plugin loads or sets up its schema
+  needs a manual check of that install.

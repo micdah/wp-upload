@@ -1,69 +1,76 @@
-# 0020 — Testing strategy; local Docker equals CI
+# 0020 — Testing strategy: unit and integration tests on one Compose stack
 
 ## Context
 
 The app spans a React client, an Express server and a PHP plugin over WordPress and FileBird, and it must work
-under a sub-path behind a TLS proxy. A test that passes only on one machine, or fails only sometimes, costs
-more than it catches. Wall-clock budgets measured on a busy, shared machine measure the machine.
+under a sub-path behind a reverse proxy. A test that passes only on one machine, or fails only sometimes, costs
+more than it catches. Test tooling is code too: every layer of it has to be learned, kept working and kept in
+step with CI. Wall-clock budgets measured on a busy, shared machine measure the machine.
 
 ## Decision
 
-- **Every behaviour is tested at the cheapest layer that can show it:** unit tests for pure logic, browser
-  component tests against a fake library, plugin contract tests over HTTP, server tests with WordPress mocked
-  and live, and end-to-end tests only for what needs a real browser, the production build or WordPress. Each
-  end-to-end flow runs once, with axe in both colour schemes at each checkpoint.
-- **No hosted environments; local Docker equals CI.** One Compose project with two modes, driven by one script
-  (`dev/run`): a dev mode for hot reload and a test mode where every test runs, including the production image
-  under a sub-path behind a TLS proxy. CI calls the same commands, with nothing CI-only beyond caches.
-  Everything is pinned, seeds are deterministic, and every suite starts from a restored snapshot.
-- **Third-party plugins are verified file by file** against wordpress.org's published checksums, and nothing
-  that fails is installed. An outage of wordpress.org doesn't stop a stack: transient failures are retried,
-  and a zip that verified before is checked against the checksums saved with it.
-- **A stateful fake library behind MSW** serves the mock build and the component tests; the plugin contract
-  tests compare real responses with the same shared fixtures, which keeps the fake honest.
+- **Two kinds of test, the cheapest that can show a behaviour:**
+  - **Unit tests** sit next to the code they test. Pure logic runs in Node. Components run in a real browser
+    against a stateful fake library: Chromium for everything, and WebKit for touch and Safari behaviour
+    (ADR 0022). The server's unit tests mock WordPress.
+  - **Integration tests** live in `test/`, one folder per feature, and run in one Playwright suite against a
+    real WordPress with the companion plugin, FileBird and Visual Portfolio, and the production image under a
+    sub-path. Browser specs drive the app. API specs check the plugin, WordPress and the app over HTTP; they
+    may also run the server in-process when a check needs to intercept its calls.
+- **The fake stays honest.** One set of contract checks runs against both the fake library and the real app,
+  and real responses are validated against the shared schemas.
+- **One Compose stack and a seed script.** The same stack serves development and the integration tests, on
+  the developer's machine and in CI, so a CI failure reproduces locally with the same commands. Each worktree
+  gets its own stack. Every image and third-party plugin is pinned, and the plugins are checked against
+  wordpress.org's published checksums. The seed is deterministic, and every integration run starts from its
+  snapshot.
+- **CI does what CI is good at.** It splits the integration suite over parallel jobs with Playwright's
+  sharding and caches the seed snapshot. Locally the suite runs on one stack, one test at a time.
+- **No TLS in tests.** The test browser opens the app at `localhost`, which browsers treat as a secure
+  context, so service workers and the clipboard work without certificates.
 - **Zero flaky tests.** A test that fails once is a bug: its root cause is found and fixed, and the fix is
   proven by forcing the slow path the race needs. A suite is never rerun to prove stability.
 - **Tests act only on a settled app.** Most flakes are a step taken before the UI it relies on has caught up,
   which a fast machine hides. One settled signal (nothing in flight, no overlay mid-fade) is what the shared
   test helpers wait for by default. Tests read it from what they can already see; the app has no test hooks
   for it.
-- **Simulate slow and failing paths** (dev hooks, held requests, injectable intervals) instead of waiting for
-  them; one real heavy case lives in the opt-in performance tier.
-- **Tiers:** targeted runs of what a change can affect while working, the full gate once in parallel when done,
-  and CI in parallel jobs.
-- **Test runs on one machine take turns.** Each run is sized for the whole machine, so overlapping runs from
-  different clones or worktrees measure the machine, not the code. Suites that start a browser or a WordPress
-  stack wait for one another across every clone and worktree a user runs on the machine; static checks don't
-  wait.
-- **Shards split tests by count, never by recorded durations,** using the test runner's own sharding over
-  fully parallel suites, so adding, renaming or removing a spec needs no other change.
-- **Timing budgets are enforced only on an explicit flag,** which the local performance tier sets when it runs
-  each check alone. Elsewhere, including CI, a timing check fails only on a hung UI and reports its numbers.
+- **Simulate slow and failing paths** (dev hooks in the stack's mu-plugin, held requests, injectable
+  intervals) instead of waiting for them.
+- **Only deterministic budgets.** Sizes are checked (the bundle, ADR 0014, and the collection payload per
+  item); timings are not.
 - Tests are pruned and refactored as part of normal work, and named after the behaviour they cover.
 
 ## Alternatives considered
 
 - **A shared staging site or hosted WordPress.** Tests would depend on its state and availability, and nobody
   could reproduce a CI failure locally.
-- **WordPress Playground** for live tests. It works without Docker, but runs on SQLite, which breaks parity with
-  a real MySQL or MariaDB site.
+- **WordPress Playground** for integration tests. It works without Docker, but runs on SQLite, which breaks
+  parity with a real MySQL or MariaDB site.
+- **A test orchestrator of our own** that CI called for everything: parallel suites, extra stacks for
+  sharding, a shared seed cache, a map from changed paths to specs, and runs taking turns across worktrees.
+  Replaced: it grew to thousands of lines of shell, with its own tests, mostly to rebuild what CI, Compose and
+  the test runners already do.
+- **Separate tiers** for plugin contract tests, server tests against WordPress, end-to-end tests against the
+  fake library and end-to-end tests against WordPress. Replaced: the same behaviour was set up in several
+  runners, and most of the fake-library end-to-end checks repeated component tests.
+- **A TLS-terminating proxy and a dev CA in the test stack.** Replaced: it only proved what localhost already
+  gives the browser, and cost certificate handling in every container.
+- **Timing budgets and a performance tier.** Replaced: wall-clock checks were noisy on shared machines, ran
+  only on request, and measured Chromium on a desktop, so they missed what mattered on the target devices.
 - **Rerunning failed tests** to get green. Hides real races; rejected.
-- **Timing budgets enforced in every run.** Tried and reverted: a budget check inside the parallel suite failed
-  CI on a shared runner with no code change.
-- **Splitting shards by recorded spec durations.** Tried and replaced: slightly more even shards, but every
-  added, renamed or removed spec meant updating the records.
-- **Pinning a hash of each third-party zip.** wordpress.org rebuilds zips without changing their files, which
-  broke every stack until verification moved to per-file checksums.
-- **Running every end-to-end flow once per colour scheme.** Tried and replaced: a third of the end-to-end time
-  went into copies; checking axe in both schemes inside one flow covers the same ground.
+- **Pinning a hash of each third-party zip.** wordpress.org rebuilds zips without changing their files.
 - **End-to-end video playback tests.** The test browsers can't be relied on to play common video codecs;
-  playback is tested end to end through audio, and the video player's UI in component tests.
+  playback is tested through audio, and the video player's UI in component tests.
 
 ## Consequences
 
-- Contributors need Docker for the full gate; mock-mode client work and host unit tests run without it.
-- A CI failure reproduces locally with the same commands, CPUs pinned like the runner.
+- Contributors need Docker for the integration tests; unit tests run without it.
+- A full local integration run is serial and slower than CI's sharded run.
+- Nothing proves the production image behind a TLS-terminating proxy; the session cookie's `Secure` flag is
+  covered by a unit test.
+- Overlapping integration runs from several worktrees share the machine's CPUs; a slowdown that fails a test
+  is treated as a flake and root-caused.
 - Every flake costs an investigation; in exchange, a red run means something.
-- A test run can wait for a run from another clone or worktree to finish before it starts.
 - The settled signal sees only work already under way: what starts after a timer, a lazy chunk or an image
   load isn't in it, so a test that relies on such work waits for what it shows.
+- Performance regressions are found by profiling when they are suspected, not by the test suite.
