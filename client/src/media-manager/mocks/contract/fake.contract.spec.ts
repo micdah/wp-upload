@@ -1,7 +1,8 @@
 // The contract suite (checks.ts) against the fake, in several scenarios.
-// server-live runs the same suite against the real server.
+// test/system/library-contract.api.spec.ts runs the same suite against the
+// production app.
 
-import { afterAll, beforeAll, describe } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { mockFetch, startFakeBackend, stopFakeBackend } from '../node'
 import { defineLibraryContract } from './checks'
 
@@ -35,6 +36,6 @@ for (const scenario of [
     afterAll(() => {
       stopFakeBackend()
     })
-    defineLibraryContract(fakeTarget(scenario))
+    defineLibraryContract(fakeTarget(scenario), { describe, it, expect })
   })
 }
