@@ -1,7 +1,7 @@
 import react from '@vitejs/plugin-react'
 import { playwright } from '@vitest/browser-playwright'
 import { msw } from 'msw/vite'
-import { defineConfig } from 'vitest/config'
+import { configDefaults, defineConfig } from 'vitest/config'
 import { browserCommands } from './vitest.commands.ts'
 
 // Client tests, in two projects:
@@ -25,6 +25,12 @@ const webkitSpecs = 'src/**/*.webkit.browser.spec.{ts,tsx}'
 export default defineConfig({
   test: {
     passWithNoTests: true,
+    // CI's test summary reads the JUnit reports (scripts/test-summary.mjs).
+    // Vitest's own defaults first (in CI they annotate failures on the pull request).
+    reporters: [
+      ...configDefaults.reporters,
+      ['junit', { outputFile: '../test-results/junit/client.xml' }],
+    ],
     projects: [
       {
         test: {

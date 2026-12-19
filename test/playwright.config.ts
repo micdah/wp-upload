@@ -11,11 +11,16 @@ import { stack } from './support/env.ts'
 //   CI also runs this project against the oldest supported plugin release.
 //
 // One worker: every test shares one WordPress and its stack-wide variants. Each test sets up
-// and restores what it changes. CI splits the suite with --shard.
+// and restores what it changes. CI splits each project with --shard.
 
 const resultsDir = path.resolve(
   import.meta.dirname,
   '../test-results/integration',
+)
+// CI's test summary reads the JUnit reports (scripts/test-summary.mjs).
+const junitFile = path.resolve(
+  import.meta.dirname,
+  '../test-results/junit/integration.xml',
 )
 
 export default defineConfig({
@@ -27,9 +32,13 @@ export default defineConfig({
   // A flaky test is a bug to fix, not to retry away.
   retries: 0,
   fullyParallel: true,
+  // Names every test file slower than this, so a slow test is noticed before the suite is.
+  reportSlowTests: { max: 0, threshold: 60_000 },
   reporter: [
+    // In CI, failures also show as annotations on the pull request.
+    ...(process.env.CI === 'true' ? [['github'] as const] : []),
     ['list'],
-    ['junit', { outputFile: path.join(resultsDir, 'junit.xml') }],
+    ['junit', { outputFile: junitFile }],
     [
       'html',
       { outputFolder: path.join(resultsDir, 'html-report'), open: 'never' },
