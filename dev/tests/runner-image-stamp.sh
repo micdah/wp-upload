@@ -33,6 +33,10 @@ load_dev_libraries() {
     STUB_IMAGE_LABEL="$WPU_RUNNER_INPUTS_HASH"
   }
   docker() {
+    if [ "$1" = "context" ]; then
+      echo "default"
+      return 0
+    fi
     if [ "$STUB_HAS_IMAGE" != "true" ]; then
       echo "Error: No such image" >&2
       return 1
@@ -49,6 +53,7 @@ load_dev_libraries() {
 
 make_scratch_runner() {
   mkdir -p "$REPO_ROOT/dev/runner" "$REPO_ROOT/docs"
+  echo "services: {}" > "$REPO_ROOT/dev/compose.yml"
   echo "FROM scratch" > "$REPO_ROOT/dev/runner/Dockerfile"
   echo "#!/bin/sh" > "$REPO_ROOT/dev/runner/entrypoint.sh"
   echo "notes" > "$REPO_ROOT/docs/notes.md"
@@ -77,6 +82,9 @@ test_builds_only_when_missing_or_stale() {
 
   echo "# edited" >> "$REPO_ROOT/dev/runner/entrypoint.sh"
   expect_builds "a changed entrypoint rebuilds" 1
+
+  echo "# build settings" >> "$REPO_ROOT/dev/compose.yml"
+  expect_builds "changed compose build settings rebuild" 1
 
   PLAYWRIGHT_IMAGE="$PLAYWRIGHT_IMAGE-other"
   expect_builds "another Playwright base image rebuilds" 1

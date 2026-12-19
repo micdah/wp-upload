@@ -102,7 +102,7 @@ services:
   # worktrees too, and keeps node_modules in a named volume so host binaries never leak in.
   runner:
     profiles: [runner]
-    image: wpu-runner:playwright-${WPU_PLAYWRIGHT_VERSION:?run this stack through dev/run}
+    image: ${WPU_RUNNER_IMAGE:?run this stack through dev/run}
     build:
       context: ./runner
       args:
