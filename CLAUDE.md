@@ -15,7 +15,7 @@ WordPress REST API, and a companion WordPress plugin that the app requires. Docs
 
 ## Layout
 
-npm workspaces (`server`, `client`, `e2e`, `plugin`) plus:
+npm workspaces (`server`, `client`, `test`, `plugin`) plus:
 
 - `server/` — Express 4 on Node 24, running `.ts` files directly (no build step). `src/routes/library/` has
   one router per area under `/api/library`; `src/lib/library/` the plugin client, rev-keyed cache, error
@@ -29,11 +29,12 @@ npm workspaces (`server`, `client`, `e2e`, `plugin`) plus:
   the server only through `api/library/...` and the `session` endpoint.
 - `shared/` — wire types shared by server and client (`library-api.ts`, `plugin-api.ts`), zod schemas and
   fixtures. Files the server imports at runtime must have no dependencies.
-- `plugin/` — the companion plugin (`wp-upload-companion/`), its single-file build, contract tests and
+- `plugin/` — the companion plugin (`wp-upload-companion/`), its single-file build, PHPStan rules and
   changelog.
-- `dev/` — the Docker dev and test stack, driven by `dev/run` (`dev/run --help`).
-- `e2e/` — Playwright: `mock/` against the mock build, `live/` against the production image under
-  `/wp-upload/`.
+- `test/` — the integration suite (Playwright), one folder per feature: browser specs against the production
+  image under `/wp-upload/`, `*.api.spec.ts` against the plugin, WordPress and the app over HTTP.
+- `dev/` — the Docker stack (`stack.yml`, run through `dev/compose`), its seed script (`seed.sh`) and the
+  WordPress setup it installs.
 - `scripts/` — repo checks (dependency audit, process-reference guard).
 
 ## Commands
@@ -50,26 +51,30 @@ npm run test -w server         # Vitest; reads client/dist, so build first
 npm run test:unit -w client
 ```
 
-The test tiers (details in `docs/development.md`):
+The rest of CI Test (details in `docs/development.md`):
 
 ```sh
-dev/run test changed           # while working: only the suites and specs the change can affect
-npm ci && dev/run test all     # once at the end: every suite in parallel
-npm run budget -w client       # bundle numbers
-dev/run test perf-tier         # only when performance-relevant code changed
+npm run typecheck              # every workspace
+npm run test -w client         # all client unit tests (Node, Chromium, WebKit); `-- --changed master` while working
+                               # (`npm run test:client:container` where WebKit can't run on the host)
+npm run test:scripts
+npm run check:plugin           # plugin build, php -l, PHPStan (Docker)
+npm run stack:up               # once: build, start and seed this worktree's test stack
+npm run test:integration       # integration suite; `-- test/<feature>/` for one feature
 ```
 
-`npm run dev` runs both dev servers (after `dev/run up dev`); Vite proxies `/api` and `/session` to the
-server on port 3001. `npm run dev:mock -w client` runs the UI against the fake library.
-`npm run screenshots -w e2e` re-renders the README's screenshots and demo when the UI they show changes.
+`npm run stack:dev` starts the dev stack, then `npm run dev` runs both dev servers; Vite proxies `/api` and
+`/session` to the server on port 3001. `npm run dev:mock -w client` runs the UI against the fake library.
+`npm run screenshots -w client` re-renders the README's screenshots and demo when the UI they show changes.
 
 ## Conventions
 
 - Biome: single quotes, no semicolons, 2-space indent. The husky pre-commit hook runs
   `biome check --write --staged`.
-- Tests are colocated: `*.spec.ts` under `server/src` (Vitest, supertest; `*.live.spec.ts` need the stack),
-  under `client/src` `*.spec.ts` (Node) and `*.browser.spec.tsx` (Chromium); e2e in `e2e/`, plugin contract
-  tests in `plugin/tests/contract/`. Every behaviour gets a test at the cheapest layer that shows it.
+- Two kinds of test. Unit tests are colocated: `*.spec.ts` under `server/src` (Vitest, supertest) and under
+  `client/src` (Node), `*.browser.spec.tsx` (Chromium) and `*.webkit.browser.spec.tsx` (WebKit, touch).
+  Integration tests live in `test/<feature>/` (`*.spec.ts` in a browser, `*.api.spec.ts` over HTTP). Every
+  behaviour gets a test at the cheapest layer that shows it.
 - A flaky test is a bug: root-cause and fix it, never rerun a suite to prove stability; prove the fix by
   forcing the slow path the race needs. Simulate slow paths instead of waiting for them. Tests act only on a
   settled app: the shared helpers wait for it, and a step that relies on the last one's results waits again
