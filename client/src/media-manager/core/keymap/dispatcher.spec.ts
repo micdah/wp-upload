@@ -15,6 +15,7 @@ import {
   decideKey,
   type FocusContext,
   isExpandedComboboxTrigger,
+  isExpandedPopupButton,
   type KeyDecision,
   NO_CONTEXT,
 } from './dispatch'
@@ -215,5 +216,58 @@ describe('which expanded triggers count as popups', () => {
     ],
   ])('%s → %s', (_label, values, expected) => {
     expect(isExpandedComboboxTrigger(attributes(values))).toBe(expected)
+  })
+})
+
+describe('the button of an open menu or popover', () => {
+  // The button keeps focus for a moment while its popup opens, before the
+  // popup's focus trap moves focus into it.
+  const TRIGGER: FocusContext = { ...NO_CONTEXT, popupTrigger: true }
+
+  it.each(['ArrowDown', 'ArrowRight', 'i', 'Delete'])(
+    '%s is ignored instead of reaching the grid',
+    (key) => {
+      expect(decideIn(TRIGGER, keyEvent(key))).toEqual({
+        kind: 'ignore',
+        why: 'popup-trigger',
+      })
+    },
+  )
+
+  it('still hands Esc to the popup’s key layer', () => {
+    const layer = { name: 'account-menu', onEscape: () => {} }
+    expect(
+      decideKey({
+        event: keyEvent('Escape'),
+        context: TRIGGER,
+        mode: 'grid',
+        bindings: listBindings(),
+        layer,
+        isAvailable: () => true,
+      }),
+    ).toEqual({ kind: 'layer', layer })
+  })
+
+  it.each([
+    [
+      'a Menu button',
+      { 'aria-expanded': 'true', 'aria-haspopup': 'menu' },
+      true,
+    ],
+    [
+      'a Popover button',
+      { 'aria-expanded': 'true', 'aria-haspopup': 'dialog' },
+      true,
+    ],
+    [
+      'a closed Menu button',
+      { 'aria-expanded': 'false', 'aria-haspopup': 'menu' },
+      false,
+    ],
+    ['a combobox input', { 'aria-expanded': 'true', role: 'combobox' }, false],
+  ])('%s → %s', (_label, values, expected) => {
+    const attribute = (name: string) =>
+      (values as Record<string, string>)[name] ?? null
+    expect(isExpandedPopupButton(attribute)).toBe(expected)
   })
 })

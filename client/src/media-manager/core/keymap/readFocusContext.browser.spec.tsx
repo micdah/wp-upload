@@ -19,6 +19,7 @@ function only(flags: Partial<FocusContext>): FocusContext {
     textField: false,
     modal: false,
     popup: false,
+    popupTrigger: false,
     localKeys: false,
     suspended: false,
     control: false,
@@ -76,7 +77,7 @@ describe('readFocusContext with Mantine', () => {
     ).toBe(true)
   })
 
-  it('reads an open Menu as a popup, but not its trigger', async () => {
+  it('reads an open Menu as a popup, and its trigger as a popup trigger', async () => {
     const user = userEvent.setup()
     renderWithProviders(
       <Menu>
@@ -94,6 +95,7 @@ describe('readFocusContext with Mantine', () => {
     expect(contextOf(item).popup).toBe(true)
     // An expanded Menu button doesn't handle Esc itself.
     expect(contextOf(trigger).popup).toBe(false)
+    expect(contextOf(trigger).popupTrigger).toBe(true)
     expect(contextOf(trigger).control).toBe(true)
   })
 

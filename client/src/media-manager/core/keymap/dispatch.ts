@@ -10,7 +10,8 @@
 // - open modals (aria-modal), menus, listboxes and expanded comboboxes or
 //   listbox triggers, which handle their own keys (Mantine closes them on
 //   Esc). An expanded Menu or Popover *button* is not one: Esc there goes to
-//   the Popover's key layer;
+//   the Popover's key layer, and every other key is ignored (the button keeps
+//   focus for a moment while its popup opens, before its focus trap moves it);
 // - anything inside [data-mm-local-keys] (the folder tree, the crop box, …);
 // - inert regions, and while a [data-mm-keymap-suspended] element is shown
 //   (onboarding and blocking screens);
@@ -46,6 +47,8 @@ export interface FocusContext {
   textField: boolean
   modal: boolean
   popup: boolean
+  /** The button of an open Menu or Popover. */
+  popupTrigger: boolean
   localKeys: boolean
   suspended: boolean
   /** A button, link, checkbox, tab, menu item, … (Enter/Space activate it). */
@@ -56,6 +59,7 @@ export const NO_CONTEXT: FocusContext = Object.freeze({
   textField: false,
   modal: false,
   popup: false,
+  popupTrigger: false,
   localKeys: false,
   suspended: false,
   control: false,
@@ -155,6 +159,9 @@ export function decideKey(input: DecideInput): KeyDecision {
   }
   if (isEscape && layer !== null && !event.ctrlKey && !event.metaKey) {
     return { kind: 'layer', layer }
+  }
+  if (context.popupTrigger && !isEscape) {
+    return { kind: 'ignore', why: 'popup-trigger' }
   }
   const binding = bindings.find((candidate) =>
     matchesBinding(candidate, event, mode),
@@ -261,6 +268,17 @@ export function isExpandedComboboxTrigger(
   )
 }
 
+/** The button of an open Menu (aria-haspopup="menu") or Popover ("dialog"). */
+export function isExpandedPopupButton(
+  attribute: (name: string) => string | null,
+): boolean {
+  if (attribute('aria-expanded') !== 'true') {
+    return false
+  }
+  const popup = attribute('aria-haspopup')
+  return popup === 'menu' || popup === 'dialog' || popup === 'true'
+}
+
 /** The element a key event happened at: its target, else the focus. */
 export function keyEventElement(
   target: EventTarget | null,
@@ -288,6 +306,7 @@ export function readFocusContext(
     popup:
       Boolean(element?.closest(POPUP_SELECTOR)) ||
       isExpandedComboboxTrigger(attribute),
+    popupTrigger: isExpandedPopupButton(attribute),
     localKeys: Boolean(element?.closest('[data-mm-local-keys]')),
     suspended:
       Boolean(element?.closest('[inert]')) ||
