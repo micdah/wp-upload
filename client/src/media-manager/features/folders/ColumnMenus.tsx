@@ -416,8 +416,8 @@ export function OptionsMenu({ pro }: { pro: boolean }) {
       shadow='md'
       withInitialFocusPlaceholder={false}
     >
-      <Menu.Target>
-        <Tooltip label='Folder options' openDelay={400} withinPortal>
+      <Tooltip label='Folder options' openDelay={400} withinPortal>
+        <Menu.Target>
           <ActionIcon
             type='button'
             variant='subtle'
@@ -427,8 +427,8 @@ export function OptionsMenu({ pro }: { pro: boolean }) {
           >
             <MoreIcon size={18} stroke={1.75} aria-hidden />
           </ActionIcon>
-        </Tooltip>
-      </Menu.Target>
+        </Menu.Target>
+      </Tooltip>
       <Menu.Dropdown aria-label='Folder options'>
         <Menu.Item
           leftSection={<ChevronDownIcon size={16} aria-hidden />}

@@ -495,8 +495,8 @@ function ParallelUploads({
       withInitialFocusPlaceholder={false}
       returnFocus
     >
-      <Menu.Target>
-        <Tooltip label='Upload settings' openDelay={400} withinPortal>
+      <Tooltip label='Upload settings' openDelay={400} withinPortal>
+        <Menu.Target>
           <ActionIcon
             variant='subtle'
             color='gray'
@@ -505,8 +505,8 @@ function ParallelUploads({
           >
             <MoreIcon size={16} aria-hidden />
           </ActionIcon>
-        </Tooltip>
-      </Menu.Target>
+        </Menu.Target>
+      </Tooltip>
       <Menu.Dropdown>
         <Menu.Label>
           Parallel uploads: {concurrency}

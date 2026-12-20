@@ -126,10 +126,15 @@ describe('the folder column', () => {
     await user.click(twisty)
     expect(row(/^Events/).getAttribute('aria-expanded')).toBe('true')
     expect(row(/^Summer party/)).toBeTruthy()
-    await user.click(screen.getByRole('button', { name: 'Folder options' }))
-    await user.click(
-      await screen.findByRole('menuitem', { name: 'Expand all' }),
-    )
+    const options = screen.getByRole('button', { name: 'Folder options' })
+    await user.click(options)
+    const expandAll = await screen.findByRole('menuitem', {
+      name: 'Expand all',
+    })
+    // Its tooltip must not hide the menu's ARIA from the button.
+    expect(options.getAttribute('aria-haspopup')).toBe('menu')
+    expect(options.getAttribute('aria-expanded')).toBe('true')
+    await user.click(expandAll)
     await waitFor(() => expect(row(/^Spring campaign/)).toBeTruthy())
     expect(rowNames()).toHaveLength(18)
     await user.click(screen.getByRole('button', { name: 'Folder options' }))

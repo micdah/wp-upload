@@ -55,11 +55,8 @@ function AccountMenu() {
   }
   return (
     <Menu position='bottom-end' withinPortal>
-      <Menu.Target>
-        <Tooltip
-          label={`Signed in as ${auth.session.username}`}
-          openDelay={400}
-        >
+      <Tooltip label={`Signed in as ${auth.session.username}`} openDelay={400}>
+        <Menu.Target>
           <ActionIcon
             type='button'
             variant='subtle'
@@ -71,8 +68,8 @@ function AccountMenu() {
               {auth.session.username.slice(0, 1).toUpperCase()}
             </Text>
           </ActionIcon>
-        </Tooltip>
-      </Menu.Target>
+        </Menu.Target>
+      </Tooltip>
       <Menu.Dropdown>
         <Menu.Label>{auth.session.username}</Menu.Label>
         <Menu.Item leftSection={<LogoutIcon size={16} />} onClick={auth.logout}>

@@ -87,10 +87,15 @@ describe('the More menu acts on the item on stage', () => {
     act(() => coreStore.getState().setSelection([ids[0], ids[1]] as number[]))
 
     const openMenu = async () => {
-      await user.click(
-        within(detail).getByRole('button', { name: 'More actions' }),
-      )
-      return screen.findByRole('menu')
+      const button = within(detail).getByRole('button', {
+        name: 'More actions',
+      })
+      await user.click(button)
+      const menu = await screen.findByRole('menu')
+      // Its tooltip must not hide the menu's ARIA from the button.
+      expect(button.getAttribute('aria-haspopup')).toBe('menu')
+      expect(button.getAttribute('aria-expanded')).toBe('true')
+      return menu
     }
     const choose = async (name: RegExp) => {
       const menu = await openMenu()

@@ -231,10 +231,13 @@ describe('upload states', () => {
       () => expect(queue.getSnapshot().entries[0]?.status).toBe('processing'),
       { timeout: 5000 },
     )
-    await userEvent.click(screen.getByRole('button', { name: 'Account' }))
-    await userEvent.click(
-      await screen.findByRole('menuitem', { name: 'Log out' }),
-    )
+    const account = screen.getByRole('button', { name: 'Account' })
+    await userEvent.click(account)
+    const logOut = await screen.findByRole('menuitem', { name: 'Log out' })
+    // Its tooltip must not hide the menu's ARIA from the button.
+    expect(account.getAttribute('aria-haspopup')).toBe('menu')
+    expect(account.getAttribute('aria-expanded')).toBe('true')
+    await userEvent.click(logOut)
     await screen.findByRole('heading', { name: 'Log in' }, { timeout: 10_000 })
     expect(requests).toEqual(['cancel', 'logout'])
   })
