@@ -217,8 +217,8 @@ function MoreMenu({
       withInitialFocusPlaceholder={false}
       returnFocus
     >
-      <Menu.Target>
-        <Tooltip label='More' openDelay={400}>
+      <Tooltip label='More' openDelay={400}>
+        <Menu.Target>
           <ActionIcon
             variant='subtle'
             color='gray'
@@ -227,8 +227,8 @@ function MoreMenu({
           >
             <MoreIcon size={20} />
           </ActionIcon>
-        </Tooltip>
-      </Menu.Target>
+        </Menu.Target>
+      </Tooltip>
       <Menu.Dropdown>
         <Menu.Item
           leftSection={<CopyIcon size={16} aria-hidden />}

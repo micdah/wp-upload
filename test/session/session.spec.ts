@@ -90,6 +90,12 @@ test('logging out from the account menu returns to the login form', async ({
   await page.keyboard.press('Enter')
   const menu = page.getByRole('menu')
   await expect(menu).toBeVisible()
+  // The menu takes keys once its focus trap has moved focus into it, a moment after it shows.
+  await expect
+    .poll(() =>
+      menu.evaluate((element) => element.contains(document.activeElement)),
+    )
+    .toBe(true)
   await page.keyboard.press('ArrowDown')
   await expect(menu.getByRole('menuitem', { name: 'Log out' })).toBeFocused()
   await page.keyboard.press('Enter')

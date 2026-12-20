@@ -82,8 +82,9 @@ aliases `Delete`.
 
 **Where keys go.** One dispatcher handles global keys, registered with `registerBindings`. It ignores IME
 composition, AltGr and Alt, text fields (except `Esc` and `Ctrl/Cmd+Enter`), open modals, menus and
-listboxes, and anything under `[data-mm-local-keys]`. A component that owns a key either sits under that
-attribute or claims the key with `preventDefault()`.
+listboxes, and anything under `[data-mm-local-keys]`. On the button of an open menu or popover it ignores
+every key but `Esc`: the button keeps focus for a moment while the popup opens. A component that owns a key
+either sits under that attribute or claims the key with `preventDefault()`.
 
 **Single-key shortcuts** work page-wide and can't be turned off or remapped, an accepted exception to WCAG
 2.1.4 (ADR 0018, ADR 0019).

@@ -316,12 +316,16 @@ describe('upload', () => {
     await renderLibrary({ settings: { jobSpeed: 0.2 } })
     drop([await png('one.png')])
     await screen.findByRole('region', { name: 'Uploads' })
-    await userEvent.click(
-      within(tray()).getByRole('button', { name: 'Upload settings' }),
-    )
+    const settings = within(tray()).getByRole('button', {
+      name: 'Upload settings',
+    })
+    await userEvent.click(settings)
     expect(
       await screen.findByText('The server allows up to 8 at once'),
     ).toBeVisible()
+    // Its tooltip must not hide the menu's ARIA from the button.
+    expect(settings.getAttribute('aria-haspopup')).toBe('menu')
+    expect(settings.getAttribute('aria-expanded')).toBe('true')
     await userEvent.click(screen.getByRole('menuitem', { name: '2 at a time' }))
     expect(localStorage.getItem(CONCURRENCY_KEY)).toBe('2')
     expect(queue.getSnapshot().concurrency).toBe(2)
