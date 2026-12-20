@@ -86,7 +86,7 @@ function filebirdInfo(mode: MockSettings['filebird']): FileBirdInfo | null {
   }
 }
 
-function dataset(settings: MockSettings): FakeDataset {
+function dataset(settings: MockSettings, now: number): FakeDataset {
   switch (settings.library) {
     case 'empty':
       return { items: [], folders: [], posts: [], users: FAKE_USERS }
@@ -95,7 +95,7 @@ function dataset(settings: MockSettings): FakeDataset {
       return { ...generated, users: FAKE_USERS }
     }
     default:
-      return sampleDataset({ withTrash: settings.trash })
+      return sampleDataset({ withTrash: settings.trash, now })
   }
 }
 
@@ -106,7 +106,7 @@ export function createMockContext(
   const now = environment.clock ?? Date.now
   const pluginFixture = bootstrapByPluginState[settings.plugin].plugin
   const library = new FakeLibrary({
-    dataset: dataset(settings),
+    dataset: dataset(settings, now()),
     user: settings.user === 'author' ? authorUser : editorUser,
     filebird: filebirdInfo(settings.filebird),
     trash: { ...siteInfo.trash, enabled: settings.trash },

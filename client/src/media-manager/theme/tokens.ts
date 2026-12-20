@@ -91,17 +91,21 @@ export const motionTokens = {
   '--ease-standard': 'cubic-bezier(0.2, 0, 0, 1)',
 } as const
 
-/** Stacking order of the app's layers. */
+/**
+ * Stacking order of the app's layers. Mantine's own layers sit above all but the last two:
+ * dialogs (modals) at 200, menus and popovers at 300. Open menus and popovers sit above toasts,
+ * and toasts above dialogs, so a toast never covers a menu someone is using.
+ */
 export const layerTokens = {
   '--z-grid': '0',
   '--z-detail': '2',
   '--z-stage-overlay': '3',
   '--z-toolbar': '3',
   '--z-drawer': '10',
-  '--z-popover': '20',
-  '--z-toast': '30',
-  '--z-dialog': '40',
+  '--z-tray': '30',
   '--z-drop-overlay': '45',
+  '--z-toast': '250',
+  '--z-popover': '300',
 } as const
 
 /** The 4 px spacing grid and the fixed layout dimensions (base.css). */

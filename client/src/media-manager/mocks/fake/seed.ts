@@ -84,6 +84,10 @@ export const SEED_TRASHED: Readonly<Record<number, string>> = {
   1026: '2026-11-20T16:03:10Z',
 }
 
+// The moment the seeded library describes. Trash dates keep their age from it
+// in the fake's own time, so "days left" doesn't run out as the calendar moves.
+const SEED_REFERENCE_TIME = '2026-11-20T18:00:00Z'
+
 /** Usage contexts a post can use an item in, picked per (item, post). */
 const POST_CONTEXTS: UsageContext[] = [
   'image-block',
@@ -220,7 +224,11 @@ function toItem(entry: SampleMedia): FakeItem {
 }
 
 /** Applies the states the shared fixtures give some items. */
-function applyFixtureStates(items: FakeItem[], withTrash: boolean): void {
+function applyFixtureStates(
+  items: FakeItem[],
+  withTrash: boolean,
+  now: number,
+): void {
   for (const item of items) {
     if (item.id === 1009) {
       const editedAt = toMs('2026-10-02T08:41:19Z')
@@ -240,7 +248,7 @@ function applyFixtureStates(items: FakeItem[], withTrash: boolean): void {
     const trashedAt = SEED_TRASHED[item.id]
     if (withTrash && trashedAt) {
       item.status = 'trash'
-      item.trashedAt = toMs(trashedAt)
+      item.trashedAt = now - (toMs(SEED_REFERENCE_TIME) - toMs(trashedAt))
     }
   }
 }
@@ -294,10 +302,14 @@ function toFolder(entry: SampleFolder): FakeFolder {
 }
 
 /** The sample library (93 items, 16 folders, 10 posts). */
-export function sampleDataset(options: { withTrash: boolean }): FakeDataset {
+export function sampleDataset(options: {
+  withTrash: boolean
+  /** The fake's current time, which Trash dates count back from. */
+  now?: number
+}): FakeDataset {
   const entries = JSON.parse(mediaText) as SampleMedia[]
   const items = entries.map(toItem)
-  applyFixtureStates(items, options.withTrash)
+  applyFixtureStates(items, options.withTrash, options.now ?? Date.now())
   return {
     items,
     folders: (JSON.parse(foldersText) as SampleFolder[]).map(toFolder),
