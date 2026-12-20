@@ -199,10 +199,9 @@ test('moves media with Move to… (M), with Undo, and removes it from a folder w
     .click()
   const menu = page.getByRole('menu')
   await expect(menu.getByRole('menuitem')).toHaveCount(2)
-  // By key: the move toasts cover the menu until they time out.
-  await menu
-    .getByRole('menuitem', { name: `Remove from “${name}”` })
-    .press('Enter')
+  // A click while the move toast still shows: open menus sit above toasts.
+  await expect(toast(page, `Moved 1 item to “${name}”`)).toBeVisible()
+  await menu.getByRole('menuitem', { name: `Remove from “${name}”` }).click()
   await expect(toast(page, `Removed 1 item from “${name}”`)).toBeVisible()
   await expect(inFolder).toHaveCount(0)
 })

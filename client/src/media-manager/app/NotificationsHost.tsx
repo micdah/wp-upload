@@ -84,6 +84,7 @@ export default function NotificationsHost() {
   return (
     <Notifications
       position={position}
+      zIndex='var(--z-toast)'
       containerWidth={phone ? '100%' : undefined}
       classNames={{ root: classes.root }}
     />

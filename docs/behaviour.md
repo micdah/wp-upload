@@ -100,6 +100,7 @@ mode, then the selection, then the focus. Layers register through `useKeyLayer`.
   to the centre (the focused tile, the stage in detail mode, or the crop box while editing). Inside the
   inspector sheet on small screens the centre is under the scrim, so the field is only left.
 - There is one centre overlay at a time (peek, detail, the editor).
+- Open menus and popovers sit above toasts, and toasts above dialogs, so a toast never covers a menu in use.
 
 ## Undo
 
