@@ -281,6 +281,40 @@ describe('one item', () => {
     )
   })
 
+  it('opens the picker above the toasts, also inside the inspector sheet', async () => {
+    start()
+    // Below 900 px the inspector is a fixed sheet: a stacking context on the drawer layer.
+    renderWithProviders(
+      <>
+        <aside
+          style={{ position: 'fixed', zIndex: 'var(--z-drawer)', width: 312 }}
+        >
+          <UsagePanel ids={[1000]} hidden={0} />
+        </aside>
+        <div
+          data-testid='toast-layer'
+          style={{ position: 'fixed', inset: 0, zIndex: 'var(--z-toast)' }}
+        />
+      </>,
+    )
+    // The layer covers the button too: open the picker by key.
+    const button = await screen.findByRole('button', { name: 'Attach to…' })
+    act(() => {
+      button.focus()
+    })
+    await userEvent.setup().keyboard('{Enter}')
+    const search = await screen.findByRole('combobox', {
+      name: 'Search posts and pages',
+    })
+    const box = search.getBoundingClientRect()
+
+    const hit = document.elementFromPoint(
+      box.left + box.width / 2,
+      box.top + box.height / 2,
+    )
+    expect(screen.getByTestId('post-picker').contains(hit)).toBe(true)
+  })
+
   it('says when no published post matches', async () => {
     start()
     renderPanel([1000])

@@ -18,6 +18,7 @@ import {
   useRef,
   useState,
 } from 'react'
+import { createPortal } from 'react-dom'
 import type { PostRef } from '../../../../../../shared/library-api'
 import { usePostSearch } from '../../../core/data/inspector'
 import { useKeyLayer } from '../../../core/keymap'
@@ -85,13 +86,17 @@ export function PostPicker({
 
   // A press outside the picker (and its button) closes it.
   const anchor = useRef<HTMLDivElement | null>(null)
+  const panel = useRef<HTMLDivElement | null>(null)
   useEffect(() => {
     if (!opened) {
       return
     }
     const onPointerDown = (event: PointerEvent) => {
       const target = event.target
-      if (target instanceof Node && !anchor.current?.contains(target)) {
+      const inside =
+        target instanceof Node &&
+        (anchor.current?.contains(target) || panel.current?.contains(target))
+      if (!inside) {
         setOpened(false)
       }
     }
@@ -137,6 +142,8 @@ export function PostPicker({
 
   // A plain dropdown rather than Mantine's Popover: in this lazy chunk,
   // Popover pulled 2.5 kB gzip into the initial chunk, which has a budget.
+  // Portalled to <body>, like Mantine's popovers: inside the inspector sheet
+  // (its own stacking context below 900 px) it would sit under the toasts.
   return (
     <div ref={anchor} className={classes.pickerAnchor}>
       <Button
@@ -167,53 +174,56 @@ export function PostPicker({
       >
         {children}
       </Button>
-      {opened && (
-        <div
-          role='dialog'
-          className={classes.picker}
-          style={
-            place
-              ? { top: place.top, left: place.left, width: PICKER_WIDTH }
-              : { width: PICKER_WIDTH }
-          }
-          aria-label='Attach to a post or page'
-          data-mm-local-keys=''
-          data-testid='post-picker'
-          onKeyDown={(event) => {
-            if (event.key === 'Escape' && !event.defaultPrevented) {
-              event.preventDefault()
-              close(true)
+      {opened &&
+        createPortal(
+          <div
+            ref={panel}
+            role='dialog'
+            className={classes.picker}
+            style={
+              place
+                ? { top: place.top, left: place.left, width: PICKER_WIDTH }
+                : { width: PICKER_WIDTH }
             }
-          }}
-          onMouseDown={(event) => {
-            // A press on something that can't take focus (padding, a
-            // label, an option) would drop focus to the page: keep it in
-            // the search field. Options still get their click.
-            const target = event.target
-            if (
-              target instanceof Element &&
-              !target.closest('input, button, a, textarea')
-            ) {
-              event.preventDefault()
-            }
-          }}
-          onBlur={(event) => {
-            // Tabbing out of the picker closes it (focus stays where it went).
-            const next = event.relatedTarget
-            if (next instanceof Node && !event.currentTarget.contains(next)) {
-              close(false)
-            }
-          }}
-        >
-          <PickerBody
-            onPick={(post) => {
-              close(true)
-              onPick(post)
+            aria-label='Attach to a post or page'
+            data-mm-local-keys=''
+            data-testid='post-picker'
+            onKeyDown={(event) => {
+              if (event.key === 'Escape' && !event.defaultPrevented) {
+                event.preventDefault()
+                close(true)
+              }
             }}
-            onEscape={() => close(true)}
-          />
-        </div>
-      )}
+            onMouseDown={(event) => {
+              // A press on something that can't take focus (padding, a
+              // label, an option) would drop focus to the page: keep it in
+              // the search field. Options still get their click.
+              const target = event.target
+              if (
+                target instanceof Element &&
+                !target.closest('input, button, a, textarea')
+              ) {
+                event.preventDefault()
+              }
+            }}
+            onBlur={(event) => {
+              // Tabbing out of the picker closes it (focus stays where it went).
+              const next = event.relatedTarget
+              if (next instanceof Node && !event.currentTarget.contains(next)) {
+                close(false)
+              }
+            }}
+          >
+            <PickerBody
+              onPick={(post) => {
+                close(true)
+                onPick(post)
+              }}
+              onEscape={() => close(true)}
+            />
+          </div>,
+          document.body,
+        )}
     </div>
   )
 }
