@@ -540,21 +540,25 @@ describe('rotating an iPad', () => {
       await user.keyboard('{ArrowDown}')
     }
     const focus = coreStore.getState().focus
-    const tileOf = () =>
-      document.querySelector<HTMLElement>(`[data-mm-tile="${focus}"]`)
-    const inView = () => {
-      const tile = tileOf()
-      if (!tile) return false
-      const box = tile.getBoundingClientRect()
+    // "in view", or what a failure needs to explain itself: which tile, where
+    // it and the grid are, and whether the focus has moved on since.
+    const focusedTile = () => {
+      const tile = document.querySelector<HTMLElement>(
+        `[data-mm-tile="${focus}"]`,
+      )
       const frame = scroller.getBoundingClientRect()
-      return box.bottom > frame.top && box.top < frame.bottom
+      const where = `grid ${Math.round(frame.top)}–${Math.round(frame.bottom)}, scrollTop ${Math.round(scroller.scrollTop)}, focus now ${coreStore.getState().focus}, checked ${focus}`
+      if (!tile) return `not rendered (${where})`
+      const box = tile.getBoundingClientRect()
+      if (box.bottom > frame.top && box.top < frame.bottom) return 'in view'
+      return `out of view: tile ${Math.round(box.top)}–${Math.round(box.bottom)} (${where})`
     }
-    await waitFor(() => expect(inView()).toBe(true))
+    await waitFor(() => expect(focusedTile()).toBe('in view'))
     await page.viewport(1194, 834)
     await waitFor(() => expect(app().dataset.viewport).toBe('medium'))
-    await waitFor(() => expect(inView()).toBe(true))
+    await waitFor(() => expect(focusedTile()).toBe('in view'))
     await page.viewport(834, 1194)
     await waitFor(() => expect(app().dataset.viewport).toBe('narrow'))
-    await waitFor(() => expect(inView()).toBe(true))
+    await waitFor(() => expect(focusedTile()).toBe('in view'))
   })
 })
