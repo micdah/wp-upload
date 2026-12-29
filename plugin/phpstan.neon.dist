@@ -24,3 +24,13 @@ parameters:
     -
       identifier: function.impossibleType
       path: wp-upload-companion/src/FileBird/Adapter.php
+    # The WordPress stubs narrow these to positive ids and valid HTTP statuses. The callers pass
+    # ids of existing attachments and literal statuses, declared as plain int.
+    -
+      message: '#^Parameter \#1 \$post_id of function delete_post_meta expects int<1, max>, int given\.$#'
+      paths:
+        - wp-upload-companion/src/Images/EditStack.php
+        - wp-upload-companion/src/Images/Engine.php
+    -
+      message: '#^Parameter \#1 \$code of method WP_HTTP_Response\:\:set_status\(\) expects int<100, 599>, int given\.$#'
+      path: wp-upload-companion/src/Support/Routes.php

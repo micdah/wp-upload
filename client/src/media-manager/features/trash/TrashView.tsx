@@ -135,10 +135,7 @@ export default function TrashView() {
 // ---- The bar -------------------------------------------------------------------------------
 
 type BarCommand =
-  | 'trash.restore'
-  | 'trash.empty'
-  | 'items.delete'
-  | 'selection.select-all'
+  'trash.restore' | 'trash.empty' | 'items.delete' | 'selection.select-all'
 
 function BarButton({
   command,

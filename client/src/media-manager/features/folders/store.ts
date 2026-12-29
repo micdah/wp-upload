@@ -16,13 +16,11 @@ export type RowRef = FolderRef
 
 /** The inline name input: a new folder under `parent`, or a rename. */
 export type Editing =
-  | { mode: 'new'; parent: number }
-  | { mode: 'rename'; id: number }
+  { mode: 'new'; parent: number } | { mode: 'rename'; id: number }
 
 /** What the Move to… dialog moves. */
 export type MoveRequest =
-  | { kind: 'items'; ids: number[] }
-  | { kind: 'folder'; folderId: number }
+  { kind: 'items'; ids: number[] } | { kind: 'folder'; folderId: number }
 
 /** Where a menu opens: at the pointer, or under its row. */
 export type MenuAnchor = { x: number; y: number } | 'row'

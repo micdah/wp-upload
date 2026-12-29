@@ -33,7 +33,7 @@ x-app-credentials: &app-credentials
 
 services:
   db:
-    image: mariadb:11.4.13@sha256:a8992b5e5404d11e03c54a31d0c1bdea3fd116d283aa6d1a627551f29045309b
+    image: mariadb:11.4.14@sha256:a106fece95d9c406df814614fb6c7922df0687a04b38810c794223e12758eca0
     environment:
       MARIADB_DATABASE: wordpress
       MARIADB_USER: wordpress
@@ -49,7 +49,7 @@ services:
       retries: 60
 
   wordpress:
-    image: wordpress:7.1.5-php8.3-apache@sha256:2e5145737f46b8fd53f333a05eb3a4f21321c90e20475b7827082dd5f75b62b0
+    image: wordpress:7.2.0-php8.3-apache@sha256:02ef7e6591ddaf2d34d17412c4b2119a49097a125739e59ff4cac4c7866e47e8
     depends_on:
       db:
         condition: service_healthy
@@ -108,7 +108,7 @@ services:
 
   # Serves the app under /wp-upload/ with the prefix stripped (the "any sub-path" rule).
   proxy:
-    image: nginx:1.30.7-alpine@sha256:caf4e1e032a20f9c3c5e28fc7f25ffd768ad8677b4975c54193075997b3a97e3
+    image: nginx:1.31.11-alpine@sha256:25a0ee122bb000ec1286aa01f6dd34c8e01fb1a2c730e723398c513093cdc2c8
     depends_on:
       app:
         condition: service_healthy
@@ -174,7 +174,7 @@ services:
 
   # One-off: install, seed, snapshots. dev/seed.sh runs `docker compose run --rm wpcli ...`.
   wpcli:
-    image: wordpress:cli-2.12.0-php8.3@sha256:14ad78160eba4c1ee30b33f9edeb44341c0de28a051fc472ee60136c775f0f0f
+    image: wordpress:cli-3.0.1-php8.3@sha256:50ab25a2d8495c847057edad73787e26b8246c984d238090efe0cc001e93897c
     profiles: [tools]
     # www-data in the Debian-based wordpress image is 33; the Alpine cli image's is 82.
     # Running as 33 keeps every file on the shared volumes owned by the web server.
@@ -211,7 +211,7 @@ services:
   # Also runs PHPStan, from the vendor directory the `composer` one-off installs.
   php84:
     profiles: [php]
-    image: php:8.4.28-cli@sha256:6b13a8678b38ca38e4e3950be57b664ed8c8706131a0586111f68792aede4c58
+    image: php:8.4.29-cli@sha256:d651ca5519da2540f5c7c90488f6e6296a8a768abe6d379a6f53b73d5c413b89
     working_dir: /repo
     volumes:
       - ..:/repo:ro
@@ -221,7 +221,7 @@ services:
   # vendor directory is a named volume, so nothing lands in the repo.
   composer:
     profiles: [php]
-    image: composer:2.11.2@sha256:50ea4d33fdcde1adb0f045547295faa1548b33872e5f789dae5b02ce2fb5de93
+    image: composer:2.11.4@sha256:e9b7acaf51666397cca0df2e570b7e1bf01a3bb8154737244025b6e215baaa0e
     working_dir: /repo/plugin
     environment:
       COMPOSER_HOME: /tmp/composer-home

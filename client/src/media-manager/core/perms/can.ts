@@ -55,8 +55,7 @@ export const DENY_CODES = [
 export type DenyCode = (typeof DENY_CODES)[number]
 
 export type CanResult =
-  | { ok: true }
-  | { ok: false; code: DenyCode; reason: string }
+  { ok: true } | { ok: false; code: DenyCode; reason: string }
 
 /** What can() needs to know about an item (tiles and full items both fit). */
 export interface PermItem {

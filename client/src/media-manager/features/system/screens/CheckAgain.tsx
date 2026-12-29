@@ -7,9 +7,7 @@ import { clockTime } from '../shared/time'
 import classes from './Screens.module.css'
 
 type CheckState =
-  | { phase: 'idle' }
-  | { phase: 'checking' }
-  | { phase: 'checked'; at: Date }
+  { phase: 'idle' } | { phase: 'checking' } | { phase: 'checked'; at: Date }
 
 /**
  * **Check again**: re-runs bootstrap. When the plugin state changed, Boot

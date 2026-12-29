@@ -54,6 +54,7 @@ export function renderWithProviders(
     ...options
   }: RenderWithProvidersOptions = {},
 ): RenderWithProvidersResult {
+  // biome-ignore lint/correctness/noComponentHookFactories: one wrapper per render call, which its rerenders reuse.
   function Providers({ children }: { children: ReactNode }) {
     const content = Extra ? <Extra>{children}</Extra> : children
     return (

@@ -211,8 +211,7 @@ function toNumber(part: string): number {
 
 /** What `GET /info` gave: its answer, or the error it failed with. */
 export type InfoOutcome =
-  | { ok: true; info: PluginInfo }
-  | { ok: false; error: unknown }
+  { ok: true; info: PluginInfo } | { ok: false; error: unknown }
 
 /** The Bootstrap for one outcome of `GET /info`. */
 export function evaluateBootstrap(

@@ -24,12 +24,7 @@ export const LIBRARY_BASE = 'api/library/'
 const MAX_SESSION_REPLAYS = 3
 
 export type QueryValue =
-  | string
-  | number
-  | boolean
-  | readonly (string | number)[]
-  | null
-  | undefined
+  string | number | boolean | readonly (string | number)[] | null | undefined
 
 export type Query = Record<string, QueryValue>
 

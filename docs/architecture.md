@@ -18,7 +18,7 @@ Three parts, each with one job:
 - **The companion plugin** (`plugin/wp-upload-companion/`, PHP) does all SQL: the ordered collection,
   facet counts, folders over FileBird, batch metadata, trash, the where-used index and in-place image
   operations. It is always required (ADR 0001).
-- **The server** (`server/`, Express on Node 24, `.ts` run directly) holds the WordPress credentials and the
+- **The server** (`server/`, Express on Node 26, `.ts` run directly) holds the WordPress credentials and the
   login session. It proxies, normalises WordPress and plugin answers into the app's types, caches reads by
   library revision, runs long operations as in-memory jobs, streams downloads and bundles the plugin zip. It
   has no database (ADR 0002).

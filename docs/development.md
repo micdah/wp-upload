@@ -6,7 +6,7 @@ How to run the app locally, test it, and release it. How the app is built is in
 
 ## Prerequisites
 
-- **Node.js 24 and npm** on the host: `npm ci` once.
+- **Node.js 26 and npm** on the host: `npm ci` once.
 - **Docker** (with Compose) for the stack: WordPress, the integration tests and the production image run in
   it, as do the plugin's PHP checks.
 

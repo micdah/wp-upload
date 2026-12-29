@@ -16,6 +16,7 @@ function load(): Promise<Chrome> {
 
 function phoneOnly(part: keyof Chrome): ComponentType {
   const Part = lazy(() => load().then((parts) => ({ default: parts[part] })))
+  // biome-ignore lint/correctness/noComponentHookFactories: called only at module level, so each component keeps its identity.
   return function PhoneOnly() {
     const phone = useCore((state) => state.viewport === 'phone')
     return phone ? (

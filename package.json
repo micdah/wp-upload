@@ -38,10 +38,10 @@
     "stack:dev:reset": "WPU_STACK=dev dev/seed.sh"
   },
   "devDependencies": {
-    "@biomejs/biome": "2.5.14",
-    "concurrently": "^9.2.5",
+    "@biomejs/biome": "2.6.12",
+    "concurrently": "^10.1.0",
     "husky": "^9.1.7",
-    "typescript": "^7.0.2",
+    "typescript": "^7.1.2",
     "zod": "^4.6.7"
   }
 }

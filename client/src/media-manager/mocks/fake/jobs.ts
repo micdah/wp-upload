@@ -23,8 +23,7 @@ import { isoTime } from './dto.ts'
 export type FakeJobKind = Job['kind']
 
 export type JobOutcome<R> =
-  | { state: 'succeeded'; result: R }
-  | { state: 'failed'; error: ApiError }
+  { state: 'succeeded'; result: R } | { state: 'failed'; error: ApiError }
 
 interface Phases {
   queued: number

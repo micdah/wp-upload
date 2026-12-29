@@ -17,7 +17,7 @@ WordPress REST API, and a companion WordPress plugin that the app requires. Docs
 
 npm workspaces (`server`, `client`, `test`, `plugin`) plus:
 
-- `server/` — Express 4 on Node 24, running `.ts` files directly (no build step). `src/routes/library/` has
+- `server/` — Express 5 on Node 26, running `.ts` files directly (no build step). `src/routes/library/` has
   one router per area under `/api/library`; `src/lib/library/` the plugin client, rev-keyed cache, error
   mapping, jobs and normalisers. It serves the built client from `client/dist` with an SPA fallback. A login
   page sets a signed session cookie (`src/lib/session.ts`) that every `/api` route requires. The page shell,

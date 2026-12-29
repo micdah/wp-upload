@@ -45,9 +45,9 @@ stamp_file="dev/.cache/snapshots/$stack/$snapshot_name.inputs"
 
 # wordpress.org plugins at pinned versions.
 # renovate: datasource=custom.wordpress-plugin depName=filebird
-filebird_version="6.5.9"
+filebird_version="6.6.1"
 # renovate: datasource=custom.wordpress-plugin depName=visual-portfolio
-visual_portfolio_version="3.11.0"
+visual_portfolio_version="4.1.0"
 
 log_step() {
   printf '\n==> %s\n' "$*" >&2

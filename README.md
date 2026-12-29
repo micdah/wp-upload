@@ -229,7 +229,7 @@ the internet, read on.
   Pro is detected, but they are tested against simulated data only.
 - **Optional: [Visual Portfolio](https://wordpress.org/plugins/visual-portfolio/)**.
   When it is active, its galleries count as places where an image is used.
-- **Docker**, or Node.js 24 to run from a checkout.
+- **Docker**, or Node.js 24 or newer to run from a checkout.
 
 ## Running it with Docker
 
@@ -297,7 +297,7 @@ Then `docker compose up -d`, and `docker compose pull && docker compose up -d` t
 
 ### About the image
 
-- It ends on `gcr.io/distroless/nodejs24-debian13:nonroot`: no shell, no package manager, and the process
+- It ends on `gcr.io/distroless/nodejs26-debian13:nonroot`: no shell, no package manager, and the process
   runs as a non-root user (UID 65532).
 - It holds no `.env` file; every setting comes from the environment.
 - It bundles the matching companion plugin, which the app offers for download.
