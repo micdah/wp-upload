@@ -1,7 +1,7 @@
 import request from 'supertest'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { postsRecent } from '../../../../shared/fixtures/index.ts'
-import { PostsResponseSchema } from '../../../../shared/library-api.schema.ts'
+import { PostsResponseSchema } from '../../../../shared/schemas/index.ts'
 import { env } from '../../config/env.ts'
 import {
   callsTo,

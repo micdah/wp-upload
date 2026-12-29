@@ -14,7 +14,7 @@ const REQUIRED_VARS = [
   'AUTH_PASSWORD',
 ]
 
-// The shapes of Express's 'trust proxy' setting that TRUST_PROXY offers:
+// What TRUST_PROXY can say (see clientAddress.ts):
 // false/true, a hop count, or a list of trusted proxy addresses/subnets.
 export type TrustProxy = boolean | number | string[]
 
@@ -92,8 +92,8 @@ export function loadEnv(): Env {
     wpRequestTimeoutMs: Number(process.env.WP_REQUEST_TIMEOUT_MS) || 5 * 60_000,
     authUsername: process.env.AUTH_USERNAME as string,
     authPassword: process.env.AUTH_PASSWORD as string,
-    // Decides which X-Forwarded-For entry becomes req.ip, which the login
-    // lockout is keyed on. A hop count N picks the entry N hops from the
+    // Decides which X-Forwarded-For entry is the client's address, which the
+    // login lockout is keyed on. A hop count N picks the entry N hops from the
     // right - i.e. the address appended by the proxy in front of the app - which
     // is safe behind proxies that append to the header. `true` picks the
     // leftmost entry, which the client controls unless the proxy overwrites
@@ -197,8 +197,8 @@ function isValidTrustedProxyEntry(entry: string): boolean {
   if (ipVersion === 0) return false
   if (prefix === undefined) return true
 
-  // Express rejects /0 at startup - and trusting every address would be as
-  // unsafe as TRUST_PROXY=true anyway - so the prefix must be at least 1.
+  // Trusting every address would be as unsafe as TRUST_PROXY=true, so the
+  // prefix must be at least 1.
   const maxPrefix = ipVersion === 4 ? 32 : 128
   const prefixLength = Number(prefix)
   return /^\d+$/.test(prefix) && prefixLength >= 1 && prefixLength <= maxPrefix
@@ -243,7 +243,7 @@ export function parseDownloadPrivateHosts(
   })
 }
 
-// Parses TRUST_PROXY into a value for Express's 'trust proxy' setting.
+// Parses TRUST_PROXY.
 // Invalid values abort startup rather than silently falling back, since a
 // wrong guess either breaks the login lockout or lets clients spoof their IP.
 export function parseTrustProxy(raw: string | undefined): TrustProxy {

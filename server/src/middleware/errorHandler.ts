@@ -1,49 +1,56 @@
-import type { ErrorRequestHandler } from 'express'
+import type { ErrorHandler } from 'hono'
+import { HTTPException } from 'hono/http-exception'
 import multer from 'multer'
+import type { ApiError } from '../../../shared/library-api.ts'
+import { type MappedError, toLibraryError } from '../lib/library/errors.ts'
+import type { AppEnv } from '../lib/router.ts'
 
-export const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
-  if (err instanceof multer.MulterError) {
-    if (err.code === 'LIMIT_FILE_SIZE') {
-      res.status(413).json({
-        code: 'file_too_large',
-        message: 'File exceeds the configured maximum size (MAX_FILE_SIZE_MB).',
-      })
-      return
-    }
-
-    res.status(400).json({ code: 'upload_error', message: err.message })
-    return
-  }
-
-  // Raised by express.json() (e.g. on a library POST) for a malformed body.
-  if (err?.type === 'entity.parse.failed') {
-    res.status(400).json({
-      code: 'invalid_json',
-      message: 'Request body is not valid JSON.',
-    })
-    return
-  }
-
-  // Other client-caused body-parser errors (e.g. an oversized or wrongly
-  // encoded body on the public login endpoint): answer with their 4xx status
-  // instead of logging a stack trace that anyone could trigger.
-  if (
-    typeof err?.type === 'string' &&
-    err.expose === true &&
-    Number.isInteger(err.status) &&
-    err.status >= 400 &&
-    err.status < 500
-  ) {
-    res.status(err.status).json({
-      code: 'invalid_request_body',
-      message: err.message,
-    })
-    return
-  }
-
-  console.error(err)
-  res.status(500).json({
-    code: 'internal_error',
-    message: 'Something went wrong on the server.',
+/** Answers every error with the `ApiError` envelope. */
+export const errorHandler: ErrorHandler<AppEnv> = (err) => {
+  const { status, body } = describe(err)
+  if (body.code === 'internal_error') console.error(err)
+  const json = JSON.stringify(body)
+  return new Response(json, {
+    status,
+    headers: {
+      'Cache-Control': 'no-store',
+      'Content-Type': 'application/json; charset=utf-8',
+      // Lets the compression skip it: a small one only grows.
+      'Content-Length': String(Buffer.byteLength(json)),
+    },
   })
+}
+
+function describe(err: unknown): MappedError {
+  if (err instanceof multer.MulterError) {
+    return err.code === 'LIMIT_FILE_SIZE'
+      ? answer(
+          413,
+          'file_too_large',
+          'File exceeds the configured maximum size (MAX_FILE_SIZE_MB).',
+        )
+      : answer(400, 'upload_error', err.message)
+  }
+  // Raised by Hono before validation: 415 for a body that isn't declared as
+  // JSON, 400 for one that doesn't parse.
+  if (err instanceof HTTPException) {
+    return err.status === 415
+      ? answer(400, 'invalid_request', 'The request body must be JSON.', {
+          param: 'body',
+        })
+      : answer(400, 'invalid_json', 'Request body is not valid JSON.')
+  }
+  return toLibraryError(err)
+}
+
+function answer(
+  status: number,
+  code: string,
+  message: string,
+  details?: ApiError['details'],
+): MappedError {
+  return {
+    status,
+    body: details ? { code, message, details } : { code, message },
+  }
 }

@@ -9,7 +9,7 @@ import {
   EmptyTrashResponseSchema,
   RestoreResponseSchema,
   TrashSummarySchema,
-} from '../../../../shared/library-api.schema.ts'
+} from '../../../../shared/schemas/index.ts'
 import {
   callsTo,
   fakeLibrary,
@@ -120,6 +120,10 @@ describe('POST trash/empty', () => {
     fakeLibrary({ [plugin('POST', '/trash/empty')]: () => emptyTrashStep })
     const ok = await request(libraryApp()).post('/trash/empty').send({})
     expect(ok.status).toBe(200)
+    const declaredOnly = await request(libraryApp())
+      .post('/trash/empty')
+      .set('Content-Type', 'application/json')
+    expect(declaredOnly.status).toBe(200)
     const bad = await request(libraryApp())
       .post('/trash/empty')
       .send({ budgetMs: 100 })

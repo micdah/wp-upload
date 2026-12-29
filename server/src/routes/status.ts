@@ -1,14 +1,15 @@
-import { Router } from 'express'
+import { getStatus } from '../../../shared/routes/app.ts'
 import {
   connectionState,
   refreshConnectionIfStale,
 } from '../config/wpClient.ts'
+import { addRoute, createRouter } from '../lib/router.ts'
 
-export const statusRouter = Router()
+export const statusRouter = createRouter()
 
-statusRouter.get('/status', (_req, res) => {
+addRoute(statusRouter, getStatus, (c) => {
   refreshConnectionIfStale()
-  res.json({
+  return c.json({
     connected: connectionState.connected,
     user: connectionState.user,
     reason: connectionState.reason,

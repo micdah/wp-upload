@@ -1,14 +1,10 @@
 import fs from 'node:fs'
 import path from 'node:path'
-import { pipeline } from 'node:stream'
-import { Router } from 'express'
 import { PLUGIN_SLUG } from '../../../../shared/plugin-api.ts'
+import { downloadPlugin } from '../../../../shared/routes/library.ts'
 import { matchesIfNoneMatch } from '../../lib/library/cache.ts'
-import {
-  asyncRoute,
-  LibraryError,
-  queryParams,
-} from '../../lib/library/errors.ts'
+import { LibraryError } from '../../lib/library/errors.ts'
+import { addRoute, createRouter, streamAnswer } from '../../lib/router.ts'
 import { bundledPlugin, bundledPluginDir } from './bootstrap.ts'
 
 // GET plugin/download: the companion plugin zip
@@ -17,7 +13,7 @@ import { bundledPlugin, bundledPluginDir } from './bootstrap.ts'
 // The zip and its `plugin.json` sit in the bundle directory bootstrap reads
 // (env.pluginBundleDir: WPU_PLUGIN_BUNDLE_DIR, default plugin/dist).
 
-export const pluginDownloadRouter = Router()
+export const pluginDownloadRouter = createRouter()
 
 /** The zip the plugin build writes (plugin/scripts/build.mjs). */
 export function bundledZipPath(): string {
@@ -42,33 +38,25 @@ async function zipSize(zipPath: string): Promise<number | null> {
   }
 }
 
-pluginDownloadRouter.get(
-  '/plugin/download',
-  asyncRoute(async (req, res) => {
-    queryParams(req, [])
-    // The version comes from plugin.json, read once at startup.
-    const version = bundledPlugin()?.version
-    const zipPath = bundledZipPath()
-    const size = version ? await zipSize(zipPath) : null
-    if (!version || size === null) throw notBundled()
+addRoute(pluginDownloadRouter, downloadPlugin, async (c) => {
+  // The version comes from plugin.json, read once at startup.
+  const version = bundledPlugin()?.version
+  const zipPath = bundledZipPath()
+  const size = version ? await zipSize(zipPath) : null
+  if (!version || size === null) throw notBundled()
 
-    const etag = `"${version}"`
-    res.setHeader('Cache-Control', 'private, max-age=0, must-revalidate')
-    res.setHeader('ETag', etag)
-    if (matchesIfNoneMatch(req, etag)) {
-      res.status(304).end()
-      return
-    }
+  const etag = `"${version}"`
+  const caching = {
+    'Cache-Control': 'private, max-age=0, must-revalidate',
+    ETag: etag,
+  }
+  if (matchesIfNoneMatch(c, etag)) return c.body(null, 304, caching)
 
-    res.status(200)
-    res.setHeader('Content-Type', 'application/zip')
-    res.setHeader('Content-Length', String(size))
-    res.setHeader(
-      'Content-Disposition',
-      `attachment; filename="${PLUGIN_SLUG}-${version.replace(/[^0-9A-Za-z.+-]/g, '')}.zip"`,
-    )
-    pipeline(fs.createReadStream(zipPath), res, (err) => {
-      if (err && !res.destroyed) res.destroy(err)
-    })
-  }),
-)
+  const safeVersion = version.replace(/[^0-9A-Za-z.+-]/g, '')
+  return streamAnswer(c, fs.createReadStream(zipPath), {
+    ...caching,
+    'Content-Type': 'application/zip',
+    'Content-Length': String(size),
+    'Content-Disposition': `attachment; filename="${PLUGIN_SLUG}-${safeVersion}.zip"`,
+  })
+})

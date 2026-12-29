@@ -9,7 +9,7 @@ import {
   PluginMaintenanceResponseSchema,
   WpRestErrorSchema,
   type WpuFieldSchema,
-} from '../../shared/library-api.schema.ts'
+} from '../../shared/schemas/index.ts'
 import { stack } from './env.ts'
 
 // The stack's WordPress over HTTP, for the API specs of the companion plugin (`wp-upload/v1`)

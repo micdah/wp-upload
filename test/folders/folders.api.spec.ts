@@ -1,9 +1,9 @@
+import type { FolderTree } from '../../shared/library-api.ts'
 import {
   FolderAssignResponseSchema,
   FolderDeleteResponseSchema,
   FolderMutationResponseSchema,
-} from '../../shared/library-api.schema.ts'
-import type { FolderTree } from '../../shared/library-api.ts'
+} from '../../shared/schemas/index.ts'
 import { expect, apiTest as test } from '../support/fixtures.ts'
 import {
   anonymous,

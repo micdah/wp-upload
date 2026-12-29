@@ -1,35 +1,25 @@
 import dns, { type LookupAddress } from 'node:dns'
-import http from 'node:http'
+import http, { validateHeaderValue } from 'node:http'
 import https from 'node:https'
 import { BlockList, isIP } from 'node:net'
-import { pipeline } from 'node:stream'
+import type { Readable } from 'node:stream'
 import axios, { type AxiosResponse } from 'axios'
-import { Router } from 'express'
-import {
-  DOWNLOAD_VARIANTS,
-  type DownloadVariant,
-} from '../../../../shared/library-api.ts'
+import { downloadItem } from '../../../../shared/routes/library.ts'
 import { env, type TrustedHost } from '../../config/env.ts'
-import {
-  asyncRoute,
-  invalidRequest,
-  LibraryError,
-  MESSAGES,
-  notFound,
-  pathId,
-  queryParams,
-} from '../../lib/library/errors.ts'
+import { LibraryError, MESSAGES, notFound } from '../../lib/library/errors.ts'
 import {
   contentDisposition,
   downloadSource,
 } from '../../lib/library/normalise/download.ts'
 import { fetchMedia } from '../../lib/library/normalise/items.ts'
+import { createRouter, streamAnswer } from '../../lib/router.ts'
+import { addLibraryRoute } from './addLibraryRoute.ts'
 
 // GET items/:id/download: streams an item's file
 // through the server, so the browser saves it under its real name (`<a
 // download>` is ignored cross-origin). Never cached, never compressed.
 
-export const downloadRouter = Router()
+export const downloadRouter = createRouter()
 
 /**
  * The client for the files themselves. Separate from `wpAxios` on purpose:
@@ -207,103 +197,100 @@ function destroyResponseStream(err: unknown): void {
   if (axios.isAxiosError(err)) destroyStream(err.response?.data)
 }
 
-downloadRouter.get(
-  '/items/:id/download',
-  asyncRoute(async (req, res) => {
-    const id = pathId(req)
-    const raw = queryParams(req, ['variant'])
-    const variant = (raw.variant ?? 'file') as DownloadVariant
-    if (!DOWNLOAD_VARIANTS.includes(variant)) {
-      throw invalidRequest('variant', 'variant must be file or original.')
-    }
-
-    const [media] = await fetchMedia([id], 'tile')
-    if (!media || media.id !== id) throw notFound()
-    const source = downloadSource(media, variant)
-    if (!isHttpUrl(source.url)) {
-      throw new LibraryError(
-        502,
-        'wp_unexpected_response',
-        'WordPress reported a file URL that is not http(s).',
-      )
-    }
-
-    // Stop fetching when the browser goes away.
-    const controller = new AbortController()
-    res.on('close', () => controller.abort())
-
-    const guard = fileTargetGuard(trustedFileHosts())
-    const first = new URL(source.url)
-    let upstream: AxiosResponse<NodeJS.ReadableStream>
-    try {
-      guard.check(first.hostname, portOf(first.port, first.protocol))
-      upstream = await fileAxios.get(source.url, {
-        responseType: 'stream',
-        maxRedirects: MAX_FILE_REDIRECTS,
-        lookup: guard.lookup,
-        beforeRedirect: (options: {
-          protocol?: string
-          hostname?: string
-          port?: string | number | null
-        }) => {
-          if (options.protocol !== 'http:' && options.protocol !== 'https:') {
-            throw new Error('Refusing a redirect away from http(s).')
-          }
-          guard.check(
-            options.hostname ?? '',
-            portOf(options.port, options.protocol),
-          )
-        },
-        // Idle timeout: big files may take long, but must keep moving.
-        timeout: env.wpRequestTimeoutMs,
-        signal: controller.signal,
-        // Bytes as they are: a server that compresses anyway gets its
-        // Content-Encoding passed on with them.
-        headers: { 'Accept-Encoding': 'identity' },
-        decompress: false,
-      })
-    } catch (err) {
-      // An error answer arrives as a stream too: close it, or its socket
-      // stays open until the server times it out.
-      destroyResponseStream(err)
-      throw fileFetchError(err)
-    }
-
-    const headers: Record<string, string> = {
-      'Content-Type': source.mime || 'application/octet-stream',
-    }
-    const length = upstream.headers['content-length']
-    if (length !== undefined && /^[0-9]+$/.test(String(length))) {
-      headers['Content-Length'] = String(length)
-    }
-    const encoding = upstream.headers['content-encoding']
-    if (typeof encoding === 'string' && encoding !== 'identity') {
-      headers['Content-Encoding'] = encoding
-    }
-    headers['Content-Disposition'] = contentDisposition(source.filename)
-    headers['Cache-Control'] = 'private, no-store'
-    headers['X-Content-Type-Options'] = 'nosniff'
-    try {
-      for (const [name, value] of Object.entries(headers)) {
-        res.setHeader(name, value)
-      }
-    } catch (err) {
-      // A header value Node refuses (e.g. a control character from
-      // upstream): nothing was sent yet, so answer an error, without the
-      // file's headers, and close the file stream.
-      for (const name of Object.keys(headers)) res.removeHeader(name)
-      destroyStream(upstream.data)
-      throw new LibraryError(
-        502,
-        'wp_unexpected_response',
-        `WordPress served the file with an invalid header (${err instanceof Error ? err.message : String(err)}).`,
-      )
-    }
-    res.status(200)
-
-    pipeline(upstream.data, res, (err) => {
-      // Headers are out: the only option left is to cut the connection.
-      if (err && !res.destroyed) res.destroy(err)
+/** Fetches a file as a stream, checking every hop's host first. */
+async function fetchFile(
+  url: string,
+  signal: AbortSignal,
+): Promise<AxiosResponse<Readable>> {
+  const guard = fileTargetGuard(trustedFileHosts())
+  const first = new URL(url)
+  try {
+    guard.check(first.hostname, portOf(first.port, first.protocol))
+    return await fileAxios.get(url, {
+      responseType: 'stream',
+      maxRedirects: MAX_FILE_REDIRECTS,
+      lookup: guard.lookup,
+      beforeRedirect: (options: {
+        protocol?: string
+        hostname?: string
+        port?: string | number | null
+      }) => {
+        if (options.protocol !== 'http:' && options.protocol !== 'https:') {
+          throw new Error('Refusing a redirect away from http(s).')
+        }
+        guard.check(
+          options.hostname ?? '',
+          portOf(options.port, options.protocol),
+        )
+      },
+      // Idle timeout: big files may take long, but must keep moving.
+      timeout: env.wpRequestTimeoutMs,
+      signal,
+      // Bytes as they are: a server that compresses anyway gets its
+      // Content-Encoding passed on with them.
+      headers: { 'Accept-Encoding': 'identity' },
+      decompress: false,
     })
-  }),
-)
+  } catch (err) {
+    // An error answer arrives as a stream too: close it, or its socket
+    // stays open until the server times it out.
+    destroyResponseStream(err)
+    throw fileFetchError(err)
+  }
+}
+
+/** The answer's headers; throws for a value Node would refuse to send. */
+function downloadHeaders(
+  source: { mime: string; filename: string },
+  upstream: AxiosResponse['headers'],
+): Record<string, string> {
+  const headers: Record<string, string> = {
+    'Content-Type': source.mime || 'application/octet-stream',
+    'Content-Disposition': contentDisposition(source.filename),
+    'Cache-Control': 'private, no-store',
+    'X-Content-Type-Options': 'nosniff',
+  }
+  const length = upstream['content-length']
+  if (length !== undefined && /^[0-9]+$/.test(String(length))) {
+    headers['Content-Length'] = String(length)
+  }
+  const encoding = upstream['content-encoding']
+  if (typeof encoding === 'string' && encoding !== 'identity') {
+    headers['Content-Encoding'] = encoding
+  }
+  for (const [name, value] of Object.entries(headers)) {
+    validateHeaderValue(name, value)
+  }
+  return headers
+}
+
+addLibraryRoute(downloadRouter, downloadItem, async (c) => {
+  const { id } = c.req.valid('param')
+  const { variant = 'file' } = c.req.valid('query')
+
+  const [media] = await fetchMedia([id], 'tile')
+  if (!media || media.id !== id) throw notFound()
+  const source = downloadSource(media, variant)
+  if (!isHttpUrl(source.url)) {
+    throw new LibraryError(
+      502,
+      'wp_unexpected_response',
+      'WordPress reported a file URL that is not http(s).',
+    )
+  }
+
+  // The request's signal stops the fetch when the browser goes away.
+  const upstream = await fetchFile(source.url, c.req.raw.signal)
+  let headers: Record<string, string>
+  try {
+    headers = downloadHeaders(source, upstream.headers)
+  } catch (err) {
+    destroyStream(upstream.data)
+    throw new LibraryError(
+      502,
+      'wp_unexpected_response',
+      `WordPress served the file with an invalid header (${err instanceof Error ? err.message : String(err)}).`,
+    )
+  }
+  return streamAnswer(c, upstream.data, headers)
+})

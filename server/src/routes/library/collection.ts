@@ -1,136 +1,67 @@
-import { type Request, Router } from 'express'
-import {
-  ALT_FILTERS,
-  DEFAULT_SORT,
-  FOLDER_PARAM_PATTERN,
-  LIMITS,
-  MONTH_PATTERN,
-  ORIENTATIONS,
-  SIZE_FILTERS,
-  SORT_KEYS,
-  TYPE_FILTERS,
-} from '../../../../shared/library-api.ts'
-import { serveCachedRead } from '../../lib/library/cache.ts'
-import {
-  asyncRoute,
-  characters,
-  invalidRequest,
-  queryParams,
-} from '../../lib/library/errors.ts'
 import {
   type CollectionParams,
+  DEFAULT_SORT,
+} from '../../../../shared/library-api.ts'
+import { getCollection } from '../../../../shared/routes/library.ts'
+import { CollectionParamsSchema } from '../../../../shared/schemas/index.ts'
+import { serveCachedRead } from '../../lib/library/cache.ts'
+import {
+  type CollectionParams as PluginParams,
   pluginClient,
 } from '../../lib/library/pluginClient.ts'
-import { requireFeature } from './bootstrap.ts'
+import { createRouter } from '../../lib/router.ts'
+import { addLibraryRoute } from './addLibraryRoute.ts'
 
 // GET collection and the collection query, which GET facets shares.
 
-export const COLLECTION_PARAMS = [
-  'folder',
-  'q',
-  'type',
-  'alt',
-  'size',
-  'orient',
-  'month',
-  'sort',
-] as const
+const PARAMS = Object.keys(
+  CollectionParamsSchema.shape,
+) as (keyof CollectionParams)[]
 
-/** More search terms than this → 400. */
-export const MAX_SEARCH_TERMS = 10
-
-const folderPattern = new RegExp(FOLDER_PARAM_PATTERN)
-const monthPattern = new RegExp(MONTH_PATTERN)
-
-function oneOf(
-  params: Record<string, string>,
-  name: string,
-  allowed: readonly string[],
-): string | undefined {
-  const value = params[name]
-  if (value === undefined) return undefined
-  if (!allowed.includes(value)) {
-    throw invalidRequest(name, `${name} must be one of: ${allowed.join(', ')}.`)
-  }
-  return value
-}
-
-export interface ParsedCollectionQuery {
-  /** what the plugin gets: validated, normalised, defaults left out */
-  params: CollectionParams
+export interface NormalisedQuery {
+  /** what the plugin gets: defaults left out */
+  params: PluginParams
   /** a stable string of `params`, for cache keys and ETags */
   key: string
 }
 
 /**
- * Validates and normalises the collection query. Unknown
- * parameters and invalid values are 400 `invalid_request`. `folder=trash`
- * ignores every other filter and the sort, so they're dropped here too.
+ * Leaves defaults out of a validated collection query. `folder=trash` ignores
+ * every other filter and the sort, so they're dropped here too.
  */
-export function parseCollectionQuery(req: Request): ParsedCollectionQuery {
-  const raw = queryParams(req, COLLECTION_PARAMS)
-  const params: CollectionParams = {}
-
-  if (raw.folder !== undefined) {
-    if (!folderPattern.test(raw.folder)) {
-      throw invalidRequest(
-        'folder',
-        'folder must be all, trash, 0 or a folder id.',
-      )
-    }
-    if (raw.folder !== 'all') params.folder = raw.folder
-  }
-
-  if (raw.q !== undefined) {
-    const q = raw.q.trim().replace(/\s+/g, ' ')
-    if (characters(q) > LIMITS.queryLength) {
-      throw invalidRequest('q', `q: at most ${LIMITS.queryLength} characters.`)
-    }
-    if (q !== '' && q.split(' ').length > MAX_SEARCH_TERMS) {
-      throw invalidRequest('q', `q: at most ${MAX_SEARCH_TERMS} search terms.`)
-    }
-    if (q !== '') params.q = q
-  }
-
-  const type = oneOf(raw, 'type', TYPE_FILTERS)
-  if (type) params.type = type
-  const alt = oneOf(raw, 'alt', ALT_FILTERS)
-  if (alt) params.alt = alt
-  const size = oneOf(raw, 'size', SIZE_FILTERS)
-  if (size) params.size = size
-  const orient = oneOf(raw, 'orient', ORIENTATIONS)
-  if (orient) params.orient = orient
-
-  if (raw.month !== undefined) {
-    if (!monthPattern.test(raw.month)) {
-      throw invalidRequest('month', 'month must be YYYY-MM.')
-    }
-    params.month = raw.month
-  }
-
-  const sort = oneOf(raw, 'sort', SORT_KEYS)
-  if (sort && sort !== DEFAULT_SORT) params.sort = sort
-
-  const normalised: CollectionParams =
-    params.folder === 'trash' ? { folder: 'trash' } : params
-  return { params: normalised, key: queryKey(normalised) }
+export function normaliseCollectionQuery(
+  query: CollectionParams,
+): NormalisedQuery {
+  const { folder, q, sort } = query
+  const params: PluginParams =
+    folder === 'trash'
+      ? { folder }
+      : withoutUndefined({
+          ...query,
+          folder: folder === 'all' ? undefined : folder,
+          q: q === '' ? undefined : q,
+          sort: sort === DEFAULT_SORT ? undefined : sort,
+        })
+  return { params, key: queryKey(params) }
 }
 
-function queryKey(params: CollectionParams): string {
-  return COLLECTION_PARAMS.filter((name) => params[name] !== undefined)
+function withoutUndefined(query: CollectionParams): PluginParams {
+  return Object.fromEntries(
+    Object.entries(query).filter(([, value]) => value !== undefined),
+  )
+}
+
+function queryKey(params: PluginParams): string {
+  return PARAMS.filter((name) => params[name] !== undefined)
     .map((name) => `${name}=${encodeURIComponent(params[name] ?? '')}`)
     .join('&')
 }
 
-export const collectionRouter = Router()
+export const collectionRouter = createRouter()
 
-collectionRouter.get(
-  '/collection',
-  requireFeature('collection'),
-  asyncRoute(async (req, res) => {
-    const { params, key } = parseCollectionQuery(req)
-    await serveCachedRead(req, res, 'collection', key, () =>
-      pluginClient.collection(params),
-    )
-  }),
-)
+addLibraryRoute(collectionRouter, getCollection, (c) => {
+  const { params, key } = normaliseCollectionQuery(c.req.valid('query'))
+  return serveCachedRead(c, getCollection, key, () =>
+    pluginClient.collection(params),
+  )
+})

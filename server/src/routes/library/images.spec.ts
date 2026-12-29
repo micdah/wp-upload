@@ -13,12 +13,12 @@ import {
   pluginInfo,
   pluginRestoreImage,
 } from '../../../../shared/fixtures/index.ts'
+import type { PluginFeature } from '../../../../shared/library-api.ts'
 import {
   ImageJobSchema,
   JobAcceptedSchema,
   RegenerateJobSchema,
-} from '../../../../shared/library-api.schema.ts'
-import type { PluginFeature } from '../../../../shared/library-api.ts'
+} from '../../../../shared/schemas/index.ts'
 import { env } from '../../config/env.ts'
 import { activeSlotCount } from '../../lib/library/concurrency.ts'
 import {

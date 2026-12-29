@@ -1,8 +1,18 @@
-import express from 'express'
+import http, { createServer } from 'node:http'
+import type { AddressInfo } from 'node:net'
 import request from 'supertest'
-import { describe, expect, it } from 'vitest'
+import {
+  afterAll,
+  beforeAll,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+} from 'vitest'
 import { env } from '../config/env.ts'
+import { listenerFor } from '../lib/library/specSupport.ts'
 import { failures, MAX_FAILURES } from '../lib/loginLockout.ts'
+import { createRouter } from '../lib/router.ts'
 import {
   createSessionToken,
   SESSION_COOKIE_NAME,
@@ -12,13 +22,22 @@ import { errorHandler } from '../middleware/errorHandler.ts'
 import { sameOriginOnly } from '../middleware/sameOriginOnly.ts'
 import { RENEW_AFTER_MS, sessionRouter } from './session.ts'
 
-// Trusts one proxy hop, so tests can pick req.ip via X-Forwarded-For and
-// HTTPS via X-Forwarded-Proto, like a deployment behind a reverse proxy.
-const app = express()
-app.set('trust proxy', 1)
-app.use(sameOriginOnly)
-app.use(sessionRouter)
-app.use(errorHandler)
+const router = createRouter()
+router.onError(errorHandler)
+router.use(sameOriginOnly)
+router.route('/', sessionRouter)
+const app = listenerFor(router)
+
+// Trusts one proxy hop, so tests can pick the client's address via
+// X-Forwarded-For and HTTPS via X-Forwarded-Proto, like a deployment behind a
+// reverse proxy.
+const originalTrustProxy = env.trustProxy
+beforeAll(() => {
+  env.trustProxy = 1
+})
+afterAll(() => {
+  env.trustProxy = originalTrustProxy
+})
 
 const CORRECT = { username: env.authUsername, password: env.authPassword }
 const WRONG = { username: env.authUsername, password: 'wrong' }
@@ -82,6 +101,49 @@ describe('POST /session (log in)', () => {
     expect(sessionCookie(res)).toBeUndefined()
     // Other IPs are unaffected.
     await login('10.2.0.5').expect(200)
+  })
+
+  it('locks out guesses whose bodies arrive after all of them passed the first check', async () => {
+    const ip = '10.2.0.40'
+    const server = createServer(app)
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
+    onTestFinished(() => {
+      server.closeAllConnections()
+      server.close()
+    })
+    const attempts = MAX_FAILURES + 1
+    const started = new Promise<void>((resolve) => {
+      let count = 0
+      server.on('request', () => {
+        count++
+        if (count === attempts) resolve()
+      })
+    })
+    const requests = Array.from({ length: attempts }, () => {
+      const login = http.request({
+        port: (server.address() as AddressInfo).port,
+        method: 'POST',
+        path: '/session',
+        headers: { 'Content-Type': 'application/json', 'X-Forwarded-For': ip },
+      })
+      login.flushHeaders()
+      return login
+    })
+    await started
+    // Every handler now waits for its body.
+    await new Promise((resolve) => setImmediate(resolve))
+
+    const statuses: (number | undefined)[] = []
+    for (const [index, login] of requests.entries()) {
+      const isLast = index === attempts - 1
+      const answer = new Promise<number | undefined>((resolve) => {
+        login.once('response', (res) => resolve(res.resume().statusCode))
+      })
+      login.end(JSON.stringify(isLast ? CORRECT : WRONG))
+      statuses.push(await answer)
+    }
+    expect(statuses.slice(0, -1).every((status) => status === 401)).toBe(true)
+    expect(statuses.at(-1)).toBe(429)
   })
 
   it('clears earlier failures on a successful login', async () => {

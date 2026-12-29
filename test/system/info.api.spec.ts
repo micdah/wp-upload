@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
-import { PluginIdentitySchema } from '../../shared/library-api.schema.ts'
 import { PLUGIN_FEATURES } from '../../shared/library-api.ts'
+import { PluginIdentitySchema } from '../../shared/schemas/index.ts'
 import { expect, apiTest as test } from '../support/fixtures.ts'
 import {
   anonymous,

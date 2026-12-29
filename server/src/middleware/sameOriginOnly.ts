@@ -1,4 +1,4 @@
-import type { NextFunction, Request, Response } from 'express'
+import type { Middleware } from '../lib/router.ts'
 
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS'])
 
@@ -13,23 +13,20 @@ const FOREIGN_SITES = new Set(['cross-site', 'same-site'])
 // they get no help from an ambient cookie anyway, or rely on SameSite.
 // Unlike comparing Origin with Host, this doesn't depend on how a reverse
 // proxy rewrites the Host header.
-export function sameOriginOnly(
-  req: Request,
-  res: Response,
-  next: NextFunction,
-): void {
-  const fetchSite = req.get('Sec-Fetch-Site')?.toLowerCase()
+export const sameOriginOnly: Middleware = async (c, next) => {
+  const fetchSite = c.req.header('Sec-Fetch-Site')?.toLowerCase()
   if (
-    !SAFE_METHODS.has(req.method) &&
+    !SAFE_METHODS.has(c.req.method) &&
     fetchSite !== undefined &&
     FOREIGN_SITES.has(fetchSite)
   ) {
-    res.status(403).json({
-      code: 'cross_site_request',
-      message: 'Requests from other sites are not allowed.',
-    })
-    return
+    return c.json(
+      {
+        code: 'cross_site_request',
+        message: 'Requests from other sites are not allowed.',
+      },
+      403,
+    )
   }
-
-  next()
+  await next()
 }

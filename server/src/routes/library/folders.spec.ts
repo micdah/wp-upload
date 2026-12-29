@@ -14,7 +14,7 @@ import {
   FolderDeleteResponseSchema,
   FolderMutationResponseSchema,
   FolderTreeSchema,
-} from '../../../../shared/library-api.schema.ts'
+} from '../../../../shared/schemas/index.ts'
 import { normaliseFolderTree } from '../../lib/library/normalise/folders.ts'
 import {
   callsTo,

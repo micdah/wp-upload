@@ -1,7 +1,7 @@
 import request from 'supertest'
 import { afterEach, describe, expect, it } from 'vitest'
 import { usageSample } from '../../../../shared/fixtures/index.ts'
-import { UsageResponseSchema } from '../../../../shared/library-api.schema.ts'
+import { UsageResponseSchema } from '../../../../shared/schemas/index.ts'
 import {
   callsTo,
   fakeLibrary,

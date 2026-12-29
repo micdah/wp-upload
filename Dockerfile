@@ -46,11 +46,10 @@ WORKDIR /app
 COPY --from=server-deps /app/node_modules /app/node_modules
 COPY server/package.json server/package.json
 COPY server/src server/src
-# Only the dependency-free shared files: the server must never import
-# schemas or fixtures at runtime.
-COPY shared/package.json shared/package.json
-COPY shared/library-api.ts shared/library-api.ts
-COPY shared/plugin-api.ts shared/plugin-api.ts
+# The API contract. Not the fixtures: only tests and mocks use them.
+COPY shared/package.json shared/*.ts shared/
+COPY shared/schemas shared/schemas
+COPY shared/routes shared/routes
 COPY --from=client-builder /app/client/dist client/dist
 # The bundled plugin: served by GET api/library/plugin/download, and its
 # sidecars tell bootstrap which version the app ships.

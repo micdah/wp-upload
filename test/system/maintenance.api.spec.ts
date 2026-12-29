@@ -1,4 +1,4 @@
-import { PluginMaintenanceResponseSchema } from '../../shared/library-api.schema.ts'
+import { PluginMaintenanceResponseSchema } from '../../shared/schemas/index.ts'
 import { expect, apiTest as test } from '../support/fixtures.ts'
 import {
   anonymous,

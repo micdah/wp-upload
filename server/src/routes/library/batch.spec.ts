@@ -1,11 +1,11 @@
 import request from 'supertest'
 import { afterEach, describe, expect, it } from 'vitest'
 import { batchCaption } from '../../../../shared/fixtures/index.ts'
-import { BatchResponseSchema } from '../../../../shared/library-api.schema.ts'
 import type {
   BatchItemChange,
   BatchItemResult,
 } from '../../../../shared/library-api.ts'
+import { BatchResponseSchema } from '../../../../shared/schemas/index.ts'
 import {
   callsTo,
   type FakeHandler,

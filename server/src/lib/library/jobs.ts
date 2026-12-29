@@ -1,8 +1,8 @@
 import { randomUUID } from 'node:crypto'
 import fs from 'node:fs'
+import type { IncomingMessage } from 'node:http'
 import os from 'node:os'
 import { Readable } from 'node:stream'
-import type { RequestHandler } from 'express'
 import multer from 'multer'
 import {
   type ApiError,
@@ -20,7 +20,9 @@ import {
   type UploadJob,
   type UploadJobResult,
 } from '../../../../shared/library-api.ts'
+import type { z } from '../../../../shared/schemas/primitives.ts'
 import { env } from '../../config/env.ts'
+import { type AppContext, refusal } from '../router.ts'
 import { acquireSlot, releaseSlot } from './concurrency.ts'
 import { LibraryError, toLibraryError } from './errors.ts'
 import { multipartFilename } from './fileNames.ts'
@@ -381,39 +383,76 @@ export async function readBack(
 // Temp files
 // ---------------------------------------------------------------------------
 
+/** A file received by multer, as the multipart builder needs it. */
+export interface TempFile {
+  path: string
+  size: number
+  originalname: string
+  mimetype: string
+}
+
+/** What multer adds to Node's request. */
+interface ReceivedRequest extends IncomingMessage {
+  file?: TempFile
+  body?: Record<string, unknown>
+}
+
 /**
- * Receives one multipart `file` part into a temp file (the upload and
- * replace routes): UTF-8 file names kept, at
- * most MAX_FILE_SIZE_MB (413 `file_too_large` from the app's error
- * handler). Built per request, so the limit is read when it applies.
+ * Receives a multipart body: its `file` part into a temp file, and its text
+ * fields, validated with `schema`. multer reads Node's own request, so the
+ * file streams to disk and never sits in memory: UTF-8 file names kept, at most
+ * MAX_FILE_SIZE_MB (413 `file_too_large` from the error handler). Built per
+ * request, so the limit is read when it applies.
  *
  * A body the multipart parser can't read (busboy's "Malformed part header",
  * "Unexpected end of form", …) is the client's fault: 400 `upload_error`,
  * not a 500.
  */
-export const receiveFile: RequestHandler = (req, res, next) => {
-  // multer 2 supports defParamCharset; @types/multer doesn't declare it yet.
-  const options: multer.Options & { defParamCharset: string } = {
+export async function receiveFile<T extends z.ZodType>(
+  c: AppContext,
+  schema: T,
+): Promise<{ file: TempFile; fields: z.output<T> }> {
+  const request: ReceivedRequest = c.env.incoming
+  await runMulter(request, c.env.outgoing)
+  const { file } = request
+  if (!file) {
+    throw new LibraryError(400, 'upload_error', 'No file was provided.')
+  }
+  const fields = schema.safeParse(request.body ?? {})
+  if (!fields.success) {
+    removeTempFile(file.path)
+    throw refusal(fields.error, request.body)
+  }
+  return { file, fields: fields.data }
+}
+
+function runMulter(
+  request: IncomingMessage,
+  response: AppContext['env']['outgoing'],
+): Promise<void> {
+  const receive = multer({
     dest: os.tmpdir(),
     limits: { fileSize: env.maxFileSizeMb * 1024 * 1024, fields: 10 },
     // Browsers send file names as raw UTF-8; multer would decode them as
     // latin1 by default, mangling any non-ASCII name.
     defParamCharset: 'utf8',
-  }
-  multer(options).single('file')(req, res, (err?: unknown) => {
-    if (!err || err instanceof multer.MulterError) {
-      next(err)
-      return
-    }
-    const reason = err instanceof Error ? err.message : String(err)
-    next(
-      new LibraryError(
-        400,
-        'upload_error',
-        `The upload could not be read (${reason}).`,
-      ),
-    )
+  }).single('file')
+  return new Promise((resolve, reject) => {
+    // multer is typed for Express, but uses only what Node's request has.
+    receive(request as never, response as never, (err?: unknown) => {
+      if (!err) resolve()
+      else reject(err instanceof multer.MulterError ? err : unreadable(err))
+    })
   })
+}
+
+function unreadable(err: unknown): LibraryError {
+  const reason = err instanceof Error ? err.message : String(err)
+  return new LibraryError(
+    400,
+    'upload_error',
+    `The upload could not be read (${reason}).`,
+  )
 }
 
 /** Removes a multer temp file, logging (never throwing) on failure. */
@@ -428,14 +467,6 @@ export function removeTempFile(filePath: string): void {
 // ---------------------------------------------------------------------------
 // Streamed multipart bodies
 // ---------------------------------------------------------------------------
-
-/** A file received by multer, as the multipart builder needs it. */
-export interface TempFile {
-  path: string
-  size: number
-  originalname: string
-  mimetype: string
-}
 
 /**
  * A `multipart/form-data` body with some text fields and one file part

@@ -1,6 +1,6 @@
-import { WpuFieldSchema } from '../../shared/library-api.schema.ts'
 import { MEDIA_KINDS } from '../../shared/library-api.ts'
 import { WPU_FIELD_PROVIDERS } from '../../shared/plugin-api.ts'
+import { WpuFieldSchema } from '../../shared/schemas/index.ts'
 import { expect, apiTest as test } from '../support/fixtures.ts'
 import {
   anonymous,

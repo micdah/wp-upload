@@ -1,10 +1,12 @@
 import crypto from 'node:crypto'
-import type { Request, Response } from 'express'
+import type { RouteConfig } from '@hono/zod-openapi'
+import type { Context } from 'hono'
 import {
   type IndexStatus,
   LIBRARY_REV_HEADER,
 } from '../../../../shared/library-api.ts'
 import type { PluginInfo } from '../../../../shared/plugin-api.ts'
+import type { ResponseBody } from '../../../../shared/routes/types.ts'
 import {
   type CallOptions,
   pluginClient,
@@ -327,8 +329,8 @@ export function etagFor(rev: string, normalisedQuery: string): string {
 }
 
 /** Whether the request's If-None-Match names this ETag. */
-export function matchesIfNoneMatch(req: Request, etag: string): boolean {
-  const header = req.headers['if-none-match']
+export function matchesIfNoneMatch(c: Context, etag: string): boolean {
+  const header = c.req.header('If-None-Match')
   if (!header) return false
   if (header.trim() === '*') return true
   const wanted = etag.replace(/^W\//, '')
@@ -337,25 +339,48 @@ export function matchesIfNoneMatch(req: Request, etag: string): boolean {
     .some((tag) => tag.trim().replace(/^W\//, '') === wanted)
 }
 
-/** Headers of routes that are never cached (bootstrap, rev, mutations). */
-export function setNoStore(res: Response, rev?: string | null): void {
-  res.setHeader('Cache-Control', 'no-store')
-  if (rev) res.setHeader(LIBRARY_REV_HEADER, rev)
+/** A JSON answer. The length lets the compression skip small ones. */
+function jsonAnswer(
+  c: Context,
+  body: string | Buffer<ArrayBuffer>,
+  status: number,
+  headers: Record<string, string>,
+): Response {
+  return c.newResponse(body, status as 200, {
+    'Content-Type': 'application/json; charset=utf-8',
+    'Content-Length': String(Buffer.byteLength(body)),
+    ...headers,
+  })
+}
+
+/** The status of a route's success answer: its first declared one. */
+function successStatus(route: RouteConfig): number {
+  return Math.min(...Object.keys(route.responses).map(Number))
 }
 
 /**
- * Answers a route that is never cached (`no-store`, no ETag), with `X-Library-Rev` when the answer knows a rev. Written with
- * `res.end()` because Express's `res.json()` would add its own ETag.
+ * Answers `route`, one that is never cached (`no-store`, no ETag), with
+ * `X-Library-Rev` when the answer knows a rev.
  */
-export function sendNoStore(
-  res: Response,
-  body: unknown,
-  { status = 200, rev }: { status?: number; rev?: string | null } = {},
-): void {
-  setNoStore(res, rev)
-  res.status(status)
-  res.setHeader('Content-Type', 'application/json; charset=utf-8')
-  res.end(JSON.stringify(body))
+export function sendNoStore<R extends RouteConfig>(
+  c: Context,
+  route: R,
+  body: ResponseBody<R>,
+  { rev }: { rev?: string | null } = {},
+): Response {
+  return jsonAnswer(c, JSON.stringify(body), successStatus(route), {
+    'Cache-Control': 'no-store',
+    ...(rev ? { [LIBRARY_REV_HEADER]: rev } : {}),
+  })
+}
+
+/** The headers of a cached read at this rev and ETag. */
+function readHeaders(rev: string, etag: string): Record<string, string> {
+  return {
+    'Cache-Control': 'private, no-cache',
+    ETag: etag,
+    [LIBRARY_REV_HEADER]: rev,
+  }
 }
 
 /**
@@ -366,28 +391,36 @@ export function sendNoStore(
  *    asking WordPress;
  * 3. otherwise serves the rev-keyed LRU entry, loading it on a miss.
  *
- * `route` + `query` must identify the answer exactly (the normalised query).
+ * `query` must identify the answer of the route exactly (the normalised
+ * query). `present` may reorder the cached value for this request.
  */
-export async function serveCachedRead<T extends { rev: string }>(
-  req: Request,
-  res: Response,
-  route: string,
+export async function serveCachedRead<R extends RouteConfig>(
+  c: Context,
+  route: R,
   query: string,
-  load: () => Promise<T>,
-): Promise<void> {
+  load: () => Promise<ResponseBody<R>>,
+  { cacheQuery = query, present }: CachedReadOptions<R> = {},
+): Promise<Response> {
   const rev = await currentRev()
-  const etag = etagFor(rev, `${route}?${query}`)
-  res.setHeader('Cache-Control', 'private, no-cache')
-  res.setHeader('ETag', etag)
-  res.setHeader(LIBRARY_REV_HEADER, rev)
-  if (matchesIfNoneMatch(req, etag)) {
-    res.status(304).end()
-    return
+  const etag = etagFor(rev, `${route.path}?${query}`)
+  if (matchesIfNoneMatch(c, etag)) {
+    return c.newResponse(null, 304, readHeaders(rev, etag))
   }
 
-  const answer = await cached(`${route}?${query}@${rev}`, load)
-  res.setHeader(LIBRARY_REV_HEADER, answer.rev ?? rev)
-  res.type('application/json').send(answer.body)
+  const answer = await cached<ResponseBody<R>>(
+    `${route.path}?${cacheQuery}@${rev}`,
+    load,
+  )
+  const body = present
+    ? JSON.stringify(present(answer.value()))
+    : (answer.body as Buffer<ArrayBuffer>)
+  return jsonAnswer(c, body, 200, readHeaders(answer.rev ?? rev, etag))
+}
+
+interface CachedReadOptions<R extends RouteConfig> {
+  /** the cache key's part when several queries share one entry */
+  cacheQuery?: string
+  present?: (value: ResponseBody<R>) => ResponseBody<R>
 }
 
 /** Clears all module state between tests. */

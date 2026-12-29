@@ -1,5 +1,7 @@
 import { once } from 'node:events'
+import { createServer } from 'node:http'
 import type { AddressInfo } from 'node:net'
+import { getRequestListener } from '@hono/node-server'
 import { stack } from './env.ts'
 
 // The app server's own modules, loaded into the test process against the
@@ -26,7 +28,14 @@ export type RunningServer = { baseURL: string; stop(): Promise<void> }
 export async function startServer(): Promise<RunningServer> {
   useStackEnv()
   const { app } = await import('../../server/src/app.ts')
-  const server = app.listen(0, '127.0.0.1')
+  const { SERVER_OPTIONS } = await import('../../server/src/lib/router.ts')
+  const listener = getRequestListener(app.fetch, {
+    ...SERVER_OPTIONS,
+    // This process is the test runner's.
+    overrideGlobalObjects: false,
+  })
+  const server = createServer(listener)
+  server.listen(0, '127.0.0.1')
   await once(server, 'listening')
   const { port } = server.address() as AddressInfo
   return {

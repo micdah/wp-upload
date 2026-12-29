@@ -1,26 +1,18 @@
-import { Router } from 'express'
 import {
   type FolderAssignment,
-  type JobAccepted,
   LIMITS,
-  type UploadCheckResponse,
-  type UploadJobList,
+  type UploadFields,
   type UploadJobResult,
 } from '../../../../shared/library-api.ts'
 import { UPLOAD_TOKEN_FIELD } from '../../../../shared/plugin-api.ts'
+import * as routes from '../../../../shared/routes/library.ts'
+import { UploadFieldsSchema } from '../../../../shared/schemas/index.ts'
 import {
   expireRevPoll,
   knownPluginInfo,
   sendNoStore,
 } from '../../lib/library/cache.ts'
-import {
-  asyncRoute,
-  characters,
-  invalidRequest,
-  LibraryError,
-  queryParams,
-  toLibraryError,
-} from '../../lib/library/errors.ts'
+import { LibraryError, toLibraryError } from '../../lib/library/errors.ts'
 import { filenameToSlug } from '../../lib/library/fileNames.ts'
 import {
   dismissUploadJob,
@@ -31,6 +23,7 @@ import {
   receiveFile,
   removeTempFile,
   startJob,
+  type TempFile,
   type UploadFacts,
 } from '../../lib/library/jobs.ts'
 import {
@@ -44,76 +37,36 @@ import {
   wpCall,
   wpGet,
 } from '../../lib/library/pluginClient.ts'
+import { createRouter } from '../../lib/router.ts'
 import {
   createAttachment,
   UnfinishedUploadError,
 } from '../../lib/uploadResume.ts'
-import { jobsResponse } from './jobs.ts'
+import { addLibraryRoute } from './addLibraryRoute.ts'
+import { findJobs } from './jobs.ts'
 
 // Uploads. The browser's request ends as soon as the
 // file is on the server's disk (202 + job id); a background job then streams
 // it to WordPress, files it into its folder through the companion plugin,
 // and reads the new item back.
 
-export const uploadRouter = Router()
+export const uploadRouter = createRouter()
 
 // ---------------------------------------------------------------------------
 // POST upload
 // ---------------------------------------------------------------------------
 
-/** The `folder` field: absent, empty or `0` means Uncategorized (null). */
-export function parseFolderField(raw: unknown): number | null {
-  if (raw === undefined || raw === '' || raw === '0') return null
-  if (typeof raw !== 'string' || !/^[1-9][0-9]{0,15}$/.test(raw)) {
-    throw invalidRequest(
-      'folder',
-      'folder must be a folder id (a non-negative integer).',
-    )
-  }
-  return Number(raw)
-}
-
-/** The `batch` field: absent or empty means none. */
-export function parseBatchField(raw: unknown): string | null {
-  if (raw === undefined || raw === '') return null
-  if (typeof raw !== 'string' || !/^[A-Za-z0-9-]{1,64}$/.test(raw)) {
-    throw invalidRequest(
-      'batch',
-      'batch must be 1–64 letters, digits and dashes.',
-    )
-  }
-  return raw
-}
-
-/** The `width` or `height` field: absent or empty means unknown. */
-export function parseDimensionField(
-  name: 'width' | 'height',
-  raw: unknown,
-): number | null {
-  if (raw === undefined || raw === '') return null
-  const value = typeof raw === 'string' && /^[1-9][0-9]{0,5}$/.test(raw)
-  if (!value || Number(raw) > LIMITS.uploadDimension) {
-    throw invalidRequest(
-      name,
-      `${name} must be a whole number of pixels from 1 to ${LIMITS.uploadDimension}.`,
-    )
-  }
-  return Number(raw)
-}
-
 /** What the job records about the file, from the received file and fields. */
-function uploadFacts(
-  file: Express.Multer.File,
-  body: Record<string, unknown> | undefined,
-): UploadFacts {
+function uploadFacts(file: TempFile, fields: UploadFields): UploadFacts {
   return {
     filename: file.originalname || 'upload',
-    folder: parseFolderField(body?.folder),
+    // 0 is Uncategorized
+    folder: fields.folder || null,
     size: file.size,
     mime: file.mimetype || 'application/octet-stream',
-    width: parseDimensionField('width', body?.width),
-    height: parseDimensionField('height', body?.height),
-    batch: parseBatchField(body?.batch),
+    width: fields.width ?? null,
+    height: fields.height ?? null,
+    batch: fields.batch ?? null,
   }
 }
 
@@ -186,7 +139,7 @@ async function fileUpload(
  * upload did, the item is finished instead (uploadResume.ts).
  */
 async function runUpload(
-  file: Express.Multer.File,
+  file: TempFile,
   folderId: number | null,
   context: JobContext,
 ): Promise<UploadJobResult> {
@@ -226,7 +179,7 @@ async function runUpload(
 
 /** `POST /wp/v2/media` with the file (streamed, with progress) and its upload token. */
 async function send(
-  file: Express.Multer.File,
+  file: TempFile,
   token: string,
   context: JobContext,
 ): Promise<{ id: number }> {
@@ -259,43 +212,18 @@ async function send(
   }
 }
 
-uploadRouter.post('/upload', (req, res, next) => {
-  try {
-    queryParams(req, [])
-  } catch (err) {
-    next(err)
-    return
-  }
-  receiveFile(req, res, (err) => {
-    if (err) {
-      next(err)
-      return
-    }
-    const file = req.file
-    if (!file) {
-      next(new LibraryError(400, 'upload_error', 'No file was provided.'))
-      return
-    }
-    let facts: UploadFacts
-    try {
-      facts = uploadFacts(file, req.body)
-    } catch (validationError) {
-      removeTempFile(file.path)
-      next(validationError)
-      return
-    }
-
-    const jobId = startJob(
-      {
-        kind: 'upload',
-        ...facts,
-        run: (context) => runUpload(file, facts.folder, context),
-      },
-      () => removeTempFile(file.path),
-    )
-    const answer: JobAccepted = { jobId }
-    sendNoStore(res, answer, { status: 202 })
-  })
+addLibraryRoute(uploadRouter, routes.upload, async (c) => {
+  const { file, fields } = await receiveFile(c, UploadFieldsSchema)
+  const facts = uploadFacts(file, fields)
+  const jobId = startJob(
+    {
+      kind: 'upload',
+      ...facts,
+      run: (context) => runUpload(file, facts.folder, context),
+    },
+    () => removeTempFile(file.path),
+  )
+  return sendNoStore(c, routes.upload, { jobId })
 })
 
 // ---------------------------------------------------------------------------
@@ -304,70 +232,49 @@ uploadRouter.post('/upload', (req, res, next) => {
 
 // Without `ids`: every upload job a user hasn't removed, so a tab finds
 // uploads it didn't start (after a reload, or from another device).
-uploadRouter.get(
-  '/upload/jobs',
-  asyncRoute(async (req, res) => {
-    if (Object.keys(req.query).length === 0) {
-      const body: UploadJobList = { jobs: listUploadJobs() }
-      sendNoStore(res, body)
-      return
-    }
-    sendNoStore(res, jobsResponse(req, ['upload']))
-  }),
-)
+addLibraryRoute(uploadRouter, routes.getUploadJobs, (c) => {
+  const { ids } = c.req.valid('query')
+  const body = ids ? findJobs(ids, ['upload']) : { jobs: listUploadJobs() }
+  return sendNoStore(c, routes.getUploadJobs, body)
+})
 
-uploadRouter.delete(
-  '/upload/jobs/:id',
-  asyncRoute(async (req, res) => {
-    queryParams(req, [])
-    if (!dismissUploadJob(String(req.params.id))) {
-      throw new LibraryError(
-        404,
-        'job_not_found',
-        'No such upload job (it is unknown or has expired).',
-      )
-    }
-    res.setHeader('Cache-Control', 'no-store')
-    res.status(204).end()
-  }),
-)
+addLibraryRoute(uploadRouter, routes.dismissUpload, (c) => {
+  if (!dismissUploadJob(c.req.valid('param').id)) {
+    throw new LibraryError(
+      404,
+      'job_not_found',
+      'No such upload job (it is unknown or has expired).',
+    )
+  }
+  return c.body(null, 204, { 'Cache-Control': 'no-store' })
+})
 
 // ---------------------------------------------------------------------------
 // GET upload/check
 // ---------------------------------------------------------------------------
 
-uploadRouter.get(
-  '/upload/check',
-  asyncRoute(async (req, res) => {
-    const raw = queryParams(req, ['filename'])
-    const filename = raw.filename
-    if (filename === undefined || characters(filename) > 255) {
-      throw invalidRequest('filename', 'filename must be 1–255 characters.')
-    }
-
-    // Best effort: WordPress gives an upload the slug of its file name.
-    const slug = filenameToSlug(filename)
-    let media: unknown = []
-    if (slug) {
-      media = await wpGet<unknown>('/wp/v2/media', {
-        slug,
-        per_page: LIMITS.duplicateMatches,
-        context: 'view',
-        _fields: MEDIA_FIELDS.tile.join(','),
-      })
-    }
-    if (!Array.isArray(media)) {
-      throw new LibraryError(
-        502,
-        'wp_unexpected_response',
-        'WordPress answered the duplicate check with an unexpected response.',
-      )
-    }
-    const matches = toDuplicateMatches(media as WpMedia[])
-    const body: UploadCheckResponse = {
-      duplicate: matches.length > 0,
-      matches,
-    }
-    sendNoStore(res, body)
-  }),
-)
+addLibraryRoute(uploadRouter, routes.checkUpload, async (c) => {
+  // Best effort: WordPress gives an upload the slug of its file name.
+  const slug = filenameToSlug(c.req.valid('query').filename)
+  let media: unknown = []
+  if (slug) {
+    media = await wpGet<unknown>('/wp/v2/media', {
+      slug,
+      per_page: LIMITS.duplicateMatches,
+      context: 'view',
+      _fields: MEDIA_FIELDS.tile.join(','),
+    })
+  }
+  if (!Array.isArray(media)) {
+    throw new LibraryError(
+      502,
+      'wp_unexpected_response',
+      'WordPress answered the duplicate check with an unexpected response.',
+    )
+  }
+  const matches = toDuplicateMatches(media as WpMedia[])
+  return sendNoStore(c, routes.checkUpload, {
+    duplicate: matches.length > 0,
+    matches,
+  })
+})

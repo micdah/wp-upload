@@ -19,17 +19,17 @@ import {
   uploadCheckDuplicate,
 } from '../../../../shared/fixtures/index.ts'
 import {
+  type FileBirdInfo,
+  type FolderAssignResponse,
+  LIMITS,
+} from '../../../../shared/library-api.ts'
+import {
   JobAcceptedSchema,
   JobsResponseSchema,
   UploadCheckResponseSchema,
   UploadJobListSchema,
   UploadJobSchema,
-} from '../../../../shared/library-api.schema.ts'
-import {
-  type FileBirdInfo,
-  type FolderAssignResponse,
-  LIMITS,
-} from '../../../../shared/library-api.ts'
+} from '../../../../shared/schemas/index.ts'
 import { env } from '../../config/env.ts'
 import { activeSlotCount } from '../../lib/library/concurrency.ts'
 import { LibraryError } from '../../lib/library/errors.ts'

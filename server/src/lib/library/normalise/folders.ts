@@ -13,11 +13,6 @@ import type {
 
 const COLOR = /^#[0-9a-f]{6}$/i
 
-/** Trims and collapses inner whitespace, as the plugin does with names. */
-export function normaliseFolderName(name: string): string {
-  return name.trim().replace(/\s+/g, ' ')
-}
-
 function normaliseFolder(folder: Folder, pro: boolean): Folder {
   const color =
     pro && typeof folder.color === 'string' && COLOR.test(folder.color)

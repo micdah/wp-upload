@@ -3,7 +3,7 @@ import {
   DeleteResponseSchema,
   RestoreResponseSchema,
   TrashSummarySchema,
-} from '../../shared/library-api.schema.ts'
+} from '../../shared/schemas/index.ts'
 import { deleteItems, uploadThroughApp } from '../support/app-api.ts'
 import { expect, apiTest as test } from '../support/fixtures.ts'
 import { logInRequest } from '../support/session.ts'
