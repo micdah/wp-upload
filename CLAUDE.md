@@ -1,6 +1,6 @@
 # wp-upload
 
-A self-hosted media manager for a WordPress site: a React client, an Express server that proxies to the
+A self-hosted media manager for a WordPress site: a React client, a Hono server that proxies to the
 WordPress REST API, and a companion WordPress plugin that the app requires. Docs:
 [architecture](docs/architecture.md), [behaviour](docs/behaviour.md), [development](docs/development.md),
 [server API](docs/server-api.md), [plugin API](docs/plugin-api.md), [decisions](docs/adr/README.md).
@@ -17,7 +17,7 @@ WordPress REST API, and a companion WordPress plugin that the app requires. Docs
 
 npm workspaces (`server`, `client`, `test`, `plugin`) plus:
 
-- `server/` — Express 5 on Node 26, running `.ts` files directly (no build step). `src/routes/library/` has
+- `server/` — Hono on Node 26, running `.ts` files directly (no build step). `src/routes/library/` has
   one router per area under `/api/library`; `src/lib/library/` the plugin client, rev-keyed cache, error
   mapping, jobs and normalisers. It serves the built client from `client/dist` with an SPA fallback. A login
   page sets a signed session cookie (`src/lib/session.ts`) that every `/api` route requires. The page shell,
@@ -27,8 +27,10 @@ npm workspaces (`server`, `client`, `test`, `plugin`) plus:
   `shell/`, `core/` (state, url, data, collection, commands, keymap, perms, ui, dnd, uploads), `features/`
   (one directory per area), `theme/`, `mocks/` (the fake library for the mock build and tests). It talks to
   the server only through `api/library/...` and the `session` endpoint.
-- `shared/` — wire types shared by server and client (`library-api.ts`, `plugin-api.ts`), zod schemas and
-  fixtures. Files the server imports at runtime must have no dependencies.
+- `shared/` — the API contract (ADR 0023): zod schemas with their inferred types (`schemas/`), the routes
+  declared from them (`routes/`), constants and fixtures. The client imports `library-api.ts` and
+  `plugin-api.ts`, which hold constants and types only, and `import type` for the rest: zod must never reach its
+  bundle. After changing a schema or route run `npm run openapi`, which writes `docs/openapi.json`.
 - `plugin/` — the companion plugin (`wp-upload-companion/`), its single-file build, PHPStan rules and
   changelog.
 - `test/` — the integration suite (Playwright), one folder per feature: browser specs against the production
@@ -97,7 +99,7 @@ Names describe behaviour, and comments state reasons. Code, comments, test title
 docs contain no paragraph numbers and no references to the planning process (its phases, work streams,
 experiments, reviews and change requests): someone who never saw that process must understand the repository
 from itself. The only decision reference allowed is an ADR number ("ADR 0007"), because ADRs are part of the
-repository. Refer to an API document by path and heading (`docs/server-api.md`, "Upload"). `npm run check`
+repository. Refer to an API document by path and heading (`docs/server-api.md`, "Upload recovery"). `npm run check`
 runs the guard that enforces this, `scripts/check-process-references.mjs`; its patterns and allowlist are in
 the script.
 

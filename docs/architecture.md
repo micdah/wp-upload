@@ -3,13 +3,13 @@
 How the media manager is built. The reasons behind its main choices, and the alternatives that were
 considered, are in the [decision records](adr/README.md); this document links to them ("ADR 0001") instead of
 repeating them. For what the UI does see [behaviour.md](behaviour.md); for the wire formats see
-[server-api.md](server-api.md) (browser ↔ server) and [plugin-api.md](plugin-api.md) (server ↔ WordPress
+the generated API docs and [server-api.md](server-api.md) (browser ↔ server), and [plugin-api.md](plugin-api.md) (server ↔ WordPress
 plugin); for the dev stack and tests see [development.md](development.md).
 
 ## Overview
 
 ```
-browser ──── /api/library/*, /session ────▶ Express server ──── wp-json/wp-upload/v1 ────▶ companion plugin
+browser ──── /api/library/*, /session ────▶ Hono server ────── wp-json/wp-upload/v1 ────▶ companion plugin
  (React client)                              (thin proxy)   ──── wp-json/wp/v2 ─────────▶ WordPress core
 ```
 
@@ -18,17 +18,18 @@ Three parts, each with one job:
 - **The companion plugin** (`plugin/wp-upload-companion/`, PHP) does all SQL: the ordered collection,
   facet counts, folders over FileBird, batch metadata, trash, the where-used index and in-place image
   operations. It is always required (ADR 0001).
-- **The server** (`server/`, Express on Node 26, `.ts` run directly) holds the WordPress credentials and the
+- **The server** (`server/`, Hono on Node 26, `.ts` run directly) holds the WordPress credentials and the
   login session. It proxies, normalises WordPress and plugin answers into the app's types, caches reads by
   library revision, runs long operations as in-memory jobs, streams downloads and bundles the plugin zip. It
   has no database (ADR 0002).
 - **The client** (`client/`, React 19, Mantine 9, Vite) holds the whole ordered collection and renders it
   (ADR 0004, ADR 0013).
 
-`shared/` holds the wire types both sides compile against: `library-api.ts` (server ↔ client),
-`plugin-api.ts` (server ↔ plugin), zod schemas and fixtures. Files the server imports at runtime have no
-dependencies (types and `as const` lists only), because the image installs only the server's production
-dependencies; the schemas and fixtures are for tests and mocks.
+`shared/` holds the API contract (ADR 0023): zod schemas with the types inferred from them (`schemas/`), the
+routes declared from the schemas (`routes/`), and constants. The server validates requests with it, the client
+and the mock library are type-checked against it, and the API's documentation is generated from it. The client
+imports only `library-api.ts` and `plugin-api.ts` at runtime, which hold constants and types and no zod. The
+fixtures are for tests and mocks.
 
 ## The plugin's data
 
@@ -65,7 +66,7 @@ the full justified grid from it, and **hydrates** only what is on screen: titles
 the items route in chunks, through TanStack Query, and seed the per-item cache (ADR 0004).
 
 Bulk operations are chunked by the client to the limits each route documents in
-[server-api.md, “Limits”](server-api.md#limits), with progress in the UI (ADR 0005).
+the [API document](openapi.json), with progress in the UI (ADR 0005).
 
 ## Jobs
 
@@ -98,7 +99,7 @@ The reasons for each step are in ADR 0006.
    when another tab or device started them. Adopted jobs are followed by the same poll, outside the
    per-browser parallel-uploads setting. Removing a row removes the job from the list for every tab.
 
-Details: [server-api.md, “Upload”](server-api.md#upload).
+Details: [server-api.md, “Upload recovery”](server-api.md#upload-recovery).
 
 ## Bundle and lazy loading
 
@@ -111,7 +112,7 @@ the upload tray, the phone chrome and the selection bar's actions (ADR 0014). Bu
 
 - the initial media-manager chunk, all its files together: at most **200 kB gzip**;
 - the entry chunk: at most 5 kB above its original baseline (today's limit is 74.10 kB);
-- no media-manager code in the entry, and no mock code (MSW, `mocks/`) in a production build.
+- no media-manager code in the entry, and no mock code (MSW, `mocks/`) or schema (zod) in a production build.
 
 The built files' names carry content hashes, so the server serves them as immutable and the page itself
 revalidates (ADR 0014).
@@ -212,7 +213,7 @@ places (`unreadable`), and the server sends `attachedToUnreadable` instead of th
 build's `plugin.json` at startup, and `bootstrap` reports one plugin state: `ok`, `missing` (onboarding),
 `forbidden` (the user lacks `upload_files`), `outdated` or `too-new` (blocking screens), or
 `update-available` (the app runs, missing features say "Needs plugin x.y", and an update notice shows). See
-[server-api.md, “GET `bootstrap`”](server-api.md#get-bootstrap).
+[server-api.md, “The plugin check”](server-api.md#the-plugin-check).
 
 The update policy (additive within a major, optional features, the minimum minor raised only for security or
 data-correctness fixes, CI against the oldest supported release, a version bump for every shipped change) is
