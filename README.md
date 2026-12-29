@@ -224,10 +224,10 @@ the internet, read on.
 - **A WordPress user with the Editor role** (or Administrator) and an Application Password for it. An Author
   works too, with WordPress's own limits: other people's media is read-only. A user without `upload_files`
   (Contributor, Subscriber) can't use the app, and it says so.
-- **Optional: [FileBird](https://wordpress.org/plugins/filebird/) Lite** for folders, tested with 6.5.9.
+- **Optional: [FileBird](https://wordpress.org/plugins/filebird/) Lite** for folders.
   Without it the app works without folders. FileBird Pro's folder colours and name sorting are offered when
   Pro is detected, but they are tested against simulated data only.
-- **Optional: [Visual Portfolio](https://wordpress.org/plugins/visual-portfolio/)**, tested with 3.11.0.
+- **Optional: [Visual Portfolio](https://wordpress.org/plugins/visual-portfolio/)**.
   When it is active, its galleries count as places where an image is used.
 - **Docker**, or Node.js 24 to run from a checkout.
 
@@ -481,9 +481,9 @@ in FileBird, media in WordPress, and the browser keeps its "parallel uploads" se
 
 - **FileBird.** The plugin calls FileBird's own PHP functions for every folder change and only reads its
   tables, so it never alters FileBird's data. FileBird's internals can change between releases; the plugin
-  detects what it needs and reports FileBird's version, and it is tested with 6.5.9. FileBird's **per-user
-  folders** mode is shown read-only, with a notice: browsing and filtering by your own folders work, folder
-  changes don't.
+  detects what it needs and reports FileBird's version, and it is tested with the version pinned in
+  [`dev/seed.sh`](dev/seed.sh). FileBird's **per-user folders** mode is shown read-only, with a notice: browsing
+  and filtering by your own folders work, folder changes don't.
 - **FileBird Pro.** Colours and sorting by name are offered when Pro is detected, and written only through
   FileBird's own functions, but they have not been tested against a licensed Pro site.
 - **Where-used** covers core: featured images; image, gallery, file, cover, media-and-text, video and audio

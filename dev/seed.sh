@@ -44,7 +44,9 @@ snapshot_host_dir="dev/.cache/snapshots/$stack/$snapshot_name"
 stamp_file="dev/.cache/snapshots/$stack/$snapshot_name.inputs"
 
 # wordpress.org plugins at pinned versions.
+# renovate: datasource=custom.wordpress-plugin depName=filebird
 filebird_version="6.5.9"
+# renovate: datasource=custom.wordpress-plugin depName=visual-portfolio
 visual_portfolio_version="3.11.0"
 
 log_step() {

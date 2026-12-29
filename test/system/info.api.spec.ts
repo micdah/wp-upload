@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { PluginIdentitySchema } from '../../shared/library-api.schema.ts'
 import { PLUGIN_FEATURES } from '../../shared/library-api.ts'
 import { expect, apiTest as test } from '../support/fixtures.ts'
@@ -15,6 +16,19 @@ import {
 } from '../support/plugin-api.ts'
 
 // The companion plugin's GET /info.
+
+/** The FileBird version dev/seed.sh installs. */
+function pinnedFileBirdVersion(): string {
+  const seedScript = readFileSync(
+    new URL('../../dev/seed.sh', import.meta.url),
+    'utf8',
+  )
+  const version = seedScript.match(/^filebird_version="([^"]+)"$/m)?.[1]
+  if (!version) {
+    throw new Error('dev/seed.sh pins no filebird_version')
+  }
+  return version
+}
 
 test.describe.configure({ mode: 'default' })
 
@@ -64,7 +78,7 @@ test.describe('GET /info', () => {
     const { filebird } = await info()
     expect(filebird).toEqual({
       active: true,
-      version: '6.5.9',
+      version: pinnedFileBirdVersion(),
       pro: false,
       perUser: false,
     })
@@ -112,7 +126,7 @@ test.describe('GET /info with FileBird variants', () => {
     const { filebird } = await info()
     expect(filebird).toEqual({
       active: false,
-      version: '6.5.9',
+      version: pinnedFileBirdVersion(),
       pro: false,
       perUser: false,
     })

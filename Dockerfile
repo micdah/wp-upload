@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 
 # ---- workspace-deps: full toolchain, every workspace's dependencies ----
-FROM node:24-bookworm-slim AS workspace-deps
+FROM node:24.24.0-bookworm-slim@sha256:57701ab7c5e907b8a28c043c4ae5dad66156fc2016bc05602f07d688cf2c0202 AS workspace-deps
 WORKDIR /app
 COPY package.json package-lock.json tsconfig.base.json ./
 # npm ci needs every workspace's package.json to match the lockfile, even
@@ -31,7 +31,7 @@ COPY plugin/wp-upload-companion plugin/wp-upload-companion
 RUN node plugin/scripts/build.mjs
 
 # ---- server-deps: production dependencies for the server workspace only ----
-FROM node:24-bookworm-slim AS server-deps
+FROM node:24.24.0-bookworm-slim@sha256:57701ab7c5e907b8a28c043c4ae5dad66156fc2016bc05602f07d688cf2c0202 AS server-deps
 WORKDIR /app
 COPY package.json package-lock.json ./
 COPY server/package.json server/package.json
@@ -41,7 +41,7 @@ COPY plugin/package.json plugin/package.json
 RUN npm ci --omit=dev --workspace=server
 
 # ---- final: distroless runtime, no shell, no package manager ----
-FROM gcr.io/distroless/nodejs24-debian13:nonroot
+FROM gcr.io/distroless/nodejs24-debian13:nonroot@sha256:5fdb66b60fd1637afb585b529db7d4a3c58df77d6deecae93e6fb918844497fe
 WORKDIR /app
 COPY --from=server-deps /app/node_modules /app/node_modules
 COPY server/package.json server/package.json

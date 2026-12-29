@@ -1283,7 +1283,7 @@ are not tested.
   `fbv_folder_colors` and `njt_fbv_folder_per_user` options.
 - FileBird's REST routes (`filebird/v1`, `filebird/public/v1`) are not used.
 - One adapter feature-detects FileBird's classes and methods and is the only code that touches
-  FileBird. The test stack pins FileBird Lite 6.5.9.
+  FileBird.
 
 ### Detection (`/info.filebird`)
 
