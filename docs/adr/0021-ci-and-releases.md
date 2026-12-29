@@ -29,6 +29,13 @@ anything, and every merge to `master` must publish what was tested.
   it; upgrade notes for a major live in the README.
 - **Plugin release notes** live in `plugin/CHANGELOG.md`, written for site owners; the build turns its dated
   sections into the zip's changelog, which the app shows on its update screens.
+- **Dependency updates:** dependencies are pinned, the production image's base images included, so a release
+  contains what CI Test ran on. Renovate keeps every pin current:
+  - Its pull requests pass the same gate as any other, and a maintainer merges them: there is no automerge.
+  - Updates are batched on a schedule, because every merge publishes a release. Security updates to direct
+    dependencies don't wait for it. The dependency audit catches the transitive ones (ADR 0012).
+  - The PHP versions the plugin is checked on, the MariaDB release line and the Node major change only by a
+    maintainer's decision.
 
 ## Alternatives considered
 
@@ -41,6 +48,8 @@ anything, and every merge to `master` must publish what was tested.
 - **A separate release channel for the plugin** (its own downloads or wordpress.org). More to maintain; the
   bundled zip always matches the app that offers it.
 - **Developer-facing plugin changelog.** Site owners read it in the app, so it is written for them.
+- **Floating base images for the production image.** Every release would pick up the newest patches without a
+  pull request, but could ship a base image no test ran on.
 
 ## Consequences
 
@@ -51,3 +60,5 @@ anything, and every merge to `master` must publish what was tested.
 - Plugin tags follow the bundled version without a manual step. A shipped plugin change without a version bump
   would get no tag of its own; the version-bump check on pull requests prevents it.
 - The upgrade notes for a major must be in the README when it merges, since nothing else carries them.
+- Security patches in the base images reach users only when an update pull request is merged.
+- Every merged update publishes an app release, also when it only touches development tooling.

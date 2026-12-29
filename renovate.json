@@ -1,0 +1,89 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "description": "Keeps every pinned version current (ADR 0021).",
+  "extends": [
+    "config:recommended",
+    "helpers:pinGitHubActionDigests",
+    "docker:pinDigests",
+    "customManagers:biomeVersions"
+  ],
+  "assignees": ["micdah"],
+  "automerge": false,
+  "semanticCommits": "enabled",
+  "schedule": ["* 0-5 * * 1"],
+  "lockFileMaintenance": {
+    "enabled": true,
+    "schedule": ["* 0-5 * * 1"]
+  },
+  "osvVulnerabilityAlerts": true,
+  "ignorePaths": ["**/node_modules/**", "**/vendor/**"],
+  "docker-compose": {
+    "managerFilePatterns": ["/^dev/stack[^/]*\\.yml$/"]
+  },
+  "packageRules": [
+    {
+      "description": "Every merge publishes a release, so non-major updates share one pull request.",
+      "matchUpdateTypes": ["minor", "patch", "digest", "pin", "pinDigest"],
+      "groupName": "non-major dependencies"
+    },
+    {
+      "description": "Lock file maintenance is what updates transitive packages, so it goes first and open major updates never block it.",
+      "matchUpdateTypes": ["lockFileMaintenance"],
+      "prPriority": 1,
+      "prConcurrentLimit": 0
+    },
+    {
+      "description": "Renovate can't see the locked versions of workspace packages, so an update inside a range is only found by raising the range.",
+      "matchManagers": ["npm"],
+      "rangeStrategy": "bump"
+    },
+    {
+      "description": "A Node major also needs edits Renovate can't make (docs/development.md, \"Dependency updates\"), so it opens only on approval from the dependency dashboard.",
+      "matchDepNames": ["node", "@types/node"],
+      "matchUpdateTypes": ["major"],
+      "groupName": "Node.js major",
+      "dependencyDashboardApproval": true
+    },
+    {
+      "description": "The minimum Node version is a requirement, not a pin.",
+      "matchDepTypes": ["engines"],
+      "enabled": false
+    },
+    {
+      "description": "MariaDB stays on its long-term support line, and the PHP images are the versions the plugin is checked on.",
+      "matchDatasources": ["docker"],
+      "matchPackageNames": ["mariadb", "php"],
+      "allowedVersions": "/^{{major}}\\.{{minor}}\\./"
+    },
+    {
+      "description": "wp-cli's tags (cli-2.12.0-php8.3) aren't versions to Renovate's Docker versioning.",
+      "matchDatasources": ["docker"],
+      "matchPackageNames": ["wordpress"],
+      "matchCurrentValue": "/^cli-/",
+      "versioning": "regex:^cli-(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)-(?<compatibility>.+)$"
+    },
+    {
+      "description": "The deployment example follows the app's own latest image.",
+      "matchPackageNames": ["ghcr.io/micdah/wp-upload"],
+      "enabled": false
+    }
+  ],
+  "customManagers": [
+    {
+      "description": "The wordpress.org plugins the seed script installs.",
+      "customType": "regex",
+      "managerFilePatterns": ["/^dev/seed\\.sh$/"],
+      "matchStrings": [
+        "# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)\\n\\w+=\"(?<currentValue>[^\"]+)\""
+      ]
+    }
+  ],
+  "customDatasources": {
+    "wordpress-plugin": {
+      "defaultRegistryUrlTemplate": "https://api.wordpress.org/plugins/info/1.2/?action=plugin_information&slug={{packageName}}",
+      "transformTemplates": [
+        "{ \"releases\": [{ \"version\": version }], \"homepage\": homepage }"
+      ]
+    }
+  }
+}

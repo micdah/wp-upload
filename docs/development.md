@@ -106,7 +106,7 @@ worktrees and CI jobs never share one. `dev/compose` is `docker compose` for it 
 - **Pinned everything:** images by digest, WordPress, FileBird Lite and Visual Portfolio at fixed versions
   (`dev/seed.sh` installs the plugins with wp-cli and checks them against wordpress.org's published
   checksums), npm through the lockfile, and Playwright in `package.json` and the tests image, checked against
-  each other.
+  each other. Renovate keeps the pins current ([Dependency updates](#dependency-updates)).
 - `npm run stack:down` stops the test stack; `dev/compose down --volumes` also deletes its data (the snapshots
   stay in `dev/.cache/`).
 
@@ -294,6 +294,27 @@ branch runs only `check`.
   dependencies, and fails, rather than passes, when the registry can't answer. An advisory without a fix gets
   a reviewed exception in `scripts/audit-exceptions.json` that expires within 90 days. It runs in the `static`
   CI job.
+
+## Dependency updates
+
+Renovate opens the update pull requests (ADR 0021); its schedule, grouping and exceptions are in
+[`renovate.json`](../renovate.json), and its dependency dashboard issue lists what is pending. Nothing merges on
+its own. A new pin in a place Renovate doesn't read by itself, such as a shell script, needs a `# renovate:`
+comment and a custom manager like the one for `dev/seed.sh`.
+
+Some updates need a maintainer's edits on the branch:
+
+- **Node major:** approve it on the dependency dashboard. Renovate changes the `node` images, CI's
+  `node-version` and `@types/node`. Change the rest by hand: the distroless image's name in `Dockerfile`, the
+  version check in `dev/tests.Dockerfile`, the docs that name the Node version, and `engines` in `package.json`
+  and `server/package.json` when the minimum changes.
+- **WordPress, FileBird or Visual Portfolio:** the integration suite shows whether the companion plugin still
+  works with the new version. A fix in the plugin's source needs a version bump ([Releasing](#releasing)).
+- **A transitive package with an advisory:** Renovate opens security pull requests for direct dependencies only.
+  When the dependency audit fails on a transitive one, update it by hand (`npm audit fix`), or merge the lock
+  file maintenance pull request when that includes the fix.
+- **PHP and MariaDB lines:** Renovate only offers patches within the current line. Move to a new line by editing
+  `dev/stack.yml`.
 
 ## Releasing
 
