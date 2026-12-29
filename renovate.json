@@ -22,9 +22,30 @@
   },
   "packageRules": [
     {
-      "description": "Every merge publishes a release, so non-major updates share one pull request.",
-      "matchUpdateTypes": ["minor", "patch", "digest", "pin", "pinDigest"],
-      "groupName": "non-major dependencies"
+      "description": "Every merge publishes a release, so related updates share a pull request, with a second one for their majors.",
+      "matchDatasources": ["npm"],
+      "groupName": "npm dependencies"
+    },
+    {
+      "matchManagers": ["dockerfile", "docker-compose", "github-actions"],
+      "groupName": "Docker images and GitHub Actions"
+    },
+    {
+      "description": "Playwright's image must match its npm packages (scripts/playwright-pin.test.mjs).",
+      "matchPackageNames": ["mcr.microsoft.com/playwright"],
+      "groupName": "npm dependencies"
+    },
+    {
+      "description": "What the companion plugin runs on and is checked against.",
+      "matchDatasources": ["docker", "packagist", "custom.wordpress-plugin"],
+      "matchPackageNames": [
+        "wordpress",
+        "filebird",
+        "visual-portfolio",
+        "/^phpstan\\//",
+        "szepeviktor/phpstan-wordpress"
+      ],
+      "groupName": "WordPress"
     },
     {
       "description": "Lock file maintenance is what updates transitive packages, so it goes first and open major updates never block it.",
