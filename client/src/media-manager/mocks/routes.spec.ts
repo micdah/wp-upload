@@ -8,7 +8,7 @@ import {
   type JobsResponse,
   ROW_STRIDE,
 } from '../../../../shared/library-api'
-import * as S from '../../../../shared/library-api.schema'
+import * as S from '../../../../shared/schemas'
 import { mockFetch, startFakeBackend, stopFakeBackend } from './node'
 import { setSchemaViolationHandler } from './respond'
 import { SCENARIO_IDS } from './scenarios'

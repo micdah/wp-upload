@@ -77,7 +77,7 @@ export function useCollection(): CollectionView {
  * A stable string key for the URL's collection query (selector-safe). The
  * data layer's normaliser makes it, so it matches the query cache key: in
  * the Trash the URL may keep its filters (Back restores them), but they
- * don't change the request (`docs/server-api.md`, "The collection query").
+ * don't change the request.
  */
 function collectionQueryKey(
   state: Parameters<typeof collectionQueryOf>[0],

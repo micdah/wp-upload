@@ -18,7 +18,8 @@ import {
   SORT_KEYS,
   TYPE_FILTERS,
 } from '../../../../../shared/library-api'
-import type { Query } from './http'
+import type { LibraryRoutes } from '../../../../../shared/routes/types'
+import type { QueryOf } from './call'
 
 /** What the URL state may hold; every field optional and untrusted. */
 export interface CollectionParams {
@@ -117,7 +118,9 @@ export function normaliseCollectionQuery(
 }
 
 /** The request's query parameters: only what differs from the defaults. */
-export function collectionSearchParams(query: CollectionQuery): Query {
+export function collectionSearchParams(
+  query: CollectionQuery,
+): QueryOf<LibraryRoutes['getCollection']> {
   return {
     folder: query.folder === 'all' ? null : String(query.folder),
     q: query.q,

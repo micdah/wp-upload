@@ -4,7 +4,7 @@
 // orientation, months with media), Clear all, and the live summary
 // `N items · total size`.
 //
-// Counts come from facets (`docs/server-api.md`, "GET `facets`"): the faceted
+// Counts come from facets (FacetsSchema): the faceted
 // `controls` for the controls (`folder` and `months` from an older plugin
 // without them), the `view` scope for the summary. Which type segments show
 // comes from the `folder` scope. Never stale counts, never spinners; see Bar

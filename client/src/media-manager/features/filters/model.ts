@@ -194,7 +194,7 @@ export const CLEAR_FILTERS = {
   month: null,
 } as const satisfies UrlPatch
 
-/** What search matches (`docs/server-api.md`, "The collection query"). */
+/** What search matches (`q` in CollectionParamsSchema). */
 export const SEARCH_HINT =
   'Every word must match, each in any of the title, caption, description, ' +
   'alt text, file name, path, or EXIF title, caption or keywords.'

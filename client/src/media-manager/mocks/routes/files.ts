@@ -3,12 +3,15 @@
 // file back).
 
 import { HttpResponse, http } from 'msw'
-import { DOWNLOAD_VARIANTS } from '../../../../../shared/library-api'
+import {
+  downloadItem,
+  downloadPlugin,
+} from '../../../../../shared/routes/library'
 import { mockContext, pluginStatus } from '../context'
-import { fakeError, invalidRequest } from '../fake/errors'
+import { fakeError } from '../fake/errors'
 import { hashString } from '../fake/random'
 import type { FakeItem } from '../fake/types'
-import { apiError, idParam } from '../respond'
+import { apiError } from '../respond'
 import { libraryRoute } from './define'
 
 /** An empty zip archive (end-of-central-directory record only). */
@@ -75,16 +78,10 @@ function sizeOf(
 }
 
 export const fileRoutes = [
-  libraryRoute({
-    method: 'get',
-    path: 'items/:id/download',
-    query: ['variant'],
-    handle: async ({ library, params, search }) => {
-      const variant = search.get('variant') || 'file'
-      if (!(DOWNLOAD_VARIANTS as readonly string[]).includes(variant)) {
-        throw invalidRequest('variant')
-      }
-      const file = library.mediaFile(idParam(params.id))
+  libraryRoute(
+    downloadItem,
+    async ({ library, params, query: { variant } }) => {
+      const file = library.mediaFile(params.id)
       if (!file) {
         throw fakeError(404, 'not_found', 'Not found.')
       }
@@ -104,13 +101,11 @@ export const fileRoutes = [
         },
       })
     },
-  }),
+  ),
 
-  libraryRoute({
-    method: 'get',
-    path: 'plugin/download',
-    guard: 'files',
-    handle: ({ mock }) => {
+  libraryRoute(
+    downloadPlugin,
+    ({ mock }) => {
       const bundled = pluginStatus(mock)?.bundled ?? null
       if (!bundled) {
         return apiError(
@@ -129,7 +124,8 @@ export const fileRoutes = [
         },
       })
     },
-  }),
+    { guard: 'files' },
+  ),
 
   // Renditions and files the fake's DTOs point at (fake/dto.ts).
   http.get('*/mock-media/:id/:size/:file', async ({ params }) => {

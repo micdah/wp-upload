@@ -3,8 +3,7 @@
 // read-only field it reveals, and tells the user to copy it by hand.
 //
 // The URL is copied as the server sent it: never with the display-only
-// `?v=` cache buster (docs/server-api.md, "`LibraryItem` (tile and full)"),
-// never root-relative.
+// `?v=` cache buster, never root-relative.
 
 import { ActionIcon, Button, Tooltip } from '@mantine/core'
 import {

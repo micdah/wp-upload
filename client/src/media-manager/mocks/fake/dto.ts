@@ -1,5 +1,4 @@
-// Fake records → the contract's DTOs (`docs/server-api.md`,
-// "DTO reference"), for one viewer:
+// Fake records → the contract's items (shared/schemas/items.ts), for one viewer:
 // renditions and their URLs, perms, trash state, attached-to and usage refs.
 //
 // Renditions point at the mock's own media route (`mock-media/<id>/<size>/…`,

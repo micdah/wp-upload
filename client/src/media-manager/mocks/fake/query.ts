@@ -1,146 +1,55 @@
-// The collection query (`docs/server-api.md`, "The collection query") over
-// fake records: parameter validation (400 `invalid_request` with
-// `details.param`), filters (AND), search (every term a substring of some
+// The collection query over fake records: its defaults, filters (AND), search (every term a substring of some
 // text field), the eight sorts with the id tiebreaker, the Trash order, and
 // the facet counts.
 
 import {
-  ALT_FILTERS,
+  type CollectionParams,
   type CollectionQuery,
   DEFAULT_SORT,
   type FacetControls,
   type FacetCounts,
-  FOLDER_PARAM_PATTERN,
   IMAGE_LIKE_KINDS,
-  LIMITS,
   type MediaKind,
-  MONTH_PATTERN,
   type MonthCount,
   ORIENTATION_RATIO,
-  ORIENTATIONS,
   type Orientation,
   SIZE_FILTER_BYTES,
   SIZE_FILTERS,
   type SizeFilter,
-  SORT_KEYS,
   type SortKey,
   TYPE_FILTER_KINDS,
   TYPE_FILTERS,
   type TypeFilter,
 } from '../../../../../shared/library-api.ts'
-import { invalidRequest } from './errors.ts'
 import type { FakeItem } from './types.ts'
 
-export const COLLECTION_PARAMS = [
-  'folder',
-  'q',
-  'type',
-  'alt',
-  'size',
-  'orient',
-  'month',
-  'sort',
-] as const
+const NO_FILTERS = {
+  q: null,
+  type: null,
+  alt: null,
+  size: null,
+  orient: null,
+  month: null,
+  sort: DEFAULT_SORT,
+} as const
 
-/** Search allows at most this many terms. */
-export const MAX_SEARCH_TERMS = 10
-
-const folderPattern = new RegExp(FOLDER_PARAM_PATTERN)
-const monthPattern = new RegExp(MONTH_PATTERN)
-
-/** Rejects any parameter not in `allowed` (typos surface). */
-export function rejectUnknownParams(
-  search: URLSearchParams,
-  allowed: readonly string[],
-): void {
-  for (const name of search.keys()) {
-    if (!allowed.includes(name)) {
-      throw invalidRequest(name, `Unknown parameter "${name}".`)
-    }
-  }
-}
-
-function listParam<T extends string>(
-  search: URLSearchParams,
-  name: string,
-  list: readonly T[],
-): T | null {
-  const value = search.get(name)
-  if (value === null || value === '') {
-    return null
-  }
-  if (!(list as readonly string[]).includes(value)) {
-    throw invalidRequest(name)
-  }
-  return value as T
-}
-
-/** Normalises search text like the server: trim, collapse whitespace. */
-export function normaliseQ(value: string | null): string | null {
-  if (value === null) {
-    return null
-  }
-  const collapsed = value.trim().replace(/\s+/g, ' ')
-  return collapsed === '' ? null : collapsed
-}
-
-/** The collection query parameters → the normalised echo, or 400. */
-export function parseCollectionQuery(search: URLSearchParams): CollectionQuery {
-  rejectUnknownParams(search, COLLECTION_PARAMS)
-  const folderValue = search.get('folder')
-  let folder: CollectionQuery['folder'] = 'all'
-  if (folderValue !== null && folderValue !== '') {
-    if (!folderPattern.test(folderValue)) {
-      throw invalidRequest('folder')
-    }
-    folder =
-      folderValue === 'all' || folderValue === 'trash'
-        ? folderValue
-        : Number(folderValue)
-  }
-  const q = normaliseQ(search.get('q'))
-  if (q !== null) {
-    if (q.length > LIMITS.queryLength) {
-      throw invalidRequest(
-        'q',
-        `Search is limited to ${LIMITS.queryLength} characters.`,
-      )
-    }
-    if (q.split(' ').length > MAX_SEARCH_TERMS) {
-      throw invalidRequest(
-        'q',
-        `Search is limited to ${MAX_SEARCH_TERMS} words.`,
-      )
-    }
-  }
-  const month = search.get('month') || null
-  if (month !== null && !monthPattern.test(month)) {
-    throw invalidRequest('month')
-  }
-  const query: CollectionQuery = {
-    folder,
-    q,
-    type: listParam(search, 'type', TYPE_FILTERS),
-    alt: listParam(search, 'alt', ALT_FILTERS),
-    size: listParam(search, 'size', SIZE_FILTERS),
-    orient: listParam(search, 'orient', ORIENTATIONS),
-    month,
-    sort: listParam(search, 'sort', SORT_KEYS) ?? DEFAULT_SORT,
-  }
+/** Validated collection parameters → the normalised echo. */
+export function collectionQueryOf(params: CollectionParams): CollectionQuery {
+  const { folder = 'all' } = params
+  // Every other filter and the sort are ignored in the Trash.
   if (folder === 'trash') {
-    // Every other filter and the sort are ignored in the Trash.
-    return {
-      folder,
-      q: null,
-      type: null,
-      alt: null,
-      size: null,
-      orient: null,
-      month: null,
-      sort: DEFAULT_SORT,
-    }
+    return { folder, ...NO_FILTERS }
   }
-  return query
+  return {
+    folder: folder === 'all' ? folder : Number(folder),
+    q: params.q || null,
+    type: params.type ?? null,
+    alt: params.alt ?? null,
+    size: params.size ?? null,
+    orient: params.orient ?? null,
+    month: params.month ?? null,
+    sort: params.sort ?? DEFAULT_SORT,
+  }
 }
 
 export function isImageLike(kind: MediaKind): boolean {

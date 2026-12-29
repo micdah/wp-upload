@@ -19,10 +19,7 @@ import { useFolderLabel } from './folderName'
 import { formatBytes } from './format'
 import classes from './Inspector.module.css'
 
-/**
- * Alt-text coverage of the current folder (facets `folder`; docs/server-api.md,
- * "GET `facets`").
- */
+/** Alt-text coverage of the current folder (facets `folder`). */
 export function coverageOf(facets: Facets | undefined): {
   images: number
   missing: number

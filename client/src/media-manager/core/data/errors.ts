@@ -5,8 +5,7 @@ import type { ApiError } from '../../../../../shared/library-api'
 
 /**
  * Codes the client itself produces when there is no usable `ApiError` body.
- * They never collide with the server's codes (`docs/server-api.md`,
- * "Codes the server produces").
+ * They never collide with the server's codes (SERVER_ERROR_CODES).
  */
 export const CLIENT_ERROR_CODES = {
   /** fetch() itself failed: the app server is down or the browser is offline */

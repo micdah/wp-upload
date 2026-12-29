@@ -1,6 +1,6 @@
 // The stateful fake library: what WordPress + FileBird + the companion plugin
 // + the server would do, in memory, for one viewer. Every method takes and
-// returns contract types (server-api.md) or throws `FakeError`; the MSW
+// returns contract types or throws `FakeError`; the MSW
 // routes (mocks/routes/) only parse requests and write responses.
 //
 // Mutations bump `rev` once per request that changed something, like the
@@ -144,7 +144,7 @@ const EMPTY_TRASH_STEP = 20
 const MAX_NAME_SUFFIX = 1000
 const DEFAULT_REV = '1795867200000'
 
-/** The kind of a MIME type (`docs/server-api.md`, "Media kinds"). */
+/** The kind of a MIME type (`docs/plugin-api.md`, "Media kinds"). */
 export function kindOfMime(mime: string): MediaKind {
   if (mime === 'image/svg+xml') {
     return 'svg'

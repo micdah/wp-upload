@@ -3,8 +3,7 @@
 //
 // A file arrives as an attachment, which the browser saves without
 // rendering anything in the frame. When the server can't fetch the file it
-// answers with a JSON error instead (`docs/server-api.md`, "GET
-// items/:id/download"), and the frame renders that document: its text is
+// answers with a JSON error instead, and the frame renders that document: its text is
 // the error, and the toast says so.
 
 /** How long a frame waits for an answer before it is removed. */

@@ -22,7 +22,7 @@
 import { delay, type HttpHandler, http } from 'msw'
 import type { ApiError, JobLookup } from '../../../../../shared/library-api'
 import { LIMITS } from '../../../../../shared/library-api'
-import * as S from '../../../../../shared/library-api.schema'
+import * as S from '../../../../../shared/schemas'
 import { mockContext } from '../context'
 import { isoTime } from '../fake/dto'
 import type { FakeLibrary } from '../fake/library'

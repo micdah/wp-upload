@@ -1,4 +1,4 @@
-// The blocking plugin states (docs/server-api.md, "GET `bootstrap`"):
+// The blocking plugin states (docs/server-api.md, "The plugin check"):
 // `outdated`, `too-new` and `forbidden`. Each says what is wrong
 // and who can fix it, shows the plugin's own message, and offers Check again.
 

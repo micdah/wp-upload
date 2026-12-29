@@ -1,8 +1,7 @@
 // Which rendition of an item to show at a given size: the grid's tiles, the
 // detail stage and the inspector preview all ask the same question. Items
 // carry `srcset` (uncropped renditions, ascending by width, ending with the
-// full file) and `thumb` (the 150 px square crop); see `docs/server-api.md`,
-// "`LibraryItem` (tile and full)".
+// full file) and `thumb` (the 150 px square crop).
 //
 // The answer is the smallest uncropped rendition that covers the box at the
 // device's pixel ratio, so a tile never downloads the full file and the stage

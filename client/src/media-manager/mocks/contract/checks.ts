@@ -14,7 +14,6 @@
 // must run in order.
 
 import type { z } from 'zod'
-import * as S from '../../../../../shared/library-api.schema.ts'
 import {
   type Bootstrap,
   type CollectionResponse,
@@ -24,6 +23,7 @@ import {
   ROW_STRIDE,
   SORT_KEYS,
 } from '../../../../../shared/library-api.ts'
+import * as S from '../../../../../shared/schemas/index.ts'
 
 /** The matchers the checks use; Vitest's and Playwright's `expect` both fit. */
 export interface ContractMatchers {

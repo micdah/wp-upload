@@ -87,7 +87,7 @@ function BootState() {
     return <PluginScreen plugin={plugin} onCheck={checkPlugin} />
   }
   if (!bootstrap.site) {
-    // A usable plugin always comes with `site` (`docs/server-api.md`, "GET `bootstrap`").
+    // A usable plugin always comes with `site` (BootstrapSchema).
     return <ServerUnreachableScreen onRetry={retry} />
   }
   if (stored === null) {
