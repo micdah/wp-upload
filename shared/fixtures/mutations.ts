@@ -148,7 +148,7 @@ export const uploadCheckDuplicate = {
   ],
 } satisfies UploadCheckResponse
 
-/** Error bodies, one per mapping row of server-api.md "Error mapping". */
+/** Error bodies, one per mapping row of docs/server-api.md "Mapping upstream errors". */
 export const errors = {
   sessionLost: { code: 'unauthorized', message: 'Log in to continue.' },
   wpAuthFailed: {
