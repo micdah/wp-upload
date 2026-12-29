@@ -18,14 +18,7 @@ import type { InspectorTab } from '../state/store'
 import type { TileKey } from '../uploads/tileState'
 
 export type MoveDirection =
-  | 'left'
-  | 'right'
-  | 'up'
-  | 'down'
-  | 'first'
-  | 'last'
-  | 'page-up'
-  | 'page-down'
+  'left' | 'right' | 'up' | 'down' | 'first' | 'last' | 'page-up' | 'page-down'
 
 /** The commands core declares up front (labels below). */
 export interface CoreCommandMap {
@@ -105,8 +98,7 @@ export type CommandArgs<K extends CommandName> = undefined extends CommandMap[K]
 
 /** Same shape as can(): ok, or a code plus a sentence for tooltips. */
 export type Availability =
-  | { ok: true }
-  | { ok: false; code: string; reason: string }
+  { ok: true } | { ok: false; code: string; reason: string }
 
 export const AVAILABLE: Availability = Object.freeze({ ok: true })
 export const NOT_IMPLEMENTED: Availability = Object.freeze({

@@ -28,11 +28,7 @@ export const CLIENT_ERROR_CODES = {
  * - `action`: everything else: an error of that one action.
  */
 export type ErrorKind =
-  | 'session'
-  | 'connectivity'
-  | 'wp-auth'
-  | 'plugin'
-  | 'action'
+  'session' | 'connectivity' | 'wp-auth' | 'plugin' | 'action'
 
 const CONNECTIVITY_CODES: ReadonlySet<string> = new Set([
   'wp_unreachable',

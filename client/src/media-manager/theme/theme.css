@@ -134,12 +134,12 @@
  * own value wins.
  */
 :where(:root)
-:where(
-  .mantine-Button-root,
-  .mantine-ActionIcon-root,
-  .mantine-CloseButton-root,
-  .mantine-Menu-item
-) {
+  :where(
+    .mantine-Button-root,
+    .mantine-ActionIcon-root,
+    .mantine-CloseButton-root,
+    .mantine-Menu-item
+  ) {
   -webkit-user-select: text;
   user-select: text;
 }

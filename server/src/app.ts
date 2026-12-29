@@ -75,7 +75,10 @@ app.use('/api', (_req, res) => {
 })
 
 if (hasClientBuild) {
-  app.get('*', (_req, res) => res.sendFile(path.join(clientDist, 'index.html')))
+  // With `root`, a dot-directory above the checkout doesn't make the file count as hidden (404).
+  app.get('/{*path}', (_req, res) =>
+    res.sendFile('index.html', { root: clientDist }),
+  )
 }
 
 app.use(errorHandler)

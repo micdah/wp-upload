@@ -67,7 +67,7 @@ describe('app', () => {
     const expectedFile = readFileSync(path.join(clientDist, 'index.html'))
     return request(app)
       .get('/index.html')
-      .expect('Content-Type', 'text/html; charset=UTF-8')
+      .expect('Content-Type', 'text/html; charset=utf-8')
       .expect('Content-Length', expectedFile.length.toString())
       .expect(200)
   })
@@ -87,7 +87,7 @@ describe('app', () => {
   it('serves the SPA fallback for nested paths without requiring a session', async () => {
     await request(app)
       .get('/some/nested/path')
-      .expect('Content-Type', 'text/html; charset=UTF-8')
+      .expect('Content-Type', 'text/html; charset=utf-8')
       .expect(200)
   })
 
@@ -122,7 +122,7 @@ describe('app', () => {
     it('serves the page for a nested app path without an immutable header', async () => {
       const res = await request(app)
         .get('/library/some/view')
-        .expect('Content-Type', 'text/html; charset=UTF-8')
+        .expect('Content-Type', 'text/html; charset=utf-8')
         .expect(200)
       expect(res.headers['cache-control'] ?? '').not.toContain('immutable')
     })

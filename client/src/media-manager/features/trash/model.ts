@@ -166,14 +166,7 @@ export function trashGrid(
 }
 
 export type TrashMove =
-  | 'left'
-  | 'right'
-  | 'up'
-  | 'down'
-  | 'first'
-  | 'last'
-  | 'page-up'
-  | 'page-down'
+  'left' | 'right' | 'up' | 'down' | 'first' | 'last' | 'page-up' | 'page-down'
 
 /** Where an arrow (or Home, End, PageUp, PageDown) moves the focus. */
 export function trashTarget(

@@ -24,12 +24,7 @@ import {
 } from '../../core/keymap/dispatch'
 
 export type CanvasKeyAction =
-  | 'undo'
-  | 'redo'
-  | 'save'
-  | 'claim'
-  | 'stop'
-  | 'pass'
+  'undo' | 'redo' | 'save' | 'claim' | 'stop' | 'pass'
 
 export interface CanvasKeyTarget extends FocusContext {
   radio: boolean

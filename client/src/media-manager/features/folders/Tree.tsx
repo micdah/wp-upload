@@ -129,11 +129,7 @@ export function isFolderDragData(data: DragPayload): data is FolderDragData {
 
 /** Why a row refuses a drop (shown in the preview). */
 export type RefusalReason =
-  | 'self'
-  | 'cycle'
-  | 'all-files'
-  | 'pseudo'
-  | 'read-only'
+  'self' | 'cycle' | 'all-files' | 'pseudo' | 'read-only'
 
 /** Where the dragged thing would land right now (drives every visual). */
 export type DropState =
