@@ -24,6 +24,19 @@ import { chunkIds, useItemChunks } from '../../core/data/items'
 import { useCan } from '../../core/perms'
 import { coreStore, useCore } from '../../core/state'
 import { plural } from '../../core/ui/announce'
+import {
+  CropIcon,
+  DimensionsIcon,
+  FlipHIcon,
+  FlipVIcon,
+  InfoIcon,
+  LockIcon,
+  RetryIcon as RegenerateIcon,
+  ReplaceIcon,
+  RotateLeftIcon,
+  RotateRightIcon,
+  UndoIcon,
+} from '../../core/ui/icons'
 import { urlStore } from '../../core/url/useUrlState'
 import { setEditUnsaved } from '../inspector/bridge'
 import {
@@ -38,19 +51,6 @@ import {
   urlGuard,
 } from './actions'
 import { subtypeOf } from './format'
-import {
-  CropIcon,
-  DimensionsIcon,
-  FlipHIcon,
-  FlipVIcon,
-  InfoIcon,
-  LockIcon,
-  RegenerateIcon,
-  ReplaceIcon,
-  RotateLeftIcon,
-  RotateRightIcon,
-  UndoIcon,
-} from './icons'
 import { Meter } from './Meter'
 import classes from './Panel.module.css'
 import {

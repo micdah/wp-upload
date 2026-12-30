@@ -29,9 +29,8 @@ npm workspaces (`server`, `client`, `test`, `plugin`) plus:
   the server only through `api/library/...` and the `session` endpoint.
 - `shared/` — the API contract (ADR 0023): zod schemas with their inferred types (`schemas/`), the routes
   declared from them (`routes/`), `constants.ts` and fixtures. At runtime the client imports only
-  `constants.ts`; from the rest it uses `import type`, because zod must never reach its bundle. In `shared/`
-  only an `index.ts` re-exports. After changing a schema or route run `npm run openapi`, which writes
-  `docs/openapi.json`.
+  `constants.ts`; from the rest it uses `import type`, because zod must never reach its bundle. After changing
+  a schema or route run `npm run openapi`, which writes `docs/openapi.json`.
 - `plugin/` — the companion plugin (`wp-upload-companion/`), its single-file build, PHPStan rules and
   changelog.
 - `test/` — the integration suite (Playwright), one folder per feature: browser specs against the production
@@ -82,6 +81,9 @@ npm run test:integration       # integration suite; `-- test/<feature>/` for one
   forcing the slow path the race needs. Simulate slow paths instead of waiting for them. Tests act only on a
   settled app: the shared helpers wait for it, and a step that relies on the last one's results waits again
   (`settled()`, `appSettled()`).
+- **Re-exports:** only a folder's `index.ts` passes on what other files export; import everything else from the
+  file that defines it. The exceptions are the entry files of lazy chunks (`features/system/ui.ts`,
+  `features/upload/lazy.ts`) and the icon set (`core/ui/icons.ts`).
 - Conventional-commit prefixes (`feat:`, `fix:`, `docs:`, `chore:`, …) for commit subjects and PR titles.
 - **Keyboard:** match `event.key`, and use only keys typable on US and Danish layouts (letters, digits,
   `, . - + ?`, named keys, `Ctrl/Cmd` with a letter or `Enter`); never `[ ] { } \ | @ $ ~`, F-keys, Alt or

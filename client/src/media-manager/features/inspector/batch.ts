@@ -47,10 +47,10 @@ import {
   saveRefused,
   saveSucceeded,
 } from './autosave'
-import { inspectorSession, onPanelReset } from './bridge'
+import { type FieldName, inspectorSession, onPanelReset } from './bridge'
 import { FIELD_LABELS, notifyFieldSaved } from './controller'
 import { isImageLike } from './format'
-import { type FieldName, fieldEntry, inspectorStore } from './store'
+import { fieldEntry, inspectorStore } from './store'
 
 type AnyItem = LibraryItemTile | LibraryItemFull
 

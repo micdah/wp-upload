@@ -7,12 +7,12 @@ import {
   PLUGIN_USABLE_STATES,
   type PluginState,
 } from '../../../../../shared/constants'
+import { useBootstrap } from '../../core/data/bootstrap'
 import { coreStore, useCore } from '../../core/state'
 import { PluginScreen } from '../../features/system'
 import { Shell } from '../../shell/Shell'
 import { LoadingHairline } from '../screens/StateScreen'
 import { ServerUnreachableScreen } from '../screens/screens'
-import { useBootstrap } from './useBootstrap'
 
 // Rare states: their screens load on demand (the initial chunk has a size budget).
 // The plugin's screens are the system feature's own lazy chunk.

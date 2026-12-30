@@ -37,14 +37,14 @@ import {
   setDescriptionMode,
   sharedValue,
 } from './batch'
-import { bridgeStore, useBridge } from './bridge'
+import { bridgeStore, type FieldName, useBridge } from './bridge'
 import { FIELD_LABELS } from './controller'
 import { formatBytes, isImageLike } from './format'
 import classes from './Inspector.module.css'
 import { BatchActions } from './info'
 import { FieldStatus, isSingleLine } from './MetaField'
 import { BatchAltWarning } from './Summary'
-import { type FieldName, inspectorStore, useInspector } from './store'
+import { inspectorStore, useInspector } from './store'
 
 const STRIP_SIZE = 6
 

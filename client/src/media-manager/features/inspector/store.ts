@@ -16,8 +16,6 @@ import { createStore, useStore } from 'zustand'
 import type { Entry, FieldEntry } from './autosave'
 import type { FieldName } from './bridge'
 
-export type { FieldName } from './bridge'
-
 export function fieldKey(id: number, field: FieldName): string {
   return `${id}:${field}`
 }

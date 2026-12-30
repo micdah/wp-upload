@@ -26,6 +26,13 @@ import { useShallow } from 'zustand/react/shallow'
 import { useKeyLayer } from '../../core/keymap/layers'
 import { useCan } from '../../core/perms'
 import { announce } from '../../core/ui/announce'
+import {
+  AlertIcon,
+  CheckIcon,
+  CloseIcon,
+  RedoIcon,
+  UndoIcon,
+} from '../../core/ui/icons'
 import { prefersReducedMotion } from '../../core/ui/morph'
 import { noSelectProps } from '../../core/ui/noSelect'
 import { useUrlState } from '../../core/url/useUrlState'
@@ -38,7 +45,6 @@ import {
   startOver,
 } from './actions'
 import classes from './Canvas.module.css'
-import { AlertIcon, CheckIcon, CloseIcon, RedoIcon, UndoIcon } from './icons'
 import { installCanvasKeys } from './keys'
 import { Meter } from './Meter'
 import {
