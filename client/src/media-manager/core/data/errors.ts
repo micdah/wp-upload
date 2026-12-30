@@ -1,7 +1,7 @@
 // The one error type every `api/library/*` call throws, and how the client
 // classifies it. The client decides by `code`, never by HTTP status alone.
 
-import type { ApiError } from '../../../../../shared/library-api'
+import type { ApiError } from '../../../../../shared/schemas'
 
 /**
  * Codes the client itself produces when there is no usable `ApiError` body.

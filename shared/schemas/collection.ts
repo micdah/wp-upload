@@ -1,5 +1,6 @@
 // The collection query, and what `collection` and `facets` answer.
 
+import { z } from '@hono/zod-openapi'
 import {
   ALT_FILTERS,
   FOLDER_PARAM_PATTERN,
@@ -19,7 +20,6 @@ import {
   named,
   optionalParam,
   rev,
-  z,
 } from './primitives.ts'
 
 function oneOf<const T extends readonly [string, ...string[]]>(values: T) {

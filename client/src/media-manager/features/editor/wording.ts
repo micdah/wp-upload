@@ -1,7 +1,7 @@
 // Texts of the editor's outcomes that don't need the app: why something
 // failed, and what Regenerate says for several images.
 
-import type { ApiError } from '../../../../../shared/library-api'
+import type { ApiError } from '../../../../../shared/schemas'
 import type { RegenerateOutcome } from '../../core/data/editor'
 import { plural } from '../../core/ui/announce'
 import type { ToastTone } from '../../core/ui/toast'

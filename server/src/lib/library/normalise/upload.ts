@@ -1,7 +1,5 @@
-import {
-  type DuplicateMatch,
-  LIMITS,
-} from '../../../../../shared/library-api.ts'
+import { LIMITS } from '../../../../../shared/constants.ts'
+import type { DuplicateMatch } from '../../../../../shared/schemas/index.ts'
 import {
   currentNormaliseContext,
   normaliseTile,

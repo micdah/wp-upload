@@ -1,7 +1,7 @@
 // The update-available wording the banner, the toolbar's update popover and
 // the outdated screen share.
 
-import type { PluginStatus } from '../../../../../../shared/library-api'
+import type { PluginStatus } from '../../../../../../shared/schemas'
 import { bundleIsNewer, missingFeaturesText } from './plugin'
 import classes from './Shared.module.css'
 

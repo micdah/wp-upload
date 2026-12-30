@@ -1,7 +1,7 @@
 import type { ErrorHandler } from 'hono'
 import { HTTPException } from 'hono/http-exception'
 import multer from 'multer'
-import type { ApiError } from '../../../shared/library-api.ts'
+import type { ApiError } from '../../../shared/schemas/index.ts'
 import { type MappedError, toLibraryError } from '../lib/library/errors.ts'
 import type { AppEnv } from '../lib/router.ts'
 

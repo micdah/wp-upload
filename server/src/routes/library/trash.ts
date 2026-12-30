@@ -1,9 +1,9 @@
-import type { RestoreItemResult } from '../../../../shared/library-api.ts'
 import {
   emptyTrash,
   getTrash,
   restoreItems,
 } from '../../../../shared/routes/library.ts'
+import type { RestoreItemResult } from '../../../../shared/schemas/index.ts'
 import { sendNoStore, serveCachedRead } from '../../lib/library/cache.ts'
 import { pluginClient, sendUntilDone } from '../../lib/library/pluginClient.ts'
 import { createRouter } from '../../lib/router.ts'

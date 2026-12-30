@@ -18,7 +18,7 @@ import {
   useState,
 } from 'react'
 import { useShallow } from 'zustand/react/shallow'
-import type { LibraryItemFull } from '../../../../../shared/library-api'
+import type { LibraryItemFull } from '../../../../../shared/schemas'
 import { useItem } from '../../core/collection/hooks'
 import { chunkIds, useItemChunks } from '../../core/data/items'
 import { useCan } from '../../core/perms'

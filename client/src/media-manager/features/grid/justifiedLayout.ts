@@ -1,4 +1,4 @@
-import { MEDIA_KINDS, ROW_STRIDE } from '../../../../../shared/library-api'
+import { MEDIA_KINDS, ROW_STRIDE } from '../../../../../shared/constants'
 
 // The justified (Flickr-style) grid layout as a pure module, plus the
 // helpers a virtualised grid needs around it: row lookup, the ↑/↓ neighbour

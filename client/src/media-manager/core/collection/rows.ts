@@ -5,7 +5,7 @@
 // built id → index map, and the `ids` array (what the selection rules take)
 // is built once per snapshot, on first read.
 
-import type { MediaKind } from '../../../../../shared/library-api'
+import type { MediaKind } from '../../../../../shared/constants'
 import {
   type CollectionSnapshot,
   positionOf,

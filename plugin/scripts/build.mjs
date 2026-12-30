@@ -211,7 +211,7 @@ function checkVersions(entry) {
 }
 
 // Features come from Plugin::provide_feature('…') calls, in the order of
-// Plugin::FEATURE_ORDER (PLUGIN_FEATURES in shared/library-api.ts).
+// Plugin::FEATURE_ORDER (PLUGIN_FEATURES in shared/constants.ts).
 function collectFeatures(classFiles) {
   const pluginFile = classFiles.find((file) =>
     file.fullName.endsWith('\\Companion\\Plugin'),

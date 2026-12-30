@@ -1,7 +1,7 @@
 // Errors the fake library throws; the route wrapper turns them into the
 // contract's `ApiError` responses.
 
-import type { ApiError } from '../../../../../shared/library-api.ts'
+import type { ApiError } from '../../../../../shared/schemas/index.ts'
 
 export class FakeError extends Error {
   readonly status: number

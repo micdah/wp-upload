@@ -1,10 +1,7 @@
 import axios from 'axios'
-import type {
-  ApiError,
-  ErrorCode,
-  ItemError,
-} from '../../../../shared/library-api.ts'
+import type { ErrorCode } from '../../../../shared/constants.ts'
 import { ERRORS } from '../../../../shared/routes/responses.ts'
+import type { ApiError, ItemError } from '../../../../shared/schemas/index.ts'
 import { invalidateConnection } from '../../config/wpClient.ts'
 
 // Error handling for /api/library/* (`docs/server-api.md`, "Errors"). Every

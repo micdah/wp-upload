@@ -39,7 +39,7 @@ import {
   useState,
 } from 'react'
 import { flushSync } from 'react-dom'
-import { MEDIA_KINDS, ROW_STRIDE } from '../../../../../shared/library-api'
+import { MEDIA_KINDS, ROW_STRIDE } from '../../../../../shared/constants'
 import { registerCenter } from '../../core/collection/centerApi'
 import { type CollectionView, useCollection } from '../../core/collection/hooks'
 import { runCommand } from '../../core/commands/registry'

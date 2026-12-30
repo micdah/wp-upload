@@ -8,7 +8,8 @@
 // carries the commands' thin wrappers (index.tsx).
 
 import type { QueryClient } from '@tanstack/react-query'
-import type { FolderRef, ItemFailure } from '../../../../../shared/library-api'
+import type { FolderRef } from '../../../../../shared/constants'
+import type { ItemFailure } from '../../../../../shared/schemas'
 import { centerApi } from '../../core/collection/centerApi'
 import {
   currentItemTargets,

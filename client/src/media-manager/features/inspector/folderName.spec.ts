@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { Folder, FolderTree } from '../../../../../shared/library-api'
+import type { Folder, FolderTree } from '../../../../../shared/schemas'
 import { folderLabel, folderPath } from './folderName'
 
 function folder(id: number, name: string, parent = 0): Folder {

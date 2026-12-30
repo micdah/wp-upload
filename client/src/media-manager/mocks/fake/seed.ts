@@ -4,10 +4,10 @@
 // scenario has one).
 
 import type {
-  ExifInfo,
   MediaKind,
   UsageContext,
-} from '../../../../../shared/library-api.ts'
+} from '../../../../../shared/constants.ts'
+import type { ExifInfo } from '../../../../../shared/schemas/index.ts'
 import foldersText from './data/folders.json?raw'
 import mediaText from './data/media.json?raw'
 import { hashString } from './random.ts'

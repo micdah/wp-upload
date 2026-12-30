@@ -15,7 +15,7 @@ import type {
   PostRef,
   TrashState,
   UsageRef,
-} from '../../../../../shared/library-api.ts'
+} from '../../../../../shared/schemas/index.ts'
 import type { FakeItem, FakePost, FakeUsage, FakeUser } from './types.ts'
 
 export interface MediaUrls {

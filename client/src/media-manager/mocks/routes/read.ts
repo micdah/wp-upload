@@ -1,7 +1,7 @@
 // Read routes: bootstrap, rev, collection, facets, items, usage, posts,
 // folders (GET) and trash (GET).
 
-import { DEFAULT_POSTS_LIMIT } from '../../../../../shared/library-api'
+import { DEFAULT_POSTS_LIMIT } from '../../../../../shared/constants'
 import * as routes from '../../../../../shared/routes/library'
 import { bootstrapFor } from '../context'
 import { collectionQueryOf } from '../fake/query'

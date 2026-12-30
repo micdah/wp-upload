@@ -6,7 +6,7 @@
 // here. A lazy chunk: the initial chunk only has the commands' wrappers.
 
 import type { QueryClient } from '@tanstack/react-query'
-import { LIMITS } from '../../../../../shared/library-api'
+import { LIMITS } from '../../../../../shared/constants'
 import { centerApi } from '../../core/collection/centerApi'
 import {
   currentItemTargets,

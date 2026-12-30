@@ -12,7 +12,7 @@ import type {
   RestoreResponse,
   TrashSummary,
   UploadCheckResponse,
-} from '../library-api.ts'
+} from '../schemas/index.ts'
 
 // Reads carry the base rev; each mutation carries the rev after its change.
 const rev = '1795867200000'

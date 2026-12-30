@@ -4,7 +4,7 @@ import {
   DEFAULT_SORT,
   SORT_KEYS,
   type SortKey,
-} from '../../shared/library-api.ts'
+} from '../../shared/constants.ts'
 import { stack } from '../support/env.ts'
 import { expect, apiTest as test } from '../support/fixtures.ts'
 

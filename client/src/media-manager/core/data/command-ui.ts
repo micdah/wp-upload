@@ -5,11 +5,8 @@
 // nothing observes it.
 
 import { type QueryClient, queryOptions } from '@tanstack/react-query'
-import {
-  DEFAULT_SORT,
-  type LibraryItemTile,
-  ROW_STRIDE,
-} from '../../../../../shared/library-api'
+import { DEFAULT_SORT, ROW_STRIDE } from '../../../../../shared/constants'
+import type { LibraryItemTile } from '../../../../../shared/schemas'
 import { libraryApi } from './api'
 import { LIBRARY_ROOT, libraryKeys } from './keys'
 

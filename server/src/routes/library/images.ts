@@ -1,10 +1,10 @@
-import type {
-  ImageJobResult,
-  RegenerateItemResult,
-} from '../../../../shared/library-api.ts'
-import type { PluginImageOpResponse } from '../../../../shared/plugin-api.ts'
 import * as routes from '../../../../shared/routes/library.ts'
-import { ReplaceFieldsSchema } from '../../../../shared/schemas/index.ts'
+import {
+  type ImageJobResult,
+  type PluginImageOpResponse,
+  type RegenerateItemResult,
+  ReplaceFieldsSchema,
+} from '../../../../shared/schemas/index.ts'
 import { sendNoStore } from '../../lib/library/cache.ts'
 import { toLibraryError } from '../../lib/library/errors.ts'
 import {

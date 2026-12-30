@@ -1,6 +1,6 @@
+import type { z } from '@hono/zod-openapi'
 import { describe, expect, it } from 'vitest'
 import * as S from './schemas/index.ts'
-import type { z } from './schemas/primitives.ts'
 import { requestIssue, type UnknownName } from './validation.ts'
 
 function issueOf(

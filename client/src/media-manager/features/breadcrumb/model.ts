@@ -2,7 +2,8 @@
 // which of its segments collapse into "…". The toolbar's breadcrumb
 // (Breadcrumb.tsx) and the phone's (features/phone) both read the trail.
 
-import type { FolderRef, FolderTree } from '../../../../../shared/library-api'
+import type { FolderRef } from '../../../../../shared/constants'
+import type { FolderTree } from '../../../../../shared/schemas'
 
 export interface Crumb {
   ref: FolderRef

@@ -1,12 +1,11 @@
+import { LIMITS, UPLOAD_TOKEN_FIELD } from '../../../../shared/constants.ts'
+import * as routes from '../../../../shared/routes/library.ts'
 import {
   type FolderAssignment,
-  LIMITS,
   type UploadFields,
+  UploadFieldsSchema,
   type UploadJobResult,
-} from '../../../../shared/library-api.ts'
-import { UPLOAD_TOKEN_FIELD } from '../../../../shared/plugin-api.ts'
-import * as routes from '../../../../shared/routes/library.ts'
-import { UploadFieldsSchema } from '../../../../shared/schemas/index.ts'
+} from '../../../../shared/schemas/index.ts'
 import {
   expireRevPoll,
   knownPluginInfo,

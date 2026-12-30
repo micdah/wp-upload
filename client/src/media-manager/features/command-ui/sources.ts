@@ -8,14 +8,13 @@
 // replace).
 
 import {
-  type Folder,
   type FolderRef,
-  type LibraryItemTile,
   SORT_KEYS,
   type SortKey,
   TYPE_FILTERS,
   type TypeFilter,
-} from '../../../../../shared/library-api'
+} from '../../../../../shared/constants'
+import type { Folder, LibraryItemTile } from '../../../../../shared/schemas'
 import type {
   Availability,
   CommandInfo,

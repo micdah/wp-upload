@@ -1,5 +1,5 @@
-import type { DeleteItemResult } from '../../../../shared/library-api.ts'
 import { deleteItems } from '../../../../shared/routes/library.ts'
+import type { DeleteItemResult } from '../../../../shared/schemas/index.ts'
 import { sendNoStore } from '../../lib/library/cache.ts'
 import { pluginClient, sendUntilDone } from '../../lib/library/pluginClient.ts'
 import { createRouter } from '../../lib/router.ts'

@@ -8,7 +8,7 @@
 // listed posts come from that `usage` answer for the first 100 items. 25 or
 // more items need the count typed.
 
-import { LIMITS } from '../../../../../shared/library-api'
+import { LIMITS } from '../../../../../shared/constants'
 import { pictureFor } from '../../core/collection/renditions'
 import { useUsage } from '../../core/data/inspector'
 import { chunkIds, useItemChunks } from '../../core/data/items'

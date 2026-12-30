@@ -1,5 +1,6 @@
 import type { AxiosRequestConfig, Method } from 'axios'
 import axios from 'axios'
+import { PLUGIN_NAMESPACE } from '../../../../shared/constants.ts'
 import type {
   CollectionResponse,
   EditRequest,
@@ -14,23 +15,20 @@ import type {
   FolderTree,
   FolderUpdateRequest,
   ItemFailure,
+  PluginBatchEnvelope,
+  PluginDeleteResponse,
+  PluginEmptyTrashRequest,
+  PluginImageOpResponse,
+  PluginInfo,
+  PluginMaintenanceRequest,
+  PluginMaintenanceResponse,
+  PluginMediaBatchRequest,
+  PluginMediaBatchResponse,
+  PluginRestoreResponse,
   PluginRevResponse,
+  PluginUsageResponse,
   TrashSummary,
-} from '../../../../shared/library-api.ts'
-import {
-  PLUGIN_NAMESPACE,
-  type PluginBatchEnvelope,
-  type PluginDeleteResponse,
-  type PluginEmptyTrashRequest,
-  type PluginImageOpResponse,
-  type PluginInfo,
-  type PluginMaintenanceRequest,
-  type PluginMaintenanceResponse,
-  type PluginMediaBatchRequest,
-  type PluginMediaBatchResponse,
-  type PluginRestoreResponse,
-  type PluginUsageResponse,
-} from '../../../../shared/plugin-api.ts'
+} from '../../../../shared/schemas/index.ts'
 import { env } from '../../config/env.ts'
 import { wpAxios } from '../../config/wpClient.ts'
 import { LibraryError, toLibraryError } from './errors.ts'

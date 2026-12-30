@@ -1,5 +1,6 @@
 // Library items: the tile and full views, metadata edits and batch edits.
 
+import { z } from '@hono/zod-openapi'
 import { ITEM_VIEWS, LIMITS, MEDIA_KINDS } from '../constants.ts'
 import { ItemFailureSchema } from './errors.ts'
 import {
@@ -14,7 +15,6 @@ import {
   rev,
   text,
   url,
-  z,
 } from './primitives.ts'
 
 // ---------------------------------------------------------------------------

@@ -6,7 +6,7 @@
 import type {
   LibraryItemFull,
   LibraryItemTile,
-} from '../../../../../shared/library-api'
+} from '../../../../../shared/schemas'
 import { currentItemTargets } from '../../core/collection/hooks'
 import {
   type Availability,

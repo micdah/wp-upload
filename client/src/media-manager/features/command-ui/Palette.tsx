@@ -25,10 +25,8 @@ import {
   useRef,
   useState,
 } from 'react'
-import type {
-  FolderRef,
-  LibraryItemTile,
-} from '../../../../../shared/library-api'
+import type { FolderRef } from '../../../../../shared/constants'
+import type { LibraryItemTile } from '../../../../../shared/schemas'
 import {
   currentItemTargetsUnordered,
   getCurrentCollection,

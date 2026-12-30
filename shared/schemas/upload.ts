@@ -1,5 +1,6 @@
 // Uploads: the multipart fields, the upload list and the duplicate check.
 
+import { z } from '@hono/zod-openapi'
 import { DOWNLOAD_VARIANTS, LIMITS } from '../constants.ts'
 import { ImageSourceSchema } from './items.ts'
 import { ExpectedModifiedSchema, UploadJobSchema } from './jobs.ts'
@@ -10,7 +11,6 @@ import {
   named,
   optionalParam,
   orNull,
-  z,
 } from './primitives.ts'
 
 const pixelRule = `must be a whole number of pixels from 1 to ${LIMITS.uploadDimension}.`

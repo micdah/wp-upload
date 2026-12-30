@@ -1,6 +1,7 @@
 // The app's own login, and whether the server reaches WordPress.
 
-import { named, z } from './primitives.ts'
+import { z } from '@hono/zod-openapi'
+import { named } from './primitives.ts'
 
 export const LoginRequestSchema = named(
   'LoginRequest',

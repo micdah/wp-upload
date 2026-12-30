@@ -1,6 +1,7 @@
 import type { IncomingMessage } from 'node:http'
 import { Readable } from 'node:stream'
 import type { HttpBindings } from '@hono/node-server'
+import type { z } from '@hono/zod-openapi'
 import {
   type Hook,
   OpenAPIHono,
@@ -8,8 +9,7 @@ import {
   type RouteHandler,
 } from '@hono/zod-openapi'
 import type { Context, MiddlewareHandler } from 'hono'
-import { LIMITS } from '../../../shared/library-api.ts'
-import type { z } from '../../../shared/schemas/primitives.ts'
+import { LIMITS } from '../../../shared/constants.ts'
 import { requestIssue, type UnknownName } from '../../../shared/validation.ts'
 import { LibraryError, notFound } from './library/errors.ts'
 

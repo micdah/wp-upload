@@ -1,8 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import {
-  USAGE_CONTEXTS,
-  type UsageRef,
-} from '../../../../../../shared/library-api'
+import { USAGE_CONTEXTS } from '../../../../../../shared/constants'
+import type { UsageRef } from '../../../../../../shared/schemas'
 import {
   batchUnreadableLine,
   batchUsedInLine,

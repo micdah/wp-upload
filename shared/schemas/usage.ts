@@ -1,5 +1,6 @@
 // Where items are used, and the post picker.
 
+import { z } from '@hono/zod-openapi'
 import { DEFAULT_POSTS_LIMIT, LIMITS, USAGE_CONTEXTS } from '../constants.ts'
 import { SearchParamSchema } from './collection.ts'
 import { PostRefSchema } from './items.ts'
@@ -11,7 +12,6 @@ import {
   named,
   optionalParam,
   rev,
-  z,
 } from './primitives.ts'
 
 /** The most places listed per item. */

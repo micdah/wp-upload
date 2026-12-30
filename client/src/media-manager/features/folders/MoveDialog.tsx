@@ -28,7 +28,7 @@ import {
   useState,
 } from 'react'
 import { useStore } from 'zustand'
-import type { FolderTree } from '../../../../../shared/library-api'
+import type { FolderTree } from '../../../../../shared/schemas'
 import { useFolderTree } from '../../core/data/folderTree'
 import { cachedItem, cachedItemsById } from '../../core/data/items'
 import { libraryKeys } from '../../core/data/keys'

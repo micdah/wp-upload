@@ -1,5 +1,6 @@
 // `bootstrap` and `rev`: the site, the plugin's state and the library revision.
 
+import { z } from '@hono/zod-openapi'
 import { INDEX_STATES, PLUGIN_STATES, WP_STATES } from '../constants.ts'
 import {
   apiLevel,
@@ -9,7 +10,6 @@ import {
   orNull,
   rev,
   version,
-  z,
 } from './primitives.ts'
 
 export const WpUserCapsSchema = z.object({

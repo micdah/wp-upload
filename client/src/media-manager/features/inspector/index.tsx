@@ -15,7 +15,7 @@
 import { ActionIcon, Tooltip } from '@mantine/core'
 import { type QueryClient, useQueryClient } from '@tanstack/react-query'
 import { lazy, type ReactNode, Suspense, useEffect } from 'react'
-import type { MediaKind } from '../../../../../shared/library-api'
+import type { MediaKind } from '../../../../../shared/constants'
 import {
   currentItemTargets,
   currentItemTargetsUnordered,

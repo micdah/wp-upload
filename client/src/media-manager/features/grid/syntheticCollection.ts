@@ -1,4 +1,4 @@
-import { MEDIA_KINDS, ROW_STRIDE } from '../../../../../shared/library-api'
+import { MEDIA_KINDS, ROW_STRIDE } from '../../../../../shared/constants'
 
 // A deterministic, realistic-looking `CollectionResponse.rows` for the layout
 // specs: mostly photos in common camera ratios, some

@@ -6,7 +6,7 @@
 import { Button, UnstyledButton } from '@mantine/core'
 import { useQueryClient } from '@tanstack/react-query'
 import type { ReactNode } from 'react'
-import type { Facets } from '../../../../../shared/library-api'
+import type { Facets } from '../../../../../shared/schemas'
 import { useCollection } from '../../core/collection/hooks'
 import { useFacets } from '../../core/data/facets'
 import { useCan } from '../../core/perms'

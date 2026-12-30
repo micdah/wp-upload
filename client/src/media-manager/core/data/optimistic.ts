@@ -20,7 +20,7 @@ import type {
   FolderTree,
   LibraryItemFull,
   LibraryItemTile,
-} from '../../../../../shared/library-api'
+} from '../../../../../shared/schemas'
 import { type CollectionSnapshot, withoutIds } from './collection'
 import { cachedItem, updateCachedItems } from './items'
 import { beginItemWrite } from './itemWrites'

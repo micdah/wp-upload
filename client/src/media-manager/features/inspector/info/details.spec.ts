@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { folderTree } from '../../../../../../shared/fixtures/folders'
-import type { ExifInfo, NamedSize } from '../../../../../../shared/library-api'
+import type { ExifInfo, NamedSize } from '../../../../../../shared/schemas'
 import {
   absoluteUrl,
   copySizeLabel,

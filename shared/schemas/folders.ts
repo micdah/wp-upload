@@ -1,8 +1,9 @@
 // FileBird's folders.
 
+import { z } from '@hono/zod-openapi'
 import { LIMITS } from '../constants.ts'
 import { ItemFailureSchema } from './errors.ts'
-import { color, count, id, idArray, line, named, rev, z } from './primitives.ts'
+import { color, count, id, idArray, line, named, rev } from './primitives.ts'
 
 export const FolderSchema = named(
   'Folder',

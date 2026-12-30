@@ -7,8 +7,8 @@
 // `apiFetch` does), but only when it belongs to the current session epoch: a
 // 401 for a request sent before a re-login must not re-open the dialog.
 
-import type { ApiError } from '../../../../../shared/library-api'
-import { LIBRARY_REV_HEADER } from '../../../../../shared/library-api'
+import { LIBRARY_REV_HEADER } from '../../../../../shared/constants'
+import type { ApiError } from '../../../../../shared/schemas'
 import { notifyUnauthorized } from '../../../lib/api'
 import {
   type ConnectivityStore,

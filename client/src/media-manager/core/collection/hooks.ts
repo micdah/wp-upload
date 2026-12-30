@@ -3,12 +3,12 @@
 // ordered list).
 
 import { useEffect, useMemo } from 'react'
+import type { ItemView } from '../../../../../shared/constants'
 import type {
   CollectionQuery,
-  ItemView,
   LibraryItemFull,
   LibraryItemTile,
-} from '../../../../../shared/library-api'
+} from '../../../../../shared/schemas'
 import { notifyCommandsChanged } from '../commands/registry'
 import { useCollectionRows } from '../data/collection'
 import { useItem as useDataItem } from '../data/items'

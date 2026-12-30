@@ -27,8 +27,8 @@ Three parts, each with one job:
 
 `shared/` holds the API contract (ADR 0023): zod schemas with the types inferred from them (`schemas/`), the
 routes declared from the schemas (`routes/`), and constants. The server validates requests with it, the client
-and the mock library are type-checked against it, and the API's documentation is generated from it. The client
-imports only `library-api.ts` and `plugin-api.ts` at runtime, which hold constants and types and no zod. The
+and the mock library are type-checked against it, and the API's documentation is generated from it. At
+runtime the client imports only `constants.ts`, which has no dependencies; the rest it uses as types. The
 fixtures are for tests and mocks.
 
 ## The plugin's data

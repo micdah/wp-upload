@@ -1,7 +1,7 @@
 import type { APIRequestContext } from '@playwright/test'
-import type { LibraryItemTile } from '../../shared/library-api.ts'
 import {
   ImageJobSchema,
+  type LibraryItemTile,
   RegenerateJobSchema,
 } from '../../shared/schemas/index.ts'
 import {

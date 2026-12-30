@@ -4,12 +4,12 @@
 // headers. Upload *transfers* (with byte progress) belong to core/uploads;
 // this file has the upload routes that are plain JSON.
 
+import type { DownloadVariant, ItemView } from '../../../../../shared/constants'
 import type {
   BatchRequest,
   Bootstrap,
   CollectionQuery,
   DeleteRequest,
-  DownloadVariant,
   EditRequest,
   ExpectedModified,
   FolderAssignRequest,
@@ -18,10 +18,9 @@ import type {
   ItemPatch,
   ItemsFullResponse,
   ItemsTileResponse,
-  ItemView,
   RegenerateRequest,
   RestoreRequest,
-} from '../../../../../shared/library-api'
+} from '../../../../../shared/schemas'
 import { type CallOptions, call } from './call'
 import { LibraryError } from './errors'
 import { libraryUrl, reportProbe } from './http'

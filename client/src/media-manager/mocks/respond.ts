@@ -3,11 +3,10 @@
 // `ApiError` envelope, the caching headers, and request
 // body validation that names the offending field like the server does.
 
-import type { RouteConfig } from '@hono/zod-openapi'
+import type { RouteConfig, z } from '@hono/zod-openapi'
 import { HttpResponse } from 'msw'
-import { LIBRARY_REV_HEADER } from '../../../../shared/library-api'
+import { LIBRARY_REV_HEADER } from '../../../../shared/constants'
 import type { ResponseBody } from '../../../../shared/routes/types'
-import type { z } from '../../../../shared/schemas/primitives'
 import { requestIssue, type UnknownName } from '../../../../shared/validation'
 import { type FakeError, fakeError, invalidRequest } from './fake/errors'
 import { hashString } from './fake/random'

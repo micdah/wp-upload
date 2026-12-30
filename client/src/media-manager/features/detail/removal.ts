@@ -1,7 +1,7 @@
 // What detail does when the item on stage leaves the view. Pure, so it is
 // tested in Node.
 
-import type { CollectionQuery } from '../../../../../shared/library-api'
+import type { CollectionQuery } from '../../../../../shared/schemas'
 import type { CollectionRows } from '../../core/collection/rows'
 
 /** The fields of an item the rule reads. */

@@ -1,6 +1,6 @@
 // The icon a media kind shows where there is no picture.
 
-import type { MediaKind } from '../../../../../shared/library-api'
+import type { MediaKind } from '../../../../../shared/constants'
 import {
   ArchiveIcon,
   AudioIcon,

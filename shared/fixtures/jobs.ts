@@ -12,7 +12,7 @@ import type {
   RegenerateJob,
   UploadJob,
   UploadJobList,
-} from '../library-api.ts'
+} from '../schemas/index.ts'
 
 export const jobUploadQueued = {
   id: '6f1c2a4e-0c55-4f4f-9a49-6d2f8c1b0a01',

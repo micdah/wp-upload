@@ -5,6 +5,7 @@
 // identical to the server's (collection, facets, folders, trash summary, …),
 // it is not repeated here.
 
+import { z } from '@hono/zod-openapi'
 import { LIMITS, MEDIA_KINDS, PLUGIN_INSTALL_MODES } from '../constants.ts'
 import {
   BatchItemChangeSchema,
@@ -21,7 +22,6 @@ import {
   orNull,
   rev,
   version,
-  z,
 } from './primitives.ts'
 import {
   FileBirdInfoSchema,

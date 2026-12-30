@@ -1,5 +1,5 @@
 import type { APIRequestContext } from '@playwright/test'
-import { ROW_STRIDE } from '../../shared/library-api.ts'
+import { ROW_STRIDE } from '../../shared/constants.ts'
 import {
   CollectionResponseSchema,
   FacetsSchema,

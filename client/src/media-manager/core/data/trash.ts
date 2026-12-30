@@ -9,12 +9,12 @@
 // done; the rollback's refetch lets the server's state win.
 
 import { type QueryClient, queryOptions } from '@tanstack/react-query'
-import {
-  type CollectionQuery,
-  type ItemFailure,
-  LIMITS,
-  type TrashState,
-} from '../../../../../shared/library-api'
+import { LIMITS } from '../../../../../shared/constants'
+import type {
+  CollectionQuery,
+  ItemFailure,
+  TrashState,
+} from '../../../../../shared/schemas'
 import { libraryApi } from './api'
 import {
   type BulkOptions,

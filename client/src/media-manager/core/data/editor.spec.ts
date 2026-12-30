@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest'
-import type { JobAccepted } from '../../../../../shared/library-api'
+import type { JobAccepted } from '../../../../../shared/schemas'
 import {
   clearEditorFaults,
   failNextImageJob,

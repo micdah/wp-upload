@@ -24,7 +24,7 @@ import {
 import type {
   LibraryItemFull,
   LibraryItemTile,
-} from '../../../../../shared/library-api'
+} from '../../../../../shared/schemas'
 import { centerApi } from '../../core/collection/centerApi'
 import {
   pickSource,

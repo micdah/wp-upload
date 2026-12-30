@@ -28,7 +28,7 @@ import type {
   JobsResponse,
   UploadCheckResponse,
   UploadJob,
-} from '../../../../../../shared/library-api'
+} from '../../../../../../shared/schemas'
 import { kindOfMime } from '../files'
 import {
   clampConcurrency,

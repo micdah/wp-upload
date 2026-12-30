@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { Folder } from '../../../../../shared/library-api'
+import type { Folder } from '../../../../../shared/schemas'
 import { indexFolders } from './model'
 import {
   buildMoveOptions,

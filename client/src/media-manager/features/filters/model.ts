@@ -3,18 +3,20 @@
 // filter is a query parameter, written with replace.
 
 import {
-  type FacetCounts,
-  type Facets,
-  type MonthCount,
   ORIENTATIONS,
   type Orientation,
   SIZE_FILTERS,
   type SizeFilter,
   SORT_KEYS,
   type SortKey,
-  type TypeCounts,
   type TypeFilter,
-} from '../../../../../shared/library-api'
+} from '../../../../../shared/constants'
+import type {
+  FacetCounts,
+  Facets,
+  MonthCount,
+  TypeCounts,
+} from '../../../../../shared/schemas'
 import type { UrlState } from '../../core/url/codec'
 import type { UrlPatch } from '../../core/url/history'
 

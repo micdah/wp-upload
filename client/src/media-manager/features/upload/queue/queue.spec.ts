@@ -7,7 +7,7 @@ import type {
   LibraryItemTile,
   UploadCheckResponse,
   UploadJob,
-} from '../../../../../../shared/library-api'
+} from '../../../../../../shared/schemas'
 import {
   CONCURRENCY_KEY,
   JOB_LOST_MESSAGE,

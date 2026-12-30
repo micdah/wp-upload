@@ -6,13 +6,12 @@
 // image editor, the plugin's features[]), the connectivity state, and each
 // item's `perms` (the plugin's `wpu.perms`).
 
+import type { MediaKind, PluginFeature } from '../../../../../shared/constants'
 import type {
   Bootstrap,
   ItemPerms,
-  MediaKind,
-  PluginFeature,
   TrashState,
-} from '../../../../../shared/library-api'
+} from '../../../../../shared/schemas'
 
 export const PERM_ACTIONS = [
   'upload',

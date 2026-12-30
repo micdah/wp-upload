@@ -14,15 +14,14 @@
 // Paths match under any mount (`*/api/library/...`), like the client's
 // relative URLs.
 
-import type { RouteConfig } from '@hono/zod-openapi'
+import type { RouteConfig, z } from '@hono/zod-openapi'
 import { delay, type HttpHandler, http } from 'msw'
-import { PLUGIN_USABLE_STATES } from '../../../../../shared/library-api'
+import { PLUGIN_USABLE_STATES } from '../../../../../shared/constants'
 import type {
   ParsedBody,
   ParsedParams,
   ParsedQuery,
 } from '../../../../../shared/routes/types'
-import type { z } from '../../../../../shared/schemas/primitives'
 import {
   isOffline,
   type MockContext,

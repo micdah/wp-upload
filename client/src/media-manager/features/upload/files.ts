@@ -2,11 +2,8 @@
 // takes it (bootstrap's `site.upload`), and the box its pending tile
 // reserves.
 
-import type {
-  FolderRef,
-  MediaKind,
-  UploadConfig,
-} from '../../../../../shared/library-api'
+import type { FolderRef, MediaKind } from '../../../../../shared/constants'
+import type { UploadConfig } from '../../../../../shared/schemas'
 import type { UploadFailure } from './queue/model'
 
 export function extensionOf(name: string): string {

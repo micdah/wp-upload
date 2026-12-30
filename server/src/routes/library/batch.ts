@@ -1,9 +1,9 @@
+import { batchItems } from '../../../../shared/routes/library.ts'
 import type {
   BatchItemChange,
   BatchItemResult,
   BatchRequest,
-} from '../../../../shared/library-api.ts'
-import { batchItems } from '../../../../shared/routes/library.ts'
+} from '../../../../shared/schemas/index.ts'
 import { sendNoStore } from '../../lib/library/cache.ts'
 import { pluginClient, sendUntilDone } from '../../lib/library/pluginClient.ts'
 import { createRouter } from '../../lib/router.ts'

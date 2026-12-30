@@ -1,3 +1,4 @@
+import { z } from '@hono/zod-openapi'
 import { describe, expect, it } from 'vitest'
 import {
   idArray,
@@ -6,7 +7,6 @@ import {
   line,
   optionalParam,
   text,
-  z,
 } from './primitives.ts'
 
 describe('texts', () => {

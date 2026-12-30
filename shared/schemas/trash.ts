@@ -1,9 +1,10 @@
 // Deleting, the Trash, and restoring from it.
 
+import { z } from '@hono/zod-openapi'
 import { DELETE_MODES, LIMITS } from '../constants.ts'
 import { ItemFailureSchema } from './errors.ts'
 import { TrashStateSchema } from './items.ts'
-import { count, id, idArray, named, orNull, rev, z } from './primitives.ts'
+import { count, id, idArray, named, orNull, rev } from './primitives.ts'
 
 export const DeleteRequestSchema = named(
   'DeleteRequest',

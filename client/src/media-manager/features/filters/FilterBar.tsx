@@ -13,7 +13,7 @@
 
 import { Menu } from '@mantine/core'
 import { type MouseEvent, useRef } from 'react'
-import type { Facets } from '../../../../../shared/library-api'
+import type { Facets } from '../../../../../shared/schemas'
 import { useCollection } from '../../core/collection/hooks'
 import { useFacets } from '../../core/data/facets'
 import { AddIcon, AltIcon, CloseIcon } from '../../core/ui/icons'

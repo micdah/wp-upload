@@ -1,9 +1,9 @@
+import { getItems, patchItem } from '../../../../shared/routes/library.ts'
+import type { ResponseBody } from '../../../../shared/routes/types.ts'
 import type {
   BatchItemChange,
   BatchItemResult,
-} from '../../../../shared/library-api.ts'
-import { getItems, patchItem } from '../../../../shared/routes/library.ts'
-import type { ResponseBody } from '../../../../shared/routes/types.ts'
+} from '../../../../shared/schemas/index.ts'
 import {
   currentRev,
   sendNoStore,

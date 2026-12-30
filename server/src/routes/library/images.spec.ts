@@ -8,12 +8,12 @@ import {
   onTestFinished,
   vi,
 } from 'vitest'
+import type { PluginFeature } from '../../../../shared/constants.ts'
 import {
   fullItems,
   pluginInfo,
   pluginRestoreImage,
 } from '../../../../shared/fixtures/index.ts'
-import type { PluginFeature } from '../../../../shared/library-api.ts'
 import {
   ImageJobSchema,
   JobAcceptedSchema,

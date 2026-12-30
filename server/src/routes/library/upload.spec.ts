@@ -12,6 +12,7 @@ import {
   onTestFinished,
   vi,
 } from 'vitest'
+import { LIMITS } from '../../../../shared/constants.ts'
 import {
   collectionAll,
   fullItems,
@@ -21,9 +22,6 @@ import {
 import {
   type FileBirdInfo,
   type FolderAssignResponse,
-  LIMITS,
-} from '../../../../shared/library-api.ts'
-import {
   JobAcceptedSchema,
   JobsResponseSchema,
   UploadCheckResponseSchema,

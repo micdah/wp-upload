@@ -5,10 +5,10 @@
 // `x-plugin-feature` names the plugin feature a route needs; without it the
 // route answers `feature_unavailable`.
 
-import { createRoute } from '@hono/zod-openapi'
+import { createRoute, z } from '@hono/zod-openapi'
 import { LIMITS, type PluginFeature } from '../constants.ts'
 import * as S from '../schemas/index.ts'
-import { IdParamsSchema, NoQuerySchema, z } from '../schemas/primitives.ts'
+import { IdParamsSchema, NoQuerySchema } from '../schemas/primitives.ts'
 import {
   errorResponses,
   json,

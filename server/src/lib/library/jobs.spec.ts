@@ -13,14 +13,14 @@ import {
   onTestFinished,
   vi,
 } from 'vitest'
+import { LIMITS } from '../../../../shared/constants.ts'
 import { fullItems, tileItems } from '../../../../shared/fixtures/index.ts'
 import {
   type ImageJobResult,
-  LIMITS,
+  JobSchema,
   type LibraryItemFull,
   type LibraryItemTile,
-} from '../../../../shared/library-api.ts'
-import { JobSchema } from '../../../../shared/schemas/index.ts'
+} from '../../../../shared/schemas/index.ts'
 import { env } from '../../config/env.ts'
 import { acquireSlot, activeSlotCount, releaseSlot } from './concurrency.ts'
 import { LibraryError } from './errors.ts'

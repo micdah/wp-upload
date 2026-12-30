@@ -2,8 +2,7 @@ import {
   type APIRequestContext,
   request as playwrightRequest,
 } from '@playwright/test'
-import type { UploadJob } from '../../shared/library-api.ts'
-import { UploadJobSchema } from '../../shared/schemas/index.ts'
+import { type UploadJob, UploadJobSchema } from '../../shared/schemas/index.ts'
 import { finalJob, startUpload, uploadThroughApp } from '../support/app-api.ts'
 import { expect, apiTest as test } from '../support/fixtures.ts'
 import { startServer } from '../support/server-in-process.ts'

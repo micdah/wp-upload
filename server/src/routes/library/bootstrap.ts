@@ -1,24 +1,24 @@
 import fs from 'node:fs'
 import path from 'node:path'
+import { z } from '@hono/zod-openapi'
 import axios from 'axios'
-import {
-  type Bootstrap,
-  type BundledPlugin,
-  type ChangelogEntry,
-  type IndexStatus,
-  PLUGIN_USABLE_STATES,
-  type PluginFeature,
-  type PluginState,
-  type PluginStatus,
-  type SiteInfo,
-} from '../../../../shared/library-api.ts'
 import {
   PLUGIN_FEATURES_MISSING_MESSAGE,
   PLUGIN_FEATURES_OPTIONAL,
-  type PluginInfo,
-} from '../../../../shared/plugin-api.ts'
+  PLUGIN_USABLE_STATES,
+  type PluginFeature,
+  type PluginState,
+} from '../../../../shared/constants.ts'
 import { getBootstrap } from '../../../../shared/routes/library.ts'
-import { z } from '../../../../shared/schemas/primitives.ts'
+import type {
+  Bootstrap,
+  BundledPlugin,
+  ChangelogEntry,
+  IndexStatus,
+  PluginInfo,
+  PluginStatus,
+  SiteInfo,
+} from '../../../../shared/schemas/index.ts'
 import { env } from '../../config/env.ts'
 import {
   cached,

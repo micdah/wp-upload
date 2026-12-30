@@ -11,7 +11,7 @@ import { type ReactNode, useId } from 'react'
 import type {
   LibraryItemFull,
   LibraryItemTile,
-} from '../../../../../../shared/library-api'
+} from '../../../../../../shared/schemas'
 import type { CommandArgs, CommandName } from '../../../core/commands/registry'
 import { useCommand } from '../../../core/commands/useCommand'
 import { useCan } from '../../../core/perms'

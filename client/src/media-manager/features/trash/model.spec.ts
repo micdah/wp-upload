@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import type { UsageContext, UsageRef } from '../../../../../shared/library-api'
+import type { UsageContext } from '../../../../../shared/constants'
+import type { UsageRef } from '../../../../../shared/schemas'
 import {
   type DeleteContext,
   daysLeftLabel,

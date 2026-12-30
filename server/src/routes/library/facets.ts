@@ -1,6 +1,8 @@
-import type { Facets } from '../../../../shared/library-api.ts'
 import { getFacets } from '../../../../shared/routes/library.ts'
-import { FacetControlsSchema } from '../../../../shared/schemas/index.ts'
+import {
+  FacetControlsSchema,
+  type Facets,
+} from '../../../../shared/schemas/index.ts'
 import { serveCachedRead } from '../../lib/library/cache.ts'
 import { pluginClient } from '../../lib/library/pluginClient.ts'
 import { createRouter } from '../../lib/router.ts'

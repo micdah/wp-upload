@@ -3,24 +3,26 @@ import fs from 'node:fs'
 import type { IncomingMessage } from 'node:http'
 import os from 'node:os'
 import { Readable } from 'node:stream'
+import type { z } from '@hono/zod-openapi'
 import multer from 'multer'
 import {
-  type ApiError,
-  type ImageJob,
-  type ImageJobResult,
   type ItemView,
-  type Job,
   type JobKind,
-  type JobLookup,
-  type JobProgress,
   LIMITS,
-  type LibraryItemFull,
-  type LibraryItemTile,
-  type RegenerateJobResult,
-  type UploadJob,
-  type UploadJobResult,
-} from '../../../../shared/library-api.ts'
-import type { z } from '../../../../shared/schemas/primitives.ts'
+} from '../../../../shared/constants.ts'
+import type {
+  ApiError,
+  ImageJob,
+  ImageJobResult,
+  Job,
+  JobLookup,
+  JobProgress,
+  LibraryItemFull,
+  LibraryItemTile,
+  RegenerateJobResult,
+  UploadJob,
+  UploadJobResult,
+} from '../../../../shared/schemas/index.ts'
 import { env } from '../../config/env.ts'
 import { type AppContext, refusal } from '../router.ts'
 import { acquireSlot, releaseSlot } from './concurrency.ts'

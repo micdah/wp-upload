@@ -4,8 +4,6 @@
 import { z } from '@hono/zod-openapi'
 import { MONTH_PATTERN } from '../constants.ts'
 
-export { z }
-
 /** The schemas the OpenAPI document lists by name, bases before their users. */
 export const namedSchemas = new Map<string, z.ZodType>()
 

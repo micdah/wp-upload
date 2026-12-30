@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest'
-import type { FolderTree } from '../../../../../shared/library-api'
+import type { FolderTree } from '../../../../../shared/schemas'
 import { bootstrapQueryOptions } from './bootstrap'
 import {
   type BulkProgress,

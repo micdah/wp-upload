@@ -11,7 +11,7 @@
 import type {
   ImageSource,
   LibraryItemTile,
-} from '../../../../../shared/library-api'
+} from '../../../../../shared/schemas'
 
 /** What the pickers read; tiles and full items both fit. */
 export type RenditionItem = Pick<

@@ -143,7 +143,7 @@ server reports `plugin.state: "missing"` and onboarding names the minimums.
 
 ### `features[]`
 
-`/info` lists the optional capabilities this build has (`PLUGIN_FEATURES` in `shared/library-api.ts`):
+`/info` lists the optional capabilities this build has (`PLUGIN_FEATURES` in `shared/constants.ts`):
 
 | Feature | Routes |
 |---|---|

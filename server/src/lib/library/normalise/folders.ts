@@ -3,7 +3,7 @@ import type {
   FolderDeleteResponse,
   FolderMutationResponse,
   FolderTree,
-} from '../../../../../shared/library-api.ts'
+} from '../../../../../shared/schemas/index.ts'
 
 // The plugin's folder answers → DTOs. The plugin already
 // answers in the contract's shape; this keeps the invariants the client relies

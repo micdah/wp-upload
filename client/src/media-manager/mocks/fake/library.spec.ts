@@ -1,10 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest'
-import {
-  type CollectionQuery,
-  type EditOp,
-  type EditTarget,
-  ROW_STRIDE,
-} from '../../../../../shared/library-api'
+import { type EditTarget, ROW_STRIDE } from '../../../../../shared/constants'
+import type { CollectionQuery, EditOp } from '../../../../../shared/schemas'
 import type { MockContext } from '../context'
 import {
   manualClock,

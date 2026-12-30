@@ -1,7 +1,7 @@
 import type { HttpHandler } from 'msw'
 import { HttpResponse } from 'msw'
-import type { JobLookup, UploadJob } from '../../../../../shared/library-api'
 import * as routes from '../../../../../shared/routes/library'
+import type { JobLookup, UploadJob } from '../../../../../shared/schemas'
 import type { MockContext } from '../context'
 import { isoTime } from '../fake/dto'
 import type { UploadInput } from '../fake/library'

@@ -7,7 +7,6 @@
 
 import {
   ALT_FILTERS,
-  type CollectionQuery,
   DEFAULT_SORT,
   FOLDER_PARAM_PATTERN,
   type FolderRef,
@@ -17,8 +16,9 @@ import {
   SIZE_FILTERS,
   SORT_KEYS,
   TYPE_FILTERS,
-} from '../../../../../shared/library-api'
+} from '../../../../../shared/constants'
 import type { LibraryRoutes } from '../../../../../shared/routes/types'
+import type { CollectionQuery } from '../../../../../shared/schemas'
 import type { QueryOf } from './call'
 
 /** What the URL state may hold; every field optional and untrusted. */

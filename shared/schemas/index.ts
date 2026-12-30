@@ -1,6 +1,6 @@
-// Every schema of the contract, each with its type beside it (ADR 0023). Never
-// import this at runtime from the client: use library-api.ts there, which
-// re-exports the types only.
+// Every schema of the contract, each with its type beside it (ADR 0023). The
+// client's production code uses `import type` here, so zod stays out of its
+// bundle.
 
 export * from './collection.ts'
 export * from './errors.ts'

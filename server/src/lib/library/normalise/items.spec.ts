@@ -5,8 +5,8 @@ import {
   tileItems,
   trashItems,
 } from '../../../../../shared/fixtures/index.ts'
-import type { LibraryItemFull } from '../../../../../shared/library-api.ts'
 import {
+  type LibraryItemFull,
   LibraryItemFullSchema,
   LibraryItemTileSchema,
 } from '../../../../../shared/schemas/index.ts'

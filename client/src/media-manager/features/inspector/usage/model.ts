@@ -3,12 +3,12 @@
 // the featured-image warning), and the aggregation of several items' usage
 // into one list of posts with "N selected items" counts.
 
+import type { UsageContext } from '../../../../../../shared/constants'
 import type {
   ItemUsage,
   LibraryItemFull,
-  UsageContext,
   UsageRef,
-} from '../../../../../../shared/library-api'
+} from '../../../../../../shared/schemas'
 import { plural } from '../../../core/ui/announce'
 
 /** How an item is used there, as the panel says it. */

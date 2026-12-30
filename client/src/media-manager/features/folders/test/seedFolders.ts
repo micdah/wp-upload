@@ -1,4 +1,4 @@
-import type { Folder } from '../../../../../../shared/library-api'
+import type { Folder } from '../../../../../../shared/schemas'
 
 // Deterministic synthetic folder lists: the `large` seed profile's 300
 // folders and a 5k stress case. Same shape as the API's

@@ -5,12 +5,12 @@
 
 import {
   IMAGE_LIKE_KINDS,
-  type LibraryItemTile,
   ORIENTATION_RATIO,
   type Orientation,
   SIZE_FILTER_BYTES,
   TYPE_FILTER_KINDS,
-} from '../../../../../shared/library-api'
+} from '../../../../../shared/constants'
+import type { LibraryItemTile } from '../../../../../shared/schemas'
 import type { UrlState } from '../../core/url/codec'
 import type { UrlPatch } from '../../core/url/history'
 

@@ -1,9 +1,9 @@
+import { DEFAULT_SORT } from '../../../../shared/constants.ts'
+import { getCollection } from '../../../../shared/routes/library.ts'
 import {
   type CollectionParams,
-  DEFAULT_SORT,
-} from '../../../../shared/library-api.ts'
-import { getCollection } from '../../../../shared/routes/library.ts'
-import { CollectionParamsSchema } from '../../../../shared/schemas/index.ts'
+  CollectionParamsSchema,
+} from '../../../../shared/schemas/index.ts'
 import { serveCachedRead } from '../../lib/library/cache.ts'
 import {
   type CollectionParams as PluginParams,

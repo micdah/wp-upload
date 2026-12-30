@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { FolderTree } from '../../../../../shared/library-api'
+import type { FolderTree } from '../../../../../shared/schemas'
 import { SORT_LABELS as TOOLBAR_SORT_LABELS } from '../filters/model'
 import { folderPath, SORT_LABELS } from './model'
 

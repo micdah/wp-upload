@@ -6,7 +6,7 @@ import { lazy, Suspense, useLayoutEffect } from 'react'
 import {
   PLUGIN_USABLE_STATES,
   type PluginState,
-} from '../../../../../shared/library-api'
+} from '../../../../../shared/constants'
 import { coreStore, useCore } from '../../core/state'
 import { PluginScreen } from '../../features/system'
 import { Shell } from '../../shell/Shell'

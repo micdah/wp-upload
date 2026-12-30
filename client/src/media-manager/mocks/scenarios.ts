@@ -13,7 +13,7 @@
 // The scenario is remembered for the tab (sessionStorage), so the app's own
 // URL rewrites can drop the parameter without losing it.
 
-import type { PluginState, WpState } from '../../../../shared/library-api'
+import type { PluginState, WpState } from '../../../../shared/constants'
 
 export interface MockSettings {
   scenarios: ScenarioId[]

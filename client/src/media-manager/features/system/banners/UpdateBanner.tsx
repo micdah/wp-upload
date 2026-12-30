@@ -4,7 +4,7 @@
 
 import { Button } from '@mantine/core'
 import { useId, useState } from 'react'
-import type { PluginStatus } from '../../../../../../shared/library-api'
+import type { PluginStatus } from '../../../../../../shared/schemas'
 import { PluginIcon } from '../../../core/ui/icons'
 import { Changelog } from '../shared/Changelog'
 import { PluginDownload } from '../shared/PluginDownload'

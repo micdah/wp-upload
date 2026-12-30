@@ -3,7 +3,7 @@
 // and who can fix it, shows the plugin's own message, and offers Check again.
 
 import { useId } from 'react'
-import type { PluginStatus } from '../../../../../../shared/library-api'
+import type { PluginStatus } from '../../../../../../shared/schemas'
 import { Changelog } from '../shared/Changelog'
 import { NoBundledZip, PluginDownload } from '../shared/PluginDownload'
 import { installedVersion, requiredApi } from '../shared/plugin'

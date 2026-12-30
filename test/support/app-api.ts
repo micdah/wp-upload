@@ -1,7 +1,8 @@
 import type { APIRequestContext } from '@playwright/test'
-import type { JobLookup, UploadJob } from '../../shared/library-api.ts'
 import {
   JobAcceptedSchema,
+  type JobLookup,
+  type UploadJob,
   UploadJobSchema,
 } from '../../shared/schemas/index.ts'
 import { expect } from './fixtures.ts'

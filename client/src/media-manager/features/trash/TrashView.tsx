@@ -26,10 +26,8 @@ import {
   useRef,
   useState,
 } from 'react'
-import type {
-  LibraryItemTile,
-  MediaKind,
-} from '../../../../../shared/library-api'
+import type { MediaKind } from '../../../../../shared/constants'
+import type { LibraryItemTile } from '../../../../../shared/schemas'
 import { registerCenter } from '../../core/collection/centerApi'
 import { useCollection } from '../../core/collection/hooks'
 import { pictureFor } from '../../core/collection/renditions'

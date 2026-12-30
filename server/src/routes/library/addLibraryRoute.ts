@@ -1,5 +1,5 @@
 import type { RouteConfig } from '@hono/zod-openapi'
-import type { PluginFeature } from '../../../../shared/library-api.ts'
+import type { PluginFeature } from '../../../../shared/constants.ts'
 import { addRoute, type RouteContext, type Router } from '../../lib/router.ts'
 import { requireFeature } from './bootstrap.ts'
 

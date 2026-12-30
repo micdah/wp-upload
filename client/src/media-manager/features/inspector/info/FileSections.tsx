@@ -3,7 +3,7 @@
 
 import { TextInput } from '@mantine/core'
 import { type ReactNode, type SyntheticEvent, useRef } from 'react'
-import type { LibraryItemFull } from '../../../../../../shared/library-api'
+import type { LibraryItemFull } from '../../../../../../shared/schemas'
 import { useFolderTree } from '../../../core/data/folderTree'
 import { ChevronDownIcon } from '../../../core/ui/icons'
 import { formatBytes, splitFileName } from '../format'

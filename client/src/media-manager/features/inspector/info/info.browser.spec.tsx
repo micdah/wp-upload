@@ -11,7 +11,7 @@ import { fullItems } from '../../../../../../shared/fixtures/items'
 import type {
   Bootstrap,
   LibraryItemFull,
-} from '../../../../../../shared/library-api'
+} from '../../../../../../shared/schemas'
 import { registerCoreCommands } from '../../../app/runtime'
 import { implementCommand } from '../../../core/commands/registry'
 import { libraryKeys } from '../../../core/data/keys'

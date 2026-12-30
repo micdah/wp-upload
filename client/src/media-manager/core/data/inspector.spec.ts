@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import type {
   LibraryItemFull,
   LibraryItemTile,
-} from '../../../../../shared/library-api'
+} from '../../../../../shared/schemas'
 import { collectionQueryOptions } from './collection'
 import { saveItemMeta } from './inspector'
 import { knownRev } from './invalidate'

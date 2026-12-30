@@ -1,5 +1,4 @@
-import type { Facets } from '../../shared/library-api.ts'
-import { UsageResponseSchema } from '../../shared/schemas/index.ts'
+import { type Facets, UsageResponseSchema } from '../../shared/schemas/index.ts'
 import { expect, apiTest as test } from '../support/fixtures.ts'
 import {
   anonymous,

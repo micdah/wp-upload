@@ -7,11 +7,11 @@
 import { UnstyledButton } from '@mantine/core'
 import { useQueryClient } from '@tanstack/react-query'
 import { type ReactNode, useEffect } from 'react'
+import type { MediaKind } from '../../../../../shared/constants'
 import type {
   LibraryItemFull,
   LibraryItemTile,
-  MediaKind,
-} from '../../../../../shared/library-api'
+} from '../../../../../shared/schemas'
 import { useItem } from '../../core/collection/hooks'
 import { pictureFor } from '../../core/collection/renditions'
 import { runCommand } from '../../core/commands/registry'

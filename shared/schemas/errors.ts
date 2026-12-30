@@ -1,6 +1,7 @@
 // The error envelope and per-item failures.
 
-import { id, named, z } from './primitives.ts'
+import { z } from '@hono/zod-openapi'
+import { id, named } from './primitives.ts'
 
 export const ApiErrorSchema = named(
   'ApiError',

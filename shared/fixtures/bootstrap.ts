@@ -10,7 +10,7 @@ import type {
   SiteInfo,
   UploadConfig,
   WpUser,
-} from '../library-api.ts'
+} from '../schemas/index.ts'
 
 const rev = '1795867200000'
 const features = [

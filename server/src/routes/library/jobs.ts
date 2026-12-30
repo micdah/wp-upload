@@ -1,5 +1,6 @@
-import type { JobKind, JobsResponse } from '../../../../shared/library-api.ts'
+import type { JobKind } from '../../../../shared/constants.ts'
 import { getJobs } from '../../../../shared/routes/library.ts'
+import type { JobsResponse } from '../../../../shared/schemas/index.ts'
 import { sendNoStore } from '../../lib/library/cache.ts'
 import { lookupJob } from '../../lib/library/jobs.ts'
 import { createRouter } from '../../lib/router.ts'

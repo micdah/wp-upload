@@ -1,7 +1,7 @@
 // Wording about the companion plugin shared by the screens and banners.
 
-import type { PluginStatus } from '../../../../../../shared/library-api'
-import { PLUGIN_FEATURES_MISSING_MESSAGE } from '../../../../../../shared/plugin-api'
+import { PLUGIN_FEATURES_MISSING_MESSAGE } from '../../../../../../shared/constants'
+import type { PluginStatus } from '../../../../../../shared/schemas'
 
 /** What an optional plugin feature gives the user, by `features[]` name. */
 const FEATURE_NAMES: Record<string, string> = {

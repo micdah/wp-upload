@@ -22,7 +22,7 @@ import {
   useRef,
 } from 'react'
 import { useStore } from 'zustand'
-import type { FolderRef } from '../../../../../shared/library-api'
+import type { FolderRef } from '../../../../../shared/constants'
 import {
   coreStore,
   FOLDER_WIDTH,

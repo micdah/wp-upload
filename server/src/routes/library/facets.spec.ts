@@ -1,8 +1,11 @@
 import request from 'supertest'
 import { afterEach, describe, expect, it } from 'vitest'
 import { facetsUncategorizedMissingAlt } from '../../../../shared/fixtures/index.ts'
-import type { FacetControls, Facets } from '../../../../shared/library-api.ts'
-import { FacetsSchema } from '../../../../shared/schemas/index.ts'
+import {
+  type FacetControls,
+  type Facets,
+  FacetsSchema,
+} from '../../../../shared/schemas/index.ts'
 import {
   callsTo,
   fakeLibrary,

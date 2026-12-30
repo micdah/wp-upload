@@ -20,7 +20,7 @@
 
 import type { QueryClient } from '@tanstack/react-query'
 import { createStore } from 'zustand/vanilla'
-import type { SiteUploadConfig } from '../../../../../shared/library-api'
+import type { SiteUploadConfig } from '../../../../../shared/schemas'
 import { centerApi } from '../../core/collection/centerApi'
 import { notifyCommandsChanged } from '../../core/commands/registry'
 import { jobPollMsOf } from '../../core/data/client'

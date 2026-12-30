@@ -14,7 +14,7 @@ import {
   type MediaKind,
   TYPE_FILTER_KINDS,
   type TypeFilter,
-} from '../../../../../shared/library-api'
+} from '../../../../../shared/constants'
 import { tileUploadStore } from './tileState'
 
 export interface PendingRow {

@@ -16,12 +16,12 @@
 import { ActionIcon, Button } from '@mantine/core'
 import { useQueryClient } from '@tanstack/react-query'
 import { Fragment, useEffect, useMemo, useRef } from 'react'
+import type { UsageContext } from '../../../../../../shared/constants'
 import type {
   LibraryItemFull,
   PostRef,
-  UsageContext,
   UsageRef,
-} from '../../../../../../shared/library-api'
+} from '../../../../../../shared/schemas'
 import { useCollection, useItem } from '../../../core/collection/hooks'
 import { useFacets } from '../../../core/data/facets'
 import { type UsageEntry, useUsage } from '../../../core/data/inspector'

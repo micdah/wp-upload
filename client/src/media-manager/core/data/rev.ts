@@ -11,7 +11,7 @@ import {
   useQueryClient,
 } from '@tanstack/react-query'
 import { useSyncExternalStore } from 'react'
-import type { RevResponse } from '../../../../../shared/library-api'
+import type { RevResponse } from '../../../../../shared/schemas'
 import { libraryApi } from './api'
 import {
   backoffDelay,

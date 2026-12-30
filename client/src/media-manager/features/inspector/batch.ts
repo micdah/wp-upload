@@ -19,7 +19,7 @@ import type { QueryClient } from '@tanstack/react-query'
 import type {
   LibraryItemFull,
   LibraryItemTile,
-} from '../../../../../shared/library-api'
+} from '../../../../../shared/schemas'
 import { getCurrentCollection } from '../../core/collection/hooks'
 import { isLibraryError } from '../../core/data/errors'
 import {

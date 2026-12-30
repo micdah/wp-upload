@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { ImageSource } from '../../../../../shared/library-api'
+import type { ImageSource } from '../../../../../shared/schemas'
 import {
   pickSource,
   pictureFor,

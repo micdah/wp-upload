@@ -3,14 +3,9 @@
 // the facet counts.
 
 import {
-  type CollectionParams,
-  type CollectionQuery,
   DEFAULT_SORT,
-  type FacetControls,
-  type FacetCounts,
   IMAGE_LIKE_KINDS,
   type MediaKind,
-  type MonthCount,
   ORIENTATION_RATIO,
   type Orientation,
   SIZE_FILTER_BYTES,
@@ -20,7 +15,14 @@ import {
   TYPE_FILTER_KINDS,
   TYPE_FILTERS,
   type TypeFilter,
-} from '../../../../../shared/library-api.ts'
+} from '../../../../../shared/constants.ts'
+import type {
+  CollectionParams,
+  CollectionQuery,
+  FacetControls,
+  FacetCounts,
+  MonthCount,
+} from '../../../../../shared/schemas/index.ts'
 import type { FakeItem } from './types.ts'
 
 const NO_FILTERS = {

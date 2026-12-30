@@ -11,9 +11,11 @@ import {
 } from 'axios'
 import { expect, vi } from 'vitest'
 import { pluginInfo } from '../../../../shared/fixtures/index.ts'
-import type { LibraryItemFull } from '../../../../shared/library-api.ts'
-import type { WpuField } from '../../../../shared/plugin-api.ts'
 import { libraryRoutes } from '../../../../shared/routes/index.ts'
+import type {
+  LibraryItemFull,
+  WpuField,
+} from '../../../../shared/schemas/index.ts'
 import { wpAxios } from '../../config/wpClient.ts'
 import { errorHandler } from '../../middleware/errorHandler.ts'
 import {

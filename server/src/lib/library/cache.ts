@@ -1,12 +1,12 @@
 import crypto from 'node:crypto'
 import type { RouteConfig } from '@hono/zod-openapi'
 import type { Context } from 'hono'
-import {
-  type IndexStatus,
-  LIBRARY_REV_HEADER,
-} from '../../../../shared/library-api.ts'
-import type { PluginInfo } from '../../../../shared/plugin-api.ts'
+import { LIBRARY_REV_HEADER } from '../../../../shared/constants.ts'
 import type { ResponseBody } from '../../../../shared/routes/types.ts'
+import type {
+  IndexStatus,
+  PluginInfo,
+} from '../../../../shared/schemas/index.ts'
 import {
   type CallOptions,
   pluginClient,

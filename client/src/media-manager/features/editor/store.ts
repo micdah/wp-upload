@@ -6,7 +6,7 @@ import { createStore, useStore } from 'zustand'
 import type {
   LibraryItemFull,
   LibraryItemTile,
-} from '../../../../../shared/library-api'
+} from '../../../../../shared/schemas'
 import { withVersion } from '../../core/collection/renditions'
 import type { InspectorTab } from '../../core/state/store'
 import { createSession, type Session } from './session'

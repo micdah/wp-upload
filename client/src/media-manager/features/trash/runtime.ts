@@ -3,7 +3,7 @@
 // folder the user came to the Trash from, where leaving it goes.
 
 import type { QueryClient } from '@tanstack/react-query'
-import type { FolderRef } from '../../../../../shared/library-api'
+import type { FolderRef } from '../../../../../shared/constants'
 import { urlStore } from '../../core/url/useUrlState'
 
 let client: QueryClient | null = null

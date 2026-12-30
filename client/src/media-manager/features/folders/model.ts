@@ -13,11 +13,8 @@
 //   search, the two count modes, the delete confirm's numbers, the Move
 //   dialog's paths, and FileBird's name normalisation.
 
-import {
-  type Folder,
-  type FolderUpdateRequest,
-  LIMITS,
-} from '../../../../../shared/library-api'
+import { LIMITS } from '../../../../../shared/constants'
+import type { Folder, FolderUpdateRequest } from '../../../../../shared/schemas'
 
 /** The top level's parent id, as in the API (`Folder.parent`). */
 export const ROOT_ID = 0

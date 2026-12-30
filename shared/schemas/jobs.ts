@@ -1,5 +1,6 @@
 // Image operations and background jobs.
 
+import { z } from '@hono/zod-openapi'
 import { EDIT_TARGETS, JOB_STATES, LIMITS } from '../constants.ts'
 import { ApiErrorSchema, ItemFailureSchema } from './errors.ts'
 import { LibraryItemFullSchema, LibraryItemTileSchema } from './items.ts'
@@ -11,7 +12,6 @@ import {
   jobIdListParam,
   named,
   orNull,
-  z,
 } from './primitives.ts'
 
 // ---------------------------------------------------------------------------

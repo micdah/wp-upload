@@ -14,10 +14,8 @@ import {
   useId,
   useMemo,
 } from 'react'
-import type {
-  LibraryItemFull,
-  MediaKind,
-} from '../../../../../shared/library-api'
+import type { MediaKind } from '../../../../../shared/constants'
+import type { LibraryItemFull } from '../../../../../shared/schemas'
 import { useCollection } from '../../core/collection/hooks'
 import { pictureFor } from '../../core/collection/renditions'
 import type { DescriptionMode } from '../../core/data/inspector'

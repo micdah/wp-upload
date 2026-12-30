@@ -28,9 +28,10 @@ npm workspaces (`server`, `client`, `test`, `plugin`) plus:
   (one directory per area), `theme/`, `mocks/` (the fake library for the mock build and tests). It talks to
   the server only through `api/library/...` and the `session` endpoint.
 - `shared/` — the API contract (ADR 0023): zod schemas with their inferred types (`schemas/`), the routes
-  declared from them (`routes/`), constants and fixtures. The client imports `library-api.ts` and
-  `plugin-api.ts`, which hold constants and types only, and `import type` for the rest: zod must never reach its
-  bundle. After changing a schema or route run `npm run openapi`, which writes `docs/openapi.json`.
+  declared from them (`routes/`), `constants.ts` and fixtures. At runtime the client imports only
+  `constants.ts`; from the rest it uses `import type`, because zod must never reach its bundle. In `shared/`
+  only an `index.ts` re-exports. After changing a schema or route run `npm run openapi`, which writes
+  `docs/openapi.json`.
 - `plugin/` — the companion plugin (`wp-upload-companion/`), its single-file build, PHPStan rules and
   changelog.
 - `test/` — the integration suite (Playwright), one folder per feature: browser specs against the production

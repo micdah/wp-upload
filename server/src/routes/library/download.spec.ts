@@ -6,7 +6,7 @@ import { AxiosError, AxiosHeaders, type AxiosRequestConfig } from 'axios'
 import request from 'supertest'
 import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { fullItems } from '../../../../shared/fixtures/index.ts'
-import type { LibraryItemFull } from '../../../../shared/library-api.ts'
+import type { LibraryItemFull } from '../../../../shared/schemas/index.ts'
 import { env, type TrustedHost } from '../../config/env.ts'
 import {
   contentDisposition,

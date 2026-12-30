@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import type { Folder } from '../../../../../shared/library-api'
+import type { Folder } from '../../../../../shared/schemas'
 import {
   AVAILABLE,
   type Availability,

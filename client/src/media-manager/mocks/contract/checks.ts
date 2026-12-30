@@ -15,14 +15,16 @@
 
 import type { z } from 'zod'
 import {
-  type Bootstrap,
-  type CollectionResponse,
   LIBRARY_REV_HEADER,
   LIMITS,
   PLUGIN_USABLE_STATES,
   ROW_STRIDE,
   SORT_KEYS,
-} from '../../../../../shared/library-api.ts'
+} from '../../../../../shared/constants.ts'
+import type {
+  Bootstrap,
+  CollectionResponse,
+} from '../../../../../shared/schemas/index.ts'
 import * as S from '../../../../../shared/schemas/index.ts'
 
 /** The matchers the checks use; Vitest's and Playwright's `expect` both fit. */

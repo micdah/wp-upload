@@ -1,6 +1,6 @@
 import fs from 'node:fs'
 import path from 'node:path'
-import { PLUGIN_SLUG } from '../../../../shared/plugin-api.ts'
+import { PLUGIN_SLUG } from '../../../../shared/constants.ts'
 import { downloadPlugin } from '../../../../shared/routes/library.ts'
 import { matchesIfNoneMatch } from '../../lib/library/cache.ts'
 import { LibraryError } from '../../lib/library/errors.ts'

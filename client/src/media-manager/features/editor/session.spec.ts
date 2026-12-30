@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { EditRequest } from '../../../../../shared/library-api'
+import type { EditRequest } from '../../../../../shared/schemas'
 import {
   canRedo,
   canUndo,

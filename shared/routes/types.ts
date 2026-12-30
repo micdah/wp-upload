@@ -1,8 +1,7 @@
 // The request and response types of a route, for the server's handlers and the
 // client's calls. Types only.
 
-import type { RouteConfig } from '@hono/zod-openapi'
-import type { z } from '../schemas/primitives.ts'
+import type { RouteConfig, z } from '@hono/zod-openapi'
 import type * as libraryRoutes from './library.ts'
 
 type SuccessStatus = 200 | 201 | 202

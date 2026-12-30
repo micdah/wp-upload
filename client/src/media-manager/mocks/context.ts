@@ -4,6 +4,10 @@
 // request time, so a scenario switch or a test reset needs no new handlers.
 
 import {
+  PLUGIN_FEATURES_MISSING_MESSAGE,
+  PLUGIN_FEATURES_OPTIONAL,
+} from '../../../../shared/constants'
+import {
   authorUser,
   bootstrapByPluginState,
   bootstrapWpAuthFailed,
@@ -15,11 +19,7 @@ import type {
   Bootstrap,
   FileBirdInfo,
   PluginStatus,
-} from '../../../../shared/library-api'
-import {
-  PLUGIN_FEATURES_MISSING_MESSAGE,
-  PLUGIN_FEATURES_OPTIONAL,
-} from '../../../../shared/plugin-api'
+} from '../../../../shared/schemas'
 import type { MediaUrls } from './fake/dto'
 import { generateDataset } from './fake/generate'
 import { FakeLibrary } from './fake/library'

@@ -1,4 +1,4 @@
-import { DEFAULT_POSTS_LIMIT } from '../../../../shared/library-api.ts'
+import { DEFAULT_POSTS_LIMIT } from '../../../../shared/constants.ts'
 import { getPosts } from '../../../../shared/routes/library.ts'
 import { env } from '../../config/env.ts'
 import { sendNoStore } from '../../lib/library/cache.ts'

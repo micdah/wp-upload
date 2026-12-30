@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { MEDIA_KINDS, ROW_STRIDE } from '../../../../../shared/library-api'
+import { MEDIA_KINDS, ROW_STRIDE } from '../../../../../shared/constants'
 import {
   aspectRatio,
   captureScrollAnchor,

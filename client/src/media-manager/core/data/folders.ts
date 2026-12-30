@@ -18,7 +18,7 @@ import type {
   FolderMutationResponse,
   FolderTree,
   FolderUpdateRequest,
-} from '../../../../../shared/library-api'
+} from '../../../../../shared/schemas'
 import { libraryApi } from './api'
 import {
   type BulkAssignOutcome,

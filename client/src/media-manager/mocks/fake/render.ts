@@ -3,7 +3,10 @@
 // Browser only (createImageBitmap, OffscreenCanvas); elsewhere, and for a
 // file the browser can't decode, the bytes stay as they are.
 
-import type { EditOp, EditRequest } from '../../../../../shared/library-api.ts'
+import type {
+  EditOp,
+  EditRequest,
+} from '../../../../../shared/schemas/index.ts'
 
 export type RenderImage = (
   source: Blob,

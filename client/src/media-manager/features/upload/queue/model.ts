@@ -3,11 +3,11 @@
 // media manager's job states, rejections from bootstrap limits and held
 // duplicates.
 
+import type { MediaKind } from '../../../../../../shared/constants'
 import type {
   DuplicateMatch,
-  MediaKind,
   UploadJobResult,
-} from '../../../../../../shared/library-api'
+} from '../../../../../../shared/schemas'
 
 /** Kept from the earlier upload page, so an existing setting carries over. */
 export const CONCURRENCY_KEY = 'wp-upload.concurrency'

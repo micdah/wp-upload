@@ -6,7 +6,7 @@ import type { QueryClient } from '@tanstack/react-query'
 import type {
   ItemMetaSnapshot,
   LibraryItemFull,
-} from '../../../../../shared/library-api'
+} from '../../../../../shared/schemas'
 import { seedItems, toTile, updateCachedItems } from './items'
 
 /**

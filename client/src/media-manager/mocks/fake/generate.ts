@@ -6,7 +6,7 @@
 // Used by the `large` mock scenario. Runs in plain Node (no Vite), hence the
 // `.ts` import extensions.
 
-import type { MediaKind } from '../../../../../shared/library-api.ts'
+import type { MediaKind } from '../../../../../shared/constants.ts'
 import { createRandom, type Random } from './random.ts'
 import type {
   FakeDataset,

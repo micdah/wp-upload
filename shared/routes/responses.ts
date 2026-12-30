@@ -1,9 +1,9 @@
 // Response declarations the routes share: JSON bodies, and the errors a route
 // can answer, each with its status and meaning.
 
+import type { z } from '@hono/zod-openapi'
 import type { ErrorCode } from '../constants.ts'
 import { ApiErrorSchema } from '../schemas/errors.ts'
-import type { z } from '../schemas/primitives.ts'
 
 /** A JSON answer. */
 export function json<T extends z.ZodType>(description: string, schema: T) {

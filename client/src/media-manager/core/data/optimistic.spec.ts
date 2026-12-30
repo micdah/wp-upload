@@ -5,7 +5,7 @@ import type {
   FolderTree,
   LibraryItemFull,
   LibraryItemTile,
-} from '../../../../../shared/library-api'
+} from '../../../../../shared/schemas'
 import { libraryApi } from './api'
 import {
   allIds,
