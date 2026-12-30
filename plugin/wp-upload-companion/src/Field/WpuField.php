@@ -20,7 +20,7 @@ final class WpuField {
 
 	public const NAME = 'wpu';
 
-	/** `WpuField` in shared/plugin-api.ts, in that order. */
+	/** `WpuField` in shared/schemas/plugin.ts, in that order. */
 	public const KEYS = array(
 		'kind',
 		'width',

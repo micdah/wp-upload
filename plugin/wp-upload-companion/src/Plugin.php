@@ -19,7 +19,7 @@ final class Plugin {
 
 	public const REST_NAMESPACE = 'wp-upload/v1';
 
-	/** `PLUGIN_FEATURES` in shared/library-api.ts: the order /info lists them in. */
+	/** `PLUGIN_FEATURES` in shared/constants.ts: the order /info lists them in. */
 	public const FEATURE_ORDER = array(
 		'collection',
 		'facets',
