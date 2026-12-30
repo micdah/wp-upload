@@ -13,9 +13,13 @@ import type {
 import { type HttpMethod, type RequestOptions, request } from './http'
 
 type Method = Lowercase<HttpMethod>
-type PathOf<M extends Method> = Extract<LibraryRoute, { method: M }>['path']
+type WithoutSlash<Path> = Path extends `/${infer Rest}` ? Rest : never
+/** Without the leading slash, like every URL the client uses. */
+type PathOf<M extends Method> = WithoutSlash<
+  Extract<LibraryRoute, { method: M }>['path']
+>
 type RouteTable = {
-  [R in LibraryRoute as `${R['method']} ${R['path']}`]: R
+  [R in LibraryRoute as `${R['method']} ${WithoutSlash<R['path']>}`]: R
 }
 type RouteOf<M extends Method, P extends string> = RouteTable[`${M} ${P}` &
   keyof RouteTable]

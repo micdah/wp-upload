@@ -17,9 +17,9 @@ function recordRequests() {
 describe('call', () => {
   it('fills the path, writes lists with commas and leaves out nulls', async () => {
     const fetch = recordRequests()
-    await call('get', '/items', { query: { ids: [3, 1], view: null } })
-    await call('patch', '/items/{id}', { params: { id: 7 }, body: { alt: '' } })
-    await call('delete', '/upload/jobs/{id}', { params: { id: 'a/b' } })
+    await call('get', 'items', { query: { ids: [3, 1], view: null } })
+    await call('patch', 'items/{id}', { params: { id: 7 }, body: { alt: '' } })
+    await call('delete', 'upload/jobs/{id}', { params: { id: 'a/b' } })
     expect(fetch.mock.calls.map(([url, init]) => [init?.method, url])).toEqual([
       ['GET', 'api/library/items?ids=3,1'],
       ['PATCH', 'api/library/items/7'],
@@ -32,15 +32,15 @@ describe('call', () => {
     // Checked by the typecheck: an unused expectation is an error there.
     const _compileOnly = () => {
       // @ts-expect-error no such route
-      call('get', '/nope', {})
+      call('get', 'nope', {})
       // @ts-expect-error the ids are required
-      call('get', '/usage', { query: {} })
+      call('get', 'usage', { query: {} })
       // @ts-expect-error an unknown parameter
-      call('get', '/facets', { query: { density: 3 } })
+      call('get', 'facets', { query: { density: 3 } })
       // @ts-expect-error a body of the wrong shape
-      call('post', '/items/delete', { body: { ids: [1], mode: 'purge' } })
+      call('post', 'items/delete', { body: { ids: [1], mode: 'purge' } })
       // @ts-expect-error the id of the path is missing
-      call('patch', '/items/{id}', { body: { alt: 'x' } })
+      call('patch', 'items/{id}', { body: { alt: 'x' } })
     }
   })
 })
