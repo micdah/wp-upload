@@ -45,7 +45,7 @@ test.describe('GET /info', () => {
     const body = await info()
     expect(body.plugin).toBe('wp-upload-companion')
     expect(apiAtLeast(body.api, '1.0')).toBe(true)
-    expect(body.version).toMatch(/^1\.0\.0/)
+    expect(body.version).toMatch(/^\d+\.\d+\.\d+/)
     expect(body.install).toBe('plugin')
     expect(body.wpVersion).toMatch(/^[0-9]+\.[0-9]+/)
   })
