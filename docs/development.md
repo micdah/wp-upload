@@ -10,7 +10,8 @@ How to run the app locally, test it, and release it. How the app is built is in
 - **Docker** (with Compose) for the stack: WordPress, the integration tests and the production image run in
   it, as do the plugin's PHP checks.
 
-Without Docker, the mock build and the unit tests still work.
+Without Docker, the mock build and the unit tests still work; the client's browser tests then run directly on
+the machine.
 
 ## Running the app
 
@@ -147,7 +148,6 @@ PHPStan level 8 with WordPress stubs and a rule against SQL built outside `prepa
 ```sh
 npm run test -w client                     # client unit tests (Node, Chromium, WebKit)
 npm run test -w client -- --changed master # only those the change since master can affect
-npm run test:client:container              # the same in the tests image (see below)
 npm run test -w server
 npm run test:scripts                       # the repo scripts' own tests
 
@@ -171,15 +171,17 @@ unset WPU_PLUGIN_DIR
 npm run stack:reset                        # back to the current build (a restore)
 ```
 
-**WebKit needs its system libraries.** Playwright's WebKit runs on the distributions Playwright supports
-(Ubuntu and Debian, as in CI). Elsewhere, run the client's tests in the stack's tests image with
-`npm run test:client:container`; it needs no running stack.
+**Tests yield the CPU.** The client's `test` and `test:browser` scripts run in the stack's `unit` container
+(`dev/client-tests.sh`), and every service of the test stack has the lowest CPU share there is. A run uses the
+whole machine when it is idle, and gives way to other containers and system services when it isn't. Programs
+started from a terminal still share the CPU with it. The dev stack keeps the normal share.
 
-**The client's test runner** runs Vitest in a private network namespace on Linux (the client's `test`
-scripts, `client/scripts/isolated-network.mjs`). Docker adds and removes host network interfaces whenever
-any stack starts or stops a container, and Chromium fails requests in flight on every such change, which
-broke test imports at random. The namespace fixes its own addresses before the browser starts for the same
-reason. Where the namespace can't be created (containers, CI), the tests run as before.
+The client's tests need no running stack, but they leave a network, an image and a volume of dependencies
+behind. Before deleting a worktree, remove them, along with its test stack and that stack's data, with
+`dev/compose --profile tests --profile php down --volumes --rmi local`.
+
+In CI, and where Docker isn't installed, the client's tests run directly. On Linux,
+Playwright's WebKit then works only on the distributions Playwright supports (Ubuntu and Debian).
 
 Before a change is done, run CI's checks (see [CI](#ci)).
 
@@ -215,7 +217,8 @@ The reasons are in ADR 0020.
   query client, the page's requests, the DOM), so the app has no hooks for it.
 - **Wait for signals, not time.** Wait for what the app shows (a tile, a lazy feature's root, an
   announcement), never a fixed sleep. The browser specs' default wait for the UI is raised suite-wide, and it
-  holds for lazy chunks even under heavy machine load; a lazy feature needs no longer wait of its own.
+  holds for lazy chunks on a busy machine; a lazy feature needs no longer wait of its own. Only when other
+  services take most of the CPU can a local run exceed it ([ADR 0020](adr/0020-testing-strategy.md)).
 - **Don't repeat a unit test in an integration test.**
 - **Integration tests clean up after themselves** and restore any variant they switch, even after a failure.
   They leave the app first, so it doesn't refetch what the cleanup removes. The shared fixtures remove the

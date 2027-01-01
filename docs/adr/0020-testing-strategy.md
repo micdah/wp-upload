@@ -26,6 +26,9 @@ step with CI. Wall-clock budgets measured on a busy, shared machine measure the 
   snapshot.
 - **CI does what CI is good at.** It splits the integration suite over parallel jobs with Playwright's
   sharding and caches the seed snapshot. Locally the suite runs on one stack, one test at a time.
+- **Tests yield the CPU.** Development happens on a machine that also runs other services, so the client's
+  browser tests and the test stack run in containers with the lowest CPU share. CI's runners do nothing else,
+  so there the client's tests run directly.
 - **No TLS in tests.** The test browser opens the app at `localhost`, which browsers treat as a secure
   context, so service workers and the clipboard work without certificates.
 - **Zero flaky tests.** A test that fails once is a bug: its root cause is found and fixed, and the fix is
@@ -55,6 +58,8 @@ step with CI. Wall-clock budgets measured on a busy, shared machine measure the 
   runners, and most of the fake-library end-to-end checks repeated component tests.
 - **A TLS-terminating proxy and a dev CA in the test stack.** Replaced: it only proved what localhost already
   gives the browser, and cost certificate handling in every container.
+- **Running the browser tests on the host with `nice`.** It has no effect on services in containers: the kernel
+  divides the CPU between control groups first, and `nice` only orders processes within one.
 - **Timing budgets and a performance tier.** Replaced: wall-clock checks were noisy on shared machines, ran
   only on request, and measured Chromium on a desktop, so they missed what mattered on the target devices.
 - **Rerunning failed tests** to get green. Hides real races; rejected.
@@ -64,12 +69,16 @@ step with CI. Wall-clock budgets measured on a busy, shared machine measure the 
 
 ## Consequences
 
-- Contributors need Docker for the integration tests; unit tests run without it.
+- Contributors need Docker for the integration tests. The client's browser tests use it where it is installed;
+  the other unit tests run without it.
 - A full local integration run is serial and slower than CI's sharded run.
 - Nothing proves the production image behind a TLS-terminating proxy; the session cookie's `Secure` flag is
   covered by a unit test.
 - Overlapping integration runs from several worktrees share the machine's CPUs; a slowdown that fails a test
   is treated as a flake and root-caused.
+- Yielding the CPU has a price: while other services take most of it, a local run of the client's browser
+  tests can hit its time limits. This is the one exception to the zero-flake rule: such a failure says nothing
+  about the code, and CI decides.
 - Every flake costs an investigation; in exchange, a red run means something.
 - The settled signal sees only work already under way: what starts after a timer, a lazy chunk or an image
   load isn't in it, so a test that relies on such work waits for what it shows.
