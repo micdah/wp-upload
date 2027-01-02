@@ -31,8 +31,14 @@ x-app-credentials: &app-credentials
   AUTH_PASSWORD: dev-password
   SESSION_SECRET: wp-upload-dev-stack-session-secret-not-for-production
 
+# The lowest CPU share there is. A test run keeps every core busy, the app, WordPress and the
+# database included; this makes it give way to the machine's other containers and services.
+x-low-priority: &low-priority
+  cpu_shares: 2
+
 services:
   db:
+    <<: *low-priority
     image: mariadb:11.4.14@sha256:a106fece95d9c406df814614fb6c7922df0687a04b38810c794223e12758eca0
     environment:
       MARIADB_DATABASE: wordpress
@@ -49,6 +55,7 @@ services:
       retries: 60
 
   wordpress:
+    <<: *low-priority
     image: wordpress:7.2.0-php8.3-apache@sha256:02ef7e6591ddaf2d34d17412c4b2119a49097a125739e59ff4cac4c7866e47e8
     depends_on:
       db:
@@ -80,6 +87,7 @@ services:
 
   # The production image, built from the repo's own Dockerfile.
   app:
+    <<: *low-priority
     build:
       context: ..
       dockerfile: Dockerfile
@@ -108,6 +116,7 @@ services:
 
   # Serves the app under /wp-upload/ with the prefix stripped (the "any sub-path" rule).
   proxy:
+    <<: *low-priority
     image: nginx:1.31.11-alpine@sha256:25a0ee122bb000ec1286aa01f6dd34c8e01fb1a2c730e723398c513093cdc2c8
     depends_on:
       app:
@@ -124,6 +133,7 @@ services:
   # the app at http://localhost/wp-upload/: localhost is a secure context (service workers, the
   # clipboard) without TLS. Docker's DNS still resolves `wordpress` and `app`.
   tests:
+    <<: *low-priority
     profiles: [tests]
     build:
       context: .
@@ -149,9 +159,10 @@ services:
       # node_modules for Linux in the container; the host's never leak in.
       - tests_node_modules:/repo/node_modules
 
-  # The client's unit tests in the same image, for hosts where Playwright's WebKit doesn't run:
-  # `npm run test:client:container`. Its own network, so it never needs the stack.
+  # The client's tests in the same image (client-tests.sh). Its own network, so it never needs
+  # the stack.
   unit:
+    <<: *low-priority
     profiles: [tests]
     build:
       context: .
@@ -174,6 +185,7 @@ services:
 
   # One-off: install, seed, snapshots. dev/seed.sh runs `docker compose run --rm wpcli ...`.
   wpcli:
+    <<: *low-priority
     image: wordpress:cli-3.0.1-php8.3@sha256:50ab25a2d8495c847057edad73787e26b8246c984d238090efe0cc001e93897c
     profiles: [tools]
     # www-data in the Debian-based wordpress image is 33; the Alpine cli image's is 82.
@@ -193,6 +205,7 @@ services:
 
   # `npm run check:plugin`: `php -l` on the oldest and newest supported PHP versions.
   php81:
+    <<: *low-priority
     profiles: [php]
     image: php:8.1.34-cli@sha256:76e563191d1ade120313a8736df24154d21da5155c0756f147c0b01bd19d9087
     working_dir: /repo
@@ -202,6 +215,7 @@ services:
   # The shipped plugin must still parse on PHP 7.4, so the entry file's minimum check can
   # run and log on old sites. Only the shipped files are linted on it.
   php74:
+    <<: *low-priority
     profiles: [php]
     image: php:7.4.33-cli@sha256:620a6b9f4d4feef2210026172570465e9d0c1de79766418d3affd09190a7fda5
     working_dir: /repo
@@ -210,6 +224,7 @@ services:
 
   # Also runs PHPStan, from the vendor directory the `composer` one-off installs.
   php84:
+    <<: *low-priority
     profiles: [php]
     image: php:8.4.29-cli@sha256:d651ca5519da2540f5c7c90488f6e6296a8a768abe6d379a6f53b73d5c413b89
     working_dir: /repo
@@ -220,6 +235,7 @@ services:
   # One-off: installs plugin/composer.lock (PHPStan and the WordPress stubs, dev-only). The
   # vendor directory is a named volume, so nothing lands in the repo.
   composer:
+    <<: *low-priority
     profiles: [php]
     image: composer:2.11.4@sha256:e9b7acaf51666397cca0df2e570b7e1bf01a3bb8154737244025b6e215baaa0e
     working_dir: /repo/plugin

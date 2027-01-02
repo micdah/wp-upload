@@ -4,8 +4,16 @@
 x-dev-site-url: &dev-site-url
   WPU_SITE_URL: http://localhost:${WPU_WP_PORT:-8080}
 
+# Someone is waiting for this WordPress: Docker's default CPU share.
+x-normal-priority: &normal-priority
+  cpu_shares: 1024
+
 services:
+  db:
+    <<: *normal-priority
+
   wordpress:
+    <<: *normal-priority
     environment:
       <<: *dev-site-url
     ports:
@@ -14,6 +22,7 @@ services:
       - ../plugin/wp-upload-companion:/var/www/html/wp-content/plugins/wp-upload-companion:ro
 
   wpcli:
+    <<: *normal-priority
     environment:
       <<: *dev-site-url
     volumes:

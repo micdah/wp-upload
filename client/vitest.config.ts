@@ -16,8 +16,7 @@ import { browserCommands } from './vitest.commands.ts'
 //
 // Both start MSW (test/setup/*.ts), and any request to the app's own API
 // that no handler answers fails the test. `npm run test -w client` runs both;
-// `vitest run --project unit` (or `browser`, or `'browser (webkit)'`) runs
-// one.
+// add `-- --project unit` (or `browser`, or `'browser (webkit)'`) for one.
 
 const setupDir = './src/media-manager/test/setup'
 const webkitSpecs = 'src/**/*.webkit.browser.spec.{ts,tsx}'

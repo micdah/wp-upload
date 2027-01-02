@@ -56,7 +56,7 @@ The rest of CI Test (details in `docs/development.md`):
 ```sh
 npm run typecheck              # every workspace
 npm run test -w client         # all client unit tests (Node, Chromium, WebKit); `-- --changed master` while working
-                               # (`npm run test:client:container` where WebKit can't run on the host)
+                               # (in a container that yields the CPU to other services)
 npm run test:scripts
 npm run check:plugin           # plugin build, php -l, PHPStan (Docker)
 npm run stack:up               # once: build, start and seed this worktree's test stack
