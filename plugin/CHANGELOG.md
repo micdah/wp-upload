@@ -9,6 +9,10 @@ owners: `plugin/scripts/build.mjs` turns those sections into the zip's `changelo
 on its update screens as plain text, so items use no Markdown. Sections without a date, such as
 "Unreleased", are skipped.
 
+## 1.0.1 (2026-12-30)
+
+- Internal housekeeping only. Nothing changes on your site, so update whenever it suits you.
+
 ## 1.0.0 (2026-12-18)
 
 - The first release of the companion plugin for the WordPress Media Uploader app. The app needs it: it

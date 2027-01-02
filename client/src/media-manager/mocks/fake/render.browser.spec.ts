@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { EditRequest } from '../../../../../shared/library-api'
+import type { EditRequest } from '../../../../../shared/schemas'
 import { renderEditedImage } from './render'
 
 // Pixels in, pixels out: a red|blue image through the mock's edit drawing.

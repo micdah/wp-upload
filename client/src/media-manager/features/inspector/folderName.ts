@@ -3,7 +3,8 @@
 // alt pass's toasts).
 
 import type { QueryClient } from '@tanstack/react-query'
-import type { FolderRef, FolderTree } from '../../../../../shared/library-api'
+import type { FolderRef } from '../../../../../shared/constants'
+import type { FolderTree } from '../../../../../shared/schemas'
 import { useFolderTree } from '../../core/data/folderTree'
 import { libraryKeys } from '../../core/data/keys'
 import { useCore } from '../../core/state'

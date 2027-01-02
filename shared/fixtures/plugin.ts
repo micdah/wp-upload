@@ -14,7 +14,7 @@ import type {
   PluginMaintenanceResponse,
   WpRestError,
   WpuField,
-} from '../plugin-api.ts'
+} from '../schemas/index.ts'
 import { siteInfo, uploadConfig } from './bootstrap.ts'
 
 const rev = '1795867200000'

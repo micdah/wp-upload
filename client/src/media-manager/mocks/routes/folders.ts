@@ -1,58 +1,28 @@
 // Folder mutations: create, update (rename, move, reorder, colour), delete,
 // assign. `GET folders` is in read.ts.
 
-import * as S from '../../../../../shared/library-api.schema'
-import { idParam, json, readBody } from '../respond'
+import * as routes from '../../../../../shared/routes/library'
+import { answer } from '../respond'
 import { libraryRoute } from './define'
 
 export const folderRoutes = [
-  libraryRoute({
-    method: 'post',
-    path: 'folders/assign',
-    write: true,
-    handle: async ({ library, request }) => {
-      const { folder, ids } = await readBody(
-        request,
-        S.FolderAssignRequestSchema,
-      )
-      const body = library.assign(folder, ids)
-      return json(S.FolderAssignResponseSchema, body, { rev: body.rev })
-    },
+  libraryRoute(routes.assignFolder, ({ library, body: { folder, ids } }) => {
+    const body = library.assign(folder, ids)
+    return answer(routes.assignFolder, body, { rev: body.rev })
   }),
 
-  libraryRoute({
-    method: 'post',
-    path: 'folders',
-    write: true,
-    handle: async ({ library, request }) => {
-      const create = await readBody(request, S.FolderCreateRequestSchema)
-      const body = library.createFolder(create)
-      return json(S.FolderMutationResponseSchema, body, {
-        rev: body.rev,
-        status: 201,
-      })
-    },
+  libraryRoute(routes.createFolder, ({ library, body: create }) => {
+    const body = library.createFolder(create)
+    return answer(routes.createFolder, body, { rev: body.rev })
   }),
 
-  libraryRoute({
-    method: 'patch',
-    path: 'folders/:id',
-    write: true,
-    handle: async ({ library, request, params }) => {
-      const id = idParam(params.id)
-      const update = await readBody(request, S.FolderUpdateRequestSchema)
-      const body = library.updateFolder(id, update)
-      return json(S.FolderMutationResponseSchema, body, { rev: body.rev })
-    },
+  libraryRoute(routes.updateFolder, ({ library, params, body: update }) => {
+    const body = library.updateFolder(params.id, update)
+    return answer(routes.updateFolder, body, { rev: body.rev })
   }),
 
-  libraryRoute({
-    method: 'delete',
-    path: 'folders/:id',
-    write: true,
-    handle: ({ library, params }) => {
-      const body = library.deleteFolder(idParam(params.id))
-      return json(S.FolderDeleteResponseSchema, body, { rev: body.rev })
-    },
+  libraryRoute(routes.deleteFolder, ({ library, params }) => {
+    const body = library.deleteFolder(params.id)
+    return answer(routes.deleteFolder, body, { rev: body.rev })
   }),
 ]

@@ -2,7 +2,7 @@ import { createHash, randomUUID } from 'node:crypto'
 import fs from 'node:fs'
 import { setTimeout as wait } from 'node:timers/promises'
 import axios from 'axios'
-import { PLUGIN_NAMESPACE } from '../../../shared/plugin-api.ts'
+import { PLUGIN_NAMESPACE } from '../../../shared/constants.ts'
 import { wpAxios } from '../config/wpClient.ts'
 
 // `POST /wp/v2/media` creates the attachment first and makes its sub-sizes

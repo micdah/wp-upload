@@ -48,7 +48,7 @@ import {
 } from 'react'
 import { createPortal } from 'react-dom'
 import { useStore } from 'zustand'
-import type { FolderRef } from '../../../../../shared/library-api'
+import type { FolderRef } from '../../../../../shared/constants'
 import {
   isMediaDragData,
   type MediaDragData,

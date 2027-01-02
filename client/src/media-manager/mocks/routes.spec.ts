@@ -3,12 +3,9 @@
 // set here), and the scenario-wide behaviour (guards, states) holds.
 
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
-import {
-  type Bootstrap,
-  type JobsResponse,
-  ROW_STRIDE,
-} from '../../../../shared/library-api'
-import * as S from '../../../../shared/library-api.schema'
+import { ROW_STRIDE } from '../../../../shared/constants'
+import type { Bootstrap, JobsResponse } from '../../../../shared/schemas'
+import * as S from '../../../../shared/schemas'
 import { mockFetch, startFakeBackend, stopFakeBackend } from './node'
 import { setSchemaViolationHandler } from './respond'
 import { SCENARIO_IDS } from './scenarios'

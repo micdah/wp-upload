@@ -1,7 +1,5 @@
-import type {
-  PluginState,
-  PluginStatus,
-} from '../../../../../../shared/library-api'
+import type { PluginState } from '../../../../../../shared/constants'
+import type { PluginStatus } from '../../../../../../shared/schemas'
 
 /** What Boot hands a plugin-state screen. */
 export interface PluginScreenProps {

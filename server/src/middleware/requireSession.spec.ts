@@ -1,14 +1,14 @@
-import express from 'express'
 import request from 'supertest'
 import { describe, expect, it } from 'vitest'
+import { listenerFor } from '../lib/library/specSupport.ts'
+import { createRouter } from '../lib/router.ts'
 import { createSessionToken, SESSION_COOKIE_NAME } from '../lib/session.ts'
 import { requireSession } from './requireSession.ts'
 
-const app = express()
-app.use(requireSession)
-app.get('/protected', (_req, res) => {
-  res.json({ issuedAt: res.locals.sessionIssuedAt })
-})
+const router = createRouter()
+router.use(requireSession)
+router.get('/protected', (c) => c.json({ issuedAt: c.get('sessionIssuedAt') }))
+const app = listenerFor(router)
 
 describe('requireSession', () => {
   it('replies 401 JSON without a WWW-Authenticate challenge', async () => {

@@ -9,11 +9,14 @@ import os from 'node:os'
 import path from 'node:path'
 import request from 'supertest'
 import { describe, expect, it, onTestFinished, vi } from 'vitest'
-import { app, clientDist, IMMUTABLE, isContentHashed } from './app.ts'
+import { clientDist, IMMUTABLE, isContentHashed, app as server } from './app.ts'
 import { env } from './config/env.ts'
 import { wpAxios } from './config/wpClient.ts'
+import { listenerFor } from './lib/library/specSupport.ts'
 import { failures } from './lib/loginLockout.ts'
 import { SESSION_COOKIE_NAME } from './lib/session.ts'
+
+const app = listenerFor(server)
 
 // Logs in through the real endpoint and returns the Cookie header to send.
 async function sessionCookieHeader(): Promise<string> {

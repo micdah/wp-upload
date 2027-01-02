@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import type {
   LibraryItemFull,
   LibraryItemTile,
-} from '../../../../../shared/library-api'
+} from '../../../../../shared/schemas'
 import { mockFetch } from '../../mocks/node'
 import { assignItemsToFolder } from './folders'
 import { setHttpDeps } from './http'

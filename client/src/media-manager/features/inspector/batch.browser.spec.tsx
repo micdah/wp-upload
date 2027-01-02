@@ -2,7 +2,7 @@ import { act, screen, waitFor, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 import { HttpResponse, http } from 'msw'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import type { BatchRequest } from '../../../../../shared/library-api'
+import type { BatchRequest } from '../../../../../shared/schemas'
 import { registerCoreCommands } from '../../app/runtime'
 import {
   getCurrentCollection,

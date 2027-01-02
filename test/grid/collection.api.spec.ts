@@ -1,4 +1,4 @@
-import { MEDIA_KINDS } from '../../shared/library-api.ts'
+import { MEDIA_KINDS } from '../../shared/constants.ts'
 import { expect, apiTest as test } from '../support/fixtures.ts'
 import {
   anonymous,

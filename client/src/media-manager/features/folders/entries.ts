@@ -4,7 +4,7 @@
 // Pure, so the ARIA numbers and the placement of the input row are
 // unit-tested; the tree component virtualises this list.
 
-import type { FolderRef } from '../../../../../shared/library-api'
+import type { FolderRef } from '../../../../../shared/constants'
 import {
   type FolderIndex,
   type FolderRow,

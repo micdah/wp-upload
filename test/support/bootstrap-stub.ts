@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test'
 import { bootstrapPluginMissing } from '../../shared/fixtures/bootstrap.ts'
-import type { Bootstrap } from '../../shared/library-api.ts'
+import type { Bootstrap } from '../../shared/schemas/index.ts'
 
 // Plugin states the stack's WordPress can't be put in cheaply (no plugin, an update waiting):
 // the page's `api/library/bootstrap` answers are the real ones, changed by `change`. Every other

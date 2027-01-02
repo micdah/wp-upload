@@ -5,7 +5,7 @@ import {
   deleteToTrash,
   pluginDeletePartial,
 } from '../../../../shared/fixtures/index.ts'
-import { DeleteResponseSchema } from '../../../../shared/library-api.schema.ts'
+import { DeleteResponseSchema } from '../../../../shared/schemas/index.ts'
 import {
   callsTo,
   fakeLibrary,

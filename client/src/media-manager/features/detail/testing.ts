@@ -2,11 +2,8 @@
 
 import { screen, waitFor } from '@testing-library/react'
 import { HttpResponse, http } from 'msw'
-import {
-  type CollectionQuery,
-  MEDIA_KINDS,
-  type MediaKind,
-} from '../../../../../shared/library-api'
+import { MEDIA_KINDS, type MediaKind } from '../../../../../shared/constants'
+import type { CollectionQuery } from '../../../../../shared/schemas'
 import { createMockContext, type MockContext } from '../../mocks/context'
 import { resolveSettings } from '../../mocks/scenarios'
 

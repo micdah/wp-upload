@@ -1,3 +1,4 @@
+import { PLUGIN_USABLE_STATES } from '../../shared/constants.ts'
 import { expect, apiTest as test } from '../support/fixtures.ts'
 import { logInRequest } from '../support/session.ts'
 
@@ -15,7 +16,8 @@ test('the bundled plugin zip downloads with its name and type', async ({
   const bootstrap = await request.get('api/library/bootstrap')
   expect(bootstrap.status()).toBe(200)
   const { plugin } = (await bootstrap.json()) as Bootstrap
-  expect(plugin?.state).toBe('ok')
+  // An older installed plugin is offered the bundled one as an update.
+  expect(PLUGIN_USABLE_STATES).toContain(plugin?.state)
   const version = plugin?.bundled?.version
   expect(version, 'the image bundles the plugin zip').toMatch(/^\d+\.\d+\.\d+/)
 

@@ -1,5 +1,5 @@
 import type { AxiosResponse } from 'axios'
-import { LIMITS } from '../../shared/library-api.ts'
+import { LIMITS } from '../../shared/constants.ts'
 import { expect, apiTest as test } from '../support/fixtures.ts'
 import { useStackEnv } from '../support/server-in-process.ts'
 

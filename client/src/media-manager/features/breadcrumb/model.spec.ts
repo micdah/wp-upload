@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { FolderTree } from '../../../../../shared/library-api'
+import type { FolderTree } from '../../../../../shared/schemas'
 import { collapseTrail, folderTrail, maxHidden, showingMessage } from './model'
 
 // The folder breadcrumb's trail and its collapse rule.

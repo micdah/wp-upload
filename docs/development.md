@@ -70,6 +70,15 @@ The script prints the command that starts the HTTPS mock dev server and the CA f
 device (on an iPad: open the file, install the profile in Settings, then turn on full trust under General →
 About → Certificate Trust Settings).
 
+### The API's documentation
+
+The server serves it at `/api/docs` (behind the login). After changing a schema or route in `shared/`, write
+the committed copy again:
+
+```sh
+npm run openapi      # docs/openapi.json; a server test fails while it is out of date
+```
+
 ### README screenshots
 
 ```sh

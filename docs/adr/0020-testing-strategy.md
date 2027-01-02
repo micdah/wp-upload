@@ -2,7 +2,7 @@
 
 ## Context
 
-The app spans a React client, an Express server and a PHP plugin over WordPress and FileBird, and it must work
+The app spans a React client, a Node server and a PHP plugin over WordPress and FileBird, and it must work
 under a sub-path behind a reverse proxy. A test that passes only on one machine, or fails only sometimes, costs
 more than it catches. Test tooling is code too: every layer of it has to be learned, kept working and kept in
 step with CI. Wall-clock budgets measured on a busy, shared machine measure the machine.

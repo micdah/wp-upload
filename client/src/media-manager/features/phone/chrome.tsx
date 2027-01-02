@@ -17,7 +17,7 @@ import {
   useRef,
   useState,
 } from 'react'
-import { SORT_KEYS } from '../../../../../shared/library-api'
+import { SORT_KEYS } from '../../../../../shared/constants'
 import { type CommandState, useCommand } from '../../core/commands/useCommand'
 import { useKeyLayer } from '../../core/keymap/layers'
 import { coreStore, isInspectorOpen, useCore } from '../../core/state'

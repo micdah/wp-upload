@@ -9,7 +9,7 @@ import {
   bootstrapPluginUpdateAvailable,
   bootstrapTrash,
 } from '../../../../../shared/fixtures/bootstrap'
-import type { Bootstrap } from '../../../../../shared/library-api'
+import type { Bootstrap } from '../../../../../shared/schemas'
 import {
   type CanResult,
   evaluate,

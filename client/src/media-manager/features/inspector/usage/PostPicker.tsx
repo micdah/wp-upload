@@ -19,7 +19,7 @@ import {
   useState,
 } from 'react'
 import { createPortal } from 'react-dom'
-import type { PostRef } from '../../../../../../shared/library-api'
+import type { PostRef } from '../../../../../../shared/schemas'
 import { usePostSearch } from '../../../core/data/inspector'
 import { useKeyLayer } from '../../../core/keymap'
 import { FileIcon, PostIcon, SearchIcon } from '../../../core/ui/icons'

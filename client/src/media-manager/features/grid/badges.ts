@@ -4,9 +4,9 @@
 
 import {
   IMAGE_LIKE_KINDS,
-  type LibraryItemTile,
   type MediaKind,
-} from '../../../../../shared/library-api'
+} from '../../../../../shared/constants'
+import type { LibraryItemTile } from '../../../../../shared/schemas'
 import type { TileUploadState } from '../../core/uploads/tileState'
 
 export type BadgeTone = 'neutral' | 'warn' | 'danger'

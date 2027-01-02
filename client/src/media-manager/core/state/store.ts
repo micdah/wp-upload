@@ -18,7 +18,7 @@ import {
   type StateStorage,
 } from 'zustand/middleware'
 import { createStore, type StoreApi } from 'zustand/vanilla'
-import type { Bootstrap } from '../../../../../shared/library-api'
+import type { Bootstrap } from '../../../../../shared/schemas'
 import * as selection from './selection'
 
 export type Viewport = 'wide' | 'medium' | 'narrow' | 'phone'

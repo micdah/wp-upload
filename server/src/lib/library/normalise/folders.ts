@@ -3,7 +3,7 @@ import type {
   FolderDeleteResponse,
   FolderMutationResponse,
   FolderTree,
-} from '../../../../../shared/library-api.ts'
+} from '../../../../../shared/schemas/index.ts'
 
 // The plugin's folder answers → DTOs. The plugin already
 // answers in the contract's shape; this keeps the invariants the client relies
@@ -12,11 +12,6 @@ import type {
 // the only edition that supports them.
 
 const COLOR = /^#[0-9a-f]{6}$/i
-
-/** Trims and collapses inner whitespace, as the plugin does with names. */
-export function normaliseFolderName(name: string): string {
-  return name.trim().replace(/\s+/g, ' ')
-}
 
 function normaliseFolder(folder: Folder, pro: boolean): Folder {
   const color =

@@ -1,17 +1,21 @@
 // Helpers for the library specs only (never imported by runtime code): fake
 // WordPress answers for `wpAxios.request`, in the shapes axios produces.
 
+import { getRequestListener } from '@hono/node-server'
+import type { OpenAPIHono, RouteConfig } from '@hono/zod-openapi'
 import {
   AxiosError,
   AxiosHeaders,
   type AxiosRequestConfig,
   type AxiosResponse,
 } from 'axios'
-import express from 'express'
-import { vi } from 'vitest'
+import { expect, vi } from 'vitest'
 import { pluginInfo } from '../../../../shared/fixtures/index.ts'
-import type { LibraryItemFull } from '../../../../shared/library-api.ts'
-import type { WpuField } from '../../../../shared/plugin-api.ts'
+import { libraryRoutes } from '../../../../shared/routes/index.ts'
+import type {
+  LibraryItemFull,
+  WpuField,
+} from '../../../../shared/schemas/index.ts'
 import { wpAxios } from '../../config/wpClient.ts'
 import { errorHandler } from '../../middleware/errorHandler.ts'
 import {
@@ -19,6 +23,12 @@ import {
   resetBootstrapForTests,
 } from '../../routes/library/bootstrap.ts'
 import { libraryRouter } from '../../routes/library/index.ts'
+import {
+  type AppEnv,
+  createRouter,
+  type Middleware,
+  SERVER_OPTIONS,
+} from '../router.ts'
 import { resetCacheForTests } from './cache.ts'
 import type { WpMedia, WpMediaDetails, WpMediaSize } from './normalise/items.ts'
 import { resetPluginClientForTests } from './pluginClient.ts'
@@ -161,18 +171,73 @@ const pluginMaintenanceDone = {
   index: pluginInfo.index,
 }
 
+/** What supertest talks to: the app behind a Node server, as in production. */
+export function listenerFor(app: OpenAPIHono<AppEnv>) {
+  return getRequestListener(app.fetch, {
+    ...SERVER_OPTIONS,
+    overrideGlobalObjects: false,
+  })
+}
+
+const libraryContract = Object.values(libraryRoutes).map((route) => ({
+  route: route as RouteConfig,
+  pattern: new RegExp(`^${route.path.replace(/\{[^}]+\}/g, '[^/]+')}$`),
+}))
+
+/** The contract of a request, literal paths before those with parameters. */
+function contractOf(method: string, path: string): RouteConfig | undefined {
+  const matches = libraryContract.filter(
+    ({ route, pattern }) =>
+      route.method === method.toLowerCase() && pattern.test(path),
+  )
+  const literal = matches.find(({ route }) => route.path === path)
+  return (literal ?? matches[0])?.route
+}
+
+/** Fails the test when an answer isn't one its route's contract declares. */
+const checkContract: Middleware = async (c, next) => {
+  await next()
+  const route = contractOf(c.req.method, c.req.path)
+  if (!route) return
+  const name = `${c.req.method} ${c.req.path} → ${c.res.status}`
+  const declared = route.responses[c.res.status]
+  if (!declared || '$ref' in declared) {
+    contractViolations.push(`${name} isn't declared.`)
+    return
+  }
+  const content = declared.content?.['application/json']
+  const schema = content && 'schema' in content ? content.schema : undefined
+  if (!schema || !('safeParse' in schema)) return
+  const parsed = schema.safeParse(await jsonOf(c.res.clone()))
+  if (!parsed.success) {
+    contractViolations.push(`${name}: ${parsed.error.message}`)
+  }
+}
+
+/** The JSON body, decompressed when the router compressed it. */
+function jsonOf(response: Response): Promise<unknown> {
+  const encoding = response.headers.get('Content-Encoding')
+  if (!encoding || !response.body) return response.json()
+  const decompressed = response.body.pipeThrough(
+    new DecompressionStream(encoding as 'gzip'),
+  )
+  return new Response(decompressed).json()
+}
+
+const contractViolations: string[] = []
+
 /**
  * An app with `libraryRouter` at the root, behind the app's own error
- * handler and 404, as app.ts mounts it under /api/library.
+ * handler and 404, as app.ts mounts it under /api/library. Every answer is
+ * checked against the route's contract; resetLibrary() reports violations.
  */
 export function libraryApp() {
-  const app = express()
-  app.use(libraryRouter)
-  app.use((_req, res) => {
-    res.status(404).json({ code: 'not_found', message: 'no route' })
-  })
-  app.use(errorHandler)
-  return app
+  const app = createRouter()
+  app.onError(errorHandler)
+  app.use(checkContract)
+  app.route('/', libraryRouter)
+  app.notFound((c) => c.json({ code: 'not_found', message: 'no route' }, 404))
+  return listenerFor(app)
 }
 
 /** Clears every library module's state (call in afterEach). */
@@ -181,6 +246,7 @@ export async function resetLibrary(): Promise<void> {
   resetCacheForTests()
   resetBootstrapForTests()
   resetPluginClientForTests()
+  expect(contractViolations.splice(0)).toEqual([])
 }
 
 /** Plugin route key: `plugin('GET', '/rev')`. */

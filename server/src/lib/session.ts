@@ -109,8 +109,8 @@ interface CookieOptions {
   secure: boolean
 }
 
-// Deliberately no Path attribute (and so not Express's res.cookie(), which
-// always adds Path=/): the browser then scopes the cookie to the directory of
+// Deliberately no Path attribute (and so not Hono's setCookie(), which
+// adds Path=/): the browser then scopes the cookie to the directory of
 // the URL that set it. The cookie is only ever set by `<mount>/session`, so
 // that directory is the app's mount path - `/` at the root, `/wp-upload`
 // behind a proxy that strips that prefix - even though the app never knows

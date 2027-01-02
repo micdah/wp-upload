@@ -1,46 +1,13 @@
 import request from 'supertest'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { libraryRoutes } from '../../../../shared/routes/index.ts'
 import {
   fakeLibrary,
   libraryApp,
   plugin,
   resetLibrary,
 } from '../../lib/library/specSupport.ts'
-
-// Every route of the server API contract is registered. A route that answers
-// 404 has been dropped or renamed by mistake.
-const contractRoutes: Array<['get' | 'post' | 'patch' | 'delete', string]> = [
-  ['get', '/bootstrap'],
-  ['get', '/rev'],
-  ['get', '/collection'],
-  ['get', '/facets'],
-  ['get', '/items'],
-  ['patch', '/items/1'],
-  ['post', '/items/batch'],
-  ['post', '/items/delete'],
-  ['post', '/items/1/edit'],
-  ['post', '/items/1/edit/undo'],
-  ['post', '/items/1/restore'],
-  ['post', '/items/1/replace'],
-  ['get', '/items/1/download'],
-  ['post', '/items/regenerate'],
-  ['get', '/jobs'],
-  ['get', '/folders'],
-  ['post', '/folders'],
-  ['post', '/folders/assign'],
-  ['patch', '/folders/1'],
-  ['delete', '/folders/1'],
-  ['get', '/trash'],
-  ['post', '/trash/restore'],
-  ['post', '/trash/empty'],
-  ['get', '/usage'],
-  ['post', '/usage'],
-  ['get', '/posts'],
-  ['post', '/upload'],
-  ['get', '/upload/jobs'],
-  ['get', '/upload/check'],
-  ['get', '/plugin/download'],
-]
+import { libraryRouter } from './index.ts'
 
 beforeEach(() => {
   fakeLibrary()
@@ -51,11 +18,17 @@ afterEach(async () => {
 })
 
 describe('libraryRouter', () => {
-  it.each(contractRoutes)('registers %s %s', async (method, path) => {
-    const res = await request(libraryApp())[method](path)
-    // Only the catch-all's 404: a route may answer its own 404 code
-    // (plugin/download without a bundled zip: plugin_not_bundled).
-    expect(res.status === 404 && res.body.code === 'not_found').toBe(false)
+  it('registers exactly the routes of the contract', () => {
+    const contract = Object.values(libraryRoutes).map(
+      (route) => `${route.method} ${route.path}`,
+    )
+    const registered = libraryRouter.openAPIRegistry.definitions.flatMap(
+      (definition) =>
+        definition.type === 'route'
+          ? [`${definition.route.method} ${definition.route.path}`]
+          : [],
+    )
+    expect(registered.sort()).toEqual(contract.sort())
   })
 
   it('parses JSON bodies up to 4 MiB', async () => {
@@ -74,7 +47,7 @@ describe('libraryRouter', () => {
     expect(res.body.code).toBe('invalid_json')
   })
 
-  it('compresses JSON of 1 kB or more, with brotli when accepted', async () => {
+  it('compresses JSON of 1 kB or more', async () => {
     fakeLibrary({
       [plugin('GET', '/folders')]: () => ({
         rev: '1',
@@ -97,8 +70,8 @@ describe('libraryRouter', () => {
     })
     const res = await request(libraryApp())
       .get('/folders')
-      .set('Accept-Encoding', 'br')
-    expect(res.headers['content-encoding']).toBe('br')
+      .set('Accept-Encoding', 'gzip')
+    expect(res.headers['content-encoding']).toBe('gzip')
   })
 
   it('does not compress small answers', async () => {

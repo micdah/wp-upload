@@ -8,7 +8,7 @@
 // `loadFolderPrefs(userId)` switches to a user's set.
 
 import { createStore } from 'zustand/vanilla'
-import type { FolderRef } from '../../../../../shared/library-api'
+import type { FolderRef } from '../../../../../shared/constants'
 import type { CountMode, FolderSort } from './model'
 
 /** A row of the column: All files, Uncategorized (0), Trash or a folder id. */

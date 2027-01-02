@@ -37,9 +37,9 @@ import {
 } from 'react'
 import {
   IMAGE_LIKE_KINDS,
-  type LibraryItemTile,
   type MediaKind,
-} from '../../../../../shared/library-api'
+} from '../../../../../shared/constants'
+import type { LibraryItemTile } from '../../../../../shared/schemas'
 import {
   type CollectionView,
   getCurrentCollection,

@@ -19,7 +19,7 @@ import type { QueryClient } from '@tanstack/react-query'
 import type {
   LibraryItemFull,
   LibraryItemTile,
-} from '../../../../../shared/library-api'
+} from '../../../../../shared/schemas'
 import { getCurrentCollection } from '../../core/collection/hooks'
 import { isLibraryError } from '../../core/data/errors'
 import {
@@ -47,10 +47,10 @@ import {
   saveRefused,
   saveSucceeded,
 } from './autosave'
-import { inspectorSession, onPanelReset } from './bridge'
+import { type FieldName, inspectorSession, onPanelReset } from './bridge'
 import { FIELD_LABELS, notifyFieldSaved } from './controller'
 import { isImageLike } from './format'
-import { type FieldName, fieldEntry, inspectorStore } from './store'
+import { fieldEntry, inspectorStore } from './store'
 
 type AnyItem = LibraryItemTile | LibraryItemFull
 

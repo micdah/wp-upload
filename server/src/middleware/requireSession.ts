@@ -1,4 +1,4 @@
-import type { NextFunction, Request, Response } from 'express'
+import type { Middleware } from '../lib/router.ts'
 import { sessionIssuedAt } from '../lib/session.ts'
 
 // Guards the API. Replies with a plain JSON 401 - never a WWW-Authenticate
@@ -8,19 +8,11 @@ import { sessionIssuedAt } from '../lib/session.ts'
 //
 // Never sets the session cookie: responses under `api/` would scope it to
 // the wrong path (see lib/session.ts). Renewal happens in GET session.
-export function requireSession(
-  req: Request,
-  res: Response,
-  next: NextFunction,
-): void {
-  const issuedAt = sessionIssuedAt(req.headers.cookie)
+export const requireSession: Middleware = async (c, next) => {
+  const issuedAt = sessionIssuedAt(c.req.header('Cookie'))
   if (issuedAt === null) {
-    res
-      .status(401)
-      .json({ code: 'unauthorized', message: 'Log in to continue.' })
-    return
+    return c.json({ code: 'unauthorized', message: 'Log in to continue.' }, 401)
   }
-
-  res.locals.sessionIssuedAt = issuedAt
-  next()
+  c.set('sessionIssuedAt', issuedAt)
+  await next()
 }

@@ -4,10 +4,7 @@
 // values first and skips what changed since, instead of overwriting it.
 
 import type { QueryClient } from '@tanstack/react-query'
-import type {
-  FolderTree,
-  LibraryItemFull,
-} from '../../../../../shared/library-api'
+import type { FolderTree, LibraryItemFull } from '../../../../../shared/schemas'
 import { libraryApi } from './api'
 import { folderTreeQueryOptions } from './folderTree'
 import type { LibraryChange } from './invalidate'

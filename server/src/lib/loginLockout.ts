@@ -1,5 +1,5 @@
 // Per-IP login lockout: MAX_FAILURES wrong logins within WINDOW_MS lock the
-// IP out until the window has passed. Keyed on req.ip, so TRUST_PROXY decides
+// IP out until the window has passed. Keyed on the client's address, so TRUST_PROXY decides
 // which X-Forwarded-For entry counts as the client.
 
 export const MAX_FAILURES = 10

@@ -1,4 +1,4 @@
-import type { PostRef } from '../../../../../shared/library-api.ts'
+import type { PostRef } from '../../../../../shared/schemas/index.ts'
 import { capitalise, type PostTypeInfo } from '../pluginClient.ts'
 import { decodeHtml, editPostUrl } from './items.ts'
 

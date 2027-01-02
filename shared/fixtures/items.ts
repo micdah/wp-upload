@@ -7,7 +7,7 @@ import type {
   LibraryItemFull,
   LibraryItemTile,
   TrashItem,
-} from '../library-api.ts'
+} from '../schemas/index.ts'
 
 /** The WordPress users the fixtures refer to (authorId). */
 export const fixtureUsers = {

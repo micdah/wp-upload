@@ -3,7 +3,7 @@
 // users and posts. Imported only by tests and mocks.
 // Keep fixtures mutually consistent (ids, counts, folders) when editing.
 
-import type { CollectionResponse, Facets } from '../library-api.ts'
+import type { CollectionResponse, Facets } from '../schemas/index.ts'
 
 export const fixtureRev = '1795867200000'
 

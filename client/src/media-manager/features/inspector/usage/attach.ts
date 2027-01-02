@@ -6,10 +6,7 @@
 
 import type { QueryClient } from '@tanstack/react-query'
 import { useCallback, useState } from 'react'
-import type {
-  LibraryItemFull,
-  PostRef,
-} from '../../../../../../shared/library-api'
+import type { LibraryItemFull, PostRef } from '../../../../../../shared/schemas'
 import { isLibraryError } from '../../../core/data/errors'
 import {
   attachItem,

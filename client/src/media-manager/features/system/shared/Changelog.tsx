@@ -1,5 +1,5 @@
 import { List } from '@mantine/core'
-import type { ChangelogEntry } from '../../../../../../shared/library-api'
+import type { ChangelogEntry } from '../../../../../../shared/schemas'
 import classes from './Shared.module.css'
 
 /** The bundled plugin's changes since the installed version, newest first. */

@@ -1,7 +1,7 @@
 import request from 'supertest'
 import { afterEach, describe, expect, it } from 'vitest'
 import { pluginInfo } from '../../../../shared/fixtures/index.ts'
-import { RevResponseSchema } from '../../../../shared/library-api.schema.ts'
+import { RevResponseSchema } from '../../../../shared/schemas/index.ts'
 import {
   dismissUploadJob,
   jobsSettled,

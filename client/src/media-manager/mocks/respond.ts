@@ -3,10 +3,12 @@
 // `ApiError` envelope, the caching headers, and request
 // body validation that names the offending field like the server does.
 
+import type { RouteConfig, z } from '@hono/zod-openapi'
 import { HttpResponse } from 'msw'
-import type { z } from 'zod'
-import { LIBRARY_REV_HEADER } from '../../../../shared/library-api'
-import { FakeError, fakeError, invalidRequest } from './fake/errors'
+import { LIBRARY_REV_HEADER } from '../../../../shared/constants'
+import type { ResponseBody } from '../../../../shared/routes/types'
+import { requestIssue, type UnknownName } from '../../../../shared/validation'
+import { type FakeError, fakeError, invalidRequest } from './fake/errors'
 import { hashString } from './fake/random'
 
 /** `no-store` routes, or `etag` routes (`private, no-cache` + weak ETag). */
@@ -104,11 +106,39 @@ export function json<T>(
   })
 }
 
+/** What `route` answers with success: its declared status and schema. */
+export function answer<R extends RouteConfig>(
+  route: R,
+  body: ResponseBody<R>,
+  options: Omit<JsonOptions, 'status'> = {},
+): Response {
+  const status = Math.min(...Object.keys(route.responses).map(Number))
+  const response = route.responses[status] as {
+    content: { 'application/json': { schema: z.ZodType<ResponseBody<R>> } }
+  }
+  const { schema } = response.content['application/json']
+  return json(schema, body, { ...options, status })
+}
+
+/** Request input as the schema parses it; 400 `invalid_request` like the server's. */
+export function parseRequest<T extends z.ZodType>(
+  schema: T,
+  input: unknown,
+  unknownName: UnknownName = 'field',
+): z.output<T> {
+  const parsed = schema.safeParse(input)
+  if (!parsed.success) {
+    const { param, message } = requestIssue(parsed.error, input, unknownName)
+    throw invalidRequest(param, message)
+  }
+  return parsed.data
+}
+
 /** Parses and validates a JSON body: 400 `invalid_json` / `invalid_request`. */
-export async function readBody<T>(
+export async function readBody<T extends z.ZodType>(
   request: Request,
-  schema: z.ZodType<T>,
-): Promise<T> {
+  schema: T,
+): Promise<z.output<T>> {
   let body: unknown
   try {
     const text = await request.text()
@@ -116,61 +146,5 @@ export async function readBody<T>(
   } catch {
     throw fakeError(400, 'invalid_json', 'The request body is not valid JSON.')
   }
-  const parsed = schema.safeParse(body)
-  if (!parsed.success) {
-    const issue = parsed.error.issues[0]
-    const param = issue && issue.path.length > 0 ? issue.path.join('.') : 'body'
-    throw invalidRequest(param, issue?.message)
-  }
-  return parsed.data
+  return parseRequest(schema, body)
 }
-
-/** A positive integer path segment, or 404 `not_found`. */
-export function idParam(value: string | readonly string[] | undefined): number {
-  const raw = Array.isArray(value) ? value[0] : value
-  if (typeof raw !== 'string' || !/^[1-9][0-9]*$/.test(raw)) {
-    throw fakeError(404, 'not_found', 'Not found.')
-  }
-  return Number(raw)
-}
-
-/** `ids=1,2,3`: 1..max distinct positive integers, order kept. */
-export function idsParam(
-  search: URLSearchParams,
-  max: number,
-  name = 'ids',
-): number[] {
-  const raw = search.get(name)
-  if (raw === null || raw === '') {
-    throw invalidRequest(name, `"${name}" is required.`)
-  }
-  const ids: number[] = []
-  for (const part of raw.split(',')) {
-    if (!/^[1-9][0-9]*$/.test(part)) {
-      throw invalidRequest(name)
-    }
-    const id = Number(part)
-    if (!ids.includes(id)) {
-      ids.push(id)
-    }
-  }
-  if (ids.length > max) {
-    throw invalidRequest(name, `At most ${max} ids.`)
-  }
-  return ids
-}
-
-/** `ids=` of job ids (opaque strings). */
-export function jobIdsParam(search: URLSearchParams, max: number): string[] {
-  const raw = search.get('ids')
-  if (raw === null || raw === '') {
-    throw invalidRequest('ids', '"ids" is required.')
-  }
-  const ids = [...new Set(raw.split(',').filter((id) => id !== ''))]
-  if (ids.length === 0 || ids.length > max) {
-    throw invalidRequest('ids', `Between 1 and ${max} ids.`)
-  }
-  return ids
-}
-
-export { FakeError }

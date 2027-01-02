@@ -19,7 +19,7 @@ import type {
   JobAccepted,
   JobLookup,
   JobProgress,
-} from '../../../../../shared/library-api'
+} from '../../../../../shared/schemas'
 import { notifyUnauthorized } from '../../../lib/api'
 import { unreadableFile, uploadError } from '../uploads/transport'
 import { libraryApi } from './api'

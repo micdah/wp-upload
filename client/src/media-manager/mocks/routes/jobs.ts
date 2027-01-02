@@ -2,17 +2,17 @@
 // jobs, upload, upload/jobs, cancelling an upload, and the duplicate check.
 
 import { HttpResponse } from 'msw'
-import { LIMITS } from '../../../../../shared/library-api'
-import * as S from '../../../../../shared/library-api.schema'
-import { fakeError, invalidRequest } from '../fake/errors'
+import * as routes from '../../../../../shared/routes/library'
+import {
+  ReplaceFieldsSchema,
+  UploadFieldsSchema,
+} from '../../../../../shared/schemas'
+import { fakeError } from '../fake/errors'
 import type { UploadInput } from '../fake/library'
 import { sniffDimensions } from '../fake/sniff'
 import { readMultipartForm } from '../multipart'
-import { apiError, idParam, jobIdsParam, json, readBody } from '../respond'
+import { answer, parseRequest } from '../respond'
 import { libraryRoute } from './define'
-
-const accepted = (jobId: string) =>
-  json(S.JobAcceptedSchema, { jobId }, { status: 202 })
 
 /** Reads a multipart `file` into what the fake library needs. */
 async function readFile(
@@ -44,158 +44,88 @@ async function readFile(
   }
 }
 
-/**
- * The `batch` field of `POST upload`. The fake reads `width` and `height`
- * from the file itself, so it ignores those fields.
- */
-export function batchField(form: FormData): string | null {
-  const raw = form.get('batch')
-  if (raw === null || raw === '') return null
-  if (typeof raw !== 'string' || !/^[A-Za-z0-9-]{1,64}$/.test(raw)) {
-    throw invalidRequest('batch')
-  }
-  return raw
+/** What `POST upload` carries. */
+export async function readUpload(form: FormData, maxBytes: number) {
+  const input = await readFile(form, maxBytes)
+  const { folder = 0, batch = null } = parseRequest(
+    UploadFieldsSchema,
+    textFields(form),
+  )
+  return { input, folder, batch }
+}
+
+/** The text fields of a multipart body; the file is left out. */
+function textFields(form: FormData): Record<string, string> {
+  return Object.fromEntries(
+    [...form].filter(
+      (entry): entry is [string, string] => typeof entry[1] === 'string',
+    ),
+  )
 }
 
 export const jobRoutes = [
-  libraryRoute({
-    method: 'post',
-    path: 'items/regenerate',
-    feature: 'image-regenerate',
-    write: true,
-    handle: async ({ library, request }) => {
-      const { ids } = await readBody(request, S.RegenerateRequestSchema)
-      return accepted(library.startRegenerate(ids))
-    },
+  libraryRoute(routes.regenerateImages, ({ library, body: { ids } }) =>
+    answer(routes.regenerateImages, { jobId: library.startRegenerate(ids) }),
+  ),
+
+  libraryRoute(routes.editImage, ({ library, params, body: edit }) =>
+    answer(routes.editImage, { jobId: library.startEdit(params.id, edit) }),
+  ),
+
+  libraryRoute(routes.undoImageEdit, ({ library, params, body }) =>
+    answer(routes.undoImageEdit, {
+      jobId: library.startUndo(params.id, body.expectedModified),
+    }),
+  ),
+
+  libraryRoute(routes.restoreImage, ({ library, params, body }) =>
+    answer(routes.restoreImage, {
+      jobId: library.startRestore(params.id, body.expectedModified),
+    }),
+  ),
+
+  libraryRoute(routes.replaceImage, async ({ library, params, request }) => {
+    const form = await readMultipartForm(request, 'replace')
+    const file = await readFile(form, library.config.upload.maxBytes)
+    const { expectedModified } = parseRequest(
+      ReplaceFieldsSchema,
+      textFields(form),
+    )
+    return answer(routes.replaceImage, {
+      jobId: library.startReplace(params.id, file, expectedModified),
+    })
   }),
 
-  libraryRoute({
-    method: 'post',
-    path: 'items/:id/edit',
-    feature: 'image-edit',
-    write: true,
-    handle: async ({ library, request, params }) => {
-      const id = idParam(params.id)
-      const edit = await readBody(request, S.EditRequestSchema)
-      return accepted(library.startEdit(id, edit))
-    },
+  libraryRoute(routes.getJobs, ({ library, query }) =>
+    answer(routes.getJobs, { jobs: library.jobLookups(query.ids, false) }),
+  ),
+
+  // The fake reads the image's size from the file itself, not from `width`
+  // and `height`.
+  libraryRoute(routes.upload, async ({ library, request }) => {
+    const form = await readMultipartForm(request, 'upload (core)')
+    const { input, folder, batch } = await readUpload(
+      form,
+      library.config.upload.maxBytes,
+    )
+    return answer(routes.upload, {
+      jobId: library.startUpload(input, folder, batch),
+    })
   }),
 
-  libraryRoute({
-    method: 'post',
-    path: 'items/:id/edit/undo',
-    feature: 'image-edit',
-    write: true,
-    handle: async ({ library, request, params }) => {
-      const id = idParam(params.id)
-      const { expectedModified } = await readBody(
-        request,
-        S.ExpectedModifiedSchema,
-      )
-      return accepted(library.startUndo(id, expectedModified))
-    },
+  libraryRoute(routes.getUploadJobs, ({ library, query: { ids } }) =>
+    answer(
+      routes.getUploadJobs,
+      ids ? { jobs: library.jobLookups(ids, true) } : library.uploadJobList(),
+    ),
+  ),
+
+  libraryRoute(routes.dismissUpload, ({ library, params }) => {
+    library.dismissUpload(params.id)
+    return new HttpResponse(null, { status: 204 })
   }),
 
-  libraryRoute({
-    method: 'post',
-    path: 'items/:id/restore',
-    feature: 'image-edit',
-    write: true,
-    handle: async ({ library, request, params }) => {
-      const id = idParam(params.id)
-      const { expectedModified } = await readBody(
-        request,
-        S.ExpectedModifiedSchema,
-      )
-      return accepted(library.startRestore(id, expectedModified))
-    },
-  }),
-
-  libraryRoute({
-    method: 'post',
-    path: 'items/:id/replace',
-    feature: 'image-replace',
-    write: true,
-    handle: async ({ library, request, params }) => {
-      const id = idParam(params.id)
-      const form = await readMultipartForm(request, 'replace')
-      const file = await readFile(form, library.config.upload.maxBytes)
-      const expectedModified = form.get('expectedModified')
-      const valid = S.ExpectedModifiedSchema.safeParse({ expectedModified })
-      if (!valid.success) {
-        throw invalidRequest('expectedModified')
-      }
-      return accepted(
-        library.startReplace(id, file, valid.data.expectedModified),
-      )
-    },
-  }),
-
-  libraryRoute({
-    method: 'get',
-    path: 'jobs',
-    query: ['ids'],
-    handle: ({ library, search }) =>
-      json(S.JobsResponseSchema, {
-        jobs: library.jobLookups(jobIdsParam(search, LIMITS.jobIds), false),
-      }),
-  }),
-
-  libraryRoute({
-    method: 'post',
-    path: 'upload',
-    write: true,
-    handle: async ({ library, request }) => {
-      const form = await readMultipartForm(request, 'upload (core)')
-      const file = await readFile(form, library.config.upload.maxBytes)
-      const rawFolder = form.get('folder')
-      let folder = 0
-      if (typeof rawFolder === 'string' && rawFolder !== '') {
-        if (!/^(0|[1-9][0-9]*)$/.test(rawFolder)) {
-          throw invalidRequest('folder')
-        }
-        folder = Number(rawFolder)
-      }
-      return accepted(library.startUpload(file, folder, batchField(form)))
-    },
-  }),
-
-  libraryRoute({
-    method: 'get',
-    path: 'upload/jobs',
-    query: ['ids'],
-    handle: ({ library, search }) =>
-      search.has('ids')
-        ? json(S.JobsResponseSchema, {
-            jobs: library.jobLookups(jobIdsParam(search, LIMITS.jobIds), true),
-          })
-        : json(S.UploadJobListSchema, library.uploadJobList()),
-  }),
-
-  libraryRoute({
-    method: 'delete',
-    path: 'upload/jobs/:id',
-    write: true,
-    handle: ({ library, params }) => {
-      const id = Array.isArray(params.id) ? params.id[0] : params.id
-      if (typeof id !== 'string') {
-        return apiError(404, 'job_not_found', 'Unknown upload.')
-      }
-      library.dismissUpload(id)
-      return new HttpResponse(null, { status: 204 })
-    },
-  }),
-
-  libraryRoute({
-    method: 'get',
-    path: 'upload/check',
-    query: ['filename'],
-    handle: ({ library, search }) => {
-      const filename = search.get('filename') ?? ''
-      if (filename.length < 1 || filename.length > 255) {
-        throw invalidRequest('filename')
-      }
-      return json(S.UploadCheckResponseSchema, library.uploadCheck(filename))
-    },
-  }),
+  libraryRoute(routes.checkUpload, ({ library, query }) =>
+    answer(routes.checkUpload, library.uploadCheck(query.filename)),
+  ),
 ]

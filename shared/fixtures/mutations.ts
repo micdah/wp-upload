@@ -12,7 +12,7 @@ import type {
   RestoreResponse,
   TrashSummary,
   UploadCheckResponse,
-} from '../library-api.ts'
+} from '../schemas/index.ts'
 
 // Reads carry the base rev; each mutation carries the rev after its change.
 const rev = '1795867200000'
@@ -148,7 +148,7 @@ export const uploadCheckDuplicate = {
   ],
 } satisfies UploadCheckResponse
 
-/** Error bodies, one per mapping row of server-api.md "Error mapping". */
+/** Error bodies, one per mapping row of docs/server-api.md "Mapping upstream errors". */
 export const errors = {
   sessionLost: { code: 'unauthorized', message: 'Log in to continue.' },
   wpAuthFailed: {

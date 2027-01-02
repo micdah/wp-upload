@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
-import { PluginUploadTokenMatchSchema } from '../../shared/library-api.schema.ts'
-import { UPLOAD_TOKEN_FIELD } from '../../shared/plugin-api.ts'
+import { UPLOAD_TOKEN_FIELD } from '../../shared/constants.ts'
+import { PluginUploadTokenMatchSchema } from '../../shared/schemas/index.ts'
 import { expect, apiTest as test } from '../support/fixtures.ts'
 import {
   authorLogin,

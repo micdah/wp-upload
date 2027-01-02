@@ -7,7 +7,7 @@
 // moving the grid's focus and the peek follows it.
 
 import { useLayoutEffect, useRef, useState } from 'react'
-import type { LibraryItemTile } from '../../../../../shared/library-api'
+import type { LibraryItemTile } from '../../../../../shared/schemas'
 import { useItem } from '../../core/collection/hooks'
 import { pictureFor } from '../../core/collection/renditions'
 import { coreStore, useCore } from '../../core/state'

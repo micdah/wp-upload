@@ -57,3 +57,4 @@ decision into its alternatives, and delete the old ADR; its number stays retired
 | 0020 | [Testing strategy: unit and integration tests on one Compose stack](0020-testing-strategy.md) |
 | 0021 | [CI and releases](0021-ci-and-releases.md) |
 | 0022 | [Target devices](0022-target-devices.md) |
+| 0023 | [Schema-first HTTP API](0023-schema-first-api.md) |

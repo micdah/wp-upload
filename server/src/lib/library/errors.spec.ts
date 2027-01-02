@@ -1,16 +1,9 @@
 import { AxiosError, AxiosHeaders } from 'axios'
-import express from 'express'
-import request from 'supertest'
 import { describe, expect, it, vi } from 'vitest'
 import * as wpClient from '../../config/wpClient.ts'
-import { errorHandler } from '../../middleware/errorHandler.ts'
 import {
-  asyncRoute,
-  characters,
-  invalidRequest,
   itemErrorToLibraryError,
   LibraryError,
-  libraryErrorHandler,
   normaliseWpError,
   toLibraryError,
 } from './errors.ts'
@@ -21,19 +14,12 @@ import {
   wpErrorResponse,
 } from './specSupport.ts'
 
-describe('characters', () => {
-  it('counts code points, as WordPress does', () => {
-    expect(characters('')).toBe(0)
-    expect(characters('æøå')).toBe(3)
-    // Astral characters are two UTF-16 units each, but one character.
-    expect('😀𝄞'.length).toBe(4)
-    expect(characters('😀𝄞')).toBe(2)
-  })
-})
-
 describe('toLibraryError', () => {
   it('answers a LibraryError as it is', () => {
-    expect(toLibraryError(invalidRequest('ids', 'ids: too many.'))).toEqual({
+    const error = new LibraryError(400, 'invalid_request', 'ids: too many.', {
+      param: 'ids',
+    })
+    expect(toLibraryError(error)).toEqual({
       status: 400,
       body: {
         code: 'invalid_request',
@@ -382,53 +368,5 @@ describe('itemErrorToLibraryError', () => {
     expect(err.status).toBe(status)
     expect(err.code).toBe(mappedCode)
     expect(err.message).toBe('Nope.')
-  })
-})
-
-describe('libraryErrorHandler', () => {
-  function buildApp(handler: express.RequestHandler) {
-    const app = express()
-    app.use(express.json())
-    app.post('/x', handler)
-    app.use(libraryErrorHandler)
-    app.use(errorHandler)
-    return app
-  }
-
-  it('answers errors from async routes with the envelope and no-store', async () => {
-    const app = buildApp(
-      asyncRoute(async () => {
-        throw new LibraryError(409, 'wpu_folder_cycle', 'Cycle.')
-      }),
-    )
-    const res = await request(app).post('/x').send({})
-    expect(res.status).toBe(409)
-    expect(res.body).toEqual({ code: 'wpu_folder_cycle', message: 'Cycle.' })
-    expect(res.headers['cache-control']).toBe('no-store')
-  })
-
-  it('leaves body-parser errors to the app errorHandler', async () => {
-    const app = buildApp((_req, res) => {
-      res.json({})
-    })
-    const res = await request(app)
-      .post('/x')
-      .set('Content-Type', 'application/json')
-      .send('{not json')
-    expect(res.status).toBe(400)
-    expect(res.body.code).toBe('invalid_json')
-  })
-
-  it('logs and answers 500 for bugs', async () => {
-    const log = vi.spyOn(console, 'error').mockImplementation(() => {})
-    const app = buildApp(
-      asyncRoute(async () => {
-        throw new Error('bug')
-      }),
-    )
-    const res = await request(app).post('/x').send({})
-    expect(res.status).toBe(500)
-    expect(res.body.code).toBe('internal_error')
-    expect(log).toHaveBeenCalled()
   })
 })

@@ -1,16 +1,26 @@
 import fs from 'node:fs'
+import http, { createServer } from 'node:http'
+import type { AddressInfo } from 'node:net'
 import os from 'node:os'
 import path from 'node:path'
 import request from 'supertest'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+} from 'vitest'
+import { LIMITS } from '../../../../shared/constants.ts'
 import { fullItems, tileItems } from '../../../../shared/fixtures/index.ts'
-import { JobSchema } from '../../../../shared/library-api.schema.ts'
 import {
   type ImageJobResult,
-  LIMITS,
+  JobSchema,
   type LibraryItemFull,
   type LibraryItemTile,
-} from '../../../../shared/library-api.ts'
+} from '../../../../shared/schemas/index.ts'
 import { env } from '../../config/env.ts'
 import { acquireSlot, activeSlotCount, releaseSlot } from './concurrency.ts'
 import { LibraryError } from './errors.ts'
@@ -611,6 +621,42 @@ describe('receiveFile', () => {
       .send(body)
     expect(res.status).toBe(400)
     expect(res.body.code).toBe('upload_error')
+  })
+})
+
+describe('receiving an upload', () => {
+  it('writes the file to disk as it arrives, before the request ends', async () => {
+    fakeLibrary()
+    const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'wpu-receive-'))
+    vi.stubEnv('TMPDIR', tempDir)
+    const server = createServer(libraryApp())
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
+    onTestFinished(() => {
+      vi.unstubAllEnvs()
+      server.closeAllConnections()
+      server.close()
+      fs.rmSync(tempDir, { recursive: true, force: true })
+    })
+
+    const upload = http.request({
+      port: (server.address() as AddressInfo).port,
+      method: 'POST',
+      path: '/upload',
+      headers: { 'Content-Type': 'multipart/form-data; boundary=xyz' },
+    })
+    // The test ends the connection itself, mid-upload.
+    upload.on('error', () => {})
+    upload.write(
+      '--xyz\r\nContent-Disposition: form-data; name="file"; filename="a.jpg"\r\n\r\n',
+    )
+    upload.write(Buffer.alloc(256 * 1024))
+    await vi.waitFor(() => {
+      const [name] = fs.readdirSync(tempDir)
+      expect(fs.statSync(path.join(tempDir, name ?? '')).size).toBeGreaterThan(
+        0,
+      )
+    })
+    upload.destroy()
   })
 })
 

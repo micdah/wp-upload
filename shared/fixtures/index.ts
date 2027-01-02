@@ -1,5 +1,4 @@
-// All fixtures. Tests and mocks only: never import this from server runtime
-// code (see library-api.ts for the runtime rule).
+// All fixtures. Tests and mocks only: the server's image doesn't include them.
 
 export * from './bootstrap.ts'
 export * from './collection.ts'

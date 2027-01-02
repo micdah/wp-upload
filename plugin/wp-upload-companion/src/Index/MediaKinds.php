@@ -1,7 +1,7 @@
 <?php
 /**
  * MIME type → media kind. The numeric code is the position
- * in `MEDIA_KINDS` (shared/library-api.ts), so the order is frozen.
+ * in `MEDIA_KINDS` (shared/constants.ts), so the order is frozen.
  *
  * @package WpUpload\Companion
  */

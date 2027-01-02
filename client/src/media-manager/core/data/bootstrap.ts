@@ -11,10 +11,8 @@ import {
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query'
-import {
-  type Bootstrap,
-  PLUGIN_USABLE_STATES,
-} from '../../../../../shared/library-api'
+import { PLUGIN_USABLE_STATES } from '../../../../../shared/constants'
+import type { Bootstrap } from '../../../../../shared/schemas'
 import { libraryApi } from './api'
 import type { LibraryError } from './errors'
 import { applyRev } from './invalidate'

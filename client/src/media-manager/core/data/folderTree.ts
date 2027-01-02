@@ -9,10 +9,7 @@ import {
   type UseQueryResult,
   useQuery,
 } from '@tanstack/react-query'
-import type {
-  FolderCounts,
-  FolderTree,
-} from '../../../../../shared/library-api'
+import type { FolderCounts, FolderTree } from '../../../../../shared/schemas'
 import { libraryApi } from './api'
 import type { LibraryError } from './errors'
 import { libraryKeys } from './keys'

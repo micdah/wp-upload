@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { MediaKind } from '../../../../../shared/library-api'
+import type { MediaKind } from '../../../../../shared/constants'
 import { beginSave, edit } from './autosave'
 import {
   appendSucceeded,

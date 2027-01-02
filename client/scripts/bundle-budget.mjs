@@ -10,7 +10,9 @@
 //   2. No media-manager module is in the entry chunk (or anything it loads
 //      statically), so the two budgets measure separate code.
 //   3. The entry chunk grows by at most 5 kB gzip over its baseline.
-//   4. No mock code (MSW, client/src/media-manager/mocks) is in the build,
+//   4. No schema (zod, shared/schemas, shared/routes) is in the build: the
+//      client imports the contract as types only (ADR 0023).
+//   5. No mock code (MSW, client/src/media-manager/mocks) is in the build,
 //      and no trace of the mock build's multipart byte send (its names and
 //      header), whose loader in core/data/multipartSend.ts is behind
 //      VITE_MOCK.
@@ -57,6 +59,14 @@ const MOCK_MODULE_PATTERNS = [
   '/node_modules/msw/',
   '/node_modules/@mswjs/',
   '/src/media-manager/mocks/',
+]
+
+/** The contract's schemas and what they are made with. */
+const SCHEMA_MODULE_PATTERNS = [
+  '/node_modules/zod/',
+  '/node_modules/@hono/',
+  '/shared/schemas/',
+  '/shared/routes/',
 ]
 
 /** Names of mock-only code that no production chunk may mention. */
@@ -165,6 +175,16 @@ function mediaManagerModulesIn(chunkFileNames, byFileName) {
   )
 }
 
+function modulesMatching(output, patterns) {
+  return output
+    .filter((item) => item.type === 'chunk')
+    .flatMap((chunk) => chunk.moduleIds)
+    .filter((moduleId) =>
+      patterns.some((pattern) => moduleId.includes(pattern)),
+    )
+    .map(relativeModuleId)
+}
+
 // The chunk import() loads for a lazy entry module.
 function findLazyChunk(output, entryModule) {
   return output.find(
@@ -226,17 +246,16 @@ export async function checkBundleBudget() {
     }
   }
 
-  const mockModules = output
-    .filter((item) => item.type === 'chunk')
-    .flatMap((chunk) => chunk.moduleIds)
-    .filter((moduleId) =>
-      MOCK_MODULE_PATTERNS.some((pattern) => moduleId.includes(pattern)),
-    )
-    .map(relativeModuleId)
-  if (mockModules.length > 0) {
-    violations.push(
-      `Mock code is in the production build: ${mockModules.join(', ')}`,
-    )
+  for (const [name, patterns] of [
+    ['Schema code', SCHEMA_MODULE_PATTERNS],
+    ['Mock code', MOCK_MODULE_PATTERNS],
+  ]) {
+    const modules = modulesMatching(output, patterns)
+    if (modules.length > 0) {
+      violations.push(
+        `${name} is in the production build: ${modules.join(', ')}`,
+      )
+    }
   }
 
   const mockStrings = output

@@ -1,12 +1,14 @@
 // Small pure helpers for the Info panel: file name truncation, sizes and the
 // meta line.
 
+import {
+  IMAGE_LIKE_KINDS,
+  type MediaKind,
+} from '../../../../../shared/constants'
 import type {
   LibraryItemFull,
   LibraryItemTile,
-  MediaKind,
-} from '../../../../../shared/library-api'
-import { IMAGE_LIKE_KINDS } from '../../../../../shared/library-api'
+} from '../../../../../shared/schemas'
 
 /** Kinds that have alt text (images and SVG). */
 export function isImageLike(kind: MediaKind | undefined): boolean {

@@ -1,23 +1,24 @@
 import fs from 'node:fs'
 import path from 'node:path'
+import { z } from '@hono/zod-openapi'
 import axios from 'axios'
-import { type RequestHandler, Router } from 'express'
-import {
-  type Bootstrap,
-  type BundledPlugin,
-  type ChangelogEntry,
-  type IndexStatus,
-  PLUGIN_USABLE_STATES,
-  type PluginFeature,
-  type PluginState,
-  type PluginStatus,
-  type SiteInfo,
-} from '../../../../shared/library-api.ts'
 import {
   PLUGIN_FEATURES_MISSING_MESSAGE,
   PLUGIN_FEATURES_OPTIONAL,
-  type PluginInfo,
-} from '../../../../shared/plugin-api.ts'
+  PLUGIN_USABLE_STATES,
+  type PluginFeature,
+  type PluginState,
+} from '../../../../shared/constants.ts'
+import { getBootstrap } from '../../../../shared/routes/library.ts'
+import type {
+  Bootstrap,
+  BundledPlugin,
+  ChangelogEntry,
+  IndexStatus,
+  PluginInfo,
+  PluginStatus,
+  SiteInfo,
+} from '../../../../shared/schemas/index.ts'
 import { env } from '../../config/env.ts'
 import {
   cached,
@@ -27,12 +28,12 @@ import {
   sendNoStore,
 } from '../../lib/library/cache.ts'
 import {
-  asyncRoute,
   LibraryError,
   MESSAGES,
   toLibraryError,
 } from '../../lib/library/errors.ts'
 import { pluginClient, TIMEOUTS } from '../../lib/library/pluginClient.ts'
+import { addRoute, createRouter, type Middleware } from '../../lib/router.ts'
 
 // GET bootstrap: which screen the client shows. Also home to what depends on
 // the same plugin check: the compatibility rules, the bundled plugin's
@@ -87,25 +88,36 @@ export function readBundledPlugin(dir: string): BundledPlugin | null {
   } catch {
     return null
   }
-  if (
-    !manifest ||
-    typeof manifest !== 'object' ||
-    typeof (manifest as BundledPlugin).version !== 'string' ||
-    typeof (manifest as BundledPlugin).api !== 'string'
-  ) {
+  const parsed = ManifestSchema.safeParse(manifest)
+  if (!parsed.success) {
     console.error(`Ignoring ${dir}/plugin.json: it has no version or api.`)
     return null
   }
-  const { version, api, features } = manifest as BundledPlugin
   return {
-    version,
-    api,
-    features: Array.isArray(features)
-      ? features.filter((f) => typeof f === 'string')
-      : [],
+    ...parsed.data,
     changelog: readChangelog(path.join(dir, 'changelog.json')),
   }
 }
+
+/** Strings of a list, whatever else is in it; none when it isn't one. */
+const stringsOf = z
+  .array(z.unknown())
+  .catch([])
+  .transform((list) =>
+    list.filter((entry): entry is string => typeof entry === 'string'),
+  )
+
+const ManifestSchema = z.object({
+  version: z.string(),
+  api: z.string(),
+  features: stringsOf,
+})
+
+const LenientChangelogEntrySchema = z.object({
+  version: z.string(),
+  date: z.string(),
+  changes: stringsOf,
+})
 
 function readChangelog(file: string): ChangelogEntry[] {
   let raw: unknown
@@ -114,19 +126,14 @@ function readChangelog(file: string): ChangelogEntry[] {
   } catch {
     return []
   }
-  const list = Array.isArray(raw)
+  const entries = Array.isArray(raw)
     ? raw
-    : Array.isArray((raw as { entries?: unknown })?.entries)
-      ? (raw as { entries: unknown[] }).entries
-      : []
-  return list.filter(
-    (entry): entry is ChangelogEntry =>
-      !!entry &&
-      typeof entry === 'object' &&
-      typeof (entry as ChangelogEntry).version === 'string' &&
-      typeof (entry as ChangelogEntry).date === 'string' &&
-      Array.isArray((entry as ChangelogEntry).changes),
-  )
+    : ((raw as { entries?: unknown } | null)?.entries ?? [])
+  if (!Array.isArray(entries)) return []
+  return entries.flatMap((entry) => {
+    const parsed = LenientChangelogEntrySchema.safeParse(entry)
+    return parsed.success ? [parsed.data] : []
+  })
 }
 
 // Read once at startup.
@@ -287,9 +294,7 @@ function evaluateInfo(
   }
   const version = raw.version
   const api = raw.api
-  const features = Array.isArray(raw.features)
-    ? raw.features.filter((f): f is string => typeof f === 'string')
-    : []
+  const features = stringsOf.parse(raw.features)
   const required = PLUGIN_API_REQUIRED
   const level = parseApiLevel(api)
 
@@ -413,22 +418,26 @@ function wpFailure(
   return { wp: { state, message }, plugin: null, site: null, rev: null }
 }
 
+const anyObject = z.looseObject({})
+
+/**
+ * What the app can't start without. Deliberately no more than the outline: a
+ * detail the full schema would refuse mustn't lock users out of the app.
+ */
+const SiteOutlineSchema = z.object({
+  user: anyObject,
+  filebird: anyObject.nullable(),
+  trash: anyObject,
+  upload: z.object({ maxBytes: z.number(), mimes: z.array(z.unknown()) }),
+  imageSizes: z.array(z.unknown()),
+  imageEditor: anyObject,
+  index: z.object({ media: anyObject, usage: anyObject }),
+})
+
 /** SiteInfo from a compatible plugin's `/info`; null when it is malformed. */
 function siteFromInfo(info: PluginInfo): SiteInfo | null {
+  if (!SiteOutlineSchema.safeParse(info).success) return null
   const { user, filebird, trash, upload, imageSizes, imageEditor, index } = info
-  const wellFormed =
-    isObject(user) &&
-    (filebird === null || isObject(filebird)) &&
-    isObject(trash) &&
-    isObject(upload) &&
-    typeof upload.maxBytes === 'number' &&
-    Array.isArray(upload.mimes) &&
-    Array.isArray(imageSizes) &&
-    isObject(imageEditor) &&
-    isObject(index) &&
-    isObject(index.media) &&
-    isObject(index.usage)
-  if (!wellFormed) return null
 
   const serverMaxBytes = env.maxFileSizeMb * 1_048_576
   return {
@@ -444,10 +453,6 @@ function siteFromInfo(info: PluginInfo): SiteInfo | null {
     imageEditor,
     index,
   }
-}
-
-function isObject(value: unknown): value is Record<string, unknown> {
-  return !!value && typeof value === 'object' && !Array.isArray(value)
 }
 
 // ---------------------------------------------------------------------------
@@ -515,29 +520,27 @@ export async function knownPluginCheck(): Promise<Bootstrap> {
  * (anything but `ok` and `update-available`). When WordPress itself can't be
  * reached, the route runs and reports that error itself.
  */
-export const requireUsablePlugin: RequestHandler = asyncRoute(
-  async (_req, _res, next) => {
-    const check = await knownPluginCheck()
-    const state = check.plugin?.state
-    if (state && !(PLUGIN_USABLE_STATES as readonly string[]).includes(state)) {
-      throw new LibraryError(
-        409,
-        'plugin_incompatible',
-        check.plugin?.message ??
-          'The companion plugin on the WordPress site cannot be used.',
-        { state },
-      )
-    }
-    next()
-  },
-)
+export const requireUsablePlugin: Middleware = async (_c, next) => {
+  const check = await knownPluginCheck()
+  const state = check.plugin?.state
+  if (state && !(PLUGIN_USABLE_STATES as readonly string[]).includes(state)) {
+    throw new LibraryError(
+      409,
+      'plugin_incompatible',
+      check.plugin?.message ??
+        'The companion plugin on the WordPress site cannot be used.',
+      { state },
+    )
+  }
+  await next()
+}
 
 /**
  * Answers 409 `feature_unavailable` (with `details.feature`) when the
  * installed plugin lacks `feature`. Use after requireUsablePlugin.
  */
-export function requireFeature(feature: PluginFeature): RequestHandler {
-  return asyncRoute(async (_req, _res, next) => {
+export function requireFeature(feature: PluginFeature): Middleware {
+  return async (_c, next) => {
     const check = await knownPluginCheck()
     const features = check.plugin?.features
     if (features && check.site && !features.includes(feature)) {
@@ -548,8 +551,8 @@ export function requireFeature(feature: PluginFeature): RequestHandler {
         { feature },
       )
     }
-    next()
-  })
+    await next()
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -655,16 +658,13 @@ export function maintenanceIdle(): Promise<void> {
 // The route
 // ---------------------------------------------------------------------------
 
-export const bootstrapRouter = Router()
+export const bootstrapRouter = createRouter()
 
-bootstrapRouter.get(
-  '/bootstrap',
-  asyncRoute(async (_req, res) => {
-    const result = await checkPlugin(TIMEOUTS.bootstrap)
-    if (result.site) triggerMaintenance(result.site.index, 'bootstrap')
-    sendNoStore(res, result, { rev: result.rev })
-  }),
-)
+addRoute(bootstrapRouter, getBootstrap, async (c) => {
+  const result = await checkPlugin(TIMEOUTS.bootstrap)
+  if (result.site) triggerMaintenance(result.site.index, 'bootstrap')
+  return sendNoStore(c, getBootstrap, result, { rev: result.rev })
+})
 
 /** Clears module state between tests. */
 export function resetBootstrapForTests(

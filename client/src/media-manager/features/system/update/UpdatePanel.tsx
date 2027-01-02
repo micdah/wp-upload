@@ -4,7 +4,7 @@
 
 import { ActionIcon, Modal } from '@mantine/core'
 import { useEffect, useId, useRef } from 'react'
-import type { PluginStatus } from '../../../../../../shared/library-api'
+import type { PluginStatus } from '../../../../../../shared/schemas'
 import { useCore } from '../../../core/state'
 import { CloseIcon } from '../../../core/ui/icons'
 import { Changelog } from '../shared/Changelog'

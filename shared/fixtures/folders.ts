@@ -8,7 +8,7 @@ import type {
   FolderDeleteResponse,
   FolderMutationResponse,
   FolderTree,
-} from '../library-api.ts'
+} from '../schemas/index.ts'
 
 /** FileBird Lite: manual order, no colours (stored colours are only returned with Pro). */
 export const folderTree = {

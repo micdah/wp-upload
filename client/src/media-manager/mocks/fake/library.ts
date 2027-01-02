@@ -1,6 +1,6 @@
 // The stateful fake library: what WordPress + FileBird + the companion plugin
 // + the server would do, in memory, for one viewer. Every method takes and
-// returns contract types (server-api.md) or throws `FakeError`; the MSW
+// returns contract types or throws `FakeError`; the MSW
 // routes (mocks/routes/) only parse requests and write responses.
 //
 // Mutations bump `rev` once per request that changed something, like the
@@ -8,60 +8,62 @@
 // every request.
 
 import {
-  type BatchEachRequest,
-  type BatchItemResult,
-  type BatchSameRequest,
-  type CollectionQuery,
-  type CollectionResponse,
-  type DeleteItemResult,
-  type DeleteRequest,
-  type DeleteResponse,
-  type DuplicateMatch,
-  type EditOp,
-  type EditRequest,
-  type EmptyTrashResponse,
-  type Facets,
-  type FileBirdInfo,
-  type Folder,
-  type FolderAssignment,
-  type FolderAssignResponse,
-  type FolderCounts,
-  type FolderCreateRequest,
-  type FolderDeleteResponse,
-  type FolderMutationResponse,
-  type FolderTree,
-  type FolderUpdateRequest,
-  type ImageEditorConfig,
-  type ImageJobResult,
-  type ImageSizeDef,
-  type IndexStatus,
-  type ItemError,
-  type ItemFailure,
-  type ItemMetaSnapshot,
-  type ItemPatch,
-  type ItemPatchResponse,
-  type ItemsFullResponse,
-  type ItemsTileResponse,
   type ItemView,
-  type JobLookup,
   LIMITS,
   MEDIA_KINDS,
   type MediaKind,
-  type PostsResponse,
-  type RegenerateItemResult,
-  type RestoreItemResult,
-  type RestoreResponse,
-  type RevResponse,
   ROW_STRIDE,
-  type SiteInfo,
-  type SiteUploadConfig,
-  type TrashConfig,
-  type TrashSummary,
-  type UploadCheckResponse,
-  type UploadJobList,
-  type UsageResponse,
-  type WpUser,
-} from '../../../../../shared/library-api.ts'
+} from '../../../../../shared/constants.ts'
+import type {
+  BatchEachRequest,
+  BatchItemResult,
+  BatchSameRequest,
+  CollectionQuery,
+  CollectionResponse,
+  DeleteItemResult,
+  DeleteRequest,
+  DeleteResponse,
+  DuplicateMatch,
+  EditOp,
+  EditRequest,
+  EmptyTrashResponse,
+  Facets,
+  FileBirdInfo,
+  Folder,
+  FolderAssignment,
+  FolderAssignResponse,
+  FolderCounts,
+  FolderCreateRequest,
+  FolderDeleteResponse,
+  FolderMutationResponse,
+  FolderTree,
+  FolderUpdateRequest,
+  ImageEditorConfig,
+  ImageJobResult,
+  ImageSizeDef,
+  IndexStatus,
+  ItemError,
+  ItemFailure,
+  ItemMetaSnapshot,
+  ItemPatch,
+  ItemPatchResponse,
+  ItemsFullResponse,
+  ItemsTileResponse,
+  JobLookup,
+  PostsResponse,
+  RegenerateItemResult,
+  RestoreItemResult,
+  RestoreResponse,
+  RevResponse,
+  SiteInfo,
+  SiteUploadConfig,
+  TrashConfig,
+  TrashSummary,
+  UploadCheckResponse,
+  UploadJobList,
+  UsageResponse,
+  WpUser,
+} from '../../../../../shared/schemas/index.ts'
 import {
   canDelete,
   canEdit,
@@ -144,7 +146,7 @@ const EMPTY_TRASH_STEP = 20
 const MAX_NAME_SUFFIX = 1000
 const DEFAULT_REV = '1795867200000'
 
-/** The kind of a MIME type (`docs/server-api.md`, "Media kinds"). */
+/** The kind of a MIME type (`docs/plugin-api.md`, "Media kinds"). */
 export function kindOfMime(mime: string): MediaKind {
   if (mime === 'image/svg+xml') {
     return 'svg'

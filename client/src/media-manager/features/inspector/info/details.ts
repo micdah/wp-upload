@@ -7,7 +7,7 @@ import type {
   LibraryItemFull,
   MediaFileInfo,
   NamedSize,
-} from '../../../../../../shared/library-api'
+} from '../../../../../../shared/schemas'
 
 /** Labels of WordPress's built-in sizes. */
 const SIZE_LABELS: Record<string, string> = {

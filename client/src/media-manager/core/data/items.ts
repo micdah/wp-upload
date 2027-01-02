@@ -18,12 +18,11 @@ import {
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query'
-import {
-  type ItemView,
-  LIMITS,
-  type LibraryItemFull,
-  type LibraryItemTile,
-} from '../../../../../shared/library-api'
+import { type ItemView, LIMITS } from '../../../../../shared/constants'
+import type {
+  LibraryItemFull,
+  LibraryItemTile,
+} from '../../../../../shared/schemas'
 import { libraryApi } from './api'
 import { type CollectionSnapshot, idsInRange, withoutIds } from './collection'
 import type { LibraryError } from './errors'

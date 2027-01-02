@@ -15,10 +15,8 @@
 
 import { useQueryClient } from '@tanstack/react-query'
 import { type MouseEvent, memo, useEffect, useRef, useState } from 'react'
-import type {
-  LibraryItemTile,
-  MediaKind,
-} from '../../../../../shared/library-api'
+import type { MediaKind } from '../../../../../shared/constants'
+import type { LibraryItemTile } from '../../../../../shared/schemas'
 import { getCurrentCollection } from '../../core/collection/hooks'
 import { pictureFor } from '../../core/collection/renditions'
 import { useCommand } from '../../core/commands/useCommand'

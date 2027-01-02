@@ -2,7 +2,8 @@
 // Node: what a Delete means, where focus goes after one, the Trash grid's
 // geometry, the where-used summary and the wording.
 
-import type { UsageContext, UsageRef } from '../../../../../shared/library-api'
+import type { UsageContext } from '../../../../../shared/constants'
+import type { UsageRef } from '../../../../../shared/schemas'
 import { plural } from '../../core/ui/announce'
 
 /** The type-to-confirm threshold. */

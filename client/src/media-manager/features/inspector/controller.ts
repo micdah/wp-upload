@@ -25,14 +25,8 @@ import {
   saveRefused,
   saveSucceeded,
 } from './autosave'
-import { inspectorSession, onPanelReset } from './bridge'
-import {
-  type FieldName,
-  fieldEntry,
-  fieldKey,
-  inspectorStore,
-  isFieldMounted,
-} from './store'
+import { type FieldName, inspectorSession, onPanelReset } from './bridge'
+import { fieldEntry, fieldKey, inspectorStore, isFieldMounted } from './store'
 
 export const FIELD_LABELS: Record<FieldName, string> = {
   title: 'Title',

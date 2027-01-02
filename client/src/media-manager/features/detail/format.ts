@@ -1,7 +1,7 @@
 // Small pure formatters for the stage's cards, the player and the filmstrip
 // badges. Sizes are 1000-based, like WordPress, Finder and the inspector.
 
-import type { MediaKind } from '../../../../../shared/library-api'
+import type { MediaKind } from '../../../../../shared/constants'
 
 /** "0:07", "4:05", "1:02:09"; null or a bad value reads "0:00". */
 export function formatDuration(seconds: number | null | undefined): string {

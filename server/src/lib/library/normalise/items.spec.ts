@@ -6,10 +6,10 @@ import {
   trashItems,
 } from '../../../../../shared/fixtures/index.ts'
 import {
+  type LibraryItemFull,
   LibraryItemFullSchema,
   LibraryItemTileSchema,
-} from '../../../../../shared/library-api.schema.ts'
-import type { LibraryItemFull } from '../../../../../shared/library-api.ts'
+} from '../../../../../shared/schemas/index.ts'
 import { env } from '../../../config/env.ts'
 import { resetCacheForTests } from '../cache.ts'
 import { resetPluginClientForTests } from '../pluginClient.ts'

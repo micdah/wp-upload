@@ -1,18 +1,20 @@
 import {
-  type ExifInfo,
-  type ImageSource,
   type ItemView,
   LIMITS,
-  type LibraryItemFull,
-  type LibraryItemTile,
   MEDIA_KINDS,
-  type MediaFileInfo,
   type MediaKind,
-  type NamedSize,
-  type PostRef,
-  type TrashState,
-} from '../../../../../shared/library-api.ts'
-import type { WpuField } from '../../../../../shared/plugin-api.ts'
+} from '../../../../../shared/constants.ts'
+import type {
+  ExifInfo,
+  ImageSource,
+  LibraryItemFull,
+  LibraryItemTile,
+  MediaFileInfo,
+  NamedSize,
+  PostRef,
+  TrashState,
+  WpuField,
+} from '../../../../../shared/schemas/index.ts'
 import { env } from '../../../config/env.ts'
 import { knownPluginInfo } from '../cache.ts'
 import { LibraryError } from '../errors.ts'

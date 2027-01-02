@@ -1,6 +1,6 @@
 import { matchQuery } from '@tanstack/react-query'
 import { afterEach, describe, expect, it } from 'vitest'
-import type { CollectionQuery } from '../../../../../shared/library-api'
+import type { CollectionQuery } from '../../../../../shared/schemas'
 import { bootstrapQueryOptions } from './bootstrap'
 import { collectionQueryOptions } from './collection'
 import { connectivityStore } from './connectivity'

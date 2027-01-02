@@ -14,11 +14,11 @@
 // same rev and does nothing. A rev that didn't change means nothing changed,
 // so nothing is invalidated.
 //
-// The gap behind our own rev: revs are opaque (shared/library-api.ts says
-// compare for equality only) and mutation responses carry no `revBefore`, so
-// the client can't tell whether someone else changed the library between the
-// rev it knew and the one our mutation returned. Moving `known` forward would
-// hide that change from the poll for good. So every own mutation also marks
+// The gap behind our own rev: revs are opaque (compare for equality only) and
+// mutation responses carry no `revBefore`, so the client can't tell whether
+// someone else changed the library between the rev it knew and the one our
+// mutation returned. Moving `known` forward would hide that change from the
+// poll for good. So every own mutation also marks
 // every rev-dependent query stale without refetching it
 // (`refetchType: 'none'`): the map still decides what refetches now, and
 // everything else refetches the next time it is used (a view mounts, a chunk
@@ -34,12 +34,12 @@ import type {
   Query,
   QueryClient,
 } from '@tanstack/react-query'
+import type { DeleteMode } from '../../../../../shared/constants'
 import type {
   CollectionQuery,
-  DeleteMode,
   ItemPatch,
   LibraryItem,
-} from '../../../../../shared/library-api'
+} from '../../../../../shared/schemas'
 import { keyResource, LIBRARY_ROOT, REV_DEPENDENT } from './keys'
 
 export type LibraryChange =

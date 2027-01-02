@@ -3,7 +3,7 @@ import {
   bootstrapPluginOutdated,
   bootstrapPluginUpdateAvailable,
 } from '../../../../../shared/fixtures/bootstrap'
-import type { PluginStatus } from '../../../../../shared/library-api'
+import type { PluginStatus } from '../../../../../shared/schemas'
 import { updateKey } from './banners/dismissal'
 import { retryLabel } from './banners/retryLabel'
 import {

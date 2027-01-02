@@ -12,12 +12,14 @@ import {
   useQuery,
 } from '@tanstack/react-query'
 import {
-  type CollectionQuery,
-  type CollectionResponse,
   MEDIA_KINDS,
   type MediaKind,
   ROW_STRIDE,
-} from '../../../../../shared/library-api'
+} from '../../../../../shared/constants'
+import type {
+  CollectionQuery,
+  CollectionResponse,
+} from '../../../../../shared/schemas'
 import { libraryApi } from './api'
 import { libraryKeys } from './keys'
 import { type CollectionParams, normaliseCollectionQuery } from './params'

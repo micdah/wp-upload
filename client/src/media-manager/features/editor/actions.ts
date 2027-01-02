@@ -9,7 +9,7 @@ import type {
   ImageJobResult,
   LibraryItemFull,
   LibraryItemTile,
-} from '../../../../../shared/library-api'
+} from '../../../../../shared/schemas'
 import { libraryApi } from '../../core/data/api'
 import {
   type ImageJobOutcome,

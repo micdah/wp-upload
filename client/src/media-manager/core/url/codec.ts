@@ -9,7 +9,6 @@
 import {
   ALT_FILTERS,
   type AltFilter,
-  type CollectionQuery,
   DEFAULT_SORT,
   type FolderRef,
   MONTH_PATTERN,
@@ -21,7 +20,8 @@ import {
   type SortKey,
   TYPE_FILTERS,
   type TypeFilter,
-} from '../../../../../shared/library-api'
+} from '../../../../../shared/constants'
+import type { CollectionQuery } from '../../../../../shared/schemas'
 
 export const LAYOUTS = ['justified', 'square'] as const
 export type Layout = (typeof LAYOUTS)[number]

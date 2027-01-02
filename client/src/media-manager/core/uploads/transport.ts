@@ -8,14 +8,14 @@
 // are the data layer's LibraryError, so one error path (kind, code, toast
 // text) covers uploads and every other library call.
 
+import { LIMITS } from '../../../../../shared/constants'
 import type {
   ApiError,
   JobAccepted,
   JobsResponse,
   UploadCheckResponse,
   UploadJobList,
-} from '../../../../../shared/library-api'
-import { LIMITS } from '../../../../../shared/library-api'
+} from '../../../../../shared/schemas'
 import { apiFetch, notifyUnauthorized } from '../../../lib/api'
 import { CLIENT_ERROR_CODES, LibraryError } from '../data/errors'
 import { type MultipartField, sendMultipart } from '../data/multipartSend'

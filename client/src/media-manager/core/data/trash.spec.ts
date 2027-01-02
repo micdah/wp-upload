@@ -5,7 +5,7 @@ import type {
   CollectionQuery,
   FolderTree,
   LibraryItemTile,
-} from '../../../../../shared/library-api'
+} from '../../../../../shared/schemas'
 import { handlers } from '../../mocks/handlers'
 import { mockFetch } from '../../mocks/node'
 import type { BulkProgress } from './bulk'

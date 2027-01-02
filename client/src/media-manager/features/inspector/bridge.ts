@@ -15,7 +15,7 @@
 
 import type { ComponentType } from 'react'
 import { createStore, useStore } from 'zustand'
-import type { MediaKind } from '../../../../../shared/library-api'
+import type { MediaKind } from '../../../../../shared/constants'
 
 /** The autosaving text fields of one item. */
 export type FieldName = 'title' | 'alt' | 'caption' | 'description'

@@ -3,7 +3,7 @@
 // users and posts. Imported only by tests and mocks.
 // Keep fixtures mutually consistent (ids, counts, folders) when editing.
 
-import type { PostsResponse, UsageResponse } from '../library-api.ts'
+import type { PostsResponse, UsageResponse } from '../schemas/index.ts'
 
 /** `usage?ids=…` for a few items, including one used nowhere (1000). */
 export const usageSample = {

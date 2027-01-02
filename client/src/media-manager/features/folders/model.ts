@@ -13,16 +13,14 @@
 //   search, the two count modes, the delete confirm's numbers, the Move
 //   dialog's paths, and FileBird's name normalisation.
 
-import type {
-  Folder,
-  FolderUpdateRequest,
-} from '../../../../../shared/library-api'
+import { LIMITS } from '../../../../../shared/constants'
+import type { Folder, FolderUpdateRequest } from '../../../../../shared/schemas'
 
 /** The top level's parent id, as in the API (`Folder.parent`). */
 export const ROOT_ID = 0
 
-/** FileBird's longest folder name (`docs/server-api.md`, "POST `folders`"). */
-export const MAX_FOLDER_NAME_LENGTH = 200
+/** FileBird's longest folder name. */
+export const MAX_FOLDER_NAME_LENGTH = LIMITS.folderNameLength
 
 /** Sibling order: FileBird's manual `ord`, or Pro's name sort (A–Z / Z–A). */
 export const FOLDER_SORTS = ['manual', 'name-asc', 'name-desc'] as const
@@ -498,8 +496,7 @@ function siblingsWithout(
 /**
  * Where a folder is now, in the API's terms: its parent and its index among
  * that parent's children in manual order, counted without itself. That is
- * exactly the `{ parent, position }` that moves it back (Undo,
- * `docs/server-api.md`, "PATCH `folders/:id`").
+ * exactly the `{ parent, position }` that moves it back (Undo).
  */
 export function currentPlacement(
   index: FolderIndex,

@@ -14,8 +14,10 @@ import {
   pluginInfo,
   pluginInfoForbidden,
 } from '../../../../shared/fixtures/index.ts'
-import { BootstrapSchema } from '../../../../shared/library-api.schema.ts'
-import type { BundledPlugin } from '../../../../shared/library-api.ts'
+import {
+  BootstrapSchema,
+  type BundledPlugin,
+} from '../../../../shared/schemas/index.ts'
 import { env } from '../../config/env.ts'
 import * as wpClient from '../../config/wpClient.ts'
 import {

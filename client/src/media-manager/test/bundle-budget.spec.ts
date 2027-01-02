@@ -25,7 +25,7 @@ interface BudgetReport {
 }
 
 describe('the bundle budget', () => {
-  it('keeps the media manager lazy, small and free of mocks', async () => {
+  it('keeps the media manager lazy, small and free of mocks and schemas', async () => {
     let stdout: string
     try {
       ;({ stdout } = await run(process.execPath, [script, '--json'], {

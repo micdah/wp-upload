@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import type {
   LibraryItemFull,
   LibraryItemTile,
-} from '../../../../../shared/library-api'
+} from '../../../../../shared/schemas'
 import {
   allIds,
   type CollectionSnapshot,

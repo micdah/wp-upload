@@ -18,10 +18,7 @@ import {
   useQueryClient,
 } from '@tanstack/react-query'
 import { useEffect, useSyncExternalStore } from 'react'
-import type {
-  RevResponse,
-  UploadConfig,
-} from '../../../../../shared/library-api'
+import type { RevResponse, UploadConfig } from '../../../../../shared/schemas'
 import {
   type Availability,
   implementCommand,

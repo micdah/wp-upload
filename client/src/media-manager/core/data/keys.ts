@@ -10,10 +10,8 @@
 // their feature name as the second element, so `invalidate.ts` can tell
 // rev-dependent data apart.
 
-import type {
-  CollectionQuery,
-  ItemView,
-} from '../../../../../shared/library-api'
+import type { ItemView } from '../../../../../shared/constants'
+import type { CollectionQuery } from '../../../../../shared/schemas'
 
 export const LIBRARY_ROOT = 'library' as const
 

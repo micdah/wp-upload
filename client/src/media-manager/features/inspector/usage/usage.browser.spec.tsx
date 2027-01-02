@@ -2,10 +2,7 @@ import { act, screen, waitFor, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 import { HttpResponse, http } from 'msw'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import type {
-  ItemPatch,
-  UsageResponse,
-} from '../../../../../../shared/library-api'
+import type { ItemPatch, UsageResponse } from '../../../../../../shared/schemas'
 import { registerCoreCommands } from '../../../app/runtime'
 import { coreStore } from '../../../core/state'
 import { subscribeAnnouncements } from '../../../core/ui/announce'

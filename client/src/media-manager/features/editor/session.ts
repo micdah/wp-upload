@@ -12,12 +12,8 @@
 //
 // Every operation returns a new session; nothing is mutated.
 
-import type {
-  EditOp,
-  EditRequest,
-  EditTarget,
-  RotateAngle,
-} from '../../../../../shared/library-api'
+import type { EditTarget, RotateAngle } from '../../../../../shared/constants'
+import type { EditOp, EditRequest } from '../../../../../shared/schemas'
 
 export interface Rect {
   x: number

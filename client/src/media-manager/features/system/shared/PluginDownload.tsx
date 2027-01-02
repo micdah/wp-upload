@@ -1,5 +1,5 @@
 import { Button } from '@mantine/core'
-import type { BundledPlugin } from '../../../../../../shared/library-api'
+import type { BundledPlugin } from '../../../../../../shared/schemas'
 import { libraryApi } from '../../../core/data/api'
 import { DownloadIcon } from '../../../core/ui/icons'
 import classes from './Shared.module.css'

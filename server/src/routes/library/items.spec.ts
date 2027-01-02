@@ -9,7 +9,7 @@ import {
   ItemPatchResponseSchema,
   ItemsFullResponseSchema,
   ItemsTileResponseSchema,
-} from '../../../../shared/library-api.schema.ts'
+} from '../../../../shared/schemas/index.ts'
 import { env } from '../../config/env.ts'
 import {
   callsTo,

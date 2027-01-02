@@ -1,13 +1,7 @@
 import axios from 'axios'
-import type {
-  ErrorRequestHandler,
-  NextFunction,
-  Request,
-  RequestHandler,
-  Response,
-} from 'express'
-import multer from 'multer'
-import type { ApiError, ItemError } from '../../../../shared/library-api.ts'
+import type { ErrorCode } from '../../../../shared/constants.ts'
+import { ERRORS } from '../../../../shared/routes/responses.ts'
+import type { ApiError, ItemError } from '../../../../shared/schemas/index.ts'
 import { invalidateConnection } from '../../config/wpClient.ts'
 
 // Error handling for /api/library/* (`docs/server-api.md`, "Errors"). Every
@@ -39,11 +33,6 @@ export class LibraryError extends Error {
       ? { code: this.code, message: this.message }
       : { code: this.code, message: this.message, details: this.details }
   }
-}
-
-/** 400 `invalid_request` naming the offending parameter or body field. */
-export function invalidRequest(param: string, message: string): LibraryError {
-  return new LibraryError(400, 'invalid_request', message, { param })
 }
 
 /** 404 `not_found`, e.g. for a non-numeric id in a path. */
@@ -312,48 +301,13 @@ function error(
   }
 }
 
-// HTTP status of each plugin error code, for per-item
-// failures that become the error of a whole request (PATCH items/:id).
-const PLUGIN_ERROR_STATUS: Record<string, number> = {
-  wpu_forbidden: 403,
-  wpu_invalid_param: 400,
-  wpu_too_many_items: 400,
-  wpu_not_found: 404,
-  wpu_folder_not_found: 404,
-  wpu_post_not_found: 404,
-  wpu_invalid_parent: 400,
-  wpu_collection_too_large: 422,
-  wpu_stale: 409,
-  wpu_locked: 409,
-  wpu_filebird_inactive: 409,
-  wpu_filebird_per_user: 409,
-  wpu_folder_cycle: 409,
-  wpu_invalid_folder_name: 400,
-  wpu_folder_name_exhausted: 409,
-  wpu_pro_required: 409,
-  wpu_trash_disabled: 409,
-  wpu_not_trashed: 409,
-  wpu_unsupported_type: 415,
-  wpu_mime_mismatch: 415,
-  wpu_file_too_large: 413,
-  wpu_invalid_edit: 400,
-  wpu_nothing_to_undo: 409,
-  wpu_not_edited: 409,
-  wpu_upload_token_conflict: 409,
-  wpu_image_error: 500,
-  wpu_io_error: 500,
-  wpu_time_budget: 503,
-  wpu_not_implemented: 501,
-  wpu_internal: 500,
-}
-
 /**
  * Turns a per-item failure from a plugin batch route into the error of a
  * whole request, as if the plugin had answered with that error: e.g.
  * `wpu_forbidden` → 403 `forbidden`, `wpu_not_found` → 404 `wpu_not_found`.
  */
 export function itemErrorToLibraryError(itemError: ItemError): LibraryError {
-  const status = PLUGIN_ERROR_STATUS[itemError.code] ?? 500
+  const status = statusOf(itemError.code)
   const mapped = mapUpstream({
     kind: 'response',
     status,
@@ -368,171 +322,7 @@ export function itemErrorToLibraryError(itemError: ItemError): LibraryError {
   )
 }
 
-type AsyncHandler = (
-  req: Request,
-  res: Response,
-  next: NextFunction,
-) => Promise<unknown>
-
-/** Express 4 doesn't catch rejected promises: hand them to the error handler. */
-export function asyncRoute(handler: AsyncHandler): RequestHandler {
-  return (req, res, next) => {
-    handler(req, res, next).catch(next)
-  }
-}
-
-/** Sends an error from a library route with the `ApiError` envelope. */
-export function sendLibraryError(res: Response, err: unknown): void {
-  const mapped = toLibraryError(err)
-  if (mapped.body.code === 'internal_error') console.error(err)
-  // res.end() rather than res.json(): no Express ETag on a no-store answer.
-  res.setHeader('Cache-Control', 'no-store')
-  res.setHeader('Content-Type', 'application/json; charset=utf-8')
-  res.status(mapped.status).end(JSON.stringify(mapped.body))
-}
-
-/**
- * The error handler of `libraryRouter`. Body-parser and multer errors are
- * left to the app's own `errorHandler`, which already answers them with the
- * library codes (`invalid_json`, `file_too_large`, …).
- */
-export const libraryErrorHandler: ErrorRequestHandler = (
-  err,
-  _req,
-  res,
-  next,
-) => {
-  if (res.headersSent) {
-    next(err)
-    return
-  }
-  const isBodyParserError = typeof err?.type === 'string' && 'expose' in err
-  if (isBodyParserError || err instanceof multer.MulterError) {
-    next(err)
-    return
-  }
-  sendLibraryError(res, err)
-}
-
-// ---------------------------------------------------------------------------
-// Request validation helpers
-// ---------------------------------------------------------------------------
-
-/**
- * The query parameters of a request, as plain strings. Rejects parameters
- * the route doesn't know (so typos surface) and repeated ones; an empty
- * value counts as absent.
- */
-export function queryParams(
-  req: Request,
-  allowed: readonly string[],
-): Record<string, string> {
-  const params: Record<string, string> = {}
-  for (const [name, value] of Object.entries(req.query)) {
-    if (!allowed.includes(name)) {
-      throw invalidRequest(name, `Unknown parameter "${name}".`)
-    }
-    if (typeof value !== 'string') {
-      throw invalidRequest(name, `${name}: give the parameter once.`)
-    }
-    if (value !== '') params[name] = value
-  }
-  return params
-}
-
-/**
- * Characters as WordPress counts them: code points, not UTF-16 units, so an
- * emoji counts once in the length limits.
- */
-export function characters(text: string): number {
-  let count = 0
-  for (const _ of text) count++
-  return count
-}
-
-const ID_PATTERN = /^[1-9][0-9]{0,15}$/
-
-/** A positive integer id, or null when `raw` isn't one. */
-export function parseId(raw: unknown): number | null {
-  if (typeof raw === 'number') {
-    return Number.isSafeInteger(raw) && raw > 0 ? raw : null
-  }
-  if (typeof raw !== 'string' || !ID_PATTERN.test(raw)) return null
-  const id = Number(raw)
-  return Number.isSafeInteger(id) ? id : null
-}
-
-/** The `:id` of a path; 404 `not_found` when it isn't a positive integer. */
-export function pathId(req: Request, name = 'id'): number {
-  const id = parseId(req.params[name])
-  if (id === null) throw notFound()
-  return id
-}
-
-/**
- * A comma-separated id list (`ids=12,15,99`): 1–`max` distinct positive
- * integers after removing duplicates, in the order given.
- */
-export function parseIdList(
-  raw: string | undefined,
-  param: string,
-  max: number,
-): number[] {
-  if (raw === undefined) throw invalidRequest(param, `${param} is required.`)
-  return uniqueIds(raw.split(','), param, max)
-}
-
-/** Like parseIdList, for an array in a JSON body. */
-export function parseIdArray(
-  raw: unknown,
-  param: string,
-  max: number,
-): number[] {
-  if (!Array.isArray(raw)) {
-    throw invalidRequest(param, `${param} must be an array of ids.`)
-  }
-  return uniqueIds(raw, param, max)
-}
-
-function uniqueIds(values: unknown[], param: string, max: number): number[] {
-  const ids: number[] = []
-  const seen = new Set<number>()
-  for (const value of values) {
-    const id = parseId(typeof value === 'string' ? value.trim() : value)
-    if (id === null) {
-      throw invalidRequest(param, `${param}: ids must be positive integers.`)
-    }
-    if (!seen.has(id)) {
-      seen.add(id)
-      ids.push(id)
-    }
-  }
-  if (ids.length === 0) {
-    throw invalidRequest(param, `${param}: give at least one id.`)
-  }
-  if (ids.length > max) {
-    throw invalidRequest(param, `${param}: at most ${max} ids per request.`)
-  }
-  return ids
-}
-
-/** The JSON body as an object; 400 for anything else (arrays, scalars). */
-export function objectBody(req: Request): Record<string, unknown> {
-  const body: unknown = req.body
-  if (!body || typeof body !== 'object' || Array.isArray(body)) {
-    throw invalidRequest('body', 'The request body must be a JSON object.')
-  }
-  return body as Record<string, unknown>
-}
-
-/** Rejects body fields the route doesn't know. */
-export function rejectUnknownFields(
-  body: Record<string, unknown>,
-  allowed: readonly string[],
-): void {
-  for (const key of Object.keys(body)) {
-    if (!allowed.includes(key)) {
-      throw invalidRequest(key, `Unknown field: ${key}.`)
-    }
-  }
+/** The status the plugin answers a code with; 500 for one we don't know. */
+function statusOf(code: string): number {
+  return Object.hasOwn(ERRORS, code) ? ERRORS[code as ErrorCode].status : 500
 }

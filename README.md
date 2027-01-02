@@ -351,7 +351,7 @@ configuration of its own.
 | `UPLOAD_CONCURRENCY` | `8` | How many uploads the server sends to WordPress at once, across all browsers and tabs. Also the upper bound of the per-browser "parallel uploads" setting. |
 | `MAX_FILE_SIZE_MB` | `200` | Largest accepted upload, in MB. The app enforces the lower of this and WordPress's own limit (PHP's `upload_max_filesize` and `post_max_size`). |
 | `WP_REQUEST_TIMEOUT_MS` | `300000` (5 min) | How long to wait for WordPress. Generous on purpose: WordPress generates an image's smaller sizes while the request is open, which can take minutes under parallel load. |
-| `TRUST_PROXY` | `false` | Which client address the login lockout sees behind reverse proxies (Express's [`trust proxy`](https://expressjs.com/en/guide/behind-proxies.html)). Behind proxies, set the **number of proxies** in front of the app, usually `1`. Also accepts a comma-separated list of proxy addresses or CIDR subnets and the presets `loopback`, `linklocal` and `uniquelocal`. Avoid `true`: it trusts the leftmost `X-Forwarded-For` entry, which clients control unless the proxy overwrites the header. Invalid values stop the server at startup. |
+| `TRUST_PROXY` | `false` | Which client address the login lockout sees behind reverse proxies. Behind proxies, set the **number of proxies** in front of the app, usually `1`. Also accepts a comma-separated list of proxy addresses or CIDR subnets and the presets `loopback`, `linklocal` and `uniquelocal`. Avoid `true`: it trusts the leftmost `X-Forwarded-For` entry, which clients control unless the proxy overwrites the header. Invalid values stop the server at startup. |
 | `SESSION_SECRET` | Derived | Key that signs the session cookie: at least 32 random characters (`openssl rand -base64 48`); shorter values stop the server. Without it, `WP_APP_PASSWORD` stands in. Changing it, `AUTH_USERNAME` or `AUTH_PASSWORD` logs out every browser. |
 | `SESSION_MAX_AGE_DAYS` | `30` | How long a login lasts, in whole days (1–400). Using the app renews it at most once a day. |
 | `DOWNLOAD_PRIVATE_HOSTS` | Unset | Hosts on private network addresses that downloads may fetch files from, besides `WP_URL`'s own host and port: comma-separated `host` (ports 80 and 443) or `host:port` entries, IPv6 addresses in brackets. See [Downloads](#downloads). An invalid entry stops the server at startup. |
@@ -449,7 +449,10 @@ curl -b cookies.txt https://example.com/wp-upload/api/status
 
 `GET <mount>/session` returns the logged-in user (401 without a session), and `DELETE <mount>/session` logs
 out. `GET <mount>/api/status` answers `{connected, user, reason}`: whether WordPress accepts the
-Application Password. The app's own API is described in [docs/server-api.md](docs/server-api.md).
+Application Password.
+
+The app documents its own API: log in, then open `<mount>/api/docs` to read it and try requests. The same
+description is in the repository as an OpenAPI document, [docs/openapi.json](docs/openapi.json).
 
 ## Upgrading from v1
 

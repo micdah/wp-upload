@@ -8,6 +8,7 @@
 // Upload jobs are listed (`upload/jobs` without ids) until a user dismisses
 // them or they expire; the uploads revision changes with that list.
 
+import { LIMITS } from '../../../../../shared/constants.ts'
 import type {
   ApiError,
   ImageJobResult,
@@ -16,8 +17,7 @@ import type {
   RegenerateJobResult,
   UploadJob,
   UploadJobResult,
-} from '../../../../../shared/library-api.ts'
-import { LIMITS } from '../../../../../shared/library-api.ts'
+} from '../../../../../shared/schemas/index.ts'
 import { isoTime } from './dto.ts'
 
 export type FakeJobKind = Job['kind']

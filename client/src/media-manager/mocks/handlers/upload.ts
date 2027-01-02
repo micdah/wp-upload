@@ -1,20 +1,14 @@
 import type { HttpHandler } from 'msw'
 import { HttpResponse } from 'msw'
-import {
-  type JobLookup,
-  LIMITS,
-  type UploadJob,
-} from '../../../../../shared/library-api'
-import * as S from '../../../../../shared/library-api.schema'
+import * as routes from '../../../../../shared/routes/library'
+import type { JobLookup, UploadJob } from '../../../../../shared/schemas'
 import type { MockContext } from '../context'
 import { isoTime } from '../fake/dto'
-import { fakeError, invalidRequest } from '../fake/errors'
 import type { UploadInput } from '../fake/library'
-import { sniffDimensions } from '../fake/sniff'
 import { readMultipartForm } from '../multipart'
-import { apiError, jobIdsParam, json } from '../respond'
+import { answer, apiError } from '../respond'
 import { libraryRoute } from '../routes/define'
-import { batchField } from '../routes/jobs'
+import { readUpload } from '../routes/jobs'
 
 // MSW handlers for the `upload` feature: the core upload routes,
 // plus failures the upload tray must handle, chosen by a marker in the file
@@ -54,46 +48,6 @@ function scriptOf(name: string): Script | null {
   if (!match || match[1] === '401') return null
   if (match[1] === 'fail' && failedOnce.has(name)) return null
   return match[1] as Script
-}
-
-async function readUpload(
-  request: Request,
-  maxBytes: number,
-): Promise<{ input: UploadInput; folder: number; batch: string | null }> {
-  const form = await readMultipartForm(request, 'upload')
-  const file = form.get('file')
-  if (!(file instanceof File)) {
-    throw fakeError(400, 'upload_error', 'No file was sent.')
-  }
-  if (file.size > maxBytes) {
-    throw fakeError(
-      413,
-      'file_too_large',
-      'The file is larger than the site allows.',
-    )
-  }
-  const rawFolder = form.get('folder')
-  let folder = 0
-  if (typeof rawFolder === 'string' && rawFolder !== '') {
-    if (!/^(0|[1-9][0-9]*)$/.test(rawFolder)) throw invalidRequest('folder')
-    folder = Number(rawFolder)
-  }
-  const head = new Uint8Array(await file.slice(0, 64 * 1024).arrayBuffer())
-  const { width, height } = file.type.startsWith('image/')
-    ? sniffDimensions(head)
-    : { width: 0, height: 0 }
-  return {
-    input: {
-      name: file.name || 'upload',
-      type: file.type || 'application/octet-stream',
-      size: file.size,
-      blob: file,
-      width,
-      height,
-    },
-    folder,
-    batch: batchField(form),
-  }
 }
 
 function syntheticJob(
@@ -167,70 +121,52 @@ function lookup(mock: MockContext, id: string): JobLookup {
 }
 
 export const handlers: HttpHandler[] = [
-  libraryRoute({
-    method: 'post',
-    path: 'upload',
-    write: true,
-    handle: async ({ mock, library, request }) => {
-      const { input, folder, batch } = await readUpload(
-        request,
-        library.config.upload.maxBytes,
-      )
-      if (input.name.includes('mock-401')) {
-        mock.session.loggedIn = false
-        return apiError(401, 'unauthorized', 'Log in to continue.')
-      }
-      const script = scriptOf(input.name)
-      const jobId = script
-        ? `d0b2b2b2-0000-4000-8000-${(++sequence).toString(16).padStart(12, '0')}`
-        : library.startUpload(input, folder, batch)
-      if (script) {
-        scripted.set(jobId, {
-          script,
-          input,
-          folder,
-          batch,
-          startedAt: mock.now(),
-          realId: null,
-        })
-      }
-      return json(S.JobAcceptedSchema, { jobId }, { status: 202 })
-    },
+  libraryRoute(routes.upload, async ({ mock, library, request }) => {
+    const form = await readMultipartForm(request, 'upload')
+    const { input, folder, batch } = await readUpload(
+      form,
+      library.config.upload.maxBytes,
+    )
+    if (input.name.includes('mock-401')) {
+      mock.session.loggedIn = false
+      return apiError(401, 'unauthorized', 'Log in to continue.')
+    }
+    const script = scriptOf(input.name)
+    const jobId = script
+      ? `d0b2b2b2-0000-4000-8000-${(++sequence).toString(16).padStart(12, '0')}`
+      : library.startUpload(input, folder, batch)
+    if (script) {
+      scripted.set(jobId, {
+        script,
+        input,
+        folder,
+        batch,
+        startedAt: mock.now(),
+        realId: null,
+      })
+    }
+    return answer(routes.upload, { jobId })
   }),
 
-  libraryRoute({
-    method: 'get',
-    path: 'upload/jobs',
-    query: ['ids'],
-    // The list holds the fake library's jobs; a scripted job joins it once
-    // it really starts (under its real id).
-    handle: ({ mock, library, search }) =>
-      search.has('ids')
-        ? json(S.JobsResponseSchema, {
-            jobs: jobIdsParam(search, LIMITS.jobIds).map((id) =>
-              lookup(mock, id),
-            ),
-          })
-        : json(S.UploadJobListSchema, library.uploadJobList()),
-  }),
+  // The list holds the fake library's jobs; a scripted job joins it once
+  // it really starts (under its real id).
+  libraryRoute(routes.getUploadJobs, ({ mock, library, query: { ids } }) =>
+    answer(
+      routes.getUploadJobs,
+      ids
+        ? { jobs: ids.map((id) => lookup(mock, id)) }
+        : library.uploadJobList(),
+    ),
+  ),
 
-  libraryRoute({
-    method: 'delete',
-    path: 'upload/jobs/:id',
-    write: true,
-    handle: ({ library, params }) => {
-      const id = Array.isArray(params.id) ? params.id[0] : params.id
-      if (typeof id !== 'string') {
-        return apiError(404, 'job_not_found', 'Unknown upload.')
-      }
-      const job = scripted.get(id)
-      if (job) {
-        scripted.delete(id)
-        if (job.realId) library.dismissUpload(job.realId)
-      } else {
-        library.dismissUpload(id)
-      }
-      return new HttpResponse(null, { status: 204 })
-    },
+  libraryRoute(routes.dismissUpload, ({ library, params: { id } }) => {
+    const job = scripted.get(id)
+    if (job) {
+      scripted.delete(id)
+      if (job.realId) library.dismissUpload(job.realId)
+    } else {
+      library.dismissUpload(id)
+    }
+    return new HttpResponse(null, { status: 204 })
   }),
 ]

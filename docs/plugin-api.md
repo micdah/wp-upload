@@ -1,13 +1,13 @@
 # Contract: the companion plugin's `wp-upload/v1` REST API
 
 The companion plugin (`wp-upload-companion`) is the media manager's only way to do SQL on the WordPress
-side. The Express server is its only client: the browser never calls it. This document is the
+side. The app's server is its only client: the browser never calls it. This document is the
 complete contract between the two.
 
-- **Types:** the wire types are in [`shared/plugin-api.ts`](../shared/plugin-api.ts). Responses that
-  are identical to the server's (collection, facets, folders, usage, trash) reuse the types in
-  [`shared/library-api.ts`](../shared/library-api.ts); zod schemas are in
-  `shared/library-api.schema.ts`. Keep this document and the types in sync.
+- **Types:** the wire types are the zod schemas in
+  [`shared/schemas/plugin.ts`](../shared/schemas/plugin.ts). Answers that are identical to the server's
+  (collection, facets, folders, usage, trash) reuse the schemas beside it. Keep this document and the schemas in
+  sync.
 - **Changes:** additive within a major version. Every new capability gets an optional `features[]` entry,
   and `WPU_API` (`major.minor`) names the contract level; its minor goes up with every addition, its major
   only for a breaking change ([Versioning](#versioning)).
@@ -22,6 +22,7 @@ complete contract between the two.
 - [Errors](#errors)
 - [Routes](#routes)
 - [The library revision (`wpu_rev`)](#the-library-revision-wpu_rev)
+- [Media kinds](#media-kinds)
 - [The `wpu` field on `/wp/v2/media`](#the-wpu-field-on-wpv2media)
 - [Tables and options](#tables-and-options)
 - [Install modes, schema and deactivation](#install-modes-schema-and-deactivation)
@@ -142,7 +143,7 @@ server reports `plugin.state: "missing"` and onboarding names the minimums.
 
 ### `features[]`
 
-`/info` lists the optional capabilities this build has (`PLUGIN_FEATURES` in `shared/library-api.ts`):
+`/info` lists the optional capabilities this build has (`PLUGIN_FEATURES` in `shared/constants.ts`):
 
 | Feature | Routes |
 |---|---|
@@ -182,8 +183,8 @@ Within a major version:
 
 - The server declares `PLUGIN_API_REQUIRED = {major: 1, minMinor: 2}` (minor 2 is a data-correctness
   requirement: without upload tokens an interrupted upload can't be matched to its item) and
-  `PLUGIN_FEATURES_OPTIONAL`; its bootstrap derives `plugin.state` from `/info` ([server-api.md, “GET
-  `bootstrap`”](server-api.md#get-bootstrap)).
+  `PLUGIN_FEATURES_OPTIONAL`; its bootstrap derives `plugin.state` from `/info` ([server-api.md, “The
+  plugin check”](server-api.md#the-plugin-check)).
 - **The API tests assert `api >=` the level they need, never equality**, and skip feature-specific
   tests when the feature is absent. A new route's tests therefore pass before the level is raised.
 - CI runs the integration suite's API tests (`test/**/*.api.spec.ts`) against the current build and against
@@ -342,8 +343,8 @@ Must not run anything heavier than reading the options in [Options](#options).
 The whole ordered collection as compact rows. The single source of order. **Feature:**
 `collection`. **Bumps rev:** no.
 
-**Params** (all optional; identical to [server-api.md, “The collection
-query”](server-api.md#the-collection-query), which has the full semantics):
+**Params** (all optional; the server's `collection` takes the same, described in
+`CollectionParamsSchema`, `shared/schemas/collection.ts`):
 
 | Param | Type | Allowed | Default |
 |---|---|---|---|
@@ -371,11 +372,11 @@ query”](server-api.md#the-collection-query), which has the full semantics):
 **Rules** (the SQL contract):
 
 - `rows` = `[id, width, height, kindCode]` per item, in order. `kindCode` indexes `MEDIA_KINDS`
-  ([server-api.md, “Media kinds”](server-api.md#media-kinds)). Width/height: images and SVG = the file
+  ([“Media kinds”](#media-kinds)). Width/height: images and SVG = the file
   `_wp_attached_file` points to (the `-scaled` one for big images; SVG from its `width`/`height` or `viewBox`
   when parseable); video = frame size; PDF = the preview image's full size; everything else 0.
 - **Visibility mirrors core's read check**, so every row hydrates through `/wp/v2/media?context=view`
-  ([server-api.md, “GET `items`”](server-api.md#get-items)) and nothing comes back `missing`:
+  and nothing comes back `missing`:
   - `inherit` items, except those attached to a parent the user can't read (core's "follow the
     parent" rule: a draft, pending, future or private parent of another user, for users without
     `edit_others_posts` / `read_private_posts`);
@@ -400,7 +401,7 @@ query”](server-api.md#the-collection-query), which has the full semantics):
 - **`orient`:** integer arithmetic on width/height: landscape `w*10 > h*11`, portrait `w*10 < h*9`,
   square otherwise; width or height 0 never matches.
 - **`month`:** `post_date` (site-local) in that month.
-- **`sort`:** [server-api.md, “The collection query”](server-api.md#the-collection-query). Ties always end
+- **`sort`:** the orders `CollectionParamsSchema` describes. Ties always end
   with `ID` (desc for `*-desc`, `date-desc` and `type-asc`; asc otherwise), so the order is total.
 - `query` echoes the normalised parameters; `folder` as `"all"`, `"trash"` or a number.
 - `indexComplete` is false while `index.media.state` isn't `ready`. Items without an index row are
@@ -420,7 +421,7 @@ Counts for the same query (the `unused` count asks the usage index). **Feature:*
 
 **Params:** as `/collection` (`sort` is accepted and ignored).
 
-**Response 200:** `Facets` ([server-api.md, “GET `facets`”](server-api.md#get-facets) has the field meanings):
+**Response 200:** `Facets` (`FacetsSchema` in `shared/schemas/collection.ts` has the field meanings):
 
 ```json
 {
@@ -439,7 +440,7 @@ Counts for the same query (the `unused` count asks the usage index). **Feature:*
 - `view` = exactly the `/collection` rows for this query. `folder` and `months` = the same `folder`, no
   other filter. With `folder=trash`: `view` and `folder` both describe the Trash; `months` is `[]`.
 - `controls` (feature `facets-controls`): faceted counts, each dimension with every other filter applied but
-  not its own ([server-api.md, “GET `facets`”](server-api.md#get-facets)). With `folder=trash` it describes
+  not its own. With `folder=trash` it describes
   the Trash, with `months: []`. The p95 ≤ 300 ms budget at 50k covers the whole response (without `q`).
 - `editable` = `total` when the user has `edit_others_posts`; otherwise the items whose `post_author` is
   the user.
@@ -628,8 +629,7 @@ Where items are used. **Feature:** `usage`. **Bumps rev:** no.
 **Params:** `GET /usage?ids=1003,1000` or `POST /usage` with `{ "ids": [1003, 1000] }` (1–100 either
 way; `POST` exists for proxies that limit URL length).
 
-**Response 200:** `UsageResponse` ([server-api.md, “GET `usage`”](server-api.md#get-usage) has the `UsageRef`
-fields):
+**Response 200:** `UsageResponse` (`UsageRefSchema` in `shared/schemas/usage.ts` describes the fields):
 
 ```json
 {
@@ -993,7 +993,7 @@ the multipart field `meta[_wpu_upload_token]`. Core stores meta right after it i
 before it makes the sub-sizes, so the token survives when PHP dies making them, even when it is killed
 outright and the `X-WP-Upload-Attachment-ID` header is lost with the response. The server then finds the item
 here and finishes it with core's `POST /wp/v2/media/{id}/post-process` ([server-api.md,
-“Upload”](server-api.md#upload)). **Feature:** `upload-token`. **Bumps rev:** no.
+“Upload recovery”](server-api.md#upload-recovery)). **Feature:** `upload-token`. **Bumps rev:** no.
 
 **The meta:** `_wpu_upload_token`, registered for attachments with `register_post_meta()`: a single
 string matching `^[A-Za-z0-9-]{8,64}$` (or empty), `show_in_rest` in the `edit` context only (never in
@@ -1057,18 +1057,35 @@ any change that could alter any route's answer bumps it.
 Post saves that don't change usage never bump rev, so editing posts doesn't invalidate the media
 library's caches.
 
+## Media kinds
+
+`kind` (`MEDIA_KINDS` in `shared/constants.ts`) is derived from the MIME type, with these rules in order. The
+numeric code in collection rows is the position in `MEDIA_KINDS`.
+
+| Code | Kind | MIME types |
+|---|---|---|
+| 0 | `image` | `image/*` except SVG |
+| 1 | `svg` | `image/svg+xml` |
+| 2 | `video` | `video/*` |
+| 3 | `audio` | `audio/*` |
+| 4 | `document` | `application/pdf`, `text/*`, `application/rtf`, `application/msword`, `application/vnd.ms-*`, `application/vnd.openxmlformats-officedocument.*`, `application/vnd.oasis.opendocument.*`, `application/vnd.apple.*` |
+| 5 | `archive` | `application/zip`, `application/x-zip-compressed`, `application/x-rar-compressed`, `application/vnd.rar`, `application/x-7z-compressed`, `application/gzip`, `application/x-gzip`, `application/x-tar` |
+| 6 | `other` | anything else |
+
+Unknown codes (from a newer plugin) are treated as `other`. **Image-like** kinds (`image`, `svg`) have alt
+text and count for the missing-alt filter.
+
 ## The `wpu` field on `/wp/v2/media`
 
 The plugin registers a read-only REST field `wpu` on attachments (`register_rest_field`), in contexts `view`
-and `edit`. The server hydrates items with `GET /wp/v2/media?include=…&_fields=…,wpu` ([server-api.md, “GET
-`items`”](server-api.md#get-items)). The field is `null` for users without `upload_files`, and is only
+and `edit`. The server hydrates items with `GET /wp/v2/media?include=…&_fields=…,wpu`. The field is `null` for users without `upload_files`, and is only
 computed when requested (WordPress skips unrequested fields under `_fields`).
 
 ### Shape (`WpuField`)
 
 | Key | Type | Meaning |
 |---|---|---|
-| `kind` | `MediaKind` | [server-api.md, “Media kinds”](server-api.md#media-kinds) |
+| `kind` | `MediaKind` | [Media kinds](#media-kinds) |
 | `width`, `height` | number | Exactly the collection row's numbers (0 = unknown) |
 | `filesize` | number \| null | Bytes of the attached file |
 | `folder` | number \| null | FileBird folder (0 = Uncategorized); null without active FileBird. Per-user mode: this user's folder |

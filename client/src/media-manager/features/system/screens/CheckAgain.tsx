@@ -1,6 +1,6 @@
 import { Button } from '@mantine/core'
 import { useState } from 'react'
-import type { PluginState } from '../../../../../../shared/library-api'
+import type { PluginState } from '../../../../../../shared/constants'
 import { announce } from '../../../core/ui/announce'
 import { RetryIcon } from '../../../core/ui/icons'
 import { clockTime } from '../shared/time'

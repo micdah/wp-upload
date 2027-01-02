@@ -3,18 +3,20 @@
 // filter is a query parameter, written with replace.
 
 import {
-  type FacetCounts,
-  type Facets,
-  type MonthCount,
   ORIENTATIONS,
   type Orientation,
   SIZE_FILTERS,
   type SizeFilter,
   SORT_KEYS,
   type SortKey,
-  type TypeCounts,
   type TypeFilter,
-} from '../../../../../shared/library-api'
+} from '../../../../../shared/constants'
+import type {
+  FacetCounts,
+  Facets,
+  MonthCount,
+  TypeCounts,
+} from '../../../../../shared/schemas'
 import type { UrlState } from '../../core/url/codec'
 import type { UrlPatch } from '../../core/url/history'
 
@@ -194,7 +196,7 @@ export const CLEAR_FILTERS = {
   month: null,
 } as const satisfies UrlPatch
 
-/** What search matches (`docs/server-api.md`, "The collection query"). */
+/** What search matches (`q` in CollectionParamsSchema). */
 export const SEARCH_HINT =
   'Every word must match, each in any of the title, caption, description, ' +
   'alt text, file name, path, or EXIF title, caption or keywords.'

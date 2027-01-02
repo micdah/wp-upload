@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { type Facets, SORT_KEYS } from '../../../../../shared/library-api'
+import { SORT_KEYS } from '../../../../../shared/constants'
+import type { Facets } from '../../../../../shared/schemas'
 import {
   activeExtraChips,
   CLEAR_FILTERS,

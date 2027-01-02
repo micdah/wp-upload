@@ -1,13 +1,13 @@
-import express from 'express'
 import request from 'supertest'
 import { describe, expect, it } from 'vitest'
+import { listenerFor } from '../lib/library/specSupport.ts'
+import { createRouter } from '../lib/router.ts'
 import { sameOriginOnly } from './sameOriginOnly.ts'
 
-const app = express()
-app.use(sameOriginOnly)
-app.all('/thing', (_req, res) => {
-  res.status(200).json({ ok: true })
-})
+const router = createRouter()
+router.use(sameOriginOnly)
+router.all('/thing', (c) => c.json({ ok: true }))
+const app = listenerFor(router)
 
 describe('sameOriginOnly', () => {
   it.each(['cross-site', 'same-site', 'Cross-Site'])(

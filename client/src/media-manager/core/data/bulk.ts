@@ -8,20 +8,19 @@
 // and Undo covers exactly that. A reload stops the rest.
 
 import type { QueryClient } from '@tanstack/react-query'
-import {
-  type BatchEachRequest,
-  type BatchItemChange,
-  type BatchItemResult,
-  type BatchItemSuccess,
-  type BatchSameRequest,
-  type DeleteItemResult,
-  type DeleteMode,
-  type FolderAssignResponse,
-  type ItemFailure,
-  type ItemPatch,
-  LIMITS,
-  type RestoreItemResult,
-} from '../../../../../shared/library-api'
+import { type DeleteMode, LIMITS } from '../../../../../shared/constants'
+import type {
+  BatchEachRequest,
+  BatchItemChange,
+  BatchItemResult,
+  BatchItemSuccess,
+  BatchSameRequest,
+  DeleteItemResult,
+  FolderAssignResponse,
+  ItemFailure,
+  ItemPatch,
+  RestoreItemResult,
+} from '../../../../../shared/schemas'
 import { libraryApi } from './api'
 import { isAbortError } from './errors'
 import { applyFolderCounts } from './folderTree'

@@ -6,11 +6,13 @@
 // them without Vite.
 
 import type {
-  ExifInfo,
-  MediaFileInfo,
   MediaKind,
   UsageContext,
-} from '../../../../../shared/library-api.ts'
+} from '../../../../../shared/constants.ts'
+import type {
+  ExifInfo,
+  MediaFileInfo,
+} from '../../../../../shared/schemas/index.ts'
 
 export interface FakeItem {
   id: number

@@ -2,8 +2,8 @@
 // each other (rows vs items, facets vs folder counts) agree. Runs in the
 // server's Vitest, whose config includes ../shared.
 import { describe, expect, it } from 'vitest'
-import * as S from '../library-api.schema.ts'
-import { MEDIA_KINDS, ROW_STRIDE } from '../library-api.ts'
+import { MEDIA_KINDS, ROW_STRIDE } from '../constants.ts'
+import * as S from '../schemas/index.ts'
 import * as fx from './index.ts'
 
 const cases: [string, { parse: (v: unknown) => unknown }, unknown][] = [

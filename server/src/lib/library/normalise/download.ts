@@ -1,4 +1,4 @@
-import type { DownloadVariant } from '../../../../../shared/library-api.ts'
+import type { DownloadVariant } from '../../../../../shared/constants.ts'
 import type { WpMedia } from './items.ts'
 
 // An item → the file `items/:id/download` streams and the name the browser

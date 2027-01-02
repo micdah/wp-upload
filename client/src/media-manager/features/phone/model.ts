@@ -1,11 +1,8 @@
 // The phone chrome's pure parts (chrome.tsx), kept apart so unit tests
 // needn't load the components.
 
-import type {
-  FolderRef,
-  FolderTree,
-  SortKey,
-} from '../../../../../shared/library-api'
+import type { FolderRef, SortKey } from '../../../../../shared/constants'
+import type { FolderTree } from '../../../../../shared/schemas'
 import { folderTrail } from '../breadcrumb/model'
 
 /** The toolbar's sort menu's labels (features/filters/model.ts SORT_LABELS). */

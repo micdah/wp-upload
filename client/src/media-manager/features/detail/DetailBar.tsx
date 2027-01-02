@@ -10,7 +10,7 @@ import {
   VisuallyHidden,
 } from '@mantine/core'
 import { useState } from 'react'
-import type { LibraryItemFull } from '../../../../../shared/library-api'
+import type { LibraryItemFull } from '../../../../../shared/schemas'
 import { runCommand } from '../../core/commands/registry'
 import { useCommand } from '../../core/commands/useCommand'
 import { libraryApi } from '../../core/data/api'

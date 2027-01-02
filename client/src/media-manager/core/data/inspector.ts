@@ -14,7 +14,11 @@ import type {
   BatchSameRequest,
   ItemPatch,
   ItemPatchResponse,
-} from '../../../../../shared/library-api'
+  ItemUsage,
+  LibraryItemFull,
+  PostRef,
+  PostsResponse,
+} from '../../../../../shared/schemas'
 import { libraryApi } from './api'
 import { type BulkOptions, type BulkOutcome, bulkBatch } from './bulk'
 import { applyRev } from './invalidate'
@@ -257,13 +261,7 @@ import {
   useQueries,
   useQuery,
 } from '@tanstack/react-query'
-import {
-  type ItemUsage,
-  LIMITS,
-  type LibraryItemFull,
-  type PostRef,
-  type PostsResponse,
-} from '../../../../../shared/library-api'
+import { LIMITS } from '../../../../../shared/constants'
 import type { LibraryError } from './errors'
 import { cachedItem, chunkIds } from './items'
 import { libraryKeys } from './keys'
